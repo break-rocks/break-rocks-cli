@@ -5,7 +5,7 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
-## [0.51.0] - 2026-11-29
+## [0.52.0] - 2026-11-29
 
 ### Changed
 
