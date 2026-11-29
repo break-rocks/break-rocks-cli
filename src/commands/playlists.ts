@@ -46,6 +46,20 @@ export const playlistsFollowed = apiCommand({
 
 type Entry = { item?: { position: number; kind: string; checked?: boolean; watched?: boolean; stageIndex?: number | null; tags?: string[]; post?: { id: string; text?: string } } | null; courseItem?: { id: string; position: number; kind: string; title: string; url?: string | null; checked?: boolean } | null; locked?: unknown; removed?: unknown };
 const ENTRY = '{ item { position kind checked watched tags sectionId stageIndex addedAt post { id text url } } courseItem { id position kind title url checked sectionId tags document { __typename } } locked { __typename } removed { __typename } }';
+type Segment = { position: number; title?: string; startMs: number; endMs: number; offsetMs: number; post?: { id: string } | null };
+const clock = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+export const playlistsTimeline = apiCommand({
+  name: 'playlists timeline', summary: 'A playlist in continuous play, as the account may read it: each video a chapter at its offset, the total (playlistTimeline)',
+  description: 'Computed for the reader: the items it may not read are left out, as if the playlist did not hold them.',
+  kind: 'query', op: 'playlistTimeline', positionals: ['address'], descriptions: { address: 'The address of the playlist (@erin>journey, %paris>walks) or its id' },
+  select: '{ durationMs segments { position title startMs endMs offsetMs post { id } } }',
+  text: (r) => {
+    const t = r as { durationMs: number; segments: Segment[] } | null;
+    if (!t) return '(none)';
+    return [...t.segments.map((x) => `${clock(x.offsetMs)}  ${x.position}. ${x.title || x.post?.id || ''}  (${clock(x.startMs)}–${clock(x.endMs)} of its video)`), `total ${clock(t.durationMs)}`].join('\n');
+  },
+  examples: ['breakrocks playlists timeline @erin>journey', 'breakrocks playlists timeline %paris>walks --json'],
+});
 export const playlistsShow = apiCommand({
   name: 'playlists show', summary: 'A playlist and its items (50 at most), as the account reads it: its form, its route and the stage of each item, the progress (playlist)',
   description: 'A PUBLIC or UNLISTED playlist is read by anyone, a PRIVATE one by its owner only (PLAYLIST_NOT_FOUND otherwise).',

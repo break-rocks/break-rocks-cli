@@ -9,6 +9,7 @@ import { usageError } from '../errors.js';
 import { checkLicense, checkVideo, licenseLine, uploadVideo } from '../media.js';
 import { licenseProps } from './publish.js';
 import { pageText, textOrFile } from './shared.js';
+import { list } from '../schema.js';
 
 type Draft = { id: string; text?: string; universe?: string | null; publishAt?: string | null; updatedAt?: string; failure?: { code?: string } | null; images?: unknown[]; clip?: unknown };
 const draftLine = (d: Draft) => `${d.id}  ${d.publishAt ? `scheduled ${d.publishAt}` : 'draft'}  ${d.universe ?? '(personal space)'}  ${(d.text ?? '').replace(/\s+/g, ' ').slice(0, 60)}${d.failure?.code ? `  failed: ${d.failure.code}` : ''}`;
@@ -106,6 +107,22 @@ export const postsAlt = apiCommand({
   descriptions: { postId: 'The post', imageId: 'The image of the post', alt: 'The alternative text (1,000 visible characters at most)' },
   text: postDone('alternative text written'),
   examples: ['breakrocks posts alt <post id> <image id> "The stadium at night"'],
+});
+/** The areas given (`x,y,w,h` each, in fractions of the image; a list option may come split at its commas) → talc's rectangles. */
+function rectanglesOf(areas: string[]): { x: number; y: number; width: number; height: number }[] {
+  const n = areas.flatMap((a) => a.split(',')).map((x) => x.trim()).filter(Boolean).map(Number);
+  if (!n.length || n.length % 4 || n.some((v) => !Number.isFinite(v) || v < 0 || v > 1)) throw usageError('MASK_INVALID', `--area ${areas.join(' ')}: x,y,width,height in fractions of the image (0 to 1), per area`);
+  return Array.from({ length: n.length / 4 }, (_, i) => ({ x: n[4 * i]!, y: n[4 * i + 1]!, width: n[4 * i + 2]!, height: n[4 * i + 3]! }));
+}
+export const postsMask = apiCommand({
+  name: 'posts mask', summary: 'Hide areas of an image of one\'s posted post: a blur, a pixelation or a solid fill, never removed (maskPostMedia)',
+  description: 'The masked image replaces the original for everyone within seconds; the original is kept nowhere. --area x,y,width,height in fractions of the image, once per area (20 at most); --kind BLUR (by default), PIXELATION or SOLID_FILL. Images only (a clip or a long video: NOT_IMPLEMENTED).',
+  kind: 'mutation', op: 'maskPostMedia', positionals: ['postId', 'imageId'], hide: ['masks', 'article'], select: POST1, dry: true,
+  extra: { area: list('An area: x,y,width,height in fractions of the image (repeat for several)'), kind: { type: 'string', enum: ['BLUR', 'PIXELATION', 'SOLID_FILL'], description: 'How the areas are hidden (BLUR by default)' } }, require: ['area'],
+  descriptions: { postId: 'The post', imageId: 'The image of the post' },
+  prepare: (i) => { const { area, kind, ...rest } = i as Record<string, unknown> & { area: string[]; kind?: string }; return { ...rest, masks: rectanglesOf(area).map((rectangle) => ({ kind: kind ?? 'BLUR', rectangle })) }; },
+  text: postDone('areas hidden (the masked image is served within seconds)'),
+  examples: ['breakrocks posts mask <post id> <image id> --area 0.1,0.2,0.3,0.3', 'breakrocks posts mask <post id> <image id> --area 0.6,0.1,0.2,0.2 --area 0,0.8,0.4,0.2 --kind PIXELATION'],
 });
 export const postsSuggestedAlt = apiCommand({
   name: 'posts suggested-alt', summary: 'The alternative text a platform AI agent suggests for an image uploaded for a post (suggestedAlt)',

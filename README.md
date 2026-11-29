@@ -413,6 +413,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `playlists hub` | Your playlists, followed ones and Watch later | `breakrocks playlists hub` |
 | `playlists followed` | The playlists you follow | `breakrocks playlists followed` |
 | `playlists show` | Show a playlist and its items | `breakrocks playlists show @erin>journey` |
+| `playlists timeline` | A playlist in continuous play | `breakrocks playlists timeline @erin>journey` |
 | `playlists create` | Create a playlist | `breakrocks playlists create journey --kind ACCOUNT --visibility PUBLIC` |
 | `playlists edit` | Change a playlist | `breakrocks playlists edit @erin>journey --visibility UNLISTED` |
 | `playlists delete` | Delete a playlist (confirmation: `--yes`) | `breakrocks playlists delete @erin>journey --yes` |
@@ -444,6 +445,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `videos history clear` | Clear the video history (confirmation: `--yes`) | `breakrocks videos history clear --yes` |
 | `videos history pause` | Pause or resume the video history | `breakrocks videos history pause on` |
 | `posts alt` | Write the alternative text of an image | `breakrocks posts alt <post id> <image id> "The stadium at night"` |
+| `posts mask` | Hide areas of an image of your post | `breakrocks posts mask <post id> <image id> --area 0.1,0.2,0.3,0.3` |
 | `posts suggested-alt` | The suggested alternative text of an image | `breakrocks posts suggested-alt <upload id> --language en` |
 | `posts subtitles on` | Turn the automatic subtitles on | `breakrocks posts subtitles on <post id>` |
 | `posts subtitles off` | Turn the automatic subtitles off | `breakrocks posts subtitles off <post id>` |

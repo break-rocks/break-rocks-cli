@@ -128,6 +128,17 @@ describe('an agent and a human on the new backend', () => {
     expect(sent.map((s) => s.path).slice(0, 2)).toEqual(['/graphql', '/oauth/token']);
   });
 
+  it('posts mask sends talc\'s masks (maskPostMedia); playlists timeline reads the segments (playlistTimeline)', async () => {
+    const { h, graphqls } = cell((q) => (q.includes('maskPostMedia') ? { maskPostMedia: { id: 'eu_post' } } : q.includes('playlistTimeline') ? { playlistTimeline: { durationMs: 630_000, segments: [{ position: 1, title: 'First', startMs: 0, endMs: 600_000, offsetMs: 0, post: { id: 'eu_p1' } }, { position: 2, title: 'Second', startMs: 0, endMs: 30_000, offsetMs: 600_000, post: { id: 'eu_p2' } }] } } : null));
+    const code = await h.run('posts', 'mask', 'eu_post', 'eu_img', '--area', '0.1,0.2,0.3,0.3', '--area', '0,0.8,0.4,0.2', '--kind', 'PIXELATION', '--json'); expect(code).toBe(0);
+    const mask = graphqls().find((s) => s.query?.includes('maskPostMedia'))!;
+    expect(mask.variables).toMatchObject({ postId: 'eu_post', imageId: 'eu_img', masks: [{ kind: 'PIXELATION', rectangle: { x: 0.1, y: 0.2, width: 0.3, height: 0.3 } }, { kind: 'PIXELATION', rectangle: { x: 0, y: 0.8, width: 0.4, height: 0.2 } }] });
+    expect(await h.run('posts', 'mask', 'eu_post', 'eu_img', '--area', '0.1,0.2,2,0.3', '--json')).toBe(2);
+    expect(await h.run('playlists', 'timeline', '@erin>journey')).toBe(0);
+    expect(h.lines.at(-1)).toContain('0:10:00  2. Second');
+    expect(h.lines.at(-1)).toContain('total 0:10:30');
+  });
+
   it('me reports appeal: the reporter contests a decision of no action (appealReportDecision, D-463 (8))', async () => {
     const appeal = { openedAt: '2026-11-29T10:00:00.000Z', status: 'OPEN', text: 'Stolen cards', outcome: null, reasons: null, decidedAt: null, decidedByAuthor: false, overdueSince: null };
     const { h, graphqls } = cell((q) => (q.includes('appealReportDecision') ? { appealReportDecision: { id: 'p.a.eu_bob', status: 'NO_ACTION', appealableUntil: null, appeal } } : null));

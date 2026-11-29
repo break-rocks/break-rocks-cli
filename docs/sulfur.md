@@ -188,7 +188,7 @@ means the server serves every operation the command sends under its talc name: t
 deviations), which the command then reports with the server's code.
 
 <!-- table -->
-650 commands: 582 work as they are, 37 through an adapter, 0 partly, 5 not available, 26 offline; 166 run against dev.
+652 commands: 584 work as they are, 37 through an adapter, 0 partly, 5 not available, 26 offline; 166 run against dev.
 
 #### account
 
@@ -397,6 +397,7 @@ deviations), which the command then reports with the server's code.
 | `playlists hub` | works | yes | playlistsHub |  |
 | `playlists followed` | works |  | followedPlaylists |  |
 | `playlists show` | works | yes | playlist |  |
+| `playlists timeline` | works |  | playlistTimeline |  |
 | `playlists create` | works | yes | createPlaylist |  |
 | `playlists edit` | works |  | updatePlaylist |  |
 | `playlists delete` | works |  | deletePlaylist |  |
@@ -428,6 +429,7 @@ deviations), which the command then reports with the server's code.
 | `videos history clear` | works |  | removeFromVideoHistory |  |
 | `videos history pause` | works |  | setSettings |  |
 | `posts alt` | works |  | setImageAlt |  |
+| `posts mask` | works |  | maskPostMedia |  |
 | `posts suggested-alt` | works |  | suggestedAlt |  |
 | `posts subtitles on` | works |  | setAutomaticSubtitles |  |
 | `posts subtitles off` | works |  | setAutomaticSubtitles |  |
