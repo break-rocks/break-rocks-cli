@@ -54,11 +54,11 @@ describe('the contract of the API', () => {
     // @ts-expect-error the generator is a script without types
     const { parse: parseSdl, readContract } = await import('../scripts/gen-schema-lib.mjs');
     expect({ ...parseSdl(readContract(source)), version: readFileSync(join(source, 'VERSION'), 'utf8').trim() }).toEqual(JSON.parse(JSON.stringify(GENERATED)));
-    expect(GENERATED.version).toBe('v158.0.0');
-    // The descriptions ("""…""") are not fields: Query holds the 272 reads of API v2, Mutation its 439 writes.
-    expect(Object.keys(GENERATED.query).length).toBe(272);
+    expect(GENERATED.version).toBe('v177.0.0');
+    // The descriptions ("""…""") are not fields: Query holds the 274 reads of API v2, Mutation its 439 writes.
+    expect(Object.keys(GENERATED.query).length).toBe(274);
     expect(Object.keys(GENERATED.mutation).length).toBe(439);
-    expect(readdirSync(source).filter((f) => f.endsWith('.graphql')).length).toBe(17);
+    expect(readdirSync(source).filter((f) => f.endsWith('.graphql')).length).toBe(18);
   });
   it('takes a requestId on every mutation but the four ephemeral signals', () => {
     const without = Object.entries(GENERATED.mutation).filter(([, f]) => !f[1]?.requestId).map(([n]) => n).sort();

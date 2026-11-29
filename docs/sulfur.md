@@ -72,7 +72,8 @@ GraphQL request goes through one seam (`src/session.ts` `api()` → `src/sulfur/
   the renewal; Ed25519 only). `me password` was removed with the former backend (no password
   on native-sulfur).
 - **Own commands**: `login` (e-mail code, browser, device code), `logout`, `whoami`, `me session`, `doctor` (the network and
-  its proxy, the reach of the cell, the session, the API's health, the API v2 operations the server does not serve),
+  its proxy, the reach of the cell, the session, the API's health, the API v2 operations the server does not serve yet,
+  counted apart from those it replaced by design or the contract marks deprecated: `missingOperations`, `replacedOperations`),
   `agents login` and `operator login` (below).
 - **Agents** (RFC 7523, `src/sulfur/agent.ts`): a delegated agent (`agents create` keeps its key as a local agent; `--agent
   <name>`, or BREAKROCKS_OPERATOR_ID, BREAKROCKS_AGENT_ID and BREAKROCKS_AGENT_KEY) or an agent operator signs an EdDSA
