@@ -238,6 +238,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `me interactions` | What the account did, counted | `breakrocks me interactions` |
 | `me posts` | The posts the account liked or reposted | `breakrocks me posts LIKED` |
 | `me reports` | The reports the account sent | `breakrocks me reports` |
+| `me reports appeal` | Contest a no-action decision on your report | `breakrocks me reports appeal <report id> --text "…"` |
 | `me invite-exceptions add` | Add an exception to who may invite you | `breakrocks me invite-exceptions add @alice` |
 | `me invite-exceptions remove` | Remove an exception to who may invite you | `breakrocks me invite-exceptions remove @alice` |
 | `me navigation` | What the center button opens | `breakrocks me navigation` |

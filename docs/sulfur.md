@@ -188,7 +188,7 @@ means the server serves every operation the command sends under its talc name: t
 deviations), which the command then reports with the server's code.
 
 <!-- table -->
-651 commands: 583 work as they are, 37 through an adapter, 0 partly, 5 not available, 26 offline; 166 run against dev.
+652 commands: 584 work as they are, 37 through an adapter, 0 partly, 5 not available, 26 offline; 166 run against dev.
 
 #### account
 
@@ -203,6 +203,7 @@ deviations), which the command then reports with the server's code.
 | `me measures appeal` | works |  | appealPlatformMeasure |  |
 | `me terms` | works | yes | myTermsAcceptance |  |
 | `me terms accept` | works |  | acceptTerms, myTermsAcceptance |  |
+| `me reports appeal` | works |  | appealReportDecision |  |
 | `me profile show` | adapted | yes | me | adapted: me |
 | `me profile set` | adapted | yes | updateProfile, (media upload) | adapted: updateProfile, media upload (requestUpload) |
 | `me handle check` | works |  | handleAvailability |  |
