@@ -478,6 +478,7 @@ type Query {
   A playlist by its address (@erin>journey, %paris/sport>best) or its id (Watch later: its id from playlistsHub).
   """
   playlist(address: String!): Playlist
+  playlistTimeline(address: String!): PlaylistTimeline
 
   """Watch later, my followed playlists and my own (the first 20 of each)."""
   playlistsHub: PlaylistsHub
@@ -1757,6 +1758,7 @@ type Mutation {
   The author corrects the subtitles of the clip of its post (every cue, in the order of the clip).
   """
   correctSubtitles(cues: [SubtitleCueInput!]!, postId: ID!, requestId: ID!): Post
+  maskPostMedia(postId: ID!, imageId: ID, masks: [MediaMaskInput!]!, article: Int, requestId: ID!): Post
   requestDataCopy(locale: String, requestId: ID): DataRequest
   requestBulkErasure(requestId: ID, scope: BulkErasureScope!): DataRequest
   cancelBulkErasure(dataRequestId: ID!, requestId: ID): DataRequest
@@ -7622,6 +7624,53 @@ type PlaylistProgress {
 type PlaylistResume {
   position: Int!
   seconds: Int!
+}
+
+type PlaylistTimeline {
+  segments: [PlaylistSegment!]!
+  durationMs: Int!
+}
+
+type PlaylistSegment {
+  position: Int!
+  title: String!
+  post: Post!
+  startMs: Int!
+  endMs: Int!
+  offsetMs: Int!
+}
+
+input MediaMaskInput {
+  kind: MediaMaskKind!
+  rectangle: MaskRectangleInput
+  points: [PointFractionInput!]
+  startMs: Int
+  endMs: Int
+  keyframes: [MaskKeyframeInput!]
+}
+
+enum MediaMaskKind {
+  BLUR
+  PIXELATION
+  SOLID_FILL
+}
+
+input MaskRectangleInput {
+  x: Float!
+  y: Float!
+  width: Float!
+  height: Float!
+}
+
+input PointFractionInput {
+  x: Float!
+  y: Float!
+}
+
+input MaskKeyframeInput {
+  atMs: Int!
+  rectangle: MaskRectangleInput
+  points: [PointFractionInput!]
 }
 
 type PlaylistItem {

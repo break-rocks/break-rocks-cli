@@ -135,6 +135,7 @@ reposts accept | posts repost-requests accept | Accept a repost request
 reposts decline | posts repost-requests decline | Decline a repost request
 playlists hub | = | Your playlists, followed ones and Watch later
 playlists followed | = | The playlists you follow
+playlists timeline | = | A playlist in continuous play
 playlists show | = | Show a playlist and its items
 playlists create | = | Create a playlist
 playlists edit | = | Change a playlist
@@ -167,6 +168,7 @@ videos history remove | = | Remove a video from the history
 videos history clear | = | Clear the video history
 settings video-history-pause | videos history pause | Pause or resume the video history
 posts alt | = | Write the alternative text of an image
+posts mask | = | Hide areas of an image of your post
 posts suggested-alt | = | The suggested alternative text of an image
 posts subtitles on | = | Turn the automatic subtitles on
 posts subtitles off | = | Turn the automatic subtitles off

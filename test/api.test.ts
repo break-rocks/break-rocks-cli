@@ -109,7 +109,7 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
   'map locatable on': { universe: '%x', point: '48.85,2.35', activity: 'x', minutes: 60 }, 'map locatable move': { universe: '%x', point: '48.85,2.35' },
   'messages meetups answer': { messageId: 'm', answer: 'ACCEPTED', group: 'g' }, 'messages meetups change': { messageId: 'm', group: 'g', at: '2026-11-12T18:00:00Z', point: '48.85,2.35', placeName: 'x' }, 'messages meetups cancel': { messageId: 'm', group: 'g' },
   'posts place': { postId: 'p', point: '48.85,2.35' }, 'routes create': { name: 'x', mode: 'FOOT', points: '48.85,2.35;48.86,2.36' }, 'routes edit': { id: 'r', name: 'x', mode: 'FOOT', points: '48.85,2.35;48.86,2.36' },
-  'routes privacy-zones set': { zones: '48.85,2.35,500' }, 'routes plan': { mode: 'FOOT', points: '48.85,2.35;48.86,2.36' }, 'posts subtitles correct': { postId: 'p', file: '[{"startMs":0,"endMs":1,"text":"x"}]' },
+  'routes privacy-zones set': { zones: '48.85,2.35,500' }, 'routes plan': { mode: 'FOOT', points: '48.85,2.35;48.86,2.36' }, 'posts subtitles correct': { postId: 'p', file: '[{"startMs":0,"endMs":1,"text":"x"}]' }, 'posts mask': { postId: 'p', imageId: 'i', area: ['0.1,0.2,0.3,0.3'] },
 };
 
 describe('every command', () => {

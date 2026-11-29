@@ -5,6 +5,16 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+## [0.55.0] - 2026-11-29
+
+### Added
+
+- `posts mask <post id> <image id> --area x,y,width,height [--area …] [--kind BLUR|PIXELATION|SOLID_FILL]`: hide areas of
+  an image of one's posted post (`maskPostMedia`, masks-after-posting.feature); images only.
+- `playlists timeline <address>`: a playlist in continuous play as the account may read it, each video a chapter at its
+  offset and the total (`playlistTimeline`, v91.1.0).
+- native-sulfur's schema snapshot gains both operations (server PRs feat/author-image-masks and feat/playlist-timeline).
+
 ## [0.50.0] - 2026-11-28
 
 ### Added
