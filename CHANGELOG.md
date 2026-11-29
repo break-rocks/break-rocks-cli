@@ -5,6 +5,16 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-11-29
+
+### Changed
+
+- `doctor` counts apart, in its `operations` check, the operations of the API v2 contract native-sulfur replaced by design
+  (`REPLACED_BY_DESIGN` in `src/sulfur/talc.ts`: the password, the CLI sign-in code, the talc uploads, the clip plays, the
+  `watch` lease, `registrationOpen`, `personalThemes`) or that the contract marks deprecated (the channels, the debates, the
+  withdrawn theme galleries…): `missingOperations` lists only those not served yet, and the new `replacedOperations` the
+  others with what replaces each (audits/unserved-operations-2026-11-29.md: 69 not served yet, 63 replaced).
+
 ## [0.50.0] - 2026-11-28
 
 ### Added

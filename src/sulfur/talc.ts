@@ -152,6 +152,25 @@ const changeFile = (ctx: Context) => join(ctx.store.dir, 'sessions', `${ctx.prof
 const PAGE_FORMAT = 'break-rocks-page/1';
 
 /**
+ * The operations of the API v2 contract the server replaced by design and that no command sends (server
+ * docs/talc-deviations.md), with what replaces each: `doctor` counts them apart from the operations not served yet. The
+ * operations the contract itself marks deprecated are counted apart too (`CONTRACT.deprecated`).
+ */
+export const REPLACED_BY_DESIGN: Readonly<Record<string, string>> = {
+  'Mutation.changePassword': 'no password: the e-mail code and the passkeys (/auth)',
+  'Mutation.createCliSignInCode': 'the device code (/oauth/device_authorization, login --device)',
+  'Mutation.requestAvatarUpload': 'requestUpload (destination avatar)',
+  'Mutation.requestMediaUpload': 'requestUpload',
+  'Mutation.requestDocumentUpload': 'requestUpload (kind document, destination playlist)',
+  'Mutation.startMultipartUpload': 'requestUpload with the parts, resumeUpload',
+  'Mutation.completeMultipartUpload': 'completeUpload',
+  'Mutation.recordClipPlays': 'the facts channel (fact c, D-569)',
+  'Mutation.watch': 'the Event API channels (no lease; a watch reads again on native-sulfur)',
+  'Query.registrationOpen': 'the waiting list\'s visitor endpoint',
+  'Query.personalThemes': 'setPersonalTheme (savePersonalTheme withdrawn since specs v96.0.0, D-289)',
+};
+
+/**
  * The talc root fields the server serves otherwise (server docs/talc-deviations.md), by their talc name: each answers the
  * talc value of its field.
  */
