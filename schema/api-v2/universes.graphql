@@ -2633,8 +2633,8 @@ type UniverseDiscussion {
   """
   extended: Boolean!
   """
-  Whether it is the general channel of its universe, which stays: in a private universe every member joins
-  it; in a public universe (since v76.0.0, D-208) it is offered to each new resident (since v81.2.0).
+  Whether it is the general channel of its universe, which stays: in a private universe it is offered to each
+  new member, joined by none until they choose (since D-590); in a public universe (since v76.0.0, D-208) it is offered to each new resident (since v81.2.0).
   """
   general: Boolean!
   """

@@ -1501,7 +1501,7 @@ enum UniverseSky {
 """
 How the image of an appearance shows (since v99.1.0, D-293; contracts/themes.md § How the image of an appearance
 shows): NONE, the slot page empty; SUBTLE, the subtle background (the slot page behind the page at every breakpoint since v102.0.0, D-324, on a tablet and a
-desktop only before; the default; the page over it at the page opacity of the reader, 64 % by default, since v100.0.0, D-299); THROUGH, the slot page behind the page at every breakpoint, the blocks at the block
+desktop only before; the default; the page over it at the page opacity of the reader, 40 % by default, since v100.0.0, D-299, and v177.0.0, D-811); THROUGH, the slot page behind the page at every breakpoint, the blocks at the block
 opacity, every text and control of a block or of a post on the readability mask.
 """
 enum ImageShows {

@@ -16,6 +16,7 @@ import { followScope, pathKeyOf, splitFollowAddress } from '../src/sulfur/talc.j
 import { readSulfurSession, saveSulfurSession, type SulfurSession } from '../src/sulfur/session.js';
 import { sulfurUpload } from '../src/sulfur/media.js';
 import { checkLicense } from '../src/media.js';
+import { unservedOperations } from '../src/sulfur/commands.js';
 import { harness, last } from './helpers.js';
 
 const BASE = 'https://sulfur.test';
@@ -134,6 +135,24 @@ describe('an agent and a human on the new backend', () => {
     const call = graphqls().find((s) => s.query?.includes('appealReportDecision'))!;
     expect(call.variables).toMatchObject({ reportId: 'p.a.eu_bob', text: 'Stolen cards', requestId: expect.any(String) });
     expect(last(h)).toMatchObject({ id: 'p.a.eu_bob', appeal: { status: 'OPEN' } });
+  });
+
+  it('doctor counts apart the operations replaced by design or deprecated by the contract', async () => {
+    const { missing, replaced } = unservedOperations();
+    const apart = new Map(replaced.map((r) => [r.operation, r.by]));
+    // Replaced by design (server talc-deviations): never counted as not served yet.
+    for (const op of ['Mutation.requestAvatarUpload', 'Mutation.requestMediaUpload', 'Mutation.watch', 'Query.registrationOpen']) expect(apart.has(op), op).toBe(true);
+    // Deprecated by the contract (their replacement served): the channels, the debates, the withdrawn galleries.
+    for (const op of ['Query.channels', 'Mutation.openDebate', 'Mutation.starTheme']) expect(apart.get(op), op).toBe('deprecated by the contract');
+    // Still not served: a private universe's declaration, the reputation (parked), the AI actions (deferred).
+    for (const op of ['Mutation.declareUniverse', 'Query.privateUniverseReputation', 'Mutation.requestAiSummary']) expect(missing, op).toContain(op);
+    expect(missing.some((o) => apart.has(o))).toBe(false);
+    const { h } = cell((q) => (q.includes('health') ? { health: { ok: true, cell: 'eu' } } : null));
+    expect(await h.run('doctor', '--json')).toBe(0);
+    const r = last<{ checks: { name: string; detail: string }[]; missingOperations: string[]; replacedOperations: { operation: string }[] }>(h);
+    expect(r.missingOperations).toEqual(missing);
+    expect(r.replacedOperations).toHaveLength(replaced.length);
+    expect(r.checks.find((c) => c.name === 'operations')?.detail).toContain(`${missing.length} operations of the API v2 contract not served by native-sulfur yet`);
   });
 
   it('a delegated agent posts a video without --license (none taken at upload there)', () => {
