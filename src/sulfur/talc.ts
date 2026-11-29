@@ -157,8 +157,6 @@ const PAGE_FORMAT = 'break-rocks-page/1';
  * operations the contract itself marks deprecated are counted apart too (`CONTRACT.deprecated`).
  */
 export const REPLACED_BY_DESIGN: Readonly<Record<string, string>> = {
-  'Mutation.changePassword': 'no password: the e-mail code and the passkeys (/auth)',
-  'Mutation.createCliSignInCode': 'the device code (/oauth/device_authorization, login --device)',
   'Mutation.requestAvatarUpload': 'requestUpload (destination avatar)',
   'Mutation.requestMediaUpload': 'requestUpload',
   'Mutation.requestDocumentUpload': 'requestUpload (kind document, destination playlist)',

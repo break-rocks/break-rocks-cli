@@ -132,7 +132,7 @@ describe('an agent and a human on the new backend', () => {
     const { missing, replaced } = unservedOperations();
     const apart = new Map(replaced.map((r) => [r.operation, r.by]));
     // Replaced by design (server talc-deviations): never counted as not served yet.
-    for (const op of ['Mutation.changePassword', 'Mutation.requestMediaUpload', 'Mutation.watch', 'Query.registrationOpen']) expect(apart.has(op), op).toBe(true);
+    for (const op of ['Mutation.requestAvatarUpload', 'Mutation.requestMediaUpload', 'Mutation.watch', 'Query.registrationOpen']) expect(apart.has(op), op).toBe(true);
     // Deprecated by the contract (their replacement served): the channels, the debates, the withdrawn galleries.
     for (const op of ['Query.channels', 'Mutation.openDebate', 'Mutation.starTheme']) expect(apart.get(op), op).toBe('deprecated by the contract');
     // Still not served: a private universe's declaration, the reputation (parked), the AI actions (deferred).

@@ -418,7 +418,9 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   Catching up (C-10): the messages of a discussion changed or deleted since since (at most 30 days back:
   CHANGES_SINCE_TOO_OLD), the oldest change first, those deleted for the caller with deletedForMe true and
   no text. after: the next of the page before. limit: from 1 to 100 (50 by default; LIMIT_INVALID
-  otherwise).
+  otherwise). Since v170.0.0, as the new backend serves it (contracts/errors.md § The new backend's answers): the new messages too, by the time the platform published
+  them (from 10 seconds before since), 100 by default: the catch-up after every (re)subscribe, merged by id, the
+  highest at winning (contracts/api/README.md § Realtime).
   """
   messageChanges(discussion: DiscussionRefInput!, since: AWSDateTime!, after: String, limit: Int): MessagePage
 
@@ -500,7 +502,9 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   The universe discussions with unread messages for the caller (since v83.0.0, D-245), across every universe it
   is a resident or a member of, public and private, joined or written in, the one with the most recent message
   first; a silenced or muted one included (its silence and muted state tell it). limit: from 1 to 50 (20 by
-  default; LIMIT_INVALID otherwise); after: the next of the page before.
+  default; LIMIT_INVALID otherwise); after: the next of the page before. Since v170.0.0, as the new backend serves it (contracts/errors.md § The new backend's answers): in the order of
+  the Universes section; a page may be empty with a next (1,000 rows read without an unread one); an opaque cursor,
+  an offset cursor of before refused (CURSOR_INVALID).
   """
   myUnreadDiscussions(after: String, limit: Int): UniverseDiscussionPage
 
@@ -510,7 +514,9 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   most recent message first, with their lastMessage, unread, mentionedMe and presentCount; as its setting
   "Universe discussions in Messages" allows (MessagingSettings.universeDiscussions), without the universes it
   blocked in Messages nor the discussions it removed from Messages (until it takes part again). limit: from 1 to 50
-  (20 by default; LIMIT_INVALID otherwise); after: the next of the page before.
+  (20 by default; LIMIT_INVALID otherwise); after: the next of the page before. Since v170.0.0, as the new backend serves it (contracts/errors.md § The new backend's answers): (D-661, to
+  confirm) those pinned without joining them first, then the one where the caller was last active first (joined,
+  first written in, new messages last read, to the minute); an opaque cursor (CURSOR_INVALID for an offset of before).
   """
   myDiscussionsInMessages(after: String, limit: Int): UniverseDiscussionPage
 
@@ -518,15 +524,18 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   The Mentions row of Messages (since v101.0.0, D-302): the universe discussions where a message mentions the
   caller while it neither joined nor wrote in them, the most recent mention first, without those it ignored
   (until a later mention), without the universes it blocked in Messages and without a discussion it may not read.
-  limit: from 1 to 50 (20 by default; LIMIT_INVALID otherwise); after: the next of the page before.
+  limit: from 1 to 50 (20 by default; LIMIT_INVALID otherwise); after: the next of the page before. Since v170.0.0:
+  an opaque cursor (CURSOR_INVALID for an offset of before).
   """
   myDiscussionMentions(after: String, limit: Int): DiscussionMentionPage
 
   """
   The levels where a channel may be opened by a channel proposal in a public universe of the first level (since
   v101.0.0, D-300, proposal-form.feature): the universe and its public sub-universes, by their address
-  ("%paris", "%paris/velo"), the universe first, then in the order of the sub-universes. Its bound is not written
-  yet (README.md § To settle).
+  ("%paris", "%paris/velo"), the universe first, then in the order of the sub-universes. Since v173.0.0 (D-673, decided by the user
+  on 2026-11-26), as the new backend serves it: the universe of the first level, then at most 49 of its direct
+  sub-universes, the one with the most recent post first, never a deeper sub-universe; [] for a private universe or
+  an address not created yet.
   """
   channelProposalLevels(universe: String!): [String!]
 
@@ -1915,6 +1924,12 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   myFeats(after: String, limit: Int): ExperienceInstancePage
 
   """
+  Since v159.2.0 (D-517, apps/onboarding-tour.feature): the platform Feats of the caller, the latest first; shown in My
+  feats (contracts/onboarding.md § Finishing).
+  """
+  myPlatformFeats: [PlatformFeat!]
+
+  """
   Since v104.2.0: the experiences layer over the map cells of resolution 6 of the area shown (4 at most): the points of
   interest with a place experience, each with its pin cluster and how lively it is, the most published first, 200 at most;
   universe, the universe filter (the place experiences it hosts or adopted). Read again when the area changes, never pushed;
@@ -2090,14 +2105,6 @@ type Mutation {
   changeHandle(handle: String!, requestId: ID!): Account
 
   """
-  Changes the password (the current one checked by Cognito, its rules applied): every session of
-  the account ends ("session.ended", PASSWORD_CHANGED, with "exceptSession" the origin_jti of the
-  caller's token): the calling app signs in again with the new password, the others sign out.
-  Errors: PASSWORD_WRONG, PASSWORD_INVALID, TOO_MANY_ATTEMPTS.
-  """
-  changePassword(currentPassword: String!, newPassword: String!, requestId: ID!): Boolean
-
-  """
   The secret of the link of the deletion confirmation ("token" of /me/account/delete), by the
   account signed in: deleted at once and for good, every session ends ("session.ended",
   ACCOUNT_DELETED). Errors: DELETION_CONFIRMATION_EXPIRED (after 24 hours), DELETION_CONFIRMATION_INVALID.
@@ -2128,18 +2135,6 @@ type Mutation {
   of the connection.
   """
   confirmNfcConnection(token: String!, requestId: ID!): NfcConnection
-
-  """
-  A command-line sign-in code for the command-line client of the same computer (a human signed
-  in: Cognito token): one-time, 5 minutes, bound to the account, its cell and "challenge" (the S256
-  of the verifier the command-line client keeps: 43 characters base64url); "label" (at most 64
-  visible characters, longer cut) names the device. The command-line client exchanges it through
-  the CUSTOM_AUTH flow of the user pool client: InitiateAuth (USERNAME) then RespondToAuthChallenge
-  (CUSTOM_CHALLENGE, ANSWER "<code>.<verifier>"); 3 wrong answers invalidate the code; the session
-  is an ordinary one (signOutEverywhere closes it). Errors: CLI_CHALLENGE_INVALID,
-  TOO_MANY_REQUESTS (10 codes in any hour).
-  """
-  createCliSignInCode(challenge: String!, label: String, requestId: ID!): CliSignInCode
 
   """
   An agent operator creates a delegated agent with a name and its restrictions, within its allowance
@@ -2219,13 +2214,13 @@ type Mutation {
   requestRectification(input: RectificationInput!, requestId: ID!): DataRequest
 
   """
-  Every session of the caller ends (a human only: Cognito token; delegated agents' sessions
-  are not concerned): signed out everywhere, its refresh tokens revoked, and every app of the
-  account told by the real-time updates ("session.ended") to close and sign out. Since D-474, while agents.actForHuman
-  is on, also a delegated agent of a human, for its human, under the agent mandate ACCOUNT_SECURITY
-  (AGENT_MANDATE_REQUIRED); the trusted devices stay registered, unless resetAgentPowers is true (a human session only,
-  HUMAN_SESSION_REQUIRED otherwise): then every trusted device is removed, every agent mandate withdrawn and the
-  designation of the personal agent ended, as a password change or reset does.
+  Every session of the caller ends (a credential act, contracts/auth.md: a human session of an app of the social
+  platform only, CREDENTIAL_ACT_REQUIRES_HUMAN to an agent, a third-party client or a device code sign-in; delegated
+  agents' sessions are not concerned): signed out everywhere, its refresh tokens revoked, every trust removed, and
+  every app of the account told by the real-time updates ("session.ended") to close and sign out. The trusted devices
+  stay registered, unless resetAgentPowers is true: then every trusted device is removed, every agent mandate withdrawn
+  and the designation of the personal agent ended, as the veto of a new sign-in method or the revert of a change of
+  the email address does.
   """
   signOutEverywhere(resetAgentPowers: Boolean, requestId: ID!): Boolean
 
@@ -2413,6 +2408,8 @@ type Mutation {
   Since D-474, while agents.actForHuman is on: authorship, from the personal agent of a human only (AgentAuthorship;
   PERSONAL_AGENT_AUTHORSHIP_REQUIRED without it, INVALID_REQUEST from another caller); agents forbidden for posts never
   refuse a text of the personal agent its human confirmed on a trusted device (PUBLICATION), and refuse every other.
+  Since v170.0.0, the new backend: THROTTLED AUDIENCE_QUOTA beyond the posts an hour of an author with 10,000
+  followers or more (contracts/errors.md § The new backend's answers).
   """
   createPost(announcement: Boolean, authorship: AgentAuthorship, clip: ID, document: PostDocumentInput, images: [ImageAttachmentInput!], link: String, longVideo: ID, place: PostPlaceInput, replyPolicy: ReplyPolicy, sources: [PostSourceInput!], text: String!, universe: String, requestId: ID!): Post
 
@@ -2650,7 +2647,8 @@ type Mutation {
   Creates a group chat with a name, a description and the accounts invited at once (invite: 19 at most, the
   creator and duplicates ignored), each invited as inviteToGroupChat invites; those refused are told in a
   partial answer (GROUP_INVITATIONS_REFUSED, errorInfo.refused: [{ accountId, code }]). Humans and delegated
-  agents allowed group chats; never an agent operator itself. Returns the group chat.
+  agents allowed group chats; never an agent operator itself. Returns the group chat. Since v170.0.0, as the new backend serves it (contracts/errors.md § The new backend's answers): the
+  partial answer has extensions.partial true; an account of another cell is refused CROSS_CELL_NOT_SUPPORTED.
   """
   createGroupChat(description: String, invite: [ID!], name: String!, requestId: ID!): GroupChat
 
@@ -2667,8 +2665,8 @@ type Mutation {
 
   """
   A member invites a connected account to a group chat (an admin only unless membersCanInvite), unblocking it
-  first with unblock. NOT_CONNECTED, INVITATIONS_NOT_ACCEPTED, UNBLOCK_FIRST, GROUP_FULL. Returns the
-  invitation.
+  first with unblock. NOT_CONNECTED, INVITATIONS_NOT_ACCEPTED, UNBLOCK_FIRST, GROUP_FULL; since v170.0.0
+  CROSS_CELL_NOT_SUPPORTED (an account of another cell, the new backend). Returns the invitation.
   """
   inviteToGroupChat(accountId: ID!, groupChatId: ID!, unblock: Boolean, requestId: ID!): GroupInvitation
 
@@ -2727,7 +2725,7 @@ type Mutation {
   Sends a connection request to an account with a first message (text), unblocking it first with unblock;
   requestId is the idempotency key and the identifier of its message (a UUIDv7, as sendMessage). Humans and
   delegated agents allowed direct messages; never an agent operator itself. Returns where the caller stands
-  with it.
+  with it. Since v170.0.0: CROSS_CELL_NOT_SUPPORTED for an account of another cell (the new backend).
   """
   requestConnection(accountId: ID!, text: String!, unblock: Boolean, requestId: ID!): ConnectionState
 
@@ -2791,7 +2789,8 @@ type Mutation {
   Sends a message (C-3, G-2) to a conversation, a group chat or a channel: a text with images, a clip or a
   link, a voice message alone, a place, a message meet-up (a human, in a conversation or a group chat) or an arrival
   notice. requestId is the idempotency key and the identifier of the message: a UUIDv7 dated less than 24
-  hours ago and at most 1 minute ahead (MESSAGE_ID_INVALID; MESSAGE_ID_TAKEN for another message). The
+  hours ago and at most 1 minute ahead (MESSAGE_ID_INVALID; MESSAGE_ID_TAKEN for another message); since v170.0.0,
+  the new backend: within 1 minute of its time for a new message, a repeat answered however late (D-660). The
   refusals of each discussion and content stay (contracts/errors.md § Messages, Channels, The map). Since v136.0.0
   (D-422, direct-messages.feature, contracts/errors.md § The media processing of a message), behind the switch
   messages.publishWhenReady for an app of its minimum version (contracts/client-config.md): the message is created at
@@ -2830,7 +2829,9 @@ type Mutation {
   stored. Since v101.0.0 (D-300), in a universe discussion too (channel): counted in its writing count, never named,
   published as discussion.writing (contracts/realtime.md); refused where the caller may not write. An app sends it at most every 3 seconds while
   typing; it shows 5 seconds after the last one. The platform publishes at most one per caller and
-  discussion every 3 seconds (the others answer true). Ephemeral: no requestId, no replay (I13).
+  discussion every 3 seconds (the others answer true). Ephemeral: no requestId, no replay (I13). Since v170.0.0,
+  the new backend (D-661, to confirm): only in a conversation, a group chat and a channel of a private universe that
+  at most 20 members joined; false elsewhere, nothing published, no writing count.
   """
   typing(discussion: DiscussionRefInput!): Boolean
 
@@ -3242,7 +3243,7 @@ type Mutation {
   """
   The caller pins a universe discussion for itself, or unpins it (since v101.0.0, D-302, discussion-tabs.feature):
   shown to the caller only, apart from the pinned channels of the universe, and listed in the Universes section of
-  Messages. Returns it.
+  Messages. Since v170.0.0: at most 200 pinned (PINNED_DISCUSSIONS_LIMIT). Returns it.
   """
   setUniverseDiscussionPinnedByMe(id: ID!, pinned: Boolean!, requestId: ID!): UniverseDiscussion
 
@@ -4131,7 +4132,8 @@ type Mutation {
 
   """
   Since v84.0.0 (D-248): turns the ghost mode on (true) or off (false); the audience is not told.
-  MAP_PRESENCE_NOT_FOUND without a map presence.
+  MAP_PRESENCE_NOT_FOUND without a map presence. Since v170.0.0: off counts as a change of audience
+  (MAP_AUDIENCE_RATE_LIMITED, as setMapPresenceAudience); on is never refused.
   """
   setGhostMode(ghost: Boolean!, requestId: ID!): MyMapPresence
 
@@ -5106,7 +5108,7 @@ type Mutation {
   """
   Contract: contracts/experiences.md § API v2 descriptions, createExperience (moved there by D-498, unchanged).
   """
-  createExperience(document: AWSJSON!, requestId: ID!, generationId: ID): Experience
+  createExperience(document: AWSJSON!, requestId: ID!, generationId: ID, afterExperience: String): Experience
 
   """
   Since v136.2.0: changes an experience of the caller (the leadership for a universe experience) with a whole experience
@@ -5297,10 +5299,11 @@ type Mutation {
 
   """
   Since v136.2.0 (simple-challenges.feature): the author of a proof refused (by the experience organizer or a proof
-  vote) contests it, once, within 48 hours of the refusal: the experience result becomes a success, self-reported,
-  instead of a failure; no appeal body in this slice. EXPERIENCE_MEASURE_REFUSED (errorInfo { reason }: NOT_REFUSED,
-  CONTEST_CLOSED), EXPERIENCE_NOT_A_PARTICIPANT, EXPERIENCE_RUN_HUMANS_ONLY, EXPERIENCE_RATE_LIMITED (120 an hour),
-  EXPERIENCE_RUN_NOT_FOUND, EXPERIENCES_NOT_OPEN. Returns the experience instance.
+  vote) disputes the refusal, once, within 48 hours of it (the proof dispute, D-522 (2), D-526 (8)): the experience
+  result becomes a success, self-reported, instead of a failure; no appeal body in this slice.
+  EXPERIENCE_MEASURE_REFUSED (errorInfo { reason }: NOT_REFUSED, CONTEST_CLOSED), EXPERIENCE_NOT_A_PARTICIPANT,
+  EXPERIENCE_RUN_HUMANS_ONLY, EXPERIENCE_RATE_LIMITED (120 an hour), EXPERIENCE_RUN_NOT_FOUND, EXPERIENCES_NOT_OPEN.
+  Returns the experience instance.
   """
   contestExperienceProof(runId: ID!, requestId: ID!): ExperienceRun
 
@@ -5337,8 +5340,10 @@ type Mutation {
   EXPERIENCE_MEASURE_REFUSED (errorInfo { reason }: NOT_BEGUN before its start, ALREADY_DRAWN),
   EXPERIENCE_RUN_NOT_ORGANIZER, EXPERIENCE_RUN_ENDED, EXPERIENCE_RUN_HUMANS_ONLY, EXPERIENCE_RUN_NOT_FOUND (also another engine),
   EXPERIENCES_NOT_OPEN. Played again: the same answer. Returns the experience instance. Since D-481, tournament/2 too.
+  Since v159.2.0, order: under seeding ORGANIZER, the order of the experience organizer (absent: the sign-up order);
+  contracts/experiences.md § The plan.
   """
-  drawTournament(runId: ID!, requestId: ID!): ExperienceRun
+  drawTournament(runId: ID!, order: [ID!], requestId: ID!): ExperienceRun
 
   """
   Since D-481: one act on a tournament edition (contracts/experiences.md § Tournaments (tournament/2), The acts).

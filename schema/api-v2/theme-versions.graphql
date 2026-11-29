@@ -1,0 +1,88 @@
+# The theme versions of a universe (since v176.1.0, D-759; contracts/themes.md § Theme versions).
+
+"""
+A theme version of a universe (universeThemeVersions, since v176.1.0, D-759): the base theme (number 1), or the frozen
+copy of the theme a proposal adopted (numbers from 2, never given twice in a universe).
+"""
+type UniverseThemeVersion {
+  """
+  Its number: 1 for the base theme, from 2 for a theme version.
+  """
+  number: Int!
+  """
+  Its name: the name of the theme for the base theme, the name of the theme followed by "-v" and the number for a
+  theme version ("harbor-v2").
+  """
+  name: String!
+  """
+  True for the base theme.
+  """
+  base: Boolean!
+  """
+  True for the one in force (shown "Live").
+  """
+  live: Boolean!
+  """
+  When the proposal that made it was adopted; null for the base theme.
+  """
+  adoptedAt: AWSDateTime
+  """
+  The id of the proposal adopted that made it; null for the base theme.
+  """
+  proposalId: ID
+  """
+  The theme it shows: for a theme version the version its theme had when the proposal was filed (D-764), for the base theme the
+  current version of its theme.
+  """
+  theme: ThemeRef!
+  """
+  Its accent color, "#RRGGBB".
+  """
+  accent: String!
+  """
+  The color name of its accent, from the same fixed list as ImagePalette.names (English; the apps translate).
+  """
+  accentName: String!
+}
+
+"""
+The theme versions of a universe (since v176.1.0, D-759): the theme versions, the most recent first, then the base
+theme; at most 20 theme versions (max).
+"""
+type UniverseThemeVersions {
+  """
+  The theme versions, the most recent first, then the base theme last.
+  """
+  items: [UniverseThemeVersion!]!
+  """
+  The number of theme versions a universe keeps at most: 20.
+  """
+  max: Int!
+}
+
+extend type Query {
+  """
+  The theme versions of a universe (since v176.1.0, D-759; contracts/themes.md § Theme versions): the theme versions,
+  the most recent first, the one in force marked live, then the base theme. Read as the appearance history: by who
+  applies an appearance at once and by a resident who can vote of a public universe (THEME_SET_NOT_ALLOWED otherwise).
+  """
+  universeThemeVersions(universe: String!): UniverseThemeVersions
+}
+
+extend type Mutation {
+  """
+  Puts a theme version, or the base theme (number 1), in force in a universe (since v176.1.0, D-759): by who applies an
+  appearance at once, at once; a resident who can vote of a public universe, or the leadership with propose true, files
+  instead a proposal of the kind APPEARANCE that does it once adopted, with the optional reason text;
+  THEME_SET_NOT_ALLOWED for anyone else. THEME_VERSION_NOT_FOUND.
+  """
+  useUniverseThemeVersion(universe: String!, number: Int!, propose: Boolean, text: String, requestId: ID!): UniverseAppearanceUse
+
+  """
+  Deletes a theme version of a universe that is not in force (since v176.1.0, D-759): by who applies an appearance at
+  once, at once; a resident who can vote of a public universe, or the leadership with propose true, files instead a
+  proposal of the kind APPEARANCE that deletes it once adopted, with the optional reason text; THEME_SET_NOT_ALLOWED for
+  anyone else. THEME_VERSION_NOT_FOUND (the base theme, number 1, is never deleted), THEME_VERSION_IN_USE.
+  """
+  deleteUniverseThemeVersion(universe: String!, number: Int!, propose: Boolean, text: String, requestId: ID!): UniverseAppearanceUse
+}

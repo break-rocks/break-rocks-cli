@@ -301,6 +301,27 @@ type PublishedFeatPage {
 }
 
 """
+Since v159.2.0 (D-517): the kind of a platform Feat.
+"""
+enum PlatformFeatKind {
+  TOUR_FINISHED
+}
+
+"""
+Since v159.2.0 (D-517): a Feat the social platform records itself, one per kind and account, never of an experience.
+"""
+type PlatformFeat {
+  """
+  Its kind.
+  """
+  kind: PlatformFeatKind!
+  """
+  When it was obtained.
+  """
+  obtainedAt: AWSDateTime!
+}
+
+"""
 A page of the experience instances of the caller (My feats).
 """
 type ExperienceInstancePage {
@@ -1066,6 +1087,11 @@ type Experience {
   """
   copiedFrom: ID
   """
+  Since v159.2.0 (D-510, experience-sharing.feature): the address of the experience it was created after, from a
+  pre-filled link, while that one is readable by the caller; null otherwise.
+  """
+  after: String
+  """
   The addresses of the public universes that adopted it, the 20 most recent; empty when none.
   """
   adoptedBy: [String!]!
@@ -1507,7 +1533,8 @@ type ExperienceRun {
   """
   day: AWSDate!
   """
-  Its experience participants, 50 at most, the experience organizer first then by their join.
+  Its experience participants, 50 at most, the experience organizer first then by their join; a preview for a
+  tournament edition, whose state lists everyone (tournament).
   """
   participants: [ExperienceParticipation!]!
   """
@@ -2072,7 +2099,8 @@ input TournamentGameInput {
 }
 
 """
-Since D-481: a result (§ Tournaments (tournament/2)).
+Since D-481: a result (§ Tournaments (tournament/2)). Since v159.2.0, values of CUSTOM: "<key>=<value>" per measure
+(§ Games, tournament matches and their result).
 """
 input TournamentResultInput {
   match: String!

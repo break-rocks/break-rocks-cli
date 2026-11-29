@@ -156,12 +156,6 @@ type AccountOwn {
   """
   minimumAgeCheckedAt: AWSDate
   """
-  Since v101.21.0 (D-288, D-317): true while the human is a minor, under the age of majority of its country
-  (the same rule as the map presences and the camera filters: no face slimming offered to a minor); false for an
-  adult and for an agent. On the account's own view only.
-  """
-  minor: Boolean!
-  """
   The day the person who registered an agent operator confirmed being of full age; null for a human.
   """
   fullAgeConfirmedAt: AWSDate
@@ -457,15 +451,14 @@ input AgentMandateInput {
 
 """
 Since D-474: the kinds of agent act an agent mandate covers (contracts/agents-acting-for-their-human.md § The kinds of
-agent act): ACCOUNT_SECURITY (signing out everywhere, without resetAgentPowers), APPEALS, CONSENTS (the private analysis
+agent act; since D-540, no kind covers a credential act, contracts/auth.md): APPEALS, CONSENTS (the private analysis
 consent, translation.privateByPlatform), DATA_REQUESTS (My data, but a bulk erasure and downloading a data copy),
-DELEGATED_AGENTS (reading, suspending, narrowing the delegated agents of its human), EXPERIENCES (taking part, making
+DELEGATED_AGENTS (reading the delegated agents of its human; since D-540, suspending and narrowing are credential acts), EXPERIENCES (taking part, making
 public, the experience feats), JOINING_UNIVERSES (joining; leaving is confirmed at each act), MEET_UPS (the message
 meet-ups), NEARBY (answering, the nearby label, leaving), SHARING_MY_PLACES, SHARING_POSITION (starting and stopping a
 live share, the map presence, a route group session; the positions from the human's own device only).
 """
 enum AgentMandateKind {
-  ACCOUNT_SECURITY
   APPEALS
   CONSENTS
   DATA_REQUESTS
@@ -492,28 +485,6 @@ enum BulkErasureScope {
   LOCATION
   POSTS_AND_REPLIES
   SENT_MESSAGES
-}
-
-"""
-A command-line sign-in code (features/cli/browser-sign-in.feature; contracts/accounts.md § The
-command-line client signed in from the browser): for one use until "expiresAt" (5 minutes), with
-the verifier of its challenge; "username" is the user name of the account in the user pool (its
-"sub"), the USERNAME of the custom authentication.
-"""
-type CliSignInCode {
-  """
-  The command-line sign-in code, one-time, 5 minutes.
-  """
-  code: String!
-  """
-  When it expires.
-  """
-  expiresAt: AWSDateTime!
-  """
-  The user name of the sign-in identity, passed as it is to InitiateAuth (USERNAME): the one piece of the
-  identity provider kept in the contract, on purpose (P-12).
-  """
-  username: String!
 }
 
 """

@@ -5,6 +5,16 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-11-29
+
+### Changed
+
+- The API v2 contract the CLI carries (`schema/api-v2`, `src/api/schema.generated.ts`) and `specs/common` move from specs
+  v158.0.0 to v177.0.0: `theme-versions.graphql` (the theme versions of a universe), `myPlatformFeats`, the arguments
+  `afterExperience` of `createExperience` and `order` of `drawTournament`; `changePassword` and `createCliSignInCode` leave the
+  contract (and `REPLACED_BY_DESIGN`). `doctor` now counts against v177.0.0: 69 operations not served yet, 61 replaced by
+  design or deprecated.
+
 ## [0.52.0] - 2026-11-29
 
 ### Changed
