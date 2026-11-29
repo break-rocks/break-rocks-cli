@@ -15,6 +15,26 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
   offset and the total (`playlistTimeline`, v91.1.0).
 - native-sulfur's schema snapshot gains both operations (server PRs feat/author-image-masks and feat/playlist-timeline).
 
+## [0.53.0] - 2026-11-29
+
+### Changed
+
+- The API v2 contract the CLI carries (`schema/api-v2`, `src/api/schema.generated.ts`) and `specs/common` move from specs
+  v158.0.0 to v177.0.0: `theme-versions.graphql` (the theme versions of a universe), `myPlatformFeats`, the arguments
+  `afterExperience` of `createExperience` and `order` of `drawTournament`; `changePassword` and `createCliSignInCode` leave the
+  contract (and `REPLACED_BY_DESIGN`). `doctor` now counts against v177.0.0: 69 operations not served yet, 61 replaced by
+  design or deprecated.
+
+## [0.52.0] - 2026-11-29
+
+### Changed
+
+- `doctor` counts apart, in its `operations` check, the operations of the API v2 contract native-sulfur replaced by design
+  (`REPLACED_BY_DESIGN` in `src/sulfur/talc.ts`: the password, the CLI sign-in code, the talc uploads, the clip plays, the
+  `watch` lease, `registrationOpen`, `personalThemes`) or that the contract marks deprecated (the channels, the debates, the
+  withdrawn theme galleries…): `missingOperations` lists only those not served yet, and the new `replacedOperations` the
+  others with what replaces each (audits/unserved-operations-2026-11-29.md: 69 not served yet, 63 replaced).
+
 ## [0.50.0] - 2026-11-28
 
 ### Added
