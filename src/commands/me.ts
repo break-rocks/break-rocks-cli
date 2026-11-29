@@ -174,8 +174,16 @@ export const mePosts = apiCommand({
 });
 export const meReports = apiCommand({
   name: 'me reports', summary: 'The reports the account sent, and what became of them (myReports)', kind: 'query', op: 'myReports',
-  text: pageText((x: { id: string; status?: string; reason?: string; createdAt?: string }) => `${x.id}  ${x.status ?? ''}  ${x.reason ?? ''}  ${x.createdAt ?? ''}`),
+  text: pageText((x: { id: string; status?: string; reason?: string; createdAt?: string; appealableUntil?: string | null; appeal?: { status?: string } | null }) => `${x.id}  ${x.status ?? ''}  ${x.reason ?? ''}  ${x.createdAt ?? ''}${x.appeal ? `  appeal ${x.appeal.status ?? ''}` : x.appealableUntil ? `  contestable until ${x.appealableUntil}` : ''}`),
   examples: ['breakrocks me reports', 'breakrocks me reports --json'],
+});
+/** D-463 (8): the reporter contests a decision of no action of the platform team on its report, once, within 6 months. */
+export const meReportsAppeal = apiCommand({
+  name: 'me reports appeal', summary: 'Contest a decision of no action of the platform team on one of your reports, once, within 6 months (appealReportDecision)', kind: 'mutation', op: 'appealReportDecision',
+  positionals: ['reportId'], descriptions: { reportId: 'The report (its id, from me reports)', text: 'Why the decision is wrong (optional, 2,000 characters at most)' },
+  description: 'Only a decision of the platform team that kept the content (status NO_ACTION, appealableUntil set) can be contested; at most 20 in 30 days. The break.rocks team answers within 14 days.',
+  text: (r) => { const x = r as { id: string; appeal?: { status?: string; openedAt?: string } | null } | null; return x?.appeal ? `${x.id}: contested on ${x.appeal.openedAt ?? ''} (${x.appeal.status ?? ''})` : '(none)'; },
+  examples: ['breakrocks me reports appeal p.a.eu_0193… --text "The cards sold are stolen"'],
 });
 const inviteException = (excepted: boolean) => apiCommand({
   name: `me invite-exceptions ${excepted ? 'add' : 'remove'}`, summary: excepted ? 'Add an account to the exceptions of who may invite the account to a universe (setInviteException; invite policy "except", 1,000 at most)' : 'Remove an account from the exceptions of who may invite the account (setInviteException)',
@@ -187,6 +195,7 @@ export const meInviteExceptionsAdd = inviteException(true);
 export const meInviteExceptionsRemove = inviteException(false);
 
 export const meCommands = [
+  meReportsAppeal,
   meProfileShow, meProfileSet, meHandleCheck, meHandleChange, meEmailChange, meEmailConfirm, meDelete, meDeleteConfirm,
   meDataRequests, meDataCopy, meDataDownload, meDataErase, meDataEraseCancel, meDataConfirm, meDataRectify,
   meOnboarding, meOnboardingStart, meOnboardingSkip, meOnboardingRecord, meInvitationLink, meInvitationLinkRenew, meInvitationLinkRead,

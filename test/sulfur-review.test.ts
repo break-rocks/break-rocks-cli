@@ -128,6 +128,15 @@ describe('an agent and a human on the new backend', () => {
     expect(sent.map((s) => s.path).slice(0, 2)).toEqual(['/graphql', '/oauth/token']);
   });
 
+  it('me reports appeal: the reporter contests a decision of no action (appealReportDecision, D-463 (8))', async () => {
+    const appeal = { openedAt: '2026-11-29T10:00:00.000Z', status: 'OPEN', text: 'Stolen cards', outcome: null, reasons: null, decidedAt: null, decidedByAuthor: false, overdueSince: null };
+    const { h, graphqls } = cell((q) => (q.includes('appealReportDecision') ? { appealReportDecision: { id: 'p.a.eu_bob', status: 'NO_ACTION', appealableUntil: null, appeal } } : null));
+    expect(await h.run('me', 'reports', 'appeal', 'p.a.eu_bob', '--text', 'Stolen cards', '--json')).toBe(0);
+    const call = graphqls().find((s) => s.query?.includes('appealReportDecision'))!;
+    expect(call.variables).toMatchObject({ reportId: 'p.a.eu_bob', text: 'Stolen cards', requestId: expect.any(String) });
+    expect(last(h)).toMatchObject({ id: 'p.a.eu_bob', appeal: { status: 'OPEN' } });
+  });
+
   it('doctor counts apart the operations replaced by design or deprecated by the contract', async () => {
     const { missing, replaced } = unservedOperations();
     const apart = new Map(replaced.map((r) => [r.operation, r.by]));

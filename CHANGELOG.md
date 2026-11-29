@@ -5,6 +5,15 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-11-29
+
+### Added
+
+- `me reports appeal <report id> [--text]`: the reporter contests a decision of no action of the platform team on its
+  report, once, within 6 months (`appealReportDecision`, D-463 (8)); `me reports` tells until when a report can be
+  contested, or where its appeal stands. native-sulfur's schema snapshot gains the operation (server PR
+  feat/reporter-appeal).
+
 ## [0.53.0] - 2026-11-29
 
 ### Changed
