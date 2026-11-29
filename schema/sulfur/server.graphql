@@ -1274,6 +1274,7 @@ type Mutation {
   The port's report of a subject by its kind and id (a message: <discussionId>:<messageId>).
   """
   reportSubject(subject: ReportSubjectInput!, reason: String!, details: String, goodFaith: Boolean): Boolean!
+  appealReportDecision(reportId: ID!, text: String, requestId: ID!): Report
   requestConnection(accountId: ID!, requestId: ID!, text: String!, unblock: Boolean): ConnectionState!
   answerConnectionRequest(accountId: ID!, accept: Boolean!, openly: Boolean, reason: String, requestId: ID): ConnectionState!
   removeConnection(accountId: ID!, requestId: ID): ConnectionState!
@@ -3409,6 +3410,19 @@ type Report {
   decisionReason: String
   automatedDecision: Boolean!
   target: ReportTargetRef!
+  appealableUntil: AWSDateTime
+  appeal: ReporterAppeal
+}
+
+type ReporterAppeal {
+  openedAt: AWSDateTime!
+  status: String!
+  text: String
+  outcome: String
+  reasons: String
+  decidedAt: AWSDateTime
+  decidedByAuthor: Boolean!
+  overdueSince: AWSDateTime
 }
 
 type ReportPage {

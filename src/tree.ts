@@ -90,6 +90,7 @@ me invitation-link read | = | What someone's invitation link shows
 me interactions | = | What the account did, counted
 me posts | = | The posts the account liked or reposted
 me reports | = | The reports the account sent
+me reports appeal | = | Contest a no-action decision on your report
 me invite-exceptions add | = | Add an exception to who may invite you
 me invite-exceptions remove | = | Remove an exception to who may invite you
 me navigation | = | What the center button opens
