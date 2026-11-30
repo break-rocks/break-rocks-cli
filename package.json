@@ -58,10 +58,10 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@x402/core": "2.31.0",
-    "@x402/evm": "2.31.0",
-    "undici": "8.12.4",
-    "viem": "2.57.20"
+    "@x402/core": "2.32.0",
+    "@x402/evm": "2.32.0",
+    "undici": "8.13.1",
+    "viem": "2.58.4"
   },
   "overrides": {
     "@x402/core": {
@@ -79,7 +79,7 @@
     "postject": "1.0.0-alpha.6",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.72.2",
-    "vitest": "5.1.0"
+    "typescript-eslint": "8.73.0",
+    "vitest": "5.1.1"
   }
 }
