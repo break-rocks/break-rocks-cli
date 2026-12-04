@@ -188,7 +188,7 @@ means the server serves every operation the command sends under its talc name: t
 deviations), which the command then reports with the server's code.
 
 <!-- table -->
-652 commands: 584 work as they are, 37 through an adapter, 0 partly, 5 not available, 26 offline; 166 run against dev.
+652 commands: 585 work as they are, 37 through an adapter, 0 partly, 4 not available, 26 offline; 166 run against dev.
 
 #### account
 
@@ -324,7 +324,7 @@ deviations), which the command then reports with the server's code.
 | `universes private domains` | works |  | pendingDomains |  |
 | `universes private domains check` | works |  | checkDnsProof |  |
 | `universes private team-tier` | works |  | chooseTeamMemberTier |  |
-| `universes private declare` | not available |  | declareUniverse | not served: declareUniverse |
+| `universes private declare` | works |  | declareUniverse |  |
 | `universes private expose` | works |  | exposeUniverse |  |
 | `universes private hide` | works |  | hideUniverse |  |
 | `universes private reactivate` | works |  | reactivateUniverse |  |

@@ -155,8 +155,9 @@ describe('an agent and a human on the new backend', () => {
     for (const op of ['Mutation.requestAvatarUpload', 'Mutation.requestMediaUpload', 'Mutation.watch', 'Query.registrationOpen']) expect(apart.has(op), op).toBe(true);
     // Deprecated by the contract (their replacement served): the channels, the debates, the withdrawn galleries.
     for (const op of ['Query.channels', 'Mutation.openDebate', 'Mutation.starTheme']) expect(apart.get(op), op).toBe('deprecated by the contract');
-    // Still not served: a private universe's declaration, the reputation (parked), the AI actions (deferred).
-    for (const op of ['Mutation.declareUniverse', 'Query.privateUniverseReputation', 'Mutation.requestAiSummary']) expect(missing, op).toContain(op);
+    // Still not served: the reputation (parked), the AI actions (deferred); a private universe's declaration is served since
+    // the server's schema of D-870 lot 3's snapshot.
+    for (const op of ['Query.privateUniverseReputation', 'Mutation.requestAiSummary']) expect(missing, op).toContain(op);
     expect(missing.some((o) => apart.has(o))).toBe(false);
     const { h } = cell((q) => (q.includes('health') ? { health: { ok: true, cell: 'eu' } } : null));
     expect(await h.run('doctor', '--json')).toBe(0);

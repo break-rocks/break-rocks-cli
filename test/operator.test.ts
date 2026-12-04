@@ -138,15 +138,22 @@ describe('an agent operator', () => {
 });
 
 describe('agent attest', () => {
-  it('checks the domain as the platform defines it, then says the platform does not serve it yet', async () => {
-    const h = harness();
+  it('checks the domain as the platform defines it before asking anything', async () => {
+    const { h, calls } = operatorOnSulfur({});
     for (const bad of ['localhost', 'example', '192.168.1.10', '2001:db8::1', 'https://tools.example.com', 'tools.example.com:8443', 'tools.example.com/api']) {
       expect(await h.run('agent', 'attest', bad, '--json'), bad).toBe(2);
       expect(code(h)).toBe('DOMAIN_INVALID');
     }
-    expect(await h.run('agent', 'attest', 'TOOLS.Example.com.', '--json')).toBe(1);
-    expect(last(h)).toMatchObject({ error: { code: 'ATTESTATION_NOT_AVAILABLE', domain: 'tools.example.com' } });
-    expect(await h.run('agent', 'attest', 'xn--bcher-kva.example', '--json')).toBe(1);
-    expect(last(h)).toMatchObject({ error: { domain: 'bücher.example', ascii: 'xn--bcher-kva.example' } });
+    expect(calls).toEqual([]);
+  });
+
+  it('asks native-sulfur for an attestation of the ASCII domain; --quiet prints the token alone', async () => {
+    const { h, calls } = operatorOnSulfur({ requestAgentAttestation: (v: Record<string, unknown>) => ({ token: 'eyJ.h.s', jti: 'eu.0193b0c4-0000-7000-8000-000000000000', service: v.s, expiresAt: '2026-12-04T10:10:00.000Z' }) });
+    expect(await h.run('agent', 'attest', 'Bücher.example.', '--json'), h.all()).toBe(0);
+    expect(last(h)).toMatchObject({ domain: 'bücher.example', ascii: 'xn--bcher-kva.example', token: 'eyJ.h.s', jti: 'eu.0193b0c4-0000-7000-8000-000000000000', expiresAt: '2026-12-04T10:10:00.000Z' });
+    expect(calls[0]).toMatchObject({ field: 'requestAgentAttestation', variables: { s: 'xn--bcher-kva.example' } });
+    expect(calls[0]!.variables.r).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
+    expect(await h.run('agent', 'attest', 'tools.example.com', '--quiet')).toBe(0);
+    expect(h.lines[h.lines.length - 1]).toBe('eyJ.h.s');
   });
 });
