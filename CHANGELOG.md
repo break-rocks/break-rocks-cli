@@ -5,14 +5,15 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-05
+
 ### Changed
 
 - `agents attest <domain> [--request-id]`: asks native-sulfur for an agent attestation (`requestAgentAttestation`,
   contracts/agent-attestations.md, D-870 lot 3) — a delegated agent for its operator, or an agent operator for itself;
   prints the domain, its ASCII form, the jti, the end and the token (a JWT ES256 for 10 minutes; `--quiet` the token
   alone). The domain is still checked first (`DOMAIN_INVALID`); `ATTESTATION_NOT_AVAILABLE` now comes from the platform
-  while its switch is off. native-sulfur's schema snapshot gains the attestation operations (server PR
-  feat/d870-agent-attestations). The technical debt of the temporary command is gone.
+  while its switch is off. native-sulfur's schema snapshot gains the attestation operations (server a8734122, deployed to dev). The technical debt of the temporary command is gone.
 
 ## [0.55.0] - 2026-11-29
 

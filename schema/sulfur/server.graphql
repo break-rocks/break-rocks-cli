@@ -178,6 +178,9 @@ type Query {
   """
   myReports(after: String, limit: Int): ReportPage!
 
+  """D-870 (19): a platform team question addressed to me, or null."""
+  platformTeamQuestion(questionId: ID!): PlatformTeamQuestion
+
   """
   Conversations and group chats (no kind), or one kind; requests: the connection requests waiting (≤ 100), unread: the conversations with an unread message (≤ 100).
   """
@@ -373,9 +376,9 @@ type Query {
   universeTagView(universe: String!, tag: String!, after: String, limit: Int): UniverseTagObjectPage
 
   """
-  For You (talc): without after a new candidate set (≤ 200) and its first page; with after, the next page of that set (the cursor carries the rest of the set).
+  For You (talc): without after a new candidate set (≤ 200) and its first page; with after, the next page of that set (the cursor carries the rest of the set). explorationTokens (D-868 (14)): the app reports Recommendation.explorationToken with its clip plays (x); only such an app is served the exploration stages' tail.
   """
-  recommendations(kind: RecommendationKind!, language: String!, after: String, limit: Int, affinityMode: Boolean): RecommendationPage!
+  recommendations(kind: RecommendationKind!, language: String!, after: String, limit: Int, affinityMode: Boolean, explorationTokens: Boolean): RecommendationPage!
 
   """
   Talc's suggested posts: For You's posts (language: the reader's, else und).
@@ -383,7 +386,7 @@ type Query {
   suggestedPosts(after: String, favoritesFirst: Boolean, limit: Int, affinityMode: Boolean, language: String): PostPage!
 
   """Talc's clip feed: For You's clips, stage RECOMMENDED."""
-  clipFeedSequence(address: String, affinityMode: Boolean, after: String, language: String, limit: Int): ClipFeedSequencePage!
+  clipFeedSequence(address: String, affinityMode: Boolean, after: String, language: String, limit: Int, explorationTokens: Boolean): ClipFeedSequencePage!
 
   """
   The popular clips of a language (of a viewer country when given), hourly.
@@ -1324,6 +1327,11 @@ type Mutation {
   D-463 (8): the reporter's platform appeal against a decision NO_ACTION of the platform team on its report (reportId), once, within 6 months, a text of 2,000 characters at most; 20 in any rolling 30 days. Answers the report with its appeal.
   """
   appealReportDecision(reportId: ID!, text: String, requestId: ID!): Report
+
+  """
+  D-870 (19): the answer to a platform team question, once, 1 to 2,000 characters, until its date.
+  """
+  answerPlatformTeamQuestion(questionId: ID!, text: String!, requestId: ID!): PlatformTeamQuestion
   requestConnection(accountId: ID!, requestId: ID!, text: String!, unblock: Boolean): ConnectionState!
   answerConnectionRequest(accountId: ID!, accept: Boolean!, openly: Boolean, reason: String, requestId: ID): ConnectionState!
   removeConnection(accountId: ID!, requestId: ID): ConnectionState!
@@ -1367,6 +1375,11 @@ type Mutation {
   setUniverseDiscussionModerator(id: ID!, accountId: ID!, moderator: Boolean!, requestId: ID): UniverseDiscussion!
   setUniverseDiscussionWritingBan(id: ID!, accountId: ID!, banned: Boolean!, hours: Int, article: Int, requestId: ID): ChannelWritingBan
   setUniverseDiscussionMuted(id: ID!, muted: Boolean!, mentions: Boolean, requestId: ID): UniverseDiscussion!
+
+  """
+  D-865, D-550: the channel push subscription of a permanent universe discussion joined and not muted; unsubscribing checks neither.
+  """
+  setUniverseDiscussionSubscribed(id: ID!, subscribed: Boolean!, requestId: ID!): UniverseDiscussion
   setUniverseDiscussionPinnedByMe(id: ID!, pinned: Boolean!, requestId: ID): UniverseDiscussion!
   setUniverseDiscussionWriters(id: ID!, writers: ChannelWriters!, requestId: ID): UniverseDiscussion!
   setUniverseDiscussionAgents(id: ID!, forbidden: Boolean!, requestId: ID): UniverseDiscussion!
@@ -1932,16 +1945,6 @@ type Mutation {
   A new key pair: the former key can no longer sign in, and its sessions end.
   """
   regenerateDelegatedAgentCredentials(agentId: ID!, requestId: ID!): DelegatedAgentCredentials
-
-  """
-  The attestation permission of one of my delegated agents: enabled or not, for every external service (services null) or 1 to 20 domains.
-  """
-  setAttestationPermission(agentId: ID!, enabled: Boolean!, requestId: ID!, services: [String!]): DelegatedAgent
-
-  """
-  An agent attestation for one external service (a JWT, ES256, 10 minutes): a delegated agent for its operator, or an agent operator for itself.
-  """
-  requestAgentAttestation(requestId: ID!, service: String!): AgentAttestation
   startOperatorPlan(currency: String, delegatedAgents: Int!, interval: BillingInterval, requestId: ID!, returnPath: String): PaymentPage
   changeOperatorPlan(delegatedAgents: Int!, requestId: ID!): OperatorPlan
   setOperatorPlanRenewal(enabled: Boolean!, requestId: ID!): OperatorPlan
@@ -2006,6 +2009,16 @@ type Mutation {
 
   """The discovery share: whole percents from 10 to 50 by 10."""
   setDiscoveryShare(share: Int!, requestId: ID!): AffinitySettings
+
+  """
+  The attestation permission of one of my delegated agents: enabled or not, for every external service (services null) or 1 to 20 domains.
+  """
+  setAttestationPermission(agentId: ID!, enabled: Boolean!, requestId: ID!, services: [String!]): DelegatedAgent
+
+  """
+  An agent attestation for one external service (a JWT, ES256, 10 minutes): a delegated agent for its operator, or an agent operator for itself.
+  """
+  requestAgentAttestation(requestId: ID!, service: String!): AgentAttestation
 }
 
 """
@@ -3303,6 +3316,11 @@ type Notification {
   conversationWith: ID
   universe: String
   channel: String
+
+  """
+  D-865: CHANNEL_MESSAGE, the messages sent since the previous push of the channel; null otherwise.
+  """
+  messageCount: Int
   discussion: String
   debate: String
   days: Int
@@ -3317,6 +3335,11 @@ type Notification {
   eventZone: Zone
   status: String
   note: String
+
+  """
+  D-870 (19): the platform team question to answer (PLATFORM_TEAM_QUESTION).
+  """
+  platformTeamQuestionId: ID
   confirmationId: ID
   draftFailure: String
   draftId: ID
@@ -3523,6 +3546,24 @@ type PlatformMeasure {
 type PlatformMeasurePage {
   items: [PlatformMeasure!]!
   next: String
+}
+
+"""
+D-870 (19): a complement the platform team asks a reporter (REPORTER) or the author of a reported content (AUTHOR).
+"""
+type PlatformTeamQuestion {
+  about: PlatformTeamQuestionAbout!
+  answer: String
+  answeredAt: AWSDateTime
+  askedAt: AWSDateTime!
+  id: ID!
+  text: String!
+  until: AWSDateTime!
+}
+
+enum PlatformTeamQuestionAbout {
+  AUTHOR
+  REPORTER
 }
 
 """
@@ -4224,6 +4265,11 @@ type UniverseDiscussion {
   mentionsMuted: Boolean!
   mentionedMe: Boolean!
   pinnedByMe: Boolean!
+
+  """
+  D-865: whether the caller subscribed to its pushes (setUniverseDiscussionSubscribed).
+  """
+  subscribedByMe: Boolean!
   unread: Int!
   moderates: Boolean!
   moderator: Boolean!
@@ -4697,7 +4743,7 @@ input FileProposalInput {
 Talc's ProposalChangeInput, the parts governance and the CORE apply (port talc governance): the showcase (description, search
 words, tag conventions, the universe image — clear LOGO), the display case, the field, the daily digest, the conversation
 starters, the voting method, a charter's most moderators, a sub-universe's governance withdrawn, the pinned channels. The
-playlist is its feature's (not served); the channel action (CHANNEL, D-865) is applied by governance through the CORE; the territory (TERRITORY, D-810: a boundary or a circle, or
+playlist (PLAYLIST, D-865: playlistAction, PLAYLISTS_SDL's extension) is the publishing tools'; the channel action (CHANNEL, D-865) is applied by governance through the CORE; the territory (TERRITORY, D-810: a boundary or a circle, or
 clear TERRITORY), the watermark, and since D-863 the theme (THEME), the appearance (APPEARANCE), a custom page (PAGE) and the
 default layout (LAYOUT) are applied by the map and the themes once adopted; the folding coefficient and the ads switch
 (ADVERTISING, no field: the other way from now) by governance.
@@ -4764,6 +4810,11 @@ input ProposalChangeInput {
   """
   channelAction: ChannelActionInput
   clear: [UniverseIdentityPart!]
+
+  """
+  PLAYLIST (D-865): the universe playlist it creates, changes, fills or deletes.
+  """
+  playlistAction: PlaylistActionInput
 }
 
 """What a channel proposal does to a permanent public channel (D-865)."""
@@ -5110,6 +5161,9 @@ type ProposalChange {
   """Its action on a permanent public channel (CHANNEL, D-865)."""
   channelAction: ChannelAction
   clear: [UniverseIdentityPart!]!
+
+  """Its change of a universe playlist (PLAYLIST, D-865), as filed."""
+  playlistAction: PlaylistAction
 }
 
 type ProposalSupport {
@@ -5735,6 +5789,9 @@ type EventType {
   key: String!
   name: String!
   onExploreMap: Boolean!
+
+  """D-868: retired, no longer offered; its universe events keep its name."""
+  retired: Boolean!
   sensitive: Boolean!
   suggestedFacts: [UniverseEventFactKind!]!
 }
@@ -7241,6 +7298,11 @@ type Recommendation {
   The country of a country trending post (source country): TERRITORY's ISO code.
   """
   country: String
+
+  """
+  D-868 (14): a clip of the exploration stages, served to an app that asked explorationTokens: the token its plays report (the clip fact's x), bound to the reader, the clip and the set.
+  """
+  explorationToken: String
 }
 
 type OnboardingSuggestions {
@@ -9912,28 +9974,6 @@ input DelegatedAgentChangeInput {
   universes: [String!]
 }
 
-"""
-An agent attestation given: the token (compact JWT), its id, its external service (normalized), its end.
-"""
-type AgentAttestation {
-  expiresAt: AWSDateTime!
-  jti: ID!
-  service: String!
-  token: String!
-}
-
-type AgentAttestationItem {
-  at: AWSDateTime!
-  expiresAt: AWSDateTime!
-  jti: ID!
-  service: String!
-}
-
-type AgentAttestationPage {
-  items: [AgentAttestationItem!]!
-  next: String
-}
-
 enum MyAccountList {
   BLOCKED
   CONNECTED
@@ -11048,4 +11088,58 @@ type AffinityTargetRef {
   playlistId: ID
   routeId: ID
   title: String
+}
+
+"""
+D-865 (PL-1, PL-2): a change of a universe playlist by a PLAYLIST proposal (governance.graphql): exactly one of create (a
+PlaylistInput of kind UNIVERSE, its universe the proposal's), or playlistId with change, postIds (the videos in order, 500
+at most, replacing its videos; its course items kept after them) or delete true (INVALID_REQUEST otherwise). Checked when
+filed as createPlaylist and updatePlaylist check, frozen, checked again and applied once adopted, or notApplied.
+"""
+input PlaylistActionInput {
+  create: PlaylistInput
+  playlistId: ID
+  change: PlaylistChangeInput
+  postIds: [ID!]
+  delete: Boolean
+}
+
+"""A PLAYLIST proposal's change as filed (D-865)."""
+type PlaylistAction {
+  """The playlist it changes, fills or deletes; null for create."""
+  playlistId: ID
+
+  """The PlaylistInput it creates; null otherwise."""
+  create: AWSJSON
+
+  """The PlaylistChangeInput it applies; null otherwise."""
+  change: AWSJSON
+
+  """The videos it sets, in order; null otherwise."""
+  postIds: [ID!]
+
+  """Whether it deletes the playlist."""
+  delete: Boolean!
+}
+
+"""
+An agent attestation given: the token (compact JWT), its id, its external service (normalized), its end.
+"""
+type AgentAttestation {
+  expiresAt: AWSDateTime!
+  jti: ID!
+  service: String!
+  token: String!
+}
+
+type AgentAttestationItem {
+  at: AWSDateTime!
+  expiresAt: AWSDateTime!
+  jti: ID!
+  service: String!
+}
+
+type AgentAttestationPage {
+  items: [AgentAttestationItem!]!
+  next: String
 }
