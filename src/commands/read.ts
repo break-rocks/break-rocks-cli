@@ -155,7 +155,9 @@ export const feed: Command<FeedInput, unknown> = {
 const UNIVERSE = selection('Universe', 2).replace(`pages ${selection('PageOfUniverse', 1)}`, 'pages { kind name order hidden removed version url }')
   // The universe theme trial and the draft preview without their documents.
   .replace(`themeTrial ${selection('UniverseThemeTrial', 1)}`, 'themeTrial { draftId version startedAt endsAt startedBy { id handle } }')
-  .replace(`myDraftPreview ${selection('DraftPreview', 1)}`, 'myDraftPreview { draftId version endsAt }');
+  .replace(`myDraftPreview ${selection('DraftPreview', 1)}`, 'myDraftPreview { draftId version endsAt }')
+  // D-864: the whole statement of a declaration found false (its owner and admins), a field of native-sulfur's beyond API v2.
+  .replace(/}$/, ' declarationStatement }');
 
 type UniverseShow = { universe: Record<string, unknown>; theme?: unknown; governance?: unknown; members?: unknown };
 
@@ -183,6 +185,7 @@ export const universesShow: Command<{ universe: string; members?: boolean }, Uni
     const slots = t?.imageSlots ? Object.entries(t.imageSlots).filter(([, v]) => v?.url).map(([k, v]) => `  ${k}: ${v!.url}`) : [];
     return [`${u.name}${u.private ? ' (private)' : ''}${u.url ? `  ${String(u.url)}` : ''}`, `field: ${u.field ?? '-'}${u.fieldSuggested ? ' (suggested)' : ''}   residents: ${u.residentCount ?? '-'}   members: ${u.memberCount ?? '-'}`,
       `first focus: ${u.firstFocus ?? '-'}   universe strip: ${u.universeStrip === undefined || u.universeStrip === null ? '-' : u.universeStrip ? 'on' : 'off'}`,
+      ...privateLifeLines(u),
       ...(u.joinRefusal ? [`join: ${String(u.joinRefusal)}${u.canJoinAt ? ` until ${String(u.canJoinAt)}` : ''}`] : []),
       `theme: ${u.themeRef ? `${u.themeRef.universe}/${u.themeRef.name} v${u.themeRef.version ?? '?'}` : '-'}${u.themeOf ? ` (from ${u.themeOf})` : ''}${t?.creator ? ` by @${t.creator.handle}` : ''}`,
       ...slots,
@@ -198,6 +201,20 @@ export const universesShow: Command<{ universe: string; members?: boolean }, Uni
       `governance: ${JSON.stringify(r.governance)}`].join('\n');
   },
 };
+
+/** D-864: where a private universe stands: its declaration, read-only, archived, the member tier to choose, the statement. */
+export function privateLifeLines(u: Record<string, unknown>): string[] {
+  if (!u.private) return [];
+  const d = u.declaration as { kind?: string; reference?: string; status?: string; declaredAt?: string; rejectedAt?: string | null } | null | undefined;
+  return [
+    ...(d ? [`declaration: ${d.kind ?? '-'} ${d.reference ?? ''}  ${d.status === 'REJECTED' ? `found false ${d.rejectedAt ?? ''}` : `declared ${d.declaredAt ?? ''}`}`.trimEnd()] : []),
+    ...(u.memberTierChoiceUntil ? [`member tier to choose until ${String(u.memberTierChoiceUntil)}: no new member meanwhile (universes private team-tier)`] : []),
+    ...(u.declarationStatement ? [`statement of the platform team: ${String(u.declarationStatement)}`] : []),
+    ...(u.readOnly === 'BEYOND_MEMBER_TIER' ? ['read-only: more members than its member tier, until they are within it'] : []),
+    ...(u.archivedAt || u.readOnly === 'ARCHIVED' ? [`archived ${String(u.archivedAt ?? '')}, deleted for good ${String(u.archivedDeletionAt ?? '-')} unless its owner reactivates it (universes private reactivate)`] : []),
+    ...(u.deletedAt ? [`deleted ${String(u.deletedAt)}, for good ${String(u.deletedForGoodAt ?? '-')} unless cancelled; members export their posts until then (posts export)`] : []),
+  ];
+}
 
 const EXPLORE_PAGE = selection('ExploreUniversePage', 2);
 export const universesList: Command<{ field?: string; language?: string; recent?: boolean; active?: boolean; new?: boolean; closeToLevel?: boolean; whereFollowed?: boolean; mine?: boolean }, unknown> = {
@@ -305,13 +322,34 @@ export const channelsList = apiCommand({
 });
 
 type Notification = { id: string; read: boolean; updatedAt: string; [k: string]: unknown };
+/** The notifications page: API v2's fields, and native-sulfur's facts (the reason of a declaration found false…). */
+const NOTIFICATION_PAGE = selection('NotificationPage', 2).replace(/ } next unread }$/, ' facts { name value } } next unread }');
+/** What the private universes' kinds (D-864) tell, from the notification's universe and facts. */
+const UNIVERSE_KINDS: Record<string, (n: Notification, fact: (name: string) => string | undefined) => string> = {
+  UNIVERSE_INVITATION: (n) => `invited to ${n.universe}`,
+  UNIVERSE_JOIN_REQUEST: (n) => `a join request waits in ${n.universe}`,
+  UNIVERSE_JOIN_ACCEPTED: (n) => `accepted in ${n.universe}`,
+  UNIVERSE_TRANSFER: (n) => `${n.universe} is offered to you (universes private transfer accept|decline)`,
+  UNIVERSE_TRANSFER_DECLINED: (n) => `the transfer of ${n.universe} was declined`,
+  UNIVERSE_SUCCESSOR: (n) => `named a successor of ${n.universe}`,
+  UNIVERSE_DELETED: (n) => `${n.universe} is deleted: deleted for good in ${n.days ?? 30} days; export your posts until then (posts export)`,
+  UNIVERSE_INACTIVE: (n) => `${n.universe} is archived in ${n.days ?? '?'} days without activity, unless its owner reactivates it (universes private reactivate)`,
+  UNIVERSE_DECLARATION_REJECTED: (n, fact) => `the declaration of ${n.universe} was found false: 30 days to choose a member tier, no new member meanwhile${fact('reason') ? ` — ${fact('reason')}` : ''}`,
+};
+/** One line a notification: unread mark, when, what (the private universes' kinds told; the others by kind), its link. */
+export function notificationLine(n: Notification): string {
+  const facts = (n.facts ?? []) as { name: string; value: string }[];
+  const tell = UNIVERSE_KINDS[String(n.kind)];
+  const what = tell ? tell(n, (name) => facts.find((f) => f.name === name)?.value) : `${n.kind}${n.universe ? `  ${n.universe}` : ''}`;
+  return `${n.read ? ' ' : '*'} ${n.updatedAt}  ${what}${n.count && Number(n.count) > 1 ? `  (${n.count})` : ''}  ${n.link ?? ''}`.trimEnd();
+}
 export const notifications: Command<{ unread?: boolean; markRead?: boolean; after?: string; all?: boolean; max?: number } & WatchInput, unknown> = {
   name: 'notifications', summary: 'The notifications (--unread; --mark-read marks those listed as read; --watch)',
   examples: ['breakrocks me notifications --unread', 'breakrocks me notifications --mark-read --json', 'breakrocks me notifications --watch --jsonl'],
   input: object({ unread: bool('Only the unread ones'), markRead: bool('Mark the ones listed as read'), after: str('The cursor of the next page'), all: bool('Follow the pages'), max: int('Pages at most with --all', { minimum: 1, maximum: 100, default: 10 }), ...WATCH_PROPERTIES }),
   output: openObject({ items: list('Notifications', outputSchema('Notification', 1)), next: { type: ['string', 'null'] }, unread: int('Unread'), marked: int('Marked as read') }),
   run: async (ctx, input) => {
-    const read = async (after: string | null) => (await api<{ notifications: Page<Notification> & { unread: number } }>(ctx, `query($after: String) { notifications(after: $after) ${selection('NotificationPage', 2)} }`, { after })).notifications;
+    const read = async (after: string | null) => (await api<{ notifications: Page<Notification> & { unread: number } }>(ctx, `query($after: String) { notifications(after: $after) ${NOTIFICATION_PAGE} }`, { after })).notifications;
     if (input.watch) return watchItems(ctx, input, async () => (await read(null)).items.filter((n) => !input.unread || !n.read), (n) => `${n.id}@${n.updatedAt}`, accountChannel(['notification']));
     const items: Notification[] = [];
     let next: string | null = input.after ?? null, unread = 0;
@@ -324,6 +362,11 @@ export const notifications: Command<{ unread?: boolean; markRead?: boolean; afte
     let marked: number | undefined;
     if (input.markRead && shown.some((n) => !n.read)) marked = (await api<{ markRead: { notificationsMarked: number | null } | null }>(ctx, 'mutation($t: ReadTargetInput!, $r: ID!) { markRead(target: $t, requestId: $r) { notificationsMarked unreadNotifications } }', { t: { notificationIds: shown.filter((n) => !n.read).map((n) => n.id) }, r: uuidv7(ctx.now()) })).markRead?.notificationsMarked ?? 0;
     return { items: shown, next, unread, ...(marked !== undefined ? { marked } : {}) };
+  },
+  text: (r) => {
+    const p = r as { items?: Notification[]; next?: string | null; unread?: number; marked?: number } | null;
+    if (!p?.items) return renderText(r);
+    return [...(p.items.length ? p.items.map(notificationLine) : ['(none)']), `unread: ${p.unread ?? 0}${p.marked !== undefined ? `   marked as read: ${p.marked}` : ''}${p.next ? `   next: ${p.next}` : ''}`].join('\n');
   },
 };
 

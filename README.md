@@ -315,7 +315,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `universes favorite alerts-on` | Turn the alerts of a favorite on | `breakrocks universes favorite alerts-on %paris` |
 | `universes favorite alerts-off` | Turn the alerts of a favorite off | `breakrocks universes favorite alerts-off %paris` |
 | `universes favorite skip` | Stop offering the pick of favorites | `breakrocks universes favorite skip` |
-| `universes private create` | Create a private universe | `breakrocks universes private create --hosted-name club-echecs --join-mode REQUEST --legal-space fra --member-tier 1` |
+| `universes private create` | Create a private universe: a hosted name, or an own domain declared and proved by DNS | `breakrocks universes private create --hosted-name club-echecs --join-mode REQUEST --legal-space fra --member-tier 1` |
 | `universes private invite` | Invite someone to a private universe | `breakrocks universes private invite %club --account @alice` |
 | `universes private conditions` | The conditions of a universe | `breakrocks universes private conditions %club` |
 | `universes private conditions set` | Set the conditions of a private universe | `breakrocks universes private conditions set %club "Respect and good humour"` |
@@ -1029,6 +1029,16 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (talc remova
   `Universe` fields in `universes show`, `REJOIN_WAIT` told with its date; the author role, views and moment of a post in
   `posts list`; `events create|change --route-points` (a drawn route); `events support` answering the event; `me tips`.
   [docs/sulfur.md](docs/sulfur.md) § Universe direction and layouts, § Posts, events and settings.
+- **Private universes, D-864** (0.57.0, server 7b65f050: lots B2 and B3): the declarations, own domains and lifetime are
+  served for real. `universes private create --domain <d> --declaration-kind … --declaration-reference …` answers
+  `DNS_PROOF_REQUIRED` and prints the TXT record to publish (`_breakrocks.<domain>`, 7 days), `universes private domains
+  check <d>` creates the universe once it is found; a hosted name takes a declaration too (1,000 members, free). The
+  commands answering a universe tell where a private one stands (read-only beyond its member tier, archived and its deletion
+  date, the member tier to choose until a date); `universes show` adds its declaration, the statement of the platform team
+  when found false (`declarationStatement`, a field of native-sulfur beyond API v2) and its archive or deletion.
+  `me notifications` prints one line a notification and tells the private universes' kinds (`UNIVERSE_INVITATION`,
+  `_JOIN_REQUEST`, `_JOIN_ACCEPTED`, `_TRANSFER`, `_TRANSFER_DECLINED`, `_SUCCESSOR`, `_DELETED`, `_INACTIVE`,
+  `_DECLARATION_REJECTED` with its reason, from native-sulfur's `facts`); `--json` is unchanged but for `facts`.
 - **Journey on dev**: `npm run e2e:sulfur` (`scripts/e2e-sulfur-dev.mjs`): a headless sign-up (the code on stdin, the handle
   taken), `whoami`, the profile with its avatar, posts (two images in the first post of a new universe's sub-level, a vertical clip when
   `BREAKROCKS_E2E_CLIP` names an MP4), a reply with an image, a quote and a repost into `%root`, a like, the thread, the

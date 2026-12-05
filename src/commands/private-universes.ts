@@ -14,8 +14,18 @@ import { voteProgress, type VoteRequirement, type VoteStatus } from '../vote-req
 const u = { universe: 'The universe (%name)', in: 'The universe (%name)', account: 'The account: @handle or its id' };
 type Ref = { handle?: string } | null | undefined;
 const at = (a: Ref) => (a?.handle ? `@${a.handle}` : '-');
-type UniverseLine = { name?: string; display?: string | null; private?: boolean; memberCount?: number | null; archived?: boolean };
-const universeText = (r: unknown) => { const x = r as UniverseLine | null; return x ? `${x.name ?? ''}${x.display ? `  ${x.display}` : ''}${x.memberCount != null ? `  ${x.memberCount} member(s)` : ''}` : '(none)'; };
+type UniverseLine = { name?: string; display?: string | null; private?: boolean; memberCount?: number | null; readOnly?: string | null; archivedAt?: string | null; archivedDeletionAt?: string | null; memberTierChoiceUntil?: string | null };
+/** A universe in one line, and where a private one stands (D-864): read-only, archived, a member tier to choose. */
+const universeText = (r: unknown) => {
+  const x = r as UniverseLine | null;
+  if (!x) return '(none)';
+  const state = [
+    x.readOnly === 'BEYOND_MEMBER_TIER' ? 'read-only: beyond its member tier' : '',
+    x.archivedAt || x.readOnly === 'ARCHIVED' ? `archived, deleted for good ${x.archivedDeletionAt ?? '-'} unless reactivated` : '',
+    x.memberTierChoiceUntil ? `member tier to choose until ${x.memberTierChoiceUntil}` : '',
+  ].filter(Boolean);
+  return `${x.name ?? ''}${x.display ? `  ${x.display}` : ''}${x.memberCount != null ? `  ${x.memberCount} member(s)` : ''}${state.map((t) => `  (${t})`).join('')}`;
+};
 
 // ---- Join requests and invitations ----
 
@@ -90,6 +100,8 @@ export const privateSet = apiCommand({
   examples: ['breakrocks universes private set %club. --join-mode REQUEST', 'breakrocks universes private set %club. --no-automatic-subtitles'],
 });
 type Creation = { status?: string; dnsProof?: { recordType?: string; recordName?: string; value?: string; expiresAt?: string } | null; universe?: { name?: string } | null };
+/** A creation: CREATED and the universe, or DNS_PROOF_REQUIRED and the TXT record to publish before it expires. */
+export const creationText = (r: unknown) => { const c = r as Creation | null; return c ? `${c.status}${c.universe?.name ? `  ${c.universe.name}` : ''}${c.dnsProof ? `  ${c.dnsProof.recordType} ${c.dnsProof.recordName} "${c.dnsProof.value}"  expires ${c.dnsProof.expiresAt ?? '-'}` : ''}` : '(none)'; };
 export const domains = apiCommand({
   name: 'universes domains', summary: 'The own domains waiting for their DNS proof: the TXT record to publish (pendingDomains)', kind: 'query', op: 'pendingDomains',
   text: (r) => (Array.isArray(r) && r.length ? (r as { universe?: string; recordType?: string; recordName?: string; value?: string; expiresAt?: string }[]).map((d) => `${d.universe}  ${d.recordType} ${d.recordName} "${d.value}"  expires ${d.expiresAt}`).join('\n') : '(none)'),
@@ -97,8 +109,7 @@ export const domains = apiCommand({
 });
 export const domainsCheck = apiCommand({
   name: 'universes domains check', summary: 'Look for the DNS TXT record of an own domain: found, the private universe is created (checkDnsProof)', kind: 'mutation', op: 'checkDnsProof', positionals: ['domain'], descriptions: { domain: 'The domain (example.com)' },
-  text: (r) => { const c = r as Creation | null; return c ? `${c.status}${c.universe?.name ? `  ${c.universe.name}` : ''}${c.dnsProof ? `  ${c.dnsProof.recordType} ${c.dnsProof.recordName} "${c.dnsProof.value}"` : ''}` : '(none)'; },
-  examples: ['breakrocks universes private domains check example.com'],
+  text: creationText, examples: ['breakrocks universes private domains check example.com'],
 });
 export const teamTier = apiCommand({
   name: 'universes team-tier', summary: 'After a declaration found false: choose the free member tier of a team, 10 members (chooseTeamMemberTier; its owner)', kind: 'mutation', op: 'chooseTeamMemberTier', positionals: ['universe'], descriptions: u, depth: 1,
