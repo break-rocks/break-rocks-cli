@@ -2174,9 +2174,6 @@ SEA binaries.
   `security`, `secret-tool` and PowerShell through `child_process`, with no npm dependency. The Windows
   path is not checked on a real machine (the Windows CI has no test of the real keychain).
 
-- `agents attest`: `TEMPORARY (technical debt, …)` in `src/commands/agent.ts`; the platform has
-  no attestation operation (attestations are planned for later). Removed once the contract
-  is published.
 - The production web app is `beta.break.rocks` until launch (`WEB_HOSTS`,
   `src/endpoints.ts`, `TEMPORARY`): `break.rocks` afterwards.
 - `src/srp.ts` is a copy of the back office CLI's (no shared package): a fix goes

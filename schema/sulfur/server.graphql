@@ -88,9 +88,7 @@ type Query {
   universeManifesto(universe: String!, version: Int): UniverseText
   universeManifestoVersions(universe: String!, after: String, limit: Int): UniverseTextPage!
 
-  """
-  My own domains waiting for their DNS proof (none: an own domain comes with the declared tiers, not open yet).
-  """
+  """My own domains waiting for their DNS proof (≤ 10, 7 days each)."""
   pendingDomains: [DnsProof!]!
 
   """
@@ -115,8 +113,10 @@ type Query {
 
   """
   The posts of an address — a universe, an account, a tag, or a universe with an account or tags — newest first. The feed
-  filters LEADERSHIP, SUB_UNIVERSES, PROJECTS, IMAGES (newest first) and DISCUSSED (the last 7 days, the most replied first)
-  take a public universe alone.
+  filters LEADERSHIP, SUB_UNIVERSES, PROJECTS (newest first) and DISCUSSED (the last 7 days, the most replied first) take a
+  public universe alone. CLIPS and IMAGES (newest first, D-868) take a universe (a private one to its members), with tags or
+  not, and an address with an account (the profile tabs "Clips" and "Photos": "@bob" its public posts and quotes,
+  "%paris@bob" its posts and quotes in that universe); an address of tags only is refused (POSTS_FILTER_NOT_OFFERED).
   """
   posts(address: String!, filter: PostsFilter, after: String, limit: Int, since: AWSDateTime): PostPage!
 
@@ -177,6 +177,9 @@ type Query {
   talc's myReports: my reports (kept 90 days), a page in the order of their subjects (newest first within the page), each with what became of it.
   """
   myReports(after: String, limit: Int): ReportPage!
+
+  """D-870 (19): a platform team question addressed to me, or null."""
+  platformTeamQuestion(questionId: ID!): PlatformTeamQuestion
 
   """
   Conversations and group chats (no kind), or one kind; requests: the connection requests waiting (≤ 100), unread: the conversations with an unread message (≤ 100).
@@ -373,9 +376,9 @@ type Query {
   universeTagView(universe: String!, tag: String!, after: String, limit: Int): UniverseTagObjectPage
 
   """
-  For You (talc): without after a new candidate set (≤ 200) and its first page; with after, the next page of that set (the cursor carries the rest of the set).
+  For You (talc): without after a new candidate set (≤ 200) and its first page; with after, the next page of that set (the cursor carries the rest of the set). explorationTokens (D-868 (14)): the app reports Recommendation.explorationToken with its clip plays (x); only such an app is served the exploration stages' tail.
   """
-  recommendations(kind: RecommendationKind!, language: String!, after: String, limit: Int, affinityMode: Boolean): RecommendationPage!
+  recommendations(kind: RecommendationKind!, language: String!, after: String, limit: Int, affinityMode: Boolean, explorationTokens: Boolean): RecommendationPage!
 
   """
   Talc's suggested posts: For You's posts (language: the reader's, else und).
@@ -383,7 +386,7 @@ type Query {
   suggestedPosts(after: String, favoritesFirst: Boolean, limit: Int, affinityMode: Boolean, language: String): PostPage!
 
   """Talc's clip feed: For You's clips, stage RECOMMENDED."""
-  clipFeedSequence(address: String, affinityMode: Boolean, after: String, language: String, limit: Int): ClipFeedSequencePage!
+  clipFeedSequence(address: String, affinityMode: Boolean, after: String, language: String, limit: Int, explorationTokens: Boolean): ClipFeedSequencePage!
 
   """
   The popular clips of a language (of a viewer country when given), hourly.
@@ -399,9 +402,9 @@ type Query {
   whyRecommended(postId: ID!, language: String): RecommendationExplanation
 
   """
-  A list of Explore (talc G-7). Without language, ACTIVE reads every language's activity.
+  A list of Explore (talc G-7). Without language, ACTIVE reads every language's activity. AREA (D-809): after, the cursor of the page before (ExploreUniversePage.next); the other lists are one page.
   """
-  exploreUniverses(by: ExploreBy!, field: UniverseField, language: String, mapCells: [String!], affinityMode: Boolean): ExploreUniversePage
+  exploreUniverses(by: ExploreBy!, field: UniverseField, language: String, mapCells: [String!], affinityMode: Boolean, after: String): ExploreUniversePage
 
   """
   The tags used by the most accounts in 24 hours (of a language; without, of every language).
@@ -478,6 +481,10 @@ type Query {
   A playlist by its address (@erin>journey, %paris/sport>best) or its id (Watch later: its id from playlistsHub).
   """
   playlist(address: String!): Playlist
+
+  """
+  Since v91.1.0 (playlists.feature, continuous play): the timeline of a playlist computed for the caller — its videos (a passage of a montage, else the whole video) it may read, as if the playlist held nothing else; null as playlist(address).
+  """
   playlistTimeline(address: String!): PlaylistTimeline
 
   """Watch later, my followed playlists and my own (the first 20 of each)."""
@@ -868,6 +875,19 @@ type Query {
   An address resolved: its parameters, its canonical address and URL, the object it names (talc's ResolvedAddress).
   """
   resolveAddress(address: String!): ResolvedAddress
+
+  """
+  My affinities (D-476), the most recent first, whatever the switches. limit: 1 to 100 (50 by default).
+  """
+  myAffinities(after: String, limit: Int, kind: AffinityTargetKind, direction: AffinityDirection): AffinityPage
+
+  """
+  My expressed affinities with these targets (≤ 50); the others left out. AFFINITY_NOT_OPEN.
+  """
+  myAffinitiesOf(targets: [AffinityTargetInput!]!): [Affinity!]
+
+  """My affinity settings (D-476), whatever the switches."""
+  affinitySettings: AffinitySettings
 }
 
 type Health {
@@ -991,6 +1011,23 @@ type Image {
   aiGenerated: Boolean!
   animated: Boolean!
   maskedAfterPosting: Boolean!
+
+  """
+  D-869 (1): its camera filter mark (what its upload declared, in the order applied); empty when taken without one, and for an image that is not a post's.
+  """
+  filters: [AppliedFilter!]!
+}
+
+"""
+A camera filter of a media's camera filter mark (talc AppliedFilter; Image.filters, Clip.filters).
+"""
+type AppliedFilter {
+  id: ID!
+
+  """talc's CameraFilterFamily, as a string."""
+  family: String!
+  intensity: Int
+  name: String!
 }
 
 type LinkPreview {
@@ -1212,6 +1249,16 @@ type Mutation {
   setUniverseConditions(universe: String!, text: String!, requestId: ID): UniverseText!
   acceptUniverseConditions(universe: String!, conditionsVersion: Int!, requestId: ID): Universe
   checkDnsProof(domain: String!, requestId: ID): PrivateUniverseCreation!
+
+  """
+  D-864: the owner declares its private universe as an association or an open-source project (free up to 1,000 members).
+  """
+  declareUniverse(universe: String!, kind: UniverseDeclarationKind!, reference: String!, requestId: ID): Universe
+
+  """
+  D-864: after a declaration found false, the owner of a hosted name chooses the free member tier of a team (10 members; read-only beyond).
+  """
+  chooseTeamMemberTier(universe: String!, requestId: ID): Universe
   setPinnedPost(universe: String!, postId: ID!, pinned: Boolean!, requestId: ID): Universe
   movePinnedPost(universe: String!, postId: ID!, before: ID, requestId: ID): Universe
   setJoinMode(universeId: ID!, joinMode: String!): Boolean!
@@ -1275,7 +1322,16 @@ type Mutation {
   The port's report of a subject by its kind and id (a message: <discussionId>:<messageId>).
   """
   reportSubject(subject: ReportSubjectInput!, reason: String!, details: String, goodFaith: Boolean): Boolean!
+
+  """
+  D-463 (8): the reporter's platform appeal against a decision NO_ACTION of the platform team on its report (reportId), once, within 6 months, a text of 2,000 characters at most; 20 in any rolling 30 days. Answers the report with its appeal.
+  """
   appealReportDecision(reportId: ID!, text: String, requestId: ID!): Report
+
+  """
+  D-870 (19): the answer to a platform team question, once, 1 to 2,000 characters, until its date.
+  """
+  answerPlatformTeamQuestion(questionId: ID!, text: String!, requestId: ID!): PlatformTeamQuestion
   requestConnection(accountId: ID!, requestId: ID!, text: String!, unblock: Boolean): ConnectionState!
   answerConnectionRequest(accountId: ID!, accept: Boolean!, openly: Boolean, reason: String, requestId: ID): ConnectionState!
   removeConnection(accountId: ID!, requestId: ID): ConnectionState!
@@ -1319,6 +1375,11 @@ type Mutation {
   setUniverseDiscussionModerator(id: ID!, accountId: ID!, moderator: Boolean!, requestId: ID): UniverseDiscussion!
   setUniverseDiscussionWritingBan(id: ID!, accountId: ID!, banned: Boolean!, hours: Int, article: Int, requestId: ID): ChannelWritingBan
   setUniverseDiscussionMuted(id: ID!, muted: Boolean!, mentions: Boolean, requestId: ID): UniverseDiscussion!
+
+  """
+  D-865, D-550: the channel push subscription of a permanent universe discussion joined and not muted; unsubscribing checks neither.
+  """
+  setUniverseDiscussionSubscribed(id: ID!, subscribed: Boolean!, requestId: ID!): UniverseDiscussion
   setUniverseDiscussionPinnedByMe(id: ID!, pinned: Boolean!, requestId: ID): UniverseDiscussion!
   setUniverseDiscussionWriters(id: ID!, writers: ChannelWriters!, requestId: ID): UniverseDiscussion!
   setUniverseDiscussionAgents(id: ID!, forbidden: Boolean!, requestId: ID): UniverseDiscussion!
@@ -1535,17 +1596,21 @@ type Mutation {
   setPersonalTheme(input: PersonalThemeInput!, requestId: ID): PersonalTheme
   setSettings(input: SettingsInput!, clear: [SettingsPart!], requestId: ID): Settings
   applyUniverseAppearance(universe: String!, input: UniverseAppearanceInput!, propose: Boolean, title: String, text: String, requestId: ID): UniverseAppearanceUse
-  restoreUniverseAppearance(universe: String!, entryId: ID!, propose: Boolean, text: String, requestId: ID): UniverseAppearanceUse
 
   """
-  D-759: a theme version (number ≥ 2) or the base theme (1) put in force by who applies at once; with propose (a resident, or the leadership), a proposal of the kind APPEARANCE. THEME_VERSION_NOT_FOUND.
+  D-850 (since specs v177.1.0): title, the title of the proposal it files (1 to 140 visible characters, PROPOSAL_TITLE_INVALID), read only with propose; absent, the server writes one in the proposer's language naming the day restored.
   """
-  useUniverseThemeVersion(universe: String!, number: Int!, propose: Boolean, text: String, requestId: ID): UniverseAppearanceUse
+  restoreUniverseAppearance(universe: String!, entryId: ID!, propose: Boolean, title: String, text: String, requestId: ID): UniverseAppearanceUse
 
   """
-  D-759: a theme version not in force deleted by who applies at once; with propose, a proposal of the kind APPEARANCE. THEME_VERSION_NOT_FOUND, THEME_VERSION_IN_USE.
+  D-759: a theme version (number ≥ 2) or the base theme (1) put in force by who applies at once; with propose (a resident, or the leadership), a proposal of the kind APPEARANCE, titled title (D-850, optional, as restoreUniverseAppearance's; absent, one naming the theme version or the base theme). THEME_VERSION_NOT_FOUND.
   """
-  deleteUniverseThemeVersion(universe: String!, number: Int!, propose: Boolean, text: String, requestId: ID): UniverseAppearanceUse
+  useUniverseThemeVersion(universe: String!, number: Int!, propose: Boolean, title: String, text: String, requestId: ID): UniverseAppearanceUse
+
+  """
+  D-759: a theme version not in force deleted by who applies at once; with propose, a proposal of the kind APPEARANCE, titled title (D-850, optional, as restoreUniverseAppearance's; absent, one naming the theme version). THEME_VERSION_NOT_FOUND, THEME_VERSION_IN_USE.
+  """
+  deleteUniverseThemeVersion(universe: String!, number: Int!, propose: Boolean, title: String, text: String, requestId: ID): UniverseAppearanceUse
   setUniversePageHidden(universe: String!, name: String!, hidden: Boolean!, requestId: ID): PageOfUniverse
   moveUniversePage(universe: String!, name: String!, before: String, requestId: ID): [PageOfUniverse!]
   deleteUniversePage(universe: String!, name: String!, requestId: ID): PageOfUniverse
@@ -1759,6 +1824,10 @@ type Mutation {
   The author corrects the subtitles of the clip of its post (every cue, in the order of the clip).
   """
   correctSubtitles(cues: [SubtitleCueInput!]!, postId: ID!, requestId: ID!): Post
+
+  """
+  masks-after-posting.feature (D-284): its author hides areas of an image of its posted post (imageId): the masked version replaces the original (made in seconds by the media processor); masks are only added. A clip or a long video (imageId null): NOT_IMPLEMENTED (D-541). Returns the post.
+  """
   maskPostMedia(postId: ID!, imageId: ID, masks: [MediaMaskInput!]!, article: Int, requestId: ID!): Post
   requestDataCopy(locale: String, requestId: ID): DataRequest
   requestBulkErasure(requestId: ID, scope: BulkErasureScope!): DataRequest
@@ -1774,7 +1843,6 @@ type Mutation {
   withdrawSubscriptionTier(requestId: ID!, tierId: ID!, universe: String!): SubscriptionTier
   startTierSubscription(input: TierSubscriptionStartInput!, requestId: ID!, universe: String!): PaymentPage
   setTierSubscriptionRenewal(enabled: Boolean!, requestId: ID!, universe: String!): TierSubscription
-  chooseTeamMemberTier(requestId: ID!, universe: String!): Universe
   verifySellerIdentity(requestId: ID!, returnPath: String): PaymentPage
   buyGiftCode(currency: String, months: Int!, requestId: ID!, returnPath: String, tier: PaidTier!): PaymentPage
   redeemGiftCode(code: String!, requestId: ID!): PaidSubscription
@@ -1918,6 +1986,39 @@ type Mutation {
   """
   setTournamentAppearance(experienceId: ID!, appearance: AWSJSON!, requestId: ID!): AWSJSON
   actOnContest(act: ContestActInput!, requestId: ID!, runId: ID!): ExperienceRun
+
+  """
+  The affinity gesture (D-476): MORE or LESS, or null to withdraw (answers null). Notifies nobody.
+  """
+  setAffinity(target: AffinityTargetInput!, direction: AffinityDirection, requestId: ID!): Affinity
+
+  """
+  Erases every expressed affinity of mine at once, whatever the switches.
+  """
+  forgetAffinities(requestId: ID!): Boolean
+
+  """
+  The affinity mode turned on or off on a device: the offer made and, with consent true, the consent given.
+  """
+  setAffinityMode(enabled: Boolean!, consent: Boolean, requestId: ID!): AffinitySettings
+
+  """
+  Gives or withdraws the affinity consent; a withdrawal is never refused by the switches.
+  """
+  setAffinityConsent(consent: Boolean!, requestId: ID!): AffinitySettings
+
+  """The discovery share: whole percents from 10 to 50 by 10."""
+  setDiscoveryShare(share: Int!, requestId: ID!): AffinitySettings
+
+  """
+  The attestation permission of one of my delegated agents: enabled or not, for every external service (services null) or 1 to 20 domains.
+  """
+  setAttestationPermission(agentId: ID!, enabled: Boolean!, requestId: ID!, services: [String!]): DelegatedAgent
+
+  """
+  An agent attestation for one external service (a JWT, ES256, 10 minutes): a delegated agent for its operator, or an agent operator for itself.
+  """
+  requestAgentAttestation(requestId: ID!, service: String!): AgentAttestation
 }
 
 """
@@ -2201,6 +2302,14 @@ enum ExposedAccess {
   REPLY
 }
 
+"""
+An exposed part of a private universe (talc): its address and what a non-member may do in it.
+"""
+type ExposedPart {
+  access: ExposedAccess!
+  universe: String!
+}
+
 enum PrivateUniverseReadOnly {
   ARCHIVED
   BEYOND_MEMBER_TIER
@@ -2271,13 +2380,38 @@ type Universe {
   conditionsAccepted: Boolean!
   manifestoVersion: Int
   exposedAccess: ExposedAccess
+
+  """
+  talc: the exposed parts of its private universe (the sub-universes with an access of their own, ≤ 100); [] for a public universe and a stranger.
+  """
+  exposedParts: [ExposedPart!]!
   successors: [ID!]!
   transferTo: ID
   createdAt: String
   deletedAt: String
   deletedForGoodAt: String
   archivedAt: String
+
+  """
+  D-864 (B3): an archived private universe's deletion date (90 days after its archiving), null otherwise.
+  """
+  archivedDeletionAt: String
   readOnly: PrivateUniverseReadOnly
+
+  """
+  D-864: its declaration as an association or an open-source project (its members; null otherwise).
+  """
+  declaration: UniverseDeclaration
+
+  """
+  D-864: the end of the 30 days to choose a member tier after a declaration found false (its members; null otherwise).
+  """
+  memberTierChoiceUntil: String
+
+  """
+  D-864: the whole statement of reasons of a declaration found false (its owner and admins; null otherwise).
+  """
+  declarationStatement: String
 
   """When I may join again after leaving (the rejoin delay), or null."""
   canJoinAt: String
@@ -2417,6 +2551,11 @@ type Universe {
   """Its search words (a private universe's: its members only)."""
   searchWords: [String!]!
 
+  """
+  talc (D-170): its platform search words, given by the social platform — a country universe's names of its country in the 20 languages of the app; [] when none.
+  """
+  platformSearchWords: [PlatformSearchWord!]!
+
   """A public universe's tag conventions, in order."""
   tagConventions: [String!]!
 
@@ -2456,10 +2595,9 @@ type Universe {
   payingMemberCount: Int
   nonPayingMemberCount: Int
   subscriptionFreeUntil: AWSDateTime
-  memberTierChoiceUntil: AWSDateTime
 
   """
-  Whether ads may appear in this universe (ads open, a public universe of this cell, not a listed subject).
+  Whether ads may appear in this universe (ads open, a public universe of this cell, not a listed subject, its ads not turned off by its governance: ADVERTISING, D-863).
   """
   adsEnabled: Boolean!
   territory: Territory
@@ -2557,6 +2695,11 @@ type UniverseJoined {
   """Joining joins no channel (D-590): always null."""
   generalChannel: String
   membership: Membership!
+
+  """
+  talc: the joiner's residence in the public universe joined (its first level's), as myStandingIn answers it; null for a private universe or a join still waiting.
+  """
+  residence: Residence
 }
 
 type UniverseDeletion {
@@ -2648,7 +2791,7 @@ input PrivateUniverseInput {
   memberTier: Int
 
   """
-  talc's enum (the declared tiers are billing's: refused DECLARATION_NOT_OPEN for now).
+  D-864: declared at its creation (free up to 1,000 members); required with an own domain.
   """
   declarationKind: UniverseDeclarationKind
   declarationReference: String
@@ -2657,6 +2800,20 @@ input PrivateUniverseInput {
 enum UniverseDeclarationKind {
   ASSOCIATION
   OPEN_SOURCE
+}
+
+enum UniverseDeclarationStatus {
+  DECLARED
+  REJECTED
+}
+
+"""D-864: a private universe's declaration and its state."""
+type UniverseDeclaration {
+  declaredAt: String!
+  kind: UniverseDeclarationKind!
+  reference: String!
+  rejectedAt: String
+  status: UniverseDeclarationStatus!
 }
 
 input PrivateUniverseChangeInput {
@@ -2740,6 +2897,43 @@ input UploadInput {
   One SHA-256 per part (an upload in parts, any size): instead of the file's on a client that hashes a part at a time.
   """
   partSha256: [String!]
+
+  """
+  D-869 (1): the camera filters the app camera baked into an image or a clip (talc MediaUploadInput.filters, at most 10), kept as its camera filter mark (Image.filters, Clip.filters).
+  """
+  filters: [UploadFilterInput!]
+
+  """
+  D-869 (1): the media license of a clip or a long video of a post, a reply or a quote (talc MediaUploadInput.license: CC0, CC_BY, CC_BY_SA, OWN_WORK_ALL_RIGHTS, PUBLIC_DOMAIN), read as Clip.license, LongVideo.license.
+  """
+  license: String
+
+  """
+  D-869 (1): its attribution, 1 to 200 visible characters, required for CC_BY and CC_BY_SA (talc MediaUploadInput.attribution).
+  """
+  attribution: String
+
+  """
+  D-869 (1): the subtitle cues the author wrote for a clip of a post, a reply or a quote (talc MediaUploadInput.subtitles): the clip's subtitles, each cue corrected.
+  """
+  subtitles: [UploadCueInput!]
+}
+
+"""
+D-869 (1): a camera filter baked into a capture (talc AppliedFilterInput): its id in the camera filter catalog, its intensity (0 to 100; none for an AR effect).
+"""
+input UploadFilterInput {
+  id: ID!
+  intensity: Int
+}
+
+"""
+D-869 (1): a subtitle cue the author wrote (talc SubtitleCueInput): its text from startMs to endMs of the clip.
+"""
+input UploadCueInput {
+  startMs: Int!
+  endMs: Int!
+  text: String!
 }
 
 input UploadedPart {
@@ -2996,7 +3190,7 @@ type Post {
   authorRole: PostAuthorRole
 
   """
-  talc (profile-tabs.feature): its clip's views (approximate, AGG's windowed counter of the clip plays), served by posts(address, filter: CLIPS) for a post of a public universe with a clip; null elsewhere.
+  talc (profile-tabs.feature): its clip's views (approximate, AGG's windowed counter of the clip plays), served by posts(address, filter: CLIPS) for a post of a public universe with a clip (a universe or an account's, D-868); null elsewhere.
   """
   viewCount: Int
 
@@ -3122,6 +3316,11 @@ type Notification {
   conversationWith: ID
   universe: String
   channel: String
+
+  """
+  D-865: CHANNEL_MESSAGE, the messages sent since the previous push of the channel; null otherwise.
+  """
+  messageCount: Int
   discussion: String
   debate: String
   days: Int
@@ -3136,6 +3335,11 @@ type Notification {
   eventZone: Zone
   status: String
   note: String
+
+  """
+  D-870 (19): the platform team question to answer (PLATFORM_TEAM_QUESTION).
+  """
+  platformTeamQuestionId: ID
   confirmationId: ID
   draftFailure: String
   draftId: ID
@@ -3345,6 +3549,24 @@ type PlatformMeasurePage {
 }
 
 """
+D-870 (19): a complement the platform team asks a reporter (REPORTER) or the author of a reported content (AUTHOR).
+"""
+type PlatformTeamQuestion {
+  about: PlatformTeamQuestionAbout!
+  answer: String
+  answeredAt: AWSDateTime
+  askedAt: AWSDateTime!
+  id: ID!
+  text: String!
+  until: AWSDateTime!
+}
+
+enum PlatformTeamQuestionAbout {
+  AUTHOR
+  REPORTER
+}
+
+"""
 talc's ThemeReportPart: the theme itself, or one of its images, its stickers.
 """
 enum ThemeReportPart {
@@ -3412,10 +3634,21 @@ type Report {
   decisionReason: String
   automatedDecision: Boolean!
   target: ReportTargetRef!
+
+  """
+  D-463 (8): until when its reporter may appeal a decision NO_ACTION of the platform team (6 months after it); null otherwise, or once appealed.
+  """
   appealableUntil: AWSDateTime
+
+  """
+  D-463 (8): the reporter's platform appeal against the decision; null when none was filed.
+  """
   appeal: ReporterAppeal
 }
 
+"""
+D-463 (8): a reporter's platform appeal (talc ReporterAppeal); status OPEN or DECIDED, outcome CONFIRMED or CANCELLED.
+"""
 type ReporterAppeal {
   openedAt: AWSDateTime!
   status: String!
@@ -4032,6 +4265,11 @@ type UniverseDiscussion {
   mentionsMuted: Boolean!
   mentionedMe: Boolean!
   pinnedByMe: Boolean!
+
+  """
+  D-865: whether the caller subscribed to its pushes (setUniverseDiscussionSubscribed).
+  """
+  subscribedByMe: Boolean!
   unread: Int!
   moderates: Boolean!
   moderator: Boolean!
@@ -4505,7 +4743,10 @@ input FileProposalInput {
 Talc's ProposalChangeInput, the parts governance and the CORE apply (port talc governance): the showcase (description, search
 words, tag conventions, the universe image — clear LOGO), the display case, the field, the daily digest, the conversation
 starters, the voting method, a charter's most moderators, a sub-universe's governance withdrawn, the pinned channels. The
-theme, layout, appearance, custom page, playlist, territory, channel action and watermark are their features' (not served).
+playlist (PLAYLIST, D-865: playlistAction, PLAYLISTS_SDL's extension) is the publishing tools'; the channel action (CHANNEL, D-865) is applied by governance through the CORE; the territory (TERRITORY, D-810: a boundary or a circle, or
+clear TERRITORY), the watermark, and since D-863 the theme (THEME), the appearance (APPEARANCE), a custom page (PAGE) and the
+default layout (LAYOUT) are applied by the map and the themes once adopted; the folding coefficient and the ads switch
+(ADVERTISING, no field: the other way from now) by governance.
 """
 input ProposalChangeInput {
   accountId: ID
@@ -4528,7 +4769,87 @@ input ProposalChangeInput {
   SHOWCASE (D-718, D-759): the watermark it sets (clear WATERMARK removes it); adopted, the themes make a theme version of the theme in force carrying it.
   """
   watermark: WatermarkSettingInput
+
+  """
+  TERRITORY (map.md § The universe territory): a boundary or a circle; clear TERRITORY for none (PROPOSAL_TERRITORY_REQUIRED without either).
+  """
+  territory: TerritoryChoiceInput
+
+  """
+  THEME (D-863): a theme of the catalog the universe can use (THEME_NOT_IN_CATALOG otherwise).
+  """
+  theme: ThemeRefInput
+
+  """
+  APPEARANCE (D-863): the appearance editor's gestures, built when filed (PROPOSAL_APPEARANCE_REQUIRED without).
+  """
+  appearance: UniverseAppearanceInput
+
+  """
+  PAGE (D-863): the proposer's studio draft of a page of this universe (PROPOSAL_PAGE_REQUIRED otherwise).
+  """
+  studioDraftId: ID
+
+  """
+  LAYOUT (D-863): a platform layout Customize offers as the default (UNIVERSE_LAYOUT_NOT_OFFERED otherwise).
+  """
+  layoutRef: LayoutRefInput
+
+  """
+  LAYOUT: a version of the layout history (not kept here: LAYOUT_NOT_RESTORABLE).
+  """
+  restoreLayoutVersion: Int
+
+  """
+  FOLDING_COEFFICIENT (D-863): the coefficient of the folding threshold, within UniverseFolding's bounds (FOLDING_COEFFICIENT_OUT_OF_BOUNDS).
+  """
+  foldingCoefficient: Float
+
+  """
+  CHANNEL (D-865): its action on a permanent public channel of the tree, from the village (CHANNEL_LEVEL_TOO_LOW); PROPOSAL_CHANNEL_REQUIRED without it.
+  """
+  channelAction: ChannelActionInput
   clear: [UniverseIdentityPart!]
+
+  """
+  PLAYLIST (D-865): the universe playlist it creates, changes, fills or deletes.
+  """
+  playlistAction: PlaylistActionInput
+}
+
+"""What a channel proposal does to a permanent public channel (D-865)."""
+enum ChannelProposalAction {
+  ARCHIVE
+  DELETE
+  OPEN
+  PLACE
+  UNARCHIVE
+}
+
+"""
+A channel proposal's action (D-865, contracts/living-universes.md § The channel and playlist proposals on the new backend):
+the universe of the proposal or one of its public sub-universes, the channel's name; PLACE gives a point or a zone with
+placeName, or neither to remove its place.
+"""
+input ChannelActionInput {
+  action: ChannelProposalAction!
+  universe: String!
+  name: String!
+  point: PointInput
+  zone: ZoneInput
+  placeName: String
+}
+
+"""A channel proposal's action as filed (D-865)."""
+type ChannelAction {
+  action: ChannelProposalAction!
+
+  """The address of its level, as filed (%paris, %paris/velo)."""
+  universe: String!
+  name: String!
+  point: Point
+  zone: Zone
+  placeName: String
 }
 
 input ReportTargetInput {
@@ -4570,7 +4891,9 @@ input ReportTargetInput {
   """
   block: String
 
-  """PLATFORM_SEARCH_WORD (not reported here yet)."""
+  """
+  PLATFORM_SEARCH_WORD: the word as shown (its text, or its language: en-US, fr…), with universe.
+  """
   word: String
 
   """
@@ -4815,7 +5138,32 @@ type ProposalChange {
   The watermark it sets (SHOWCASE); null with clear WATERMARK, or when it sets none.
   """
   watermark: Watermark
+
+  """The universe territory it sets (TERRITORY); null with clear TERRITORY."""
+  territory: Territory
+
+  """
+  The theme it sets (THEME; APPEARANCE: the theme its appearance built, D-863).
+  """
+  theme: ThemeRef
+
+  """The name of the custom page it publishes (PAGE, D-863)."""
+  pageName: String
+
+  """The default layout it sets (LAYOUT, D-863)."""
+  layoutRef: LayoutRef
+
+  """
+  The coefficient of the folding threshold it sets (FOLDING_COEFFICIENT, D-863).
+  """
+  foldingCoefficient: Float
+
+  """Its action on a permanent public channel (CHANNEL, D-865)."""
+  channelAction: ChannelAction
   clear: [UniverseIdentityPart!]!
+
+  """Its change of a universe playlist (PLAYLIST, D-865), as filed."""
+  playlistAction: PlaylistAction
 }
 
 type ProposalSupport {
@@ -4823,6 +5171,11 @@ type ProposalSupport {
   needed: Int!
   supporters: Int!
   votes: Int!
+
+  """
+  When it stops waiting for its support (D-758, since specs v177.1.0): its filing plus its level's support length then (1, 2, 3, 5 or 7 days; 7 days filed before D-758).
+  """
+  endsAt: AWSDateTime!
 }
 
 type VoteParticipation {
@@ -4889,6 +5242,7 @@ type GovernanceRecord {
   kind: GovernanceRecordKind!
   actor: Account
   byPlatform: Boolean!
+  channel: String
   proposal: Proposal
   explanation: String
 }
@@ -5435,6 +5789,9 @@ type EventType {
   key: String!
   name: String!
   onExploreMap: Boolean!
+
+  """D-868: retired, no longer offered; its universe events keep its name."""
+  retired: Boolean!
   sensitive: Boolean!
   suggestedFacts: [UniverseEventFactKind!]!
 }
@@ -6606,6 +6963,14 @@ type ShortLink {
   url: String!
 }
 
+"""
+A platform search word (D-170): a name given by the social platform and its language (the 20 languages of the app as the apps name them: en-US, zh-Hans…).
+"""
+type PlatformSearchWord {
+  language: String!
+  text: String!
+}
+
 enum SearchOrder {
   DATE
   RELEVANCE
@@ -6933,6 +7298,11 @@ type Recommendation {
   The country of a country trending post (source country): TERRITORY's ISO code.
   """
   country: String
+
+  """
+  D-868 (14): a clip of the exploration stages, served to an app that asked explorationTokens: the token its plays report (the clip fact's x), bound to the reader, the clip and the set.
+  """
+  explorationToken: String
 }
 
 type OnboardingSuggestions {
@@ -6999,6 +7369,11 @@ type ExploreUniversePage {
   items: [ExploreUniverse!]!
   reason: String!
   updatedAt: AWSDateTime
+
+  """
+  AREA (D-809): the cursor of the next page (each asked cell read further), null at the end; null for the other lists.
+  """
+  next: String
 }
 
 type ExploreUniverse {
@@ -7640,11 +8015,17 @@ type PlaylistResume {
   seconds: Int!
 }
 
+"""
+Since v91.1.0: a playlist in continuous play, its segments in their order and its total duration (ms).
+"""
 type PlaylistTimeline {
   segments: [PlaylistSegment!]!
   durationMs: Int!
 }
 
+"""
+Since v91.1.0: one item of a playlist timeline, or one passage of a MONTAGE: a chapter named after its item, its source post.
+"""
 type PlaylistSegment {
   position: Int!
   title: String!
@@ -7652,39 +8033,6 @@ type PlaylistSegment {
   startMs: Int!
   endMs: Int!
   offsetMs: Int!
-}
-
-input MediaMaskInput {
-  kind: MediaMaskKind!
-  rectangle: MaskRectangleInput
-  points: [PointFractionInput!]
-  startMs: Int
-  endMs: Int
-  keyframes: [MaskKeyframeInput!]
-}
-
-enum MediaMaskKind {
-  BLUR
-  PIXELATION
-  SOLID_FILL
-}
-
-input MaskRectangleInput {
-  x: Float!
-  y: Float!
-  width: Float!
-  height: Float!
-}
-
-input PointFractionInput {
-  x: Float!
-  y: Float!
-}
-
-input MaskKeyframeInput {
-  atMs: Int!
-  rectangle: MaskRectangleInput
-  points: [PointFractionInput!]
 }
 
 type PlaylistItem {
@@ -7869,15 +8217,6 @@ input LongVideoSearchFilter {
   duration: LongVideoDuration
   postedWithin: PostedWithin
   withChapters: Boolean
-}
-
-type AppliedFilter {
-  id: ID!
-
-  """talc's CameraFilterFamily, as a string."""
-  family: String!
-  intensity: Int
-  name: String!
 }
 
 type SubtitleCue {
@@ -8275,6 +8614,48 @@ input TranslationSettingsInput {
   auto: Boolean
   languages: [String!]
   privateByPlatform: Boolean
+}
+
+"""
+talc (v92.0.0): a mask of a media — how it hides (kind), its area (a rectangle, or a free area's points), and for a video its time range and keyframes.
+"""
+input MediaMaskInput {
+  kind: MediaMaskKind!
+  rectangle: MaskRectangleInput
+  points: [PointFractionInput!]
+  startMs: Int
+  endMs: Int
+  keyframes: [MaskKeyframeInput!]
+}
+
+"""talc: how a mask hides its area (the media editor's image masks)."""
+enum MediaMaskKind {
+  BLUR
+  PIXELATION
+  SOLID_FILL
+}
+
+"""talc: a rectangle of a mask, in fractions of the media."""
+input MaskRectangleInput {
+  x: Float!
+  y: Float!
+  width: Float!
+  height: Float!
+}
+
+"""talc: a point of a free area of a mask, in fractions of the media."""
+input PointFractionInput {
+  x: Float!
+  y: Float!
+}
+
+"""
+talc: a keyframe of a mask on a video (its time and its area at that time).
+"""
+input MaskKeyframeInput {
+  atMs: Int!
+  rectangle: MaskRectangleInput
+  points: [PointFractionInput!]
 }
 
 enum CameraFilterFamily {
@@ -9477,6 +9858,19 @@ type DelegatedAgent {
   status: DelegatedAgentStatus!
   suspendedAt: AWSDateTime
   universes: [String!]
+
+  """
+  Whether it obtains agent attestations (false until its operator gives it).
+  """
+  attestationPermission: Boolean!
+
+  """The external services it obtains them for; null: every one."""
+  attestationServices: [String!]
+
+  """
+  The agent attestations it obtained in the last 30 days, newest first, 20 a page.
+  """
+  attestations(after: String, limit: Int): AgentAttestationPage!
 }
 
 type AgentMandate {
@@ -9539,6 +9933,7 @@ type DelegatedAgentCredentials {
 }
 
 enum DelegatedAgentActionKind {
+  ATTESTATION
   CHANNEL_MESSAGE
   DIRECT_MESSAGE
   GROUP_MESSAGE
@@ -10627,4 +11022,124 @@ type PlaylistCard {
   address: String!
   parameters: [AddressParameter!]!
   playlist: Playlist
+}
+
+type Affinity {
+  target: AffinityTargetRef!
+  direction: AffinityDirection!
+  expressedAt: AWSDateTime!
+}
+
+enum AffinityDirection {
+  LESS
+  MORE
+}
+
+type AffinityPage {
+  items: [Affinity!]!
+  next: String
+}
+
+type AffinitySettings {
+  consentGivenAt: AWSDateTime
+  offerDue: Boolean!
+  offeredAt: AWSDateTime
+  discoveryShare: Int!
+  discoveryShareMin: Int!
+  discoveryShareMax: Int!
+  discoveryShareStep: Int!
+  dailyLeft: Int!
+}
+
+input AffinityTargetInput {
+  kind: AffinityTargetKind!
+  accountId: ID
+  postId: ID
+  universe: String
+  tag: String
+  experienceId: ID
+  eventId: ID
+  runId: ID
+  playlistId: ID
+  routeId: ID
+}
+
+enum AffinityTargetKind {
+  ACCOUNT
+  EXPERIENCE
+  FEAT
+  PLAYLIST
+  POST
+  ROUTE
+  TAG
+  UNIVERSE
+  UNIVERSE_EVENT
+}
+
+type AffinityTargetRef {
+  kind: AffinityTargetKind!
+  account: AccountRef
+  post: PostRef
+  universe: String
+  tag: String
+  experienceId: ID
+  eventId: ID
+  runId: ID
+  playlistId: ID
+  routeId: ID
+  title: String
+}
+
+"""
+D-865 (PL-1, PL-2): a change of a universe playlist by a PLAYLIST proposal (governance.graphql): exactly one of create (a
+PlaylistInput of kind UNIVERSE, its universe the proposal's), or playlistId with change, postIds (the videos in order, 500
+at most, replacing its videos; its course items kept after them) or delete true (INVALID_REQUEST otherwise). Checked when
+filed as createPlaylist and updatePlaylist check, frozen, checked again and applied once adopted, or notApplied.
+"""
+input PlaylistActionInput {
+  create: PlaylistInput
+  playlistId: ID
+  change: PlaylistChangeInput
+  postIds: [ID!]
+  delete: Boolean
+}
+
+"""A PLAYLIST proposal's change as filed (D-865)."""
+type PlaylistAction {
+  """The playlist it changes, fills or deletes; null for create."""
+  playlistId: ID
+
+  """The PlaylistInput it creates; null otherwise."""
+  create: AWSJSON
+
+  """The PlaylistChangeInput it applies; null otherwise."""
+  change: AWSJSON
+
+  """The videos it sets, in order; null otherwise."""
+  postIds: [ID!]
+
+  """Whether it deletes the playlist."""
+  delete: Boolean!
+}
+
+"""
+An agent attestation given: the token (compact JWT), its id, its external service (normalized), its end.
+"""
+type AgentAttestation {
+  expiresAt: AWSDateTime!
+  jti: ID!
+  service: String!
+  token: String!
+}
+
+type AgentAttestationItem {
+  at: AWSDateTime!
+  expiresAt: AWSDateTime!
+  jti: ID!
+  service: String!
+}
+
+type AgentAttestationPage {
+  items: [AgentAttestationItem!]!
+  next: String
 }
