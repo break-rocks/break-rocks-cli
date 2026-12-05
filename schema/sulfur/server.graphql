@@ -888,6 +888,11 @@ type Query {
 
   """My affinity settings (D-476), whatever the switches."""
   affinitySettings: AffinitySettings
+
+  """
+  The personal reminders of the caller waiting, the earliest first; 50 at most. REMINDERS_NOT_OPEN, REMINDERS_HUMANS_ONLY.
+  """
+  myPersonalReminders: [PersonalReminder!]
 }
 
 type Health {
@@ -1821,6 +1826,11 @@ type Mutation {
   setAutomaticSubtitles(automaticSubtitles: Boolean!, postId: ID!, requestId: ID!): Post
 
   """
+  D-869 (10): a clip's automatic subtitles asked for on demand (media.subtitlesOnDemand): WRITTEN, PENDING (re-read in ~30 s) or NONE.
+  """
+  requestAutomaticSubtitles(postId: ID!, requestId: ID!): AutomaticSubtitlesRequest
+
+  """
   The author corrects the subtitles of the clip of its post (every cue, in the order of the clip).
   """
   correctSubtitles(cues: [SubtitleCueInput!]!, postId: ID!, requestId: ID!): Post
@@ -2009,6 +2019,16 @@ type Mutation {
 
   """The discovery share: whole percents from 10 to 50 by 10."""
   setDiscoveryShare(share: Int!, requestId: ID!): AffinitySettings
+
+  """
+  Sets a personal reminder, notified at its time (PERSONAL_REMINDER); no model, no AI credit; 50 waiting at most.
+  """
+  createPersonalReminder(input: PersonalReminderInput!, requestId: ID!): PersonalReminder
+
+  """
+  Deletes a personal reminder of the caller while it waits; returns it. REMINDER_NOT_FOUND.
+  """
+  deletePersonalReminder(id: ID!, requestId: ID!): PersonalReminder
 
   """
   The attestation permission of one of my delegated agents: enabled or not, for every external service (services null) or 1 to 20 domains.
@@ -8616,6 +8636,17 @@ input TranslationSettingsInput {
   privateByPlatform: Boolean
 }
 
+"""D-869 (10): the answer to requestAutomaticSubtitles."""
+type AutomaticSubtitlesRequest {
+  status: AutomaticSubtitlesStatus
+}
+
+enum AutomaticSubtitlesStatus {
+  NONE
+  PENDING
+  WRITTEN
+}
+
 """
 talc (v92.0.0): a mask of a media — how it hides (kind), its area (a rectangle, or a free area's points), and for a video its time range and keyframes.
 """
@@ -11120,6 +11151,35 @@ type PlaylistAction {
 
   """Whether it deletes the playlist."""
   delete: Boolean!
+}
+
+enum PersonalReminderAnchor {
+  POST
+  TIME
+  UNIVERSE_EVENT
+  VOTE_END
+}
+
+input PersonalReminderInput {
+  anchor: PersonalReminderAnchor!
+  at: AWSDateTime
+  eventId: ID
+  proposalId: ID
+  postId: ID
+  beforeMinutes: Int
+  text: String
+}
+
+type PersonalReminder {
+  id: ID!
+  anchor: PersonalReminderAnchor!
+  at: AWSDateTime!
+  eventId: ID
+  proposalId: ID
+  postId: ID
+  beforeMinutes: Int
+  text: String!
+  createdAt: AWSDateTime!
 }
 
 """

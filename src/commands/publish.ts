@@ -19,6 +19,7 @@ import { api } from '../session.js';
 import { discussionAddress, discussionIdOf } from './discussions.js';
 import { BOUNDARY_ID, territoryChoice } from './geo.js';
 import { eventFlags, eventPrepare } from './shared.js';
+import { creationText } from './private-universes.js';
 
 const POST = selection('Post', 1);
 const REPLY_POLICIES = ['everyone', 'following', 'mentioned', 'nobody'];
@@ -250,7 +251,13 @@ export const universesAskToJoin = apiCommand({ name: 'universes ask-to-join', su
 export const favoriteAdd = apiCommand({ name: 'universes favorite add', summary: 'Add a favorite universe', kind: 'mutation', op: 'addFavoriteUniverse', positionals: ['universe'], descriptions: u, examples: ['breakrocks universes favorite add %paris'] });
 export const favoriteRemove = apiCommand({ name: 'universes favorite remove', summary: 'Remove a favorite universe', kind: 'mutation', op: 'removeFavoriteUniverse', positionals: ['universe'], descriptions: u, examples: ['breakrocks universes favorite remove %paris'] });
 export const favoriteMove = apiCommand({ name: 'universes favorite move', summary: 'Move a favorite universe (before another, or last)', kind: 'mutation', op: 'moveFavoriteUniverse', positionals: ['universe'], descriptions: { ...u, before: 'The favorite to put it before (absent: last)' }, examples: ['breakrocks universes favorite move %paris --before %lyon'] });
-export const universesCreatePrivate = apiCommand({ name: 'universes create-private', summary: 'Create a private universe (hosted name or own domain)', kind: 'mutation', op: 'createPrivateUniverse', descriptions: { hostedName: 'Its name under the hosting of the platform', domain: 'Its own domain (DNS proof)', joinMode: 'How one joins', legalSpace: 'Its legal space (fra…)', memberTier: 'Its tier of members' }, examples: ['breakrocks universes private create --hosted-name club-echecs --join-mode REQUEST --legal-space fra --member-tier 1'] });
+export const universesCreatePrivate = apiCommand({
+  name: 'universes create-private', summary: 'Create a private universe (hosted name or own domain)', kind: 'mutation', op: 'createPrivateUniverse',
+  description: 'A hosted name (%club-fra.) is created at once, free up to 10 members (a team), or 1,000 when declared. An own domain needs a declaration and a DNS proof: the answer DNS_PROOF_REQUIRED gives the TXT record to publish (7 days); universes private domains check <domain> then creates it (D-864).',
+  descriptions: { hostedName: 'Its name under the hosting of the platform', domain: 'Its own domain (DNS proof)', joinMode: 'How one joins', legalSpace: 'Its legal space (fra…)', memberTier: 'Its tier of members', declarationKind: 'Declared as an ASSOCIATION or an OPEN_SOURCE project: free up to 1,000 members (required with --domain)', declarationReference: 'The registration number of the association, or the https address of the public repository' },
+  text: creationText,
+  examples: ['breakrocks universes private create --hosted-name club-echecs --join-mode REQUEST --legal-space fra --member-tier 1', 'breakrocks universes private create --domain example.org --declaration-kind OPEN_SOURCE --declaration-reference https://github.com/example/club --join-mode REQUEST --legal-space fra'],
+});
 export const universesInvite = apiCommand({ name: 'universes invite', summary: 'Invite an account (or an email) to a private universe', kind: 'mutation', op: 'inviteToUniverse', positionals: ['universe'], rename: { accountId: 'account' }, descriptions: { ...u, account: 'The account: @handle or its id', email: 'An email, to invite someone without an account' }, examples: ['breakrocks universes private invite %club --account @alice'] });
 export const conditionsSet = apiCommand({ name: 'universes conditions set', summary: 'Set the conditions of a private universe', kind: 'mutation', op: 'setUniverseConditions', positionals: ['universe', 'text'], descriptions: u, examples: ['breakrocks universes private conditions set %club "Respect and good humour"'] });
 export const conditionsShow = apiCommand({ name: 'universes conditions show', summary: 'The conditions of a universe (a version)', kind: 'query', op: 'universeConditions', positionals: ['universe'], descriptions: u, examples: ['breakrocks universes private conditions %club'] });

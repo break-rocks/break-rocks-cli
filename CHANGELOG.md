@@ -5,6 +5,25 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-05
+
+native-sulfur's schema resynced at server 7b65f050 (private universes D-864, lots B2 and B3, break-rocks-server#85 and #87;
+also the personal reminders and the subtitles on demand, without a command yet).
+
+### Added
+
+- `universes private create`: `--declaration-kind ASSOCIATION|OPEN_SOURCE` and `--declaration-reference` described and shown
+  in an example with `--domain`; the answer printed: `CREATED` and the universe, or `DNS_PROOF_REQUIRED` and the TXT record
+  to publish with its end (as `universes private domains check`).
+- The private universe answered by `team-tier`, `declare`, `reactivate`, `set`… tells read-only beyond its member tier, archived
+  (deleted for good on `archivedDeletionAt` unless reactivated) and the member tier to choose until `memberTierChoiceUntil`.
+- `universes show` of a private universe: its declaration (kind, reference, declared or found false), the member tier to
+  choose, the whole statement of the platform team (`declarationStatement`), its archive or its deletion and the export of
+  one's posts meanwhile (`posts export`).
+- `me notifications`: one line a notification (unread mark, time, what, count, link) and a closing line (unread, marked,
+  next); the private universes' kinds told in words, `UNIVERSE_DECLARATION_REJECTED` with the platform team's reason, and
+  `facts` asked (in `--json` too).
+
 ## [0.56.1] - 2026-12-05
 
 ### Fixed
