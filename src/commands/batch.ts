@@ -2,10 +2,10 @@
 // ({ "command": "like", "input": { "id": "…" } }, or { "argv": ["like", "…"] }), each with its
 // requestId (the one of the line, else one made and told), stopped at the first refusal unless
 // --continue. --yes confirms every action that asks it.
-import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Context } from '../context.js';
+import { requestIdOf } from '../ids.js';
 import { asCliError, usageError } from '../errors.js';
 import { MAX_WORDS, deprecationNotice, execute, findCommand, type Command } from '../registry.js';
 import { bool, int, list, object, openObject, parseCommandLine, str } from '../schema.js';
@@ -48,7 +48,9 @@ export const batch: Command<{ file: string; continue?: boolean }, BatchResult> =
         const input = line.argv ? parseCommandLine(command.input, command.args ?? {}, line.argv.slice((alias ?? command.name).split(' ').length)) : { ...(line.input ?? {}) };
         if (input.watch) throw usageError('INVALID_INPUT', `line ${n}: --watch is not an action`);
         let requestId: string | undefined;
-        if (command.input.properties.requestId) { requestId = (line.requestId ?? input.requestId ?? randomUUID()) as string; input.requestId = requestId; }
+        // A UUIDv7 made at the line's run when none is given (the platform refuses another, BAD_ID); a UUID given is sent in
+        // lowercase (the platform's form).
+        if (command.input.properties.requestId) { requestId = requestIdOf((line.requestId ?? input.requestId) as string | undefined, ctx.now()); input.requestId = requestId; }
         // Each line on a context of its own (what a command keeps for its run, a hint, stays there).
         const lineCtx = new Context(ctx.io, ctx.flags);
         const result = await execute(lineCtx, command, input);
@@ -64,3 +66,4 @@ export const batch: Command<{ file: string; continue?: boolean }, BatchResult> =
   exitCode: (r) => (r.failed ? 1 : 0),
   text: (r) => [...r.results.map((x) => `line ${x.line} ${x.command}: ${x.ok ? `ok${x.requestId ? ` (requestId ${x.requestId})` : ''}` : `refused ${(x.error as { code: string }).code}`}`), `${r.done} done, ${r.failed} refused, ${r.skipped} not run`].join('\n'),
 };
+

@@ -12,3 +12,10 @@ export function uuidv7(now: number = Date.now()): string {
   const h = b.toString('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A line's requestId: the one given (a UUID in lowercase), else a UUIDv7 of [now]. */
+export function requestIdOf(given: string | undefined, now: number): string {
+  if (given === undefined || given === null || given === '') return uuidv7(now);
+  return UUID.test(String(given)) ? String(given).toLowerCase() : String(given);
+}
