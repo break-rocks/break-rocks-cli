@@ -135,6 +135,15 @@ describe('batch', () => {
     expect(last(h)).toMatchObject({ done: 2, failed: 1, skipped: 0, results: [{ ok: true }, { ok: false, error: { code: 'POST_NOT_FOUND' } }, { ok: true, requestId: '5b0c3f6e-6d2f-4c7e-9a43-0f1c2b3d4e5f' }] });
     expect(calls.filter((c) => c.field === 'replyTo')[0].variables.requestId).toBe('5b0c3f6e-6d2f-4c7e-9a43-0f1c2b3d4e5f');
   });
+  it('makes a lowercase UUIDv7 requestId for a line without one, and lowercases a UUID given', async () => {
+    const { h, calls } = scripted({ setLike: (v) => ({ id: v.postId }) });
+    const file = join(h.dir, 'b.jsonl');
+    writeFileSync(file, ['{"command": "like", "input": {"id": "p1"}}', '{"command": "like", "input": {"id": "p2"}, "requestId": "0193A1B2-C3D4-7E5F-8A6B-7C8D9E0F1A2B"}'].join('\n'));
+    expect(await h.run('batch', file, '--json')).toBe(0);
+    const ids = calls.filter((c) => c.field === 'setLike').map((c) => c.variables.requestId as string);
+    expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(ids[1]).toBe('0193a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b');
+  });
 });
 
 describe('theme publish', () => {
