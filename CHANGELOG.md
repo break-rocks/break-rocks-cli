@@ -5,6 +5,13 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+## [0.56.1] - 2026-12-05
+
+### Fixed
+
+- Every request id the CLI sends (`batch`, and any operation with a `requestId`, such as `fileProposal`) is a lowercase
+  UUIDv7: generated when none is given, and a given UUID is lowercased. native-sulfur refuses any other id (`BAD_ID`).
+
 ## [0.56.0] - 2026-12-05
 
 ### Changed
