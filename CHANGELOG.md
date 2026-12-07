@@ -5,6 +5,16 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+## [0.57.1] - 2026-12-07
+
+### Fixed
+
+- `experiences runs measure` without `--final` no longer refuses with `INVALID_INPUT input.final: is required`: a progress
+  (a value, a visit, a proof) sends `final: false`, `--final` the last measure. Commands of the API may now give a required
+  input field a default (`defaults`), shown by the help.
+- `experiences show` of a visit experience selects its visit (stages with their point, radius, optional mark and proof
+  media; order mode, first and last stage, `atLeast`, `spanDays`, route) and shows it: one line for the visit, one a stage.
+
 ## [0.57.0] - 2026-12-05
 
 native-sulfur's schema resynced at server 7b65f050 (private universes D-864, lots B2 and B3, break-rocks-server#85 and #87;

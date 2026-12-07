@@ -32,8 +32,13 @@ type Experience = {
   id: string; address: string; url?: string; name: string; ownerAccount?: AccountRef | null; ownerUniverse?: string | null; title: string; instruction?: string; version: string;
   engine: { name: string; version: number }; visibility: string; check?: { status: string; explanation?: string | null; reviewPending: boolean; version: string } | null;
   warnings?: string[]; rankingMeasure?: string | null; rankingOrder?: string | null; copiedFrom?: string | null; adoptedBy?: string[]; automated?: boolean; via?: string | null; document?: unknown;
+  visit?: VisitSetup | null;
 };
-const FIELDS = 'id address url name ownerAccount { id handle } ownerUniverse title instruction version engine { name version } visibility check { status explanation reviewPending version } warnings rankingMeasure rankingOrder copiedFrom adoptedBy automated via';
+type VisitStage = { key: string; name: string; note?: string | null; placeId?: string | null; point: { lat: number; lon: number }; radiusMetres: number; optional: boolean; proofMedia: string[] };
+/** The visit stages of a visit experience (VisitSetup, D-863): null for another engine. */
+type VisitSetup = { stages: VisitStage[]; orderMode: string; firstStage?: string | null; lastStage?: string | null; atLeast?: number | null; spanDays: number; routeId?: string | null };
+const VISIT = 'visit { stages { key name note placeId point { lat lon } radiusMetres optional proofMedia } orderMode firstStage lastStage atLeast spanDays routeId }';
+const FIELDS = `id address url name ownerAccount { id handle } ownerUniverse title instruction version engine { name version } visibility check { status explanation reviewPending version } warnings rankingMeasure rankingOrder copiedFrom adoptedBy automated via ${VISIT}`;
 const EXPERIENCE = `{ ${FIELDS} }`;
 const WITH_DOCUMENT = `{ ${FIELDS} document }`;
 const LIST_ITEM = '{ id address name ownerAccount { id handle } ownerUniverse title version engine { name version } visibility check { status reviewPending version } automated via }';
@@ -44,6 +49,15 @@ const engineName = (e: { name: string; version: number }) => `${e.name.toLowerCa
 const ownerText = (x: Experience) => (x.ownerAccount ? `@${x.ownerAccount.handle} (${x.ownerAccount.id})` : x.ownerUniverse ?? '?');
 const checkText = (c: Experience['check']) => (c ? `${c.status.toLowerCase()}${c.reviewPending ? ', flagged to the platform team' : ''} (version ${c.version})${c.explanation ? `: ${c.explanation}` : ''}` : undefined);
 const listLine = (x: Experience) => `${x.address}  ${engineName(x.engine)} v${x.version}  ${x.visibility}${x.check?.status === 'CHECKING' ? ' (being checked)' : ''}  ${x.title}  owner ${ownerText(x)}${x.automated ? `  Automated${x.via ? ` (${x.via})` : ''}` : ''}  [${x.id}]`;
+/** The visit of a visit experience: its order, its threshold, its span, then one line a stage. */
+function visitText(v: VisitSetup): string[] {
+  const required = v.stages.filter((s) => !s.optional).length;
+  const order = [v.orderMode, ...(v.firstStage ? [`first ${v.firstStage}`] : []), ...(v.lastStage ? [`last ${v.lastStage}`] : [])].join(', ');
+  return [
+    `  visit ${v.stages.length} stage${v.stages.length === 1 ? '' : 's'} (${required} required), order ${order}, at least ${v.atLeast ?? `every required stage (${required})`}, over ${v.spanDays} day${v.spanDays === 1 ? '' : 's'}${v.routeId ? `, route ${v.routeId}` : ''}`,
+    ...v.stages.map((s, i) => `    ${i + 1}. ${s.name} [${s.key}]${s.optional ? ' (optional)' : ''}  ${s.point.lat},${s.point.lon} within ${s.radiusMetres} m${s.placeId ? `  place ${s.placeId}` : ''}${s.proofMedia.length ? `  proof ${s.proofMedia.join('/')}` : ''}${s.note ? `  ${s.note}` : ''}`),
+  ];
+}
 function showText(x: Experience): string {
   return [
     `${x.address}  [${x.id}]`,
@@ -53,6 +67,7 @@ function showText(x: Experience): string {
     `  owner ${ownerText(x)}`,
     ...(checkText(x.check) ? [`  check ${checkText(x.check)}`] : []),
     ...(x.warnings?.length ? [`  warnings ${x.warnings.join(', ')}`] : []),
+    ...(x.visit ? visitText(x.visit) : []),
     ...(x.rankingMeasure ? [`  ranking ${x.rankingMeasure} ${x.rankingOrder ?? ''}`.trimEnd()] : []),
     ...(x.copiedFrom ? [`  copied from ${x.copiedFrom}`] : []),
     ...(x.adoptedBy?.length ? [`  adopted by ${x.adoptedBy.join(', ')}`] : []),
@@ -112,7 +127,7 @@ export const experiencesShow: Command<{ experience: string; document?: boolean }
   description: 'As you may read it (its visibility). Its owner is an account (by its id beside its handle) or a universe; its check (being checked, passed, refused with its explanation) and its experience template are read by its owner only (the leadership for a universe experience). --document adds the template (Experience.document) as the platform holds it; experiences export writes it as a portable document.',
   examples: ['breakrocks experiences show @alice*squats-100', 'breakrocks experiences show *five-k-under-30 --json', 'breakrocks experiences show <experience id> --document --json'],
   input: object({ experience: EXPERIENCE_ARG, document: bool('Add its experience template (its owner only)') }, ['experience']),
-  output: openObject({ id: str('Its id'), address: str('Its address'), title: str('Its title'), version: str('The version of its template'), visibility: str('PRIVATE, UNLISTED or PUBLIC'), ownerAccount: openObject({ id: str('The account id'), handle: str('Its handle') }), ownerUniverse: str('The owner universe'), check: openObject({ status: str('CHECKING, PASSED or REFUSED') }), document: openObject({}, 'Its template, for its owner') }, 'The experience (Experience)'),
+  output: openObject({ id: str('Its id'), address: str('Its address'), title: str('Its title'), version: str('The version of its template'), visibility: str('PRIVATE, UNLISTED or PUBLIC'), ownerAccount: openObject({ id: str('The account id'), handle: str('Its handle') }), ownerUniverse: str('The owner universe'), visit: { ...openObject({ stages: list('Its visit stages, in the order of its creator', openObject({ key: str('Its key'), name: str('Its name') })), orderMode: str('FREE, STRICT or SUGGESTED'), atLeast: int('The stages done at least (null: every required one)', { type: ['integer', 'null'] }), spanDays: int('Its span, in days') }, 'Its visit (a visit experience; null for another engine)'), type: ['object', 'null'] }, check: openObject({ status: str('CHECKING, PASSED or REFUSED') }), document: openObject({}, 'Its template, for its owner') }, 'The experience (Experience)'),
   args: { positionals: ['experience'] },
   run: (ctx, i) => servedExperiences(async () => {
     const x = await readExperience(ctx, i.experience, i.document ? WITH_DOCUMENT : EXPERIENCE);
