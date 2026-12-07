@@ -37,9 +37,9 @@ export const runsLeave = apiCommand({
 
 export const runsMeasure = apiCommand({
   name: 'experiences runs measure', summary: 'Record a measure of a run: a value, a visit, a proof; --final the last one (submitExperienceMeasure)', kind: 'mutation', op: 'submitExperienceMeasure',
-  positionals: ['input.runId'],
-  descriptions: { runId: 'The run', value: 'The value measured (an integer: points, metres, seconds…)', final: 'The final measure', measuredAt: 'When it was measured (ISO 8601)', visit: 'A visit of a stage (VisitProgressInput, JSON)', proofMediaId: 'A photo or a clip uploaded for the feat (destination feat)' },
-  examples: ['breakrocks experiences runs measure <run id> --value 42 --measured-at 2026-11-25T10:00:00Z --final'],
+  positionals: ['input.runId'], defaults: { 'input.final': false },
+  descriptions: { runId: 'The run', value: 'The value measured (an integer: points, metres, seconds…)', final: 'The final measure (a progress when absent)', measuredAt: 'When it was measured (ISO 8601)', visit: 'A visit of a stage (VisitProgressInput, JSON)', proofMediaId: 'A photo or a clip uploaded for the feat (destination feat)' },
+  examples: ['breakrocks experiences runs measure <run id> --value 42 --measured-at 2026-11-25T10:00:00Z --final', 'breakrocks experiences runs measure <run id> --measured-at 2026-11-25T10:00:00Z --visit \'{"stagesDone":1,"stagesSkipped":0,"thresholdMet":true,"selfReported":true}\''],
 });
 
 export const runsEnd = apiCommand({

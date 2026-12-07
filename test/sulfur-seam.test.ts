@@ -172,6 +172,17 @@ describe('commands through the seam on the new backend', () => {
     expect(sent[0].variables).toMatchObject({ input: { runId: 'run1', value: 120, final: true, measuredAt: '2026-11-25T10:00:00Z' } });
   });
 
+  it('records a progress without --final: final false is sent (a visit, a value), --final true', async () => {
+    const { h, sent } = cell(() => ({ submitExperienceMeasure: { id: 'run1', state: 'IN_PROGRESS' } }));
+    const visit = { stagesDone: 1, stagesSkipped: 0, thresholdMet: true, selfReported: true };
+    expect(await h.run('experiences', 'runs', 'measure', 'run1', '--measured-at', '2026-11-25T10:00:00Z', '--visit', JSON.stringify(visit), '--json')).toBe(0);
+    expect(sent[0].variables).toMatchObject({ input: { runId: 'run1', final: false, measuredAt: '2026-11-25T10:00:00Z', visit } });
+    expect(await h.run('experiences', 'runs', 'measure', 'run1', '--value', '3', '--measured-at', '2026-11-25T10:01:00Z', '--json')).toBe(0);
+    expect(sent[1].variables).toMatchObject({ input: { runId: 'run1', value: 3, final: false } });
+    expect(await h.run('experiences', 'runs', 'measure', 'run1', '--final', '--measured-at', '2026-11-25T10:02:00Z', '--visit', JSON.stringify({ ...visit, stagesSkipped: 1 }), '--json')).toBe(0);
+    expect(sent[2].variables).toMatchObject({ input: { final: true, visit: { stagesSkipped: 1 } } });
+  });
+
   it('saves a place with its name and point read from its card (saveToMyPlaces, deviation 6c-1)', async () => {
     const { h, sent } = cell((q) => (q.includes('placeCard') ? { placeCard: { name: 'Tour Eiffel', point: { lat: 48.85, lon: 2.29 } } } : { saveToMyPlaces: { id: 's1', kind: 'PLACE', name: 'Tour Eiffel' } }));
     expect(await h.run('my-places', 'save', 'PLACE', 'N1', '--json')).toBe(0);

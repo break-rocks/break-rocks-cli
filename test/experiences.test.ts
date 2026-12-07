@@ -255,6 +255,24 @@ describe('experiences list and show', () => {
   });
 });
 
+describe('experiences show of a visit experience', () => {
+  it('selects its visit (stages, order, threshold, span) and shows it', async () => {
+    const visit = {
+      stages: [
+        { key: 'a', name: 'Stage A', note: null, placeId: null, point: { lat: 48.8584, lon: 2.2945 }, radiusMetres: 50, optional: false, proofMedia: [] },
+        { key: 'b', name: 'Stage B', note: 'The view', placeId: 'N42', point: { lat: 48.8606, lon: 2.3376 }, radiusMetres: 80, optional: true, proofMedia: ['PHOTO'] },
+      ],
+      orderMode: 'FREE', firstStage: null, lastStage: null, atLeast: null, spanDays: 1, routeId: null,
+    };
+    const { h, calls } = fake({ experience: experience({ engine: { name: 'VISIT', version: 1 }, warnings: [], rankingMeasure: null, rankingOrder: null, visit }) });
+    expect(await h.run('experiences', 'show', ID, '--json')).toBe(0);
+    expect(calls.at(-1)!.query).toMatch(/visit \{ stages \{ key name note placeId point \{ lat lon \} radiusMetres optional proofMedia \} orderMode firstStage lastStage atLeast spanDays routeId \}/);
+    expect(last<{ visit: typeof visit }>(h).visit.stages).toHaveLength(2);
+    expect(await h.run('experiences', 'show', ID)).toBe(0);
+    expect(h.lines.at(-1)).toContain('  visit 2 stages (1 required), order FREE, at least every required stage (1), over 1 day\n    1. Stage A [a]  48.8584,2.2945 within 50 m\n    2. Stage B [b] (optional)  48.8606,2.3376 within 80 m  place N42  proof PHOTO  The view');
+  });
+});
+
 describe('experiences prompt', () => {
   it('is built from the contract the CLI carries: the schema of the engine, its rules, an example; it sends nothing', async () => {
     const h = harness();

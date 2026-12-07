@@ -37,6 +37,8 @@ export type ApiDef<O = unknown> = {
   descriptions?: Record<string, string>;
   /** Arguments (or fields of a flattened input: "to.channel") set by the command, not offered (fixed values). */
   fixed?: Record<string, unknown>;
+  /** Arguments (or fields of a flattened input: "input.final") offered but optional, the value sent when absent (a required flag with a natural default). */
+  defaults?: Record<string, unknown>;
   /** Arguments (or fields of a flattened input) not offered. */
   hide?: string[];
   /**
@@ -91,7 +93,7 @@ export async function accountIdOf(ctx: Context, value: string): Promise<string> 
 }
 
 /** The arguments of an operation (and the fields of its flattened inputs) as the properties of a command. */
-export function argViews(def: Pick<ApiDef, 'kind' | 'op' | 'rename' | 'descriptions' | 'fixed' | 'hide' | 'flatten'>): ArgView[] {
+export function argViews(def: Pick<ApiDef, 'kind' | 'op' | 'rename' | 'descriptions' | 'fixed' | 'defaults' | 'hide' | 'flatten'>): ArgView[] {
   const op = operation(def.kind, def.op);
   const flatten = new Set(def.flatten ?? ['input']);
   const views: ArgView[] = [];
@@ -109,7 +111,8 @@ export function argViews(def: Pick<ApiDef, 'kind' | 'op' | 'rename' | 'descripti
     if (named === 'ThemeRefInput' || named === 'LayoutRefInput') schema = { anyOf: [{ type: 'string', pattern: '^%\\S+/[^/]+$' }, schema] };
     if (named === 'AWSJSON') schema = { anyOf: [{ type: 'object' }, { type: 'array' }, { type: 'string' }] };
     const description = def.descriptions?.[property] ?? def.descriptions?.[key] ?? ARG_DESCRIPTIONS[leaf] ?? `${kebab(leaf).replace(/-/g, ' ')} (${type})`;
-    views.push({ property, arg: path[0], path, type, schema: { ...schema, description }, required: ancestorsRequired && type.endsWith('!') && leaf !== 'requestId' });
+    const defaulted = !!def.defaults && key in def.defaults;
+    views.push({ property, arg: path[0], path, type, schema: { ...schema, description, ...(defaulted ? { default: def.defaults![key] } : {}) }, required: ancestorsRequired && type.endsWith('!') && leaf !== 'requestId' && !defaulted });
   };
   for (const [arg, type] of Object.entries(op.args)) visit([arg], type, true);
   return views;
@@ -170,7 +173,7 @@ function pathExists(op: Operation, path: string): boolean {
 
 /** A definition that names what its operation does not have is an error of the CLI, found at load time (and by the tests). */
 function checkDef(def: ApiDef<unknown>, op: Operation, properties: Record<string, JsonSchema>): void {
-  const wrong = [...Object.keys(def.rename ?? {}), ...(def.hide ?? []), ...Object.keys(def.fixed ?? {}), ...(def.flatten ?? [])].filter((p) => !pathExists(op, p));
+  const wrong = [...Object.keys(def.rename ?? {}), ...Object.keys(def.defaults ?? {}), ...(def.hide ?? []), ...Object.keys(def.fixed ?? {}), ...(def.flatten ?? [])].filter((p) => !pathExists(op, p));
   const positionals = (def.positionals ?? []).map((p) => def.rename?.[p] ?? p.split('.').pop()!).filter((p) => !(p in properties));
   if (wrong.length || positionals.length) throw new Error(`${def.name}: ${op.name} has no ${[...wrong, ...positionals.map((p) => `property ${p}`)].join(', ')}`);
 }
@@ -199,6 +202,7 @@ export function apiCommand<O = unknown>(def: ApiDef<O>): Command<Record<string, 
     run: async (ctx, raw) => {
       const given = def.prepare ? await def.prepare({ ...raw }, ctx) : raw;
       const vars: Record<string, unknown> = await variablesOf(ctx, views, given);
+      for (const v of views) if (def.defaults && v.path.join('.') in def.defaults && given[v.property] === undefined) setPath(vars, v.path, def.defaults[v.path.join('.')]);
       for (const [key, value] of Object.entries(def.fixed ?? {})) setPath(vars, key.split('.'), value);
       for (const key of def.hide ?? []) if (given[key] !== undefined) setPath(vars, key.split('.'), given[key]);
       // A flattened input that is required is sent, even empty (its fields optional).
