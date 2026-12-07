@@ -195,7 +195,7 @@ export const ADAPTERS: Record<string, Adapter> = {
     rmSync(changeFile(ctx), { force: true });
     return true;
   },
-  // 1d (TO-CONFIRM D-558 on the server): no e-mailed token; the request on a fresh sign-in (`me delete`) is the deletion, in
+  // 1d (D-558 on the server): no e-mailed token; the request on a fresh sign-in (`me delete`) is the deletion, in
   // its recovery window until `effectiveAt`. Nothing is sent: the deletion asked is read back (`me.deletion`).
   confirmAccountDeletion: async (ctx) => {
     const deletion = (await sulfurApi<{ me: { deletion: { requestedAt: string; effectiveAt: string } | null } }>(ctx, 'query { me { deletion { requestedAt effectiveAt } } }')).me.deletion;

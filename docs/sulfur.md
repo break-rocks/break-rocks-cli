@@ -34,7 +34,7 @@ GraphQL request goes through one seam (`src/session.ts` `api()` → `src/sulfur/
     code) so that `me email confirm` names it; an account signed in by e-mail gets a second code at its former address:
     `me email confirm <code> --former-code <code>`. The change ends the trust of every session: sign in again (with the new
     address) before the next credential act;
-  - `confirmAccountDeletion` (deviation 1d, TO-CONFIRM D-558 on the server): no e-mailed token; `me delete` on a fresh
+  - `confirmAccountDeletion` (deviation 1d, D-558 on the server): no e-mailed token; `me delete` on a fresh
     sign-in is the deletion itself, in its recovery window; `me delete confirm` sends nothing and reads it back
     (`me.deletion`): `deletedAt` is when it takes effect, `disappearsAt` `null`; none asked: `ACCOUNT_DELETION_NOT_REQUESTED`;
   - `removeUniverseDiscussionMessage` (deviation 1c): `deleteMessage` by a moderator, the discussion by its id (a reply of a
@@ -100,7 +100,7 @@ GraphQL request goes through one seam (`src/session.ts` `api()` → `src/sulfur/
   discussion only: `STANCE_NOT_ALLOWED` elsewhere); a place or an arrival beside a text, a file, media or a link is refused
   before anything is sent. The message reads answer the server's new `Message` fields (`place`, `arrival`, `stance`,
   `spans`, `display`, `language`, `via`, `myVote`, `quickPoll` and the cards `discussionCard`, `voteCard`, `eventCard`,
-  `playlistCard`, `routeCard`; `event` stays `null`, TO-CONFIRM D-712 on the server) in `--json` and in plain text; the
+  `playlistCard`, `routeCard`; `event` stays `null`, D-712 on the server) in `--json` and in plain text; the
   one-line form (`messages changes`, `pinned`, `edit`, `quick-poll`) adds the place, the arrival, the stance, my vote, the
   quick poll (its choices, `*` mine, the totals once shown), the agent (`via`) and the language.
 - **Universe direction and layouts** (server `cc3f09f9`): `universes profile set %u` (`setUniverseProfile`)
