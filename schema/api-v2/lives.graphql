@@ -1,0 +1,438 @@
+# Live videos (since D-890, decided by the user on 2026-12-07; building: not yet): features/posts/live-videos.feature,
+# live-chat.feature, moderation/live-moderation.feature; contracts/media.md § Live videos, realtime.md § Live videos,
+# errors.md § Live videos. A live video is a post (Post.live); its live chat is its public discussion.
+
+extend type Query {
+  """
+  A playback token of 10 minutes for the live video of the post postId, to an account that may read the post
+  (POST_NOT_READABLE, PRIVATE_UNIVERSE_MEMBERS_ONLY); LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT. Weight 1.
+  """
+  liveToken(postId: ID!): LivePlayback
+  """
+  The live videos in progress of the universe (an address with "%"), the most recently started first, from 1 to 20 a
+  page (20 by default); a private universe's to its members only.
+  """
+  livesNow(universe: String!, after: String, limit: Int): PostPage
+  """
+  The live videos in progress of the accounts the caller follows and of its favorite universes, 10 at most, for the
+  row of Home (TO-CONFIRM(D-890): 10): read from the heads of its 20 favorite universes at most and from the 200 most
+  recent items of its home timeline, never from every account it follows; not a page.
+  """
+  myLivesNow: [Post!]
+  """
+  Since D-897 (TO-CONFIRM(D-897)): the time of live video of the caller, to tell it before going live and at a
+  refusal (its time left, why, how it grows); computed by the broadcastAllowance port from the tier of its own account,
+  its audience level and its minutes of the current clock hour and the 24 before it (lives.* of client-config.md);
+  called by a delegated agent of a human, the allowance of its human (it may start its human's live video); null for a
+  delegated agent of an agent operator. Weight 1.
+  """
+  myLiveAllowance: LiveAllowance
+  """
+  Since D-897 (TO-CONFIRM(D-897): a link rather than the export of the content only; its 15 minutes): a download link
+  of the replay of the post postId, valid 15 minutes and asked again each time, to its broadcaster only: a delegated
+  agent never downloads (as it never downloads a data copy, my-data.feature; LIVE_REPLAY_DOWNLOAD_HUMAN_ONLY), another
+  account LIVE_BROADCASTER_ONLY; offered by the notice that its replay goes. LIVE_NOT_FOUND, without more detail, once
+  the replay is gone for any reason (its end, its post deleted, its account erased, not kept) and from the moment the
+  live video or its replay is cut, removed or withheld by a decision of the platform team or frozen by a legal hold or
+  an authority order: a video kept only as evidence is never downloaded. Weight 5.
+  """
+  liveReplayDownload(postId: ID!): LiveReplayDownload
+}
+
+extend type Mutation {
+  """
+  Starts a live video in universe with the title text (1 to 100 characters, LIVE_TITLE_INVALID), after the countdown
+  of the app; its post is published and its followers notified at its first image arrived and, where its images are compared, checked (STARTING until then; an
+  encoder has 10 minutes, TO-CONFIRM(D-890)). encoder true: the answer carries the ingest of an encoder, shown once.
+  Called by a delegated agent of a human, the app of the human is asked to broadcast, or the ingest is shown to the
+  human only. Refusals: LIVES_NOT_OPEN,
+  LIVES_TESTERS_ONLY (since D-897, replacing LIVE_TIER_REQUIRED: no start is refused for the tier), LIVES_HUMANS_ONLY, LIVE_ALREADY_RUNNING, LIVE_DAILY_LIMIT, LIVE_STARTS_LIMIT, LIVES_CAPACITY,
+  BROADCAST_SUSPENDED. Weight 10.
+  """
+  startLive(universe: String!, text: String!, encoder: Boolean, requestId: ID!): LiveStart
+  """
+  Ends the live video of the post postId, by its broadcaster or its delegated agent (LIVE_BROADCASTER_ONLY); ending an
+  ended live video answers it unchanged.
+  """
+  endLive(postId: ID!, requestId: ID!): Post
+  """
+  Keeps or not the replay of the live video of the post postId (kept by default), by its broadcaster or its delegated
+  agent (LIVE_BROADCASTER_ONLY, LIVE_NOT_FOUND); not kept, no long video is posted, or the one posted is deleted.
+  """
+  setLiveReplayKept(postId: ID!, kept: Boolean!, requestId: ID!): Post
+  """
+  Sends count live hearts (0 to 20, coalesced by the app, one request at most every 2 seconds) to the live video of
+  the post postId; answers its live heart count, approximate (aggregated in sharded counters, sampled beyond 100,000
+  viewers, never a write on the post per heart: realtime.md § Live videos). Since D-904, reactions carries the counts
+  of the seven other live reactions and, since D-907, hammerTaps the taps on the gem rock shown (gemId), in the same
+  request; 20 at most in all, 1 at least (LIVE_REACTIONS_INVALID); LIVE_REACTIONS_OFF when its broadcaster turned the
+  live reactions off. LIVE_ENDED, LIVE_CUT.
+  """
+  reactToLive(postId: ID!, count: Int!, reactions: [LiveReactionCountInput!], hammerTaps: Int, gemId: ID, requestId: ID!): Int
+  """
+  Since D-904: the one live punch of the caller to the live video of the post postId (posts/live-effects.feature):
+  LIVE_PUNCH_USED (given already, from any app), LIVE_PUNCH_TO_SELF, LIVE_PUNCHES_OFF, LIVE_ENDED, LIVE_CUT; answers
+  true. Weight 1.
+  """
+  punchLive(postId: ID!, requestId: ID!): Boolean
+  """
+  Since D-904: the broadcaster's thanks of the live video of the post postId (LIVE_BROADCASTER_ONLY) to a gem (gemId)
+  or to the live punch of an account (punchAccountId), exactly one (INVALID_REQUEST); a second thanks of the same
+  gesture answers true and shows nothing more. GEM_NOT_FOUND, LIVE_PUNCH_NOT_FOUND, LIVE_ENDED.
+  """
+  thankOnLive(postId: ID!, gemId: ID, punchAccountId: ID, requestId: ID!): Boolean
+  """
+  Since D-904: starts the live moment "make some noise" for 10 seconds on the live video of the post postId, by its
+  broadcaster (LIVE_BROADCASTER_ONLY); once every 5 minutes at most (LIVE_MOMENT_TOO_SOON, errorInfo { retryAt }).
+  """
+  makeSomeNoise(postId: ID!, requestId: ID!): LiveVideo
+  """
+  Since D-904 and D-907: turns the live reactions, the live punches, the gem hammer and the gem scenes of the
+  live video of the post postId on or off for everyone, by its broadcaster (LIVE_BROADCASTER_ONLY), before it starts
+  (STARTING) or while it goes on; all on by default.
+  """
+  setLiveEffects(postId: ID!, input: LiveEffectsInput!, requestId: ID!): LiveVideo
+  """
+  Sets the live chat of the live video of the post postId, by its broadcaster (LIVE_BROADCASTER_ONLY): open false turns
+  it off; slowSeconds 0 (automatic), 5 or 15, never below the interval of the audience
+  applying (LIVE_SLOW_MODE_BELOW_AUDIENCE).
+  """
+  setLiveChat(postId: ID!, open: Boolean!, slowSeconds: Int!, requestId: ID!): LiveVideo
+  """
+  Hides (hidden true) or shows again a message of the live chat of the live video of the post postId, for everyone, by
+  its broadcaster (LIVE_BROADCASTER_ONLY).
+  """
+  hideLiveChatMessage(postId: ID!, messageId: ID!, hidden: Boolean!, requestId: ID!): Boolean
+  """
+  Hides (hidden true) or shows again an account in the live chat of the live video of the post postId until it ends,
+  by its broadcaster (LIVE_BROADCASTER_ONLY); its messages are accepted and shown to that account alone, which is told
+  nothing.
+  """
+  hideInLiveChat(postId: ID!, accountId: ID!, hidden: Boolean!, requestId: ID!): Boolean
+}
+
+"""
+The live video of a post (Post.live), as its reader sees it: its state, its counts, its live chat settings.
+"""
+type LiveVideo {
+  """
+  Its state.
+  """
+  state: LiveState!
+  """
+  Its live chat: the discussion of its post (kind LIVE_CHAT), written with sendMessage (to.livePostId), read with
+  messages and leased with watch(livePostId), whose renewals count its viewers (realtime.md § Live videos); refusals
+  LIVE_CHAT_OFF, LIVE_CHAT_SLOW, LIVE_CHAT_BUSY, LIVE_ENDED, LIVE_CUT.
+  """
+  chat: DiscussionRef!
+  """
+  When it started.
+  """
+  startedAt: AWSDateTime!
+  """
+  When it ended; null while it goes on.
+  """
+  endedAt: AWSDateTime
+  """
+  Its live viewer count, approximate: the human accounts leasing it (watch(livePostId), renewed by every player of
+  the live video whether its live chat is on or off) in the current window of 5 minutes (or the previous one, if
+  larger), each once (D-462), never its broadcaster (since D-897), a delegated agent nor an agent operator; 0 once it
+  ended. Since D-897, on the free tier, 0 for 10 minutes ends the live video (realtime.md § Live videos).
+  """
+  viewerCount: Int!
+  """
+  Its live view count: once per human account, live video and UTC day after 30 seconds watched, as the long video
+  views (a marker per account and a sharded counter per live video).
+  """
+  viewCount: Int!
+  """
+  The largest live viewer count of a window, to its broadcaster only; null to another reader.
+  """
+  peakViewerCount: Int
+  """
+  Its live heart count, approximate and aggregated.
+  """
+  heartCount: Int!
+  """
+  Since D-904: the counts of its live reactions by kind, the heart included, to its broadcaster only; empty to
+  another reader (the viewers see the live heart count only).
+  """
+  reactionCounts: [LiveReactionCount!]!
+  """
+  Since D-904: its live punches received, to its broadcaster only; null to another reader.
+  """
+  punchCount: Int
+  """
+  Since D-904: whether the reader gave its live punch to it.
+  """
+  myPunch: Boolean!
+  """
+  Since D-904 and D-907: what its broadcaster turned on.
+  """
+  effects: LiveEffects!
+  """
+  Since D-898: whether a gem may be sent on it now (its broadcaster's gems on for it, a public universe, gems open);
+  never why not (billing/gem-sending.feature).
+  """
+  gemsAccepted: Boolean!
+  """
+  Since D-898: whether its gems are paused (urgent review); the reader is told the gems are paused, never why.
+  """
+  gemsPaused: Boolean!
+  """
+  Since D-898: the number of its gems, to its broadcaster only; null to another reader.
+  """
+  gemCount: Int
+  """
+  Since D-898: the sum of its gems by currency, as sent, to its broadcaster only; empty to another reader.
+  """
+  gemTotals: [GemAmount!]!
+  """
+  Its live chat messages, to its broadcaster only once it ended; null otherwise.
+  """
+  chatMessageCount: Int
+  """
+  Whether its live chat is open (false: turned off by its broadcaster, or ended).
+  """
+  chatOpen: Boolean!
+  """
+  The seconds between two messages of an account in its live chat now: the larger of the one its broadcaster set (0,
+  5, 15) and the interval of the audience (the step 0, 5 or 15 by live viewer count, doubled again for each minute
+  the live chat reached its ceiling of 50 messages a second, 300 at most, halved down to its step for each minute under
+  25 a second; TO-CONFIRM(D-890)).
+  """
+  slowSeconds: Int!
+  """
+  Whether its replay is kept (true by default); the replay itself is the long video of the post.
+  """
+  replayKept: Boolean!
+  """
+  Since D-897 (TO-CONFIRM(D-897)): the instant its replay goes (14 days after the live video ended, 14 more each time
+  10 human accounts watched the replay during the 14 days before), shown by the apps in the reader's time zone; to its
+  broadcaster only, null to another reader (it would tell the tier and the audience level of the broadcaster); null too
+  while it goes on, while its replay is kept without limit (its broadcaster on X2 or X10, or at the audience level 3 or
+  4), while a report to the platform team or an appeal freezes it (replayFrozen), when it is not kept, or gone. Under a
+  legal hold or an authority order, the broadcaster sees it as if it were not frozen: its planned end, then replayGone
+  (nothing more where the law forbids it, as for a held post).
+  """
+  replayKeptUntil: AWSDateTime
+  """
+  Since D-897 (TO-CONFIRM(D-897)): to its broadcaster only, always false to another reader: true while a report to the
+  platform team not decided or an appeal in progress freezes the end of its replay ("kept for a review"; past its end,
+  played to nobody), false otherwise, so that the apps tell "frozen" from "kept without limit" (replayKeptUntil null in
+  both).
+  """
+  replayFrozen: Boolean!
+  """
+  Since D-897: true once its replay is no longer played: gone at replayKeptUntil (its video deleted), or past its end
+  and frozen (kept for the platform team and the authority only, a freeze never making it public longer); the post
+  stays and tells every reader that its replay is no longer available; false again only when a platform appeal puts back a replay the platform
+  team removed.
+  """
+  replayGone: Boolean!
+}
+
+"""
+Since D-897 (TO-CONFIRM(D-897); posts/live-videos.feature): the time of live video of an account, counted by clock hour
+over the current clock hour and the 24 before it, and what makes it grow. Answered to the account alone.
+"""
+type LiveAllowance {
+  """
+  The minutes of live video left now: dailyMinutes minus the minutes broadcast during the current clock hour and the 24
+  clock hours before it, never below 0; a start needs 1 at least.
+  """
+  minutesLeft: Int!
+  """
+  The time of live video: 480 on X2 and X10; on the free tier, 30 times the multiplier of its
+  audience level (30, 60, 150, 300), never beyond 480 (lives.freeMinutes, lives.levelMultipliers, lives.dailyMinutes).
+  """
+  dailyMinutes: Int!
+  """
+  The minutes a live video started now may last at the time of the answer: the smaller of 240 and minutesLeft; it may
+  grow during the live video (time coming back at the start of a clock hour, a paid tier or a level gained).
+  """
+  maxMinutes: Int!
+  """
+  When the next minutes come back: the start of the clock hour at which the oldest clock hour with minutes used leaves
+  the 25 clock hours counted; null when none is used.
+  """
+  nextReturnAt: AWSDateTime
+  """
+  The paid tier of its own account the time comes from; null on the free tier.
+  """
+  tier: PaidTier
+  """
+  Its audience level (1 to 4, as VideoQuota.audienceLevel), which multiplies the time on the free tier only.
+  """
+  audienceLevel: Int!
+  """
+  The distinct viewers missing to its next audience level (its long videos and its live videos); null at the level 4.
+  """
+  viewersToNextLevel: Int
+  """
+  The time of live video its next audience level gives; null at the level 4 or on X2 and X10.
+  """
+  nextLevelDailyMinutes: Int
+  """
+  Whether a live video of it nobody watches ends by itself (the free tier, lives.unwatchedMinutes); false on X2 and X10.
+  """
+  unwatchedEnd: Boolean!
+  """
+  The minutes with the live viewer count 0 after which its live video ends; null when unwatchedEnd is false.
+  """
+  unwatchedMinutes: Int
+  """
+  Whether its replays are kept without limit (X2, X10, or the audience level 3 or 4); otherwise each is kept
+  replayDays after its end, longer while it is watched.
+  """
+  replaysKeptWithoutLimit: Boolean!
+  """
+  The days a replay is kept after its end, and kept more each time it was watched enough (lives.replayDays).
+  """
+  replayDays: Int!
+}
+
+"""
+The state of a live video: STARTING (until its first image has arrived and, where its images are compared, passed its check; its post is not
+published before), LIVE, AWAY (its broadcaster paused or lost its connection, 2
+minutes at most), ENDED, CUT (a live cut by the platform team; a match with a known fingerprint leaves no post to read).
+"""
+enum LiveState {
+  STARTING
+  LIVE
+  AWAY
+  ENDED
+  CUT
+}
+
+"""
+The answer of startLive: the post of the live video, and for an encoder its ingest, given once.
+"""
+type LiveStart {
+  """
+  The post of the live video.
+  """
+  post: Post!
+  """
+  The ingest of an encoder (startLive with encoder true), never answered again; null otherwise.
+  """
+  ingest: LiveIngest
+}
+
+"""
+Where an encoder broadcasts one live video: the server and its broadcast key, valid until the live video ends.
+"""
+type LiveIngest {
+  """
+  The server of the encoder (RTMPS).
+  """
+  serverUrl: AWSURL!
+  """
+  The broadcast key of this live video only.
+  """
+  broadcastKey: String!
+  """
+  When the broadcast key ends at the latest (the end of the 4 hours).
+  """
+  expiresAt: AWSDateTime!
+}
+
+"""
+What a player needs to play a live video: its playlist and a token of 10 minutes, asked again before it ends.
+"""
+type LivePlayback {
+  """
+  The playlist of the live video (HLS, 480p).
+  """
+  url: AWSURL!
+  """
+  The playback token.
+  """
+  token: String!
+  """
+  When the token ends.
+  """
+  expiresAt: AWSDateTime!
+}
+
+"""
+Since D-897 (TO-CONFIRM(D-897)): a download link of a replay, to its broadcaster only.
+"""
+type LiveReplayDownload {
+  """
+  The link of the file of the replay, at the quality it was recorded in.
+  """
+  url: AWSURL!
+  """
+  When the link ends (never after the replay goes).
+  """
+  expiresAt: AWSDateTime!
+}
+
+"""
+Since D-904 (posts/live-effects.feature): the eight live reactions; HEART is the live heart.
+"""
+enum LiveReaction {
+  HEART
+  KISS
+  BRAVO
+  LAUGH
+  WOW
+  FIRE
+  SUPPORT
+  MOVED
+}
+
+"""
+Since D-904: a count of one live reaction sent together (reactToLive).
+"""
+input LiveReactionCountInput {
+  reaction: LiveReaction!
+  count: Int!
+}
+
+"""
+Since D-904: the count of one live reaction of a live video.
+"""
+type LiveReactionCount {
+  """
+  The live reaction.
+  """
+  reaction: LiveReaction!
+  """
+  Its count, approximate.
+  """
+  count: Int!
+}
+
+"""
+Since D-904 and D-907: the switches of the live effects of a live video, set by its broadcaster; all true by default.
+"""
+type LiveEffects {
+  """
+  The live reactions.
+  """
+  reactions: Boolean!
+  """
+  The live punches and the room punch.
+  """
+  punches: Boolean!
+  """
+  The gem hammer (off: the gem rocks break by themselves).
+  """
+  hammer: Boolean!
+  """
+  The gem scenes.
+  """
+  gemScenes: Boolean!
+}
+
+"""
+Since D-904 and D-907: the switches setLiveEffects sets; a field not given is unchanged.
+"""
+input LiveEffectsInput {
+  reactions: Boolean
+  punches: Boolean
+  hammer: Boolean
+  gemScenes: Boolean
+}

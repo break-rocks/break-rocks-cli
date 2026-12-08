@@ -9,8 +9,7 @@
 # read of the playlist by its id, cached with the message page), never stored with the message.
 # Since v86.2.0 (D-263, playlists.feature, additions only): the kind ACCOUNT, an account playlist (videos of any
 # author); the series and the account playlists of an account share one name space (the existing name key); the
-# count of account playlists is one counter on the account, checked against 50/100/500 by the tier of the account
-# in the write of createPlaylist (a conditional increment, decremented by deletePlaylist); the profile tab and the
+# number of account playlists has no cap since v186.0.0 (D-865: no counter, the lists read by pages); the profile tab and the
 # search index read the PUBLIC series and account playlists.
 # Since v87.1.0 (D-264, playlists.feature, additions and relaxations only): the playlist form, the playlist sections,
 # the playlist tags and the playlist tracks are attributes of the playlist item (the tags of an item on its item);
@@ -23,17 +22,18 @@
 # course document is one object in the media bucket per version (the previous one deleted once the new one is
 # served, kept with a report as its evidence), scanned by the malware scan in the bucket (an object event, never
 # polled) and served by a URL signed for 1 hour; the count of course documents is one counter on the account
-# (a conditional increment, as the account playlists), checked against 50/100/500 by the tier of the account; the
+# (a conditional increment), checked against 50/100/500 by the tier of the account; the
 # link preview of a course link is built once when it is added or changed (linkPreview) and kept with the item.
 # Since v87.6.0 (D-269, post-documents.feature, additions and one relaxation): interface Document, implemented by
 # PlaylistDocument (fields unchanged) and PostDocument (posts.graphql); DocumentUploadInput.playlistId optional
 # (none: the file of a post document, a relaxation that no existing call notices).
 # Since v136.4.0 (D-434, video-mode.feature, video-player.feature, long-video-replies.feature, additions only):
-# LongVideo.viewCount: the long video views (contracts/recommendations.md § Long video views): a view marker per
-# account, long video and UTC day in the cell of the account (7 days), credited by recordPlayback(playedSeconds); the
-# views added from its stream in batches, one write per long video and per batch, to 10 counter shards gathered into
-# the post item at most every 10 minutes (no hot key for a watched long video), read as an attribute of the post: no
-# field resolver. videoHistory(unfinished): the history item keeps "finished" (the last play reached 90 % of the
+# LongVideo.viewCount: the long video views (contracts/recommendations.md § Long video views): credited by
+# recordPlayback(playedSeconds); since D-894, one view marker per account and UTC day in the cell of the account (2
+# days, at most 500 long videos), the new views sent by each function instance at most every 5 seconds, one count per
+# long video, to the aggregation of the counters (before, a marker per account, long video and day, 7 days, counted
+# from its stream); 10 counter shards gathered into the post item at most every 10 minutes (no hot key for a watched
+# long video), read as an attribute of the post: no field resolver. videoHistory(unfinished): the history item keeps "finished" (the last play reached 90 % of the
 # length), written by recordPlayback; the read examines the 100 most recent entries of the caller's partition at
 # most (one query, at most 2 pages of items of about 200 bytes) and, for an entry kept before v136.4.0 without
 # "finished", compares its position with the length of its post (already read to build the entry); no migration.
@@ -44,7 +44,17 @@
 
 """
 The long video of a post (long-videos.feature): horizontal, more than 3 minutes and at most 4 hours, on the
-media CDN: url is its HLS playlist (master), posterUrl its cover frame. Counted against the video quota.
+media CDN: url is its HLS playlist (master), posterUrl its cover frame. Counted against the video threshold of a human
+(the video quota of a delegated agent). Since D-894 (Q2, decided while the user was away, TO-CONFIRM(D-894)): the master
+lists one rendition per quality that exists, each a single fragmented MP4 file read by byte ranges, its name versioned
+(a new name when a quality is added, so a player reads the master again at its next play); a long video of a private
+universe has its master read at the API's own origin, `GET /media/long-videos/<postId>/master.m3u8`, with the same
+session token as the other requests of the API (the header Authorization), answered after the gate of the reader with
+its media playlists read at the same origin, the rendition URLs in them signed for the length of the video
+plus 1 hour (TO-CONFIRM(D-894): the route and the authentication not named by the framing; the signature length set by
+the main thread); a player that meets a refusal (HTTP 403) on a rendition reads the master again and resumes at its
+position (a long pause). Earlier masters stay served (a player holding one goes on). Never one URL per quality outside
+the master.
 """
 type LongVideo {
   """
@@ -59,7 +69,11 @@ type LongVideo {
   """
   Since D-462: whether its higher qualities (720p, and 1080p when its source allows it) exist; false while it is served
   in its base quality only (360p: published beyond the video threshold of its author, or later with the processing on
-  demand), until 3 distinct viewers started it or its author forces them (forceHigherQualities). The apps of a viewer
+  demand), until 3 distinct viewers started it or its author forces them (forceHigherQualities). Since D-894, false
+  too for a long video within the video threshold served in 360p and 720p while its source allows a higher quality,
+  until the same; true once every quality its source allows exists, so true from the publication for a long video
+  whose source never allowed more than what was produced then (360p or less; within the video threshold, 720p or less):
+  forcing it answers HIGHER_QUALITIES_NONE (forceHigherQualities). The apps of a viewer
   show nothing of it; the quality menu offers the qualities of its playlist only.
   """
   higherQualities: Boolean!
@@ -861,7 +875,8 @@ type PlaylistPage {
   """
   items: [Playlist!]!
   """
-  The cursor of the next page; null on the last.
+  The cursor of the next page; null on the last (since v186.0.0, null when no playlist follows). A playlist changed
+  while the pages are read moves to the top: a later page may miss it.
   """
   next: String
 }
@@ -1150,6 +1165,7 @@ type VideoQuota {
   video threshold, by the tier of its own account (never the role of owner or admin of a private universe): 600 on the
   free tier, 1,200 on "x2", 6,000 on "x10", its delegated agents' long videos counted in it, the long videos that
   reached 3 distinct viewers not (payments.md § Usage limits). From v140.0.0 to v141.0.0 (D-454): 0, 60, 300 and 3,000.
+  Since D-895 (TO-CONFIRM(D-895)), for a human, multiplied by its audience level (1, 2, 5 or 10; audienceLevel).
   """
   limitMinutes: Int!
   """
@@ -1175,6 +1191,31 @@ type VideoQuota {
   without limit (X10).
   """
   forcedLimit: Int
+  """
+  Since D-895 (TO-CONFIRM(D-895); long-videos.feature, payments.md § Usage limits): the audience level of the caller,
+  1 below 1,000 distinct viewers, 2 from 1,000, 3 from 10,000, 4 from 100,000 (since D-897, of its long videos and its
+  live videos), multiplying its video threshold by 1, 2, 5 or 10 (and, on the free tier, its time of live video); computed once a UTC day; null for a delegated agent. Answered to the caller alone: no field of another
+  account tells it.
+  """
+  audienceLevel: Int
+  """
+  Since D-895: the distinct viewers the caller's own long videos and those its delegated agents published gained in the 30 UTC days before the last computation
+  of its audience level, each counted once per long video; since D-897 (TO-CONFIRM(D-897)), its live videos too (one
+  audience level per author; a live video and its replay one video, an account that watched both counted once); null
+  for a delegated agent.
+  """
+  audienceViewers: Int
+  """
+  Since D-895: the distinct viewers missing to the next audience level, from audienceViewers (since D-897, of its long
+  videos and its live videos); null at the audience
+  level 4 and for a delegated agent.
+  """
+  audienceViewersToNextLevel: Int
+  """
+  Since D-895: the last UTC day the audience level is kept, 30 UTC days from the last UTC day the count gave it, that
+  day included; null at the audience level 1 and for a delegated agent.
+  """
+  audienceLevelKeptUntil: AWSDate
 }
 
 """

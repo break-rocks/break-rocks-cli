@@ -94,7 +94,9 @@ type ChannelAction {
 }
 
 """
-The action of a channel proposal to file (ProposalChangeInput.channelAction).
+The action of a channel proposal to file (ProposalChangeInput.channelAction). Its checks when filed and its notApplied
+codes once adopted: contracts/living-universes.md § The channel and playlist
+proposals on the new backend (D-865).
 """
 input ChannelActionInput {
   action: ChannelProposalAction!
@@ -1156,6 +1158,10 @@ type ProposalChange {
   """
   pinnedChannels: [String!]
   """
+  Since v178.4.0 (D-865): its change of a universe playlist (PLAYLIST), as filed; null for another kind.
+  """
+  playlistAction: PlaylistAction
+  """
   The sub-universe of a local vote (one vote per resident who takes part).
   """
   local: String
@@ -1409,6 +1415,15 @@ type ProposalSupport {
   The votes.
   """
   votes: Int!
+  """
+  When it stops waiting for its support (since v177.1.0); without the support it needs by then, it expires. A
+  proposal of the governance (D-758, proposals.feature): its support opening plus the support length of the governance level of
+  its universe when it was filed, 1 day at "group of friends", 2 at "village", 3 at "town", 5 at "city" and 7 from
+  "federation" (7 days for a proposal filed before D-758). A proposal of a universe event by a resident (since v177.2.0;
+  universe-events.feature): its proposal plus 7 days, whatever the governance level, or the event's start when it is
+  sooner.
+  """
+  endsAt: AWSDateTime!
 }
 
 """
@@ -1991,10 +2006,38 @@ enum VotingMethod {
 }
 
 """
+The change of a universe playlist a PLAYLIST proposal makes, as filed (since v178.4.0, D-865).
+"""
+type PlaylistAction {
+  """
+  The playlist it changes, fills or deletes; null for create.
+  """
+  playlistId: ID
+  """
+  The PlaylistInput it creates; null otherwise.
+  """
+  create: AWSJSON
+  """
+  The PlaylistChangeInput it applies; null otherwise.
+  """
+  change: AWSJSON
+  """
+  The videos it sets, in order; null otherwise.
+  """
+  postIds: [ID!]
+  """
+  Whether it deletes the playlist.
+  """
+  delete: Boolean!
+}
+
+"""
 A change of a universe playlist by a PLAYLIST proposal (since v86.0.0, playlists.feature), applied when it is
 adopted: exactly one of create (a PlaylistInput of kind UNIVERSE), or playlistId with change (PlaylistChangeInput),
 postIds (the videos, in order, replacing the list; 500 at most; since v101.3.0, for a playlist of the form ROUTE,
-every item then tied to no stage) or delete true (INVALID_REQUEST otherwise).
+every item then tied to no stage) or delete true (INVALID_REQUEST otherwise). Its vote and its checks:
+contracts/living-universes.md § The channel and playlist
+proposals on the new backend (D-865).
 """
 input PlaylistActionInput {
   create: PlaylistInput

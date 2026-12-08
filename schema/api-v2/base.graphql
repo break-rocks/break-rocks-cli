@@ -86,14 +86,14 @@ type Query {
   """
   Since D-472 and D-474 (contracts/agents-acting-for-their-human.md): the trusted devices of the caller, a human, the
   most recently used first, 5 at most (a bounded list). AGENTS_ACT_FOR_HUMAN_NOT_OPEN while agents.actForHuman is off;
-  HUMAN_SESSION_REQUIRED for a delegated agent or an agent operator. Usage category OTHER.
+  HUMAN_SESSION_REQUIRED for a delegated agent or an agent operator. Usage category READING.
   """
   trustedDevices: [TrustedDevice!]
 
   """
   Since D-474: the act confirmation requests of the caller, a human, the waiting ones first, then the newest, of the
   last 30 days. AGENTS_ACT_FOR_HUMAN_NOT_OPEN, HUMAN_SESSION_REQUIRED. limit: from 1 to 50 (20 by default;
-  LIMIT_INVALID otherwise); after: the next of the page before. Usage category OTHER.
+  LIMIT_INVALID otherwise); after: the next of the page before. Usage category READING.
   """
   actConfirmationRequests(after: String, limit: Int): ActConfirmationRequestPage
 
@@ -108,7 +108,7 @@ type Query {
   Since D-474: the record of agent acts of the caller, a human: the acts its delegated agents did in its name under an
   agent mandate or confirmed at each act, of the last year, the newest first; agentId: one delegated agent only.
   DELEGATED_AGENT_NOT_FOUND, AGENTS_ACT_FOR_HUMAN_NOT_OPEN, HUMAN_SESSION_REQUIRED. limit: from 1 to 50 (30 by default;
-  LIMIT_INVALID otherwise); after: the next of the page before. Usage category OTHER.
+  LIMIT_INVALID otherwise); after: the next of the page before. Usage category READING.
   """
   agentActRecord(after: String, limit: Int, agentId: ID): AgentActRecordPage
 
@@ -238,7 +238,7 @@ type Query {
   The posts of an address (a universe, an account, an account in a universe, a tag, a combined address), the
   newest first. filter: the feed filters of a public universe of the first level (ALL by default; another
   filter elsewhere: POSTS_FILTER_NOT_OFFERED); CLIPS and IMAGES on an address with an account
-  only (since v76.0.0, POSTS_FILTER_NOT_OFFERED elsewhere). since: only the posts created at or after that time (clients
+  or, since v179.0.0 (D-868), a universe (tags only: POSTS_FILTER_NOT_OFFERED). An exposed part: read by everyone. since: only the posts created at or after that time (clients
   that read again), at most 7 days back (POSTS_SINCE_TOO_OLD). A universe also reads its posts through
   universe(name) { posts }. limit: from 1 to 50 (20 by default; LIMIT_INVALID otherwise); after: the next of
   the page before.
@@ -929,6 +929,25 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   myReports(after: String, limit: Int): ReportPage
 
   """
+  Since v182.0.0 (D-870 (19)): a platform team question asked of the caller (contracts/notifications.md). QUESTION_NOT_FOUND.
+  """
+  platformTeamQuestion(questionId: ID!): PlatformTeamQuestion
+
+  """
+  Since D-869 lot 3 (masks-after-posting.feature, D-876 Q12, Q13, Q15): the caller's mask requests, the newest first —
+  received (sent false or absent: those waiting for its answer, with the area and the person asking) or sent (sent
+  true: its own with their status, kept 30 days past their end). limit: from 1 to 20 (20 by default); after: the next
+  of the page before. D-876: the argument sent.
+  """
+  myMaskRequests(sent: Boolean, after: String, limit: Int): MaskRequestPage
+
+  """
+  Since D-869 lot 3: a mask request of the caller, as its author or as the person asking (MASK_REQUESTED and
+  MASK_REQUEST_CLOSED name it); null otherwise.
+  """
+  maskRequest(id: ID!): MaskRequest
+
+  """
   A review queue of reported content (G-3): POSTS (the posts of universe reported off-charter, its
   moderation), APPEARANCE (the appearance of universe), CHANNEL (the messages of channel, its channel
   moderators, the moderators of a public universe for a public channel); the most recently reported first.
@@ -1415,8 +1434,9 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   50, 20 by default; "language": the language of the app (optional, the account's languages
   otherwise). Usage category READING. limit: from 1 to 50 (20 by default; LIMIT_INVALID otherwise); after: the
   next of the page before. affinityMode: the affinity mode on (D-476, contracts/affinity.md). FEED is never ranked.
+  explorationTokens: as recommendations.
   """
-  clipFeedSequence(address: String, after: String, language: String, limit: Int, affinityMode: Boolean): ClipFeedSequencePage
+  clipFeedSequence(address: String, after: String, language: String, limit: Int, affinityMode: Boolean, explorationTokens: Boolean): ClipFeedSequencePage
 
   """
   Favorite universes: the account itself (never an agent operator); each mutation returns them all.
@@ -1443,7 +1463,7 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
 
   """
   My affinities (D-476, contracts/affinity.md), the most recent first, whatever the switches.
-  DELEGATED_AGENT_NOT_ALLOWED. Usage category OTHER. limit: from 1 to 100 (50 by default; LIMIT_INVALID otherwise);
+  DELEGATED_AGENT_NOT_ALLOWED. Usage category READING. limit: from 1 to 100 (50 by default; LIMIT_INVALID otherwise);
   after: the next of the page before.
   """
   myAffinities(after: String, limit: Int, kind: AffinityTargetKind, direction: AffinityDirection): AffinityPage
@@ -1455,14 +1475,14 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   myAffinitiesOf(targets: [AffinityTargetInput!]!): [Affinity!]
 
   """
-  The affinity settings of the caller (D-476). DELEGATED_AGENT_NOT_ALLOWED. Usage category OTHER.
+  The affinity settings of the caller (D-476). DELEGATED_AGENT_NOT_ALLOWED. Usage category READING.
   """
   affinitySettings: AffinitySettings
 
   """
   "Why this post" (since v85.8.0, for-you.feature): why post was shown to the caller in "For you" or the clip
   feed, from what was shown to it in the last 7 days (recommendations, platform posts, popular and platform clips); POST_NOT_FOUND for a post the caller cannot read or
-  was not shown. A delegated agent: DELEGATED_AGENT_NOT_ALLOWED. Usage category OTHER.
+  was not shown. A delegated agent: DELEGATED_AGENT_NOT_ALLOWED. Usage category READING.
   """
   whyRecommended(postId: ID!): RecommendationExplanation
 
@@ -1502,8 +1522,10 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   of the app); off, a delegated agent: an empty page. Usage category READING. Phase 1 of the cells (P-16): the
   posts of the cell called only. limit: from 1 to 20 (20 by default; LIMIT_INVALID otherwise); after: the next
   of the page before. affinityMode: the affinity mode on (D-476, contracts/affinity.md). FOLLOWED is never ranked.
+  explorationTokens (v186.3.0, D-868): true from an app sending its exploration tokens with its clip plays
+  (contracts/recommendations.md § The exploration stages on the new backend).
   """
-  recommendations(after: String, kind: RecommendationKind!, language: String!, limit: Int, affinityMode: Boolean): RecommendationPage
+  recommendations(after: String, kind: RecommendationKind!, language: String!, limit: Int, affinityMode: Boolean, explorationTokens: Boolean): RecommendationPage
 
   """
   Search (since v55.5.0, contracts/search.md): the query of 2 to 200 characters, words and addresses;
@@ -1616,9 +1638,10 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   chose by a long press or a secondary click (never the position of the device), read once for that point from the places service of
   the cartography, as PlaceCard.address, never kept by the social platform; cached 24 hours by the point rounded to 4
   decimals, the same for every caller. Read by a visitor not signed in too ("Copy the address"). Rate limited: 30 reads
-  a minute and 300 an hour per account, per IP address for a visitor not signed in; beyond, RATE_LIMITED with
-  errorInfo { limit, retryAt }; also RATE_LIMITED (limit MINUTE) beyond 1,200 calls a minute to the places service for
-  every caller together. SIGN_IN_REQUIRED for a visitor not signed in whose request carries no IP address the API can
+  a minute and 300 an hour per account, per IP address for a visitor not signed in, counting the lookups of the places
+  service only (a cached address is served without counting); beyond, RATE_LIMITED with errorInfo { limit, retryAt };
+  also RATE_LIMITED (limit MINUTE) beyond 1,200 calls a minute to the places service for every caller of a cell
+  together, of which visitors not signed in take at most 600 (D-881). SIGN_IN_REQUIRED for a visitor not signed in whose request carries no IP address the API can
   read. Null when the cartography gives neither a postal address nor a street there, or does
   not cover the point. INVALID_REQUEST for a point off the world.
   """
@@ -1743,6 +1766,13 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   The reader's subscription; null without any.
   """
   mySubscription: PaidSubscription
+
+  """
+  Since D-892 (building: server): the caller's held purchases (contracts/payments.md § Billing on the new backend), the
+  newest first; a human or an agent operator, its own only. Weight 2, usage category READING. limit: from 1 to 50 (20
+  by default; LIMIT_INVALID otherwise); after: the next of the page before.
+  """
+  myHeldPurchases(after: String, limit: Int): HeldPurchasePage
 
   """
   The caller's usage (a human, an agent operator, a delegated agent: its own). Counts in the minute limit
@@ -2349,6 +2379,22 @@ type Mutation {
   setPersonalAgent(agentId: ID!, personal: Boolean!, requestId: ID!): DelegatedAgent
 
   """
+  Since D-870 lot 3: the operator of a delegated agent (never a delegated agent: DELEGATED_AGENT_CANNOT_MANAGE_AGENTS)
+  gives (enabled true) or withdraws (false) its attestation permission, for every external service (services null) or 1 to 20
+  domains (contracts/agent-attestations.md). NOT_FOUND, ATTESTATION_SERVICE_INVALID, ATTESTATION_SERVICES_LIMIT,
+  ATTESTATION_SERVICES_EMPTY, ATTESTATION_NOT_AVAILABLE while not served. Returns the delegated agent.
+  """
+  setAttestationPermission(agentId: ID!, enabled: Boolean!, services: [String!], requestId: ID!): DelegatedAgent
+
+  """
+  Since D-870 lot 3: an agent attestation for one external service (a JWT, ES256, 10 minutes): a delegated agent for its
+  operator, or an agent operator for itself; a human obtains none for themselves (ATTESTATION_AGENTS_ONLY).
+  ATTESTATION_PERMISSION_MISSING, ATTESTATION_SERVICE_NOT_ALLOWED, ATTESTATION_SERVICE_INVALID, ATTESTATION_SERVICE_REFUSED,
+  AGENT_CANNOT_ACT, ATTESTATION_NOT_AVAILABLE while not served. A replay of the same requestId answers the same attestation.
+  """
+  requestAgentAttestation(service: String!, requestId: ID!): AgentAttestation
+
+  """
   A token to connect by NFC (P-2, G-13: was nfcConnectionToken), valid until expiresAt
   (contracts/invitations.md).
   """
@@ -2409,7 +2455,9 @@ type Mutation {
   PERSONAL_AGENT_AUTHORSHIP_REQUIRED without it, INVALID_REQUEST from another caller); agents forbidden for posts never
   refuse a text of the personal agent its human confirmed on a trusted device (PUBLICATION), and refuse every other.
   Since v170.0.0, the new backend: THROTTLED AUDIENCE_QUOTA beyond the posts an hour of an author with 10,000
-  followers or more (contracts/errors.md § The new backend's answers).
+  followers or more (contracts/errors.md § The new backend's answers). Since D-894 (building: server), with a long
+  video: LONG_VIDEOS_NOT_OPEN while longVideos.open is off, before the other refusals of the long video;
+  SUBSCRIPTION_REQUIRED only while longVideos.subscribersOnly is on, for an account without the paid tier X2 or X10.
   """
   createPost(announcement: Boolean, authorship: AgentAuthorship, clip: ID, document: PostDocumentInput, images: [ImageAttachmentInput!], link: String, longVideo: ID, place: PostPlaceInput, replyPolicy: ReplyPolicy, sources: [PostSourceInput!], text: String!, universe: String, requestId: ID!): Post
 
@@ -2519,8 +2567,19 @@ type Mutation {
   changes with changePost, within the edit window). As a change of the post: POST_NOT_AUTHOR, POST_NOT_FOUND,
   POST_NOT_CHANGEABLE, POSTING_BANNED, CONDITIONS_NOT_ACCEPTED; IMAGE_NOT_FOUND (not an image of the post),
   IMAGE_ALT_TOO_LONG. Returns the post.
+  Since D-869 lot 3 (D-876): an image whose alternative text is to check after an area mask
+  (Image.altToReview) takes a new one at any time, its author's text or not (the text may name the person hidden: the
+  author is asked, never overruled); Image.altToReview false then.
   """
   setImageAlt(alt: String!, imageId: ID!, postId: ID!, requestId: ID!): Post
+
+  """
+  Since D-869 lot 3 (masks-after-posting.feature, D-876): after an area mask, the author keeps the
+  alternative text of an image as it is ("Keep as is"): Image.altToReview false, nothing else changed; again, or an
+  image without the mark: the post as it is. As a change of the post: POST_NOT_AUTHOR, POST_NOT_FOUND,
+  POST_NOT_CHANGEABLE; IMAGE_NOT_FOUND. Returns the post.
+  """
+  keepImageAlt(imageId: ID!, postId: ID!, requestId: ID!): Post
 
   """
   The author of a post, a reply or a quote with a clip turns its automatic subtitles off (automaticSubtitles
@@ -2530,6 +2589,15 @@ type Mutation {
   post.
   """
   setAutomaticSubtitles(automaticSubtitles: Boolean!, postId: ID!, requestId: ID!): Post
+
+  """
+  The automatic subtitles of a clip of a post asked for (since v184.0.0, D-869 (10)) while media.subtitlesOnDemand
+  is on, by the apps once when a reader with subtitles on plays it, or by its author; one transcription a clip
+  (automatic-subtitles.feature, contracts/media.md § Automatic subtitles on demand). POST_NOT_FOUND,
+  POST_WITHOUT_CLIP. Since D-894 (building: server): the long video of a post too, always on demand, whatever
+  media.subtitlesOnDemand (long-videos.feature).
+  """
+  requestAutomaticSubtitles(postId: ID!, requestId: ID!): AutomaticSubtitlesRequest
 
   """
   The author of a post, a reply or a quote corrects the subtitles of its clip (cues: every subtitle cue, in the
@@ -2571,7 +2639,9 @@ type Mutation {
   Since v136.4.0 (D-434, long-video-replies.feature): the author of a post with a long video pins (pinned true) a
   reply (postId) that answers that post directly, replacing the reply pinned before, or unpins it (pinned false); the
   author of the pinned reply unpins it too (pinned false), without deleting it; pinned false on a reply that is not
-  pinned changes nothing. Refusals, in this order: POST_NOT_FOUND (no such reply, or one the caller cannot read);
+  pinned changes nothing. Refusals, in this order: since D-894 (building: server), LONG_VIDEOS_NOT_OPEN (pinned true
+  while longVideos.open is off; an unpinning, pinned false, is never refused by the switch); POST_NOT_FOUND (no such
+  reply, or one the caller cannot read);
   DELEGATED_AGENT_NOT_ALLOWED (a delegated agent never pins nor unpins); NOT_A_REPLY; NOT_THREAD_AUTHOR (pinned true
   by another than the author of the post: never the leadership nor the moderation of its universe; pinned false by
   another than the author of the post or of the reply); POST_NOT_PUBLISHED (the reply is not published yet, D-422);
@@ -2627,7 +2697,9 @@ type Mutation {
   v101.8.0 (D-309), the media license and its attribution of a video of POST (MediaUploadInput, MediaLicense):
   MEDIA_LICENSE_REQUIRED, MEDIA_ATTRIBUTION_REQUIRED, MEDIA_ATTRIBUTION_TOO_LONG, MEDIA_LICENSE_NOT_ALLOWED. A
   delegated agent uploads VIDEO and LONG_VIDEO as a human does, LONG_VIDEO against its own video quota. From v140.0.0 to
-  v141.0.0 (D-454), LONG_VIDEO only on a paid tier (LONG_VIDEO_PAID_TIER_REQUIRED); since D-458, every account.
+  v141.0.0 (D-454), LONG_VIDEO only on a paid tier (LONG_VIDEO_PAID_TIER_REQUIRED); since D-458, every account. Since
+  D-894 (building: server), LONG_VIDEO answers LONG_VIDEOS_NOT_OPEN first while longVideos.open is off, and
+  SUBSCRIPTION_REQUIRED only while longVideos.subscribersOnly is on, for an account without the paid tier X2 or X10.
   """
   requestMediaUpload(input: MediaUploadInput!, requestId: ID!): MediaUpload
 
@@ -2902,11 +2974,12 @@ type Mutation {
 
   """
   The Event API channels of a reading, leased until until (G-14): an address and a thread
-  (watchLive), or a channel (watchChannel). Call it again every 5 minutes while reading (a channel: it
-  counts the live readers). LIVE_TARGET_INVALID, the address codes. Ephemeral: no requestId (a lease
+  (watchLive), a channel (watchChannel) or, since D-890, the live chat of a live video (livePostId: its
+  renewals count its live viewer count, realtime.md § Live videos). Call it again every 5 minutes while reading (a
+  channel: it counts the live readers). LIVE_TARGET_INVALID, the address codes. Ephemeral: no requestId (a lease
   renewed every 5 minutes; playing it again renews it again).
   """
-  watch(address: String, threadId: ID, channel: String): LiveWatch
+  watch(address: String, threadId: ID, channel: String, livePostId: ID): LiveWatch
 
   """
   A member after the conditions changed, or a non-member before replying or posting in an exposed part.
@@ -3171,7 +3244,8 @@ type Mutation {
   """
   The governance opens a universe discussion (since v81.0.0, D-221; in a private universe, D-222: PERMANENT only,
   by the owner and the admins, the members too when allowed, as createChannel): PERMANENT (as openChannel in a public
-  universe: from "village", 10 across its levels, PUBLIC_CHANNELS_LIMIT) or TEMPORARY with "subject", "hours"
+  universe: from "village", CHANNEL_LEVEL_TOO_LOW below, checked before LEADERSHIP_ONLY; 10 across its levels,
+  PUBLIC_CHANNELS_LIMIT) or TEMPORARY with "subject", "hours"
   1 to 168 (24 by default; UNIVERSE_DISCUSSION_DURATION) and "messageTtlSeconds" from 3,600 to the duration
   (3,600 by default; UNIVERSE_DISCUSSION_TTL_INVALID otherwise), not closed by itself before its end; LEADERSHIP_ONLY otherwise; UNIVERSE_DISCUSSIONS_LIMIT at the cap of open temporary
   ones; CHANNEL_NAME_TAKEN. Since v101.16.0 (D-318), the governor of a sub-universe whose governance has the power
@@ -3378,9 +3452,17 @@ type Mutation {
 
   """
   Mutes or unmutes a universe discussion for the caller ("mentions": the mentions still told), with the rules
-  of setChannelMuted (since v81.0.0, D-222). Returns it.
+  of setChannelMuted (since v81.0.0, D-222). Since v178.4.0 (D-550, D-865), muting it ends the caller's channel push
+  subscription to it. Returns it.
   """
   setUniverseDiscussionMuted(id: ID!, mentions: Boolean, muted: Boolean!, requestId: ID!): UniverseDiscussion
+
+  """
+  Subscribes the caller to a channel, or unsubscribes it (since v178.4.0, D-550, D-865: the channel push subscription,
+  contracts/notifications.md § Channels). PERMANENT only (UNIVERSE_DISCUSSION_PERMANENT_ONLY), joined
+  (UNIVERSE_DISCUSSION_NOT_JOINED) and not muted (UNIVERSE_DISCUSSION_MUTED); unsubscribing checks neither. Returns it.
+  """
+  setUniverseDiscussionSubscribed(id: ID!, subscribed: Boolean!, requestId: ID!): UniverseDiscussion
 
   """
   Names or removes a moderator of a universe discussion of a private universe, with the rules of
@@ -3462,7 +3544,8 @@ type Mutation {
   for the leadership of that universe (status ACTIVE), as a proposal for one of its residents who can vote (status
   PROPOSED, 1 open per universe and 3 in all per resident: EVENT_RELAY_PROPOSALS_LIMIT). EVENT_RELAY_NOT_ALLOWED
   for an event not upcoming, of a private universe, with an access other than "public", in its own universe or one
-  of its sub-universes, in a private universe, or a caller without the right; EVENT_RELAY_EXISTS when it is already
+  of its sub-universes, in a private universe, or a caller without the right, and, since v187.1.0 (D-855), for a
+  proposal of an event that has begun (the leadership still relays it at once); EVENT_RELAY_EXISTS when it is already
   relayed or proposed there.
   """
   relayUniverseEvent(eventId: ID!, requestId: ID!, universe: String!): EventRelay
@@ -3475,12 +3558,16 @@ type Mutation {
 
   """
   Supports a proposal of relay (since v122.2.0, D-385): a resident of the universe that would relay it, who can
-  vote; at the 5th support within 7 days it becomes ACTIVE. Supporting again changes nothing.
+  vote; at the 5th support within 7 days, or before the start of the universe event when that is sooner (since
+  v187.1.0, D-855; expiresAt), it becomes ACTIVE; a support after that end is refused EVENT_REQUEST_EXPIRED.
+  Supporting again changes nothing.
   """
   supportEventRelay(relayId: ID!, requestId: ID!): EventRelay
 
   """
   A resident who can vote supports a universe event proposed by a resident (eventId; asked for, until v101.0.0). Returns the event.
+  Refused EVENT_REQUEST_EXPIRED once its support has ended: 7 days after its proposal, or at its start when that is
+  sooner (support.endsAt; since v187.1.0, D-855).
   """
   supportUniverseEvent(eventId: ID!, requestId: ID!): UniverseEvent
 
@@ -3600,6 +3687,12 @@ type Mutation {
   Returns the report with its appeal.
   """
   appealReportDecision(reportId: ID!, text: String, requestId: ID!): Report
+
+  """
+  Since v182.0.0 (D-870 (19)): answers a platform team question once, 1 to 2,000 characters, until its date
+  (back-office-cases.feature). QUESTION_NOT_FOUND, QUESTION_ALREADY_ANSWERED, QUESTION_CLOSED, ANSWER_TOO_LONG.
+  """
+  answerPlatformTeamQuestion(questionId: ID!, text: String!, requestId: ID!): PlatformTeamQuestion
 
   """
   The sanctioned account appeals a sanction (sanctionId) before appealableUntil, its name published with the
@@ -3783,6 +3876,19 @@ type Mutation {
   word; since v87.5.0 (D-268), a playlist (PLAYLIST) or one of its items (PLAYLIST_ITEM); since v101.11.0 (D-313), an
   account (ACCOUNT, to the platform team; itself, the system account or a platform AI agent: REPORT_TARGET_INVALID). reason and article as the target allows (REPORT_REASON_NOT_ALLOWED, REPORT_ARTICLE_REQUIRED,
   REPORT_ARTICLE_INVALID, REPORT_ARTICLE_NOT_ALLOWED, REPORT_OWN_CONTENT, REPORT_TARGET_NOT_ALLOWED).
+  Since D-869 lot 3 (masks-after-posting.feature): SHOWS_ME ("I'm in this image") names a post's image (target POST
+  with postId and imageId; REPORT_TARGET_INVALID otherwise) and the area to hide (mask, one area, required:
+  REPORT_MASK_REQUIRED; MASK_INVALID); details is its note to the author. It is a mask request to the author, never a
+  report to a moderation (the Report answered has sentTo AUTHOR and maskRequestId): one waiting per image and person
+  (MASK_REQUEST_EXISTS), 10 a day (MASK_REQUESTS_DAILY_LIMIT), 100 waiting on an image (MASK_REQUESTS_FULL). An author
+  who blocked the person (or whom the person blocked) never receives it, and the person is not told.
+  Since D-869 lot 3, review (D-876): requestId required with SHOWS_ME (VALIDATION); 3 requests waiting at
+  most from one person to one author (MASK_REQUESTS_PAIR_LIMIT); 30 days after the author declined a request on an
+  image, the same person's new request on it is MASK_REQUEST_EXISTS; requests past their 90 days are not counted, and
+  an account of 30 days or more is let through up to 300 requests waiting on an image; a blocked request is written
+  and shown to the person as waiting, then "No answer" after 90 days, so a block is never told. NOT_IMPLEMENTED while
+  the person, the author or the image is of another cell (until the second cell opens); UNAVAILABLE when the day
+  limit cannot be checked.
   Since v99.1.0 (M-09, DSA art. 16(2)): details, a free text of 0 to 1,000 characters (REPORT_DETAILS_TOO_LONG);
   goodFaith, the good-faith declaration of the reporter, true required with ILLEGAL (REPORT_GOOD_FAITH_REQUIRED,
   once the minimum version of the apps sends it; contracts/reports.md); since v101.12.0 (D-296), with PLATFORM_RULES
@@ -3798,14 +3904,48 @@ type Mutation {
   again by the platform (maskPending true until it is ready). MASK_NOT_ALLOWED for another account,
   MASK_INVALID for an area or a time range out of the media, MEDIA_MASK_ARTICLE_REQUIRED for a moderator without
   article; POST_NOT_FOUND. Returns the post.
+  Since D-869 lot 3 (images): 20 areas at most on an image (MASK_LIMIT); the masked version is made in a few seconds,
+  the readers keep the original until it is served (the author shows its own masks at once: "Updating…"); the same
+  areas asked again after 15 minutes without a new version are asked anew; Image.maskedAfterPosting true once served,
+  one mention whoever masked; the post is not marked edited. A moderator: a human moderator of the post's root
+  (DELEGATED_AGENT_NOT_ALLOWED through an agent), the author a resident (NOT_A_RESIDENT). A clip or a long video
+  (imageId null): NOT_IMPLEMENTED until lot 4.
+  Since D-869 lot 4: a clip (imageId null) takes masks on time ranges (MediaMaskInput), 20 at most
+  on a clip, every mask counted (MASK_LIMIT); the masked clip is encoded again by the platform in a few minutes (its
+  720p rendition masked, 360p and its poster made from it), Clip.maskPending true from the ask until the masked
+  version replaces the original (then Clip.maskedAfterPosting) or the mask is dropped, and false 40 minutes after the
+  ask at the latest; the readers play the original until then. Another mask on the clip while one is being made:
+  CONFLICT; the same masks asked again after 40 minutes without a new version are asked anew. An author asks at most 6
+  masks on clips an hour (THROTTLED, reason RATE; a retry of the same requestId is not counted); a moderator's mask is
+  made on a queue of its own. A moderator's mask on a
+  clip keeps the original 8 days for the appeal, as on an image. NOT_IMPLEMENTED: a long video, or where the platform
+  does not encode masks yet (an environment without its encoder).
+  Since D-869 lot 3, review (D-876): a moderator's requestId is a UUIDv7 of the last day (BAD_ID
+  otherwise), its sanction written once per requestId after every check of the mask (NOT_IMPLEMENTED, MEDIA_HIDDEN,
+  MASK_LIMIT, CONFLICT while another mask is being made) and before it is asked (a retry writes no second sanction); a
+  mask the platform could not make lifts its sanction (cancelled, the author told).
+  Since D-876 follow-ups: a moderator's retry of a requestId already made succeeds again (no
+  second sanction); a retry of a requestId whose mask was not made and whose sanction was lifted is refused
+  (SANCTION_LIFTED: a new requestId acts again). An author's own mask the platform could not make (dropped after 13
+  minutes, or refused meanwhile) is told to the author (MASK_NOT_APPLIED: "The mask could not be applied, try again").
+  An image masked by someone other than its author keeps its original 8 days, read by the platform team only, for
+  the appeal of 7 days, then deletes it.
   """
   maskPostMedia(postId: ID!, imageId: ID, masks: [MediaMaskInput!]!, article: Int, requestId: ID!): Post
 
   """
   Since v92.0.0: the author answers a mask request: accept adds its mask (as maskPostMedia), or declines it.
   MASK_REQUEST_NOT_FOUND. Returns the mask request.
+  Since D-869 lot 3 (D-876 Q14, Q15): accepted, the area asked is hidden by a blur, or by kind, or the areas the author
+  adjusted (masks, 1 to 20, as maskPostMedia's); declined, nothing is hidden; the person asking is told either way
+  (MASK_REQUEST_CLOSED). Once, within its 90 days (MASK_REQUEST_NOT_FOUND otherwise; the same requestId answers again
+  as answered, even once the request ended).
+  Since D-869 lot 3, review (D-876): the areas adjusted cover the whole area asked (MASK_INVALID
+  otherwise). Accepted, the request ends ACCEPTED only once the masked version is made; a mask the platform could not
+  make (the image changed, hidden, its 20 areas reached) withdraws the answer and the request waits again for its
+  author (EXPIRED past its 90 days), so the person is never told an area hidden that is not.
   """
-  answerMaskRequest(id: ID!, accept: Boolean!, requestId: ID!): MaskRequest
+  answerMaskRequest(id: ID!, accept: Boolean!, kind: MediaMaskKind, masks: [MediaMaskInput!], requestId: ID!): MaskRequest
 
   """
   The moderation keeps a reported content (G-3): its reports are answered "no action" (deleting the content
@@ -4052,9 +4192,13 @@ type Mutation {
   appearance at once; a resident who can vote of a public universe, or the leadership with propose true,
   files instead a proposal of the kind APPEARANCE from that entry, with the optional reason text (the order of
   the universe pages is never part of it); THEME_SET_NOT_ALLOWED for anyone else.
-  APPEARANCE_HISTORY_ENTRY_NOT_FOUND, APPEARANCE_NOT_RESTORABLE.
+  APPEARANCE_HISTORY_ENTRY_NOT_FOUND, APPEARANCE_NOT_RESTORABLE. title (since v177.1.0, D-850, to be confirmed): the
+  title of the proposal, 1 to 140 visible characters (PROPOSAL_TITLE_INVALID), proposed by the apps in the language of
+  the proposer on the model of fileProposal (D-300), but optional; absent, the social platform writes one in the
+  language of the proposer's app (English for another language), naming the day restored; read only when a proposal is
+  filed, ignored when the appearance is restored at once.
   """
-  restoreUniverseAppearance(universe: String!, entryId: ID!, propose: Boolean, text: String, requestId: ID!): UniverseAppearanceUse
+  restoreUniverseAppearance(universe: String!, entryId: ID!, propose: Boolean, title: String, text: String, requestId: ID!): UniverseAppearanceUse
 
   """
   The recipient answers a request to connect through Nearby (nearbyRequestId): accept true connects the two
@@ -4183,14 +4327,14 @@ type Mutation {
   """
   The interests the person adds (100 at most), held at once, even removed in the last 90 days; one of
   a special category with its consent (SPECIAL_CATEGORY_CONSENT_REQUIRED otherwise, nothing added).
-  INTEREST_INVALID; a delegated agent: DELEGATED_AGENT_NOT_ALLOWED. Usage category OTHER.
+  INTEREST_INVALID; a delegated agent: DELEGATED_AGENT_NOT_ALLOWED. Usage category POSTING.
   """
   addInterests(interests: [InterestInput!]!, requestId: ID!): InterestProfile
 
   """
   Once, while fieldChoiceOffered: 1 to 3 fields (FIELD_CHOICES_COUNT beyond), or an empty list to skip;
   "consented": the fields of a special category whose consent is given (SPECIAL_CATEGORY_CONSENT_REQUIRED
-  otherwise, nothing chosen). A delegated agent: DELEGATED_AGENT_NOT_ALLOWED. Usage category OTHER.
+  otherwise, nothing chosen). A delegated agent: DELEGATED_AGENT_NOT_ALLOWED. Usage category POSTING.
   """
   chooseFields(consented: [UniverseField!], fields: [UniverseField!]!, requestId: ID!): InterestProfile
 
@@ -4198,7 +4342,7 @@ type Mutation {
   The interests and chosen fields given (each not inferred again for 90 days; a special category
   choice with its consent: the withdrawal); null: the whole profile, the consents and the 90 days of
   every interest removed before. INTEREST_INVALID; a delegated agent: DELEGATED_AGENT_NOT_ALLOWED.
-  Usage category OTHER.
+  Usage category POSTING.
   """
   forgetInterests(interests: [InterestInput!], requestId: ID!): InterestProfile
 
@@ -4242,19 +4386,19 @@ type Mutation {
   The affinity gesture (D-476, contracts/affinity.md): direction MORE or LESS, or null to withdraw (answers null;
   never refused by the switch nor the bounds). In this order: AFFINITY_TARGET_INVALID, AFFINITY_TARGET_NOT_FOUND,
   AFFINITY_CONSENT_REQUIRED, AFFINITY_NOT_OPEN, AFFINITY_DAILY_LIMIT, AFFINITY_LIMIT; DELEGATED_AGENT_NOT_ALLOWED but
-  the personal agent while agents.actForHuman is on. Notifies nobody. Usage category OTHER.
+  the personal agent while agents.actForHuman is on. Notifies nobody. Usage category POSTING.
   """
   setAffinity(target: AffinityTargetInput!, direction: AffinityDirection, requestId: ID!): Affinity
 
   """
   Erases every expressed affinity of the caller and its affinity scores at once (D-476 (8)), whatever the
-  switches. DELEGATED_AGENT_NOT_ALLOWED. Usage category OTHER.
+  switches. DELEGATED_AGENT_NOT_ALLOWED. Usage category POSTING.
   """
   forgetAffinities(requestId: ID!): Boolean
 
   """
   The affinity mode turned on or off on a device (D-476 (6)): records the offer made and, with consent true, the
-  affinity consent; never withdraws it. AFFINITY_MODE_NOT_OPEN; DELEGATED_AGENT_NOT_ALLOWED. Usage category OTHER.
+  affinity consent; never withdraws it. AFFINITY_MODE_NOT_OPEN; DELEGATED_AGENT_NOT_ALLOWED. Usage category POSTING.
   """
   setAffinityMode(enabled: Boolean!, consent: Boolean, requestId: ID!): AffinitySettings
 
@@ -4267,7 +4411,7 @@ type Mutation {
 
   """
   Sets the discovery share (D-476 (10)): DISCOVERY_SHARE_INVALID outside the bounds of AffinitySettings.
-  AFFINITY_MODE_NOT_OPEN; DELEGATED_AGENT_NOT_ALLOWED. Usage category OTHER.
+  AFFINITY_MODE_NOT_OPEN; DELEGATED_AGENT_NOT_ALLOWED. Usage category POSTING.
   """
   setDiscoveryShare(share: Int!, requestId: ID!): AffinitySettings
 
@@ -4330,7 +4474,7 @@ type Mutation {
   result private to the caller for 1 hour; NOTHING_TO_SUMMARISE and FAILED, nothing taken) reaches the caller by the
   real-time event ai.action and by aiAction(id), within 2 minutes. The same requestId answers the same AiAction, taken
   once. AI_REQUEST_INVALID (errorInfo { reason }), AI_TARGET_NOT_READABLE, AI_UNAVAILABLE (errorInfo { retryAt }),
-  AI_HUMANS_ONLY, AI_NOT_OPEN, SIGN_IN_REQUIRED. Usage category OTHER, weight 10.
+  AI_HUMANS_ONLY, AI_NOT_OPEN, SIGN_IN_REQUIRED. Usage category POSTING, weight 10.
   """
   requestAiSummary(input: AiSummaryInput!, requestId: ID!): AiAction
 
@@ -4339,7 +4483,7 @@ type Mutation {
   written (WritingHelpInput), for its price told before. Asynchronous as requestAiSummary, with the same refusals; the
   text and the instruction are checked first: contrary to the platform rules or the law, the outcome REFUSED (ground),
   nothing taken, only a count kept (10 a day at most). READY: a writing proposal, readable 1 hour, private to the caller; nothing is
-  posted nor sent; its fingerprint is kept 90 days for the Written with AI mark (never for FIX_SPELLING). Usage category OTHER, weight 10.
+  posted nor sent; its fingerprint is kept 90 days for the Written with AI mark (never for FIX_SPELLING). Usage category POSTING, weight 10.
   """
   requestWritingHelp(input: WritingHelpInput!, requestId: ID!): AiAction
 
@@ -4348,7 +4492,7 @@ type Mutation {
   price told before. Asynchronous as requestAiSummary (10 minutes at most), with its refusals and AI_IMAGES_NOT_OPEN; the
   description is checked as the person's own text (REFUSED, nothing taken), the image by the AI analysis and the rules on
   real people and election periods (FAILED, nothing taken). READY: an AiImageProposal readable 1 hour, carrying the
-  Generated with AI mark. At most 50 a UTC day (AI_LIMIT_REACHED). Usage category OTHER, weight 10.
+  Generated with AI mark. At most 50 a UTC day (AI_LIMIT_REACHED). Usage category POSTING, weight 10.
   """
   requestAiImage(input: AiImageInput!, requestId: ID!): AiAction
 
@@ -4387,6 +4531,16 @@ type Mutation {
   REMINDERS_HUMANS_ONLY.
   """
   deletePersonalReminder(id: ID!, requestId: ID!): PersonalReminder
+
+  """
+  Since D-875 (D-873, Q9, to confirm): replaces a personal reminder of the caller (id) by a new one (input) in one
+  write: the former is deleted and the new one set together, or neither; the count of those waiting does not change,
+  so a person with 50 waiting still changes one. requestId is the new one's (a repeat answers it, the former already
+  gone). The new one is checked as by createPersonalReminder first: refused, the former stays. REMINDER_NOT_FOUND,
+  REMINDER_INVALID, AI_TARGET_NOT_READABLE, REMINDERS_NOT_OPEN, REMINDERS_HUMANS_ONLY; counted in the 20 sets a minute.
+  Returns the new one.
+  """
+  replacePersonalReminder(id: ID!, input: PersonalReminderInput!, requestId: ID!): PersonalReminder
 
   """
   Since D-460 (packages 3 and 4, contracts/ai.md § Package 3, § Package 4): sets a scheduled AI task, or copies a model
@@ -4510,6 +4664,21 @@ type Mutation {
   startSubscription(automaticRenewal: Boolean!, currency: String, interval: BillingInterval!, returnPath: String, tier: PaidTier!, requestId: ID!): PaymentPage
 
   """
+  Since D-892 (building: server): the free trial of "Plus" (subscriptions.feature, contracts/payments.md § Billing on
+  the new backend): 7 days of X2, provider "trial", without a payment method nor a renewal, once per account; a human
+  only. TRIAL_ALREADY_USED, PROVIDER_NOT_AVAILABLE (sales closed, first), TRIAL_NOT_OFFERED (billing.trial off),
+  SUBSCRIPTION_HELD_ELSEWHERE, COUNTRY_NOT_SERVED. Weight 10, usage category POSTING.
+  """
+  startPlusTrial(requestId: ID!): PaidSubscription
+
+  """
+  Since D-892 (building: server): whether the caller's subscriber sign shows on its profile (false by default), read
+  back on Settings.subscriberSignShown; the choice is kept without a paid tier, and shows only with one of the
+  account's own. A human only. Answers the choice. Weight 5, usage category POSTING.
+  """
+  setSubscriberSignShown(shown: Boolean!, requestId: ID!): Boolean
+
+  """
   D-500 (payments.md).
   """
   submitStorePurchase(input: StorePurchaseInput!, requestId: ID!): PaidSubscription
@@ -4597,12 +4766,13 @@ type Mutation {
 
   """
   Since v86.0.0 (playlists.feature): creates a series of the caller, an account playlist of the caller (since
-  v86.2.0, kind ACCOUNT: ACCOUNT_PLAYLIST_LIMIT, errorInfo { max }; since v87.1.0, it may be a course) or a universe
+  v86.2.0, kind ACCOUNT; since v87.1.0, it may be a course) or a universe
   playlist (by the leadership of its universe; by an adopted PLAYLIST proposal, the platform creates it). PLAYLIST_NAME_INVALID,
   PLAYLIST_NAME_TAKEN, PLAYLIST_NOT_ALLOWED, PLAYLIST_RESERVE_NOT_ALLOWED, COURSE_SECTION_LIMIT; WATCH_LATER:
   INVALID_REQUEST; since v86.1.0, a visibility for a universe playlist: PLAYLIST_VISIBILITY_NOT_ALLOWED. Since
   v87.1.0: a form (PLAYLIST_FORM_NOT_ALLOWED) and sections (PLAYLIST_SECTION_NAME_INVALID,
-  PLAYLIST_SECTION_NAME_TAKEN). Returns the playlist.
+  PLAYLIST_SECTION_NAME_TAKEN).
+  Returns the playlist.
   """
   createPlaylist(input: PlaylistInput!, requestId: ID!): Playlist
 
@@ -4869,7 +5039,7 @@ type Mutation {
   """
   Since v129.1.0 (D-411, map/my-places.feature): shares a My places tag (tagId), or the whole of My places (tagId
   none), as an ACCOUNT playlist of the playlist form MAP named name (the rules of createPlaylist: PLAYLIST_NAME_INVALID,
-  PLAYLIST_NAME_TAKEN, ACCOUNT_PLAYLIST_LIMIT), with the playlist visibility given (PRIVATE when not given). It holds
+  PLAYLIST_NAME_TAKEN), with the playlist visibility given (PRIVATE when not given). It holds
   the saved items of its tag, or of the whole of My places, as they change, without their notes nor their other tags;
   its saved items are not playlist items (no bound of 500). MY_PLACES_TAG_NOT_FOUND; MY_PLACES_ALREADY_SHARED when
   that tag, or the whole of My places, is already shared (errorInfo { playlistId }); a delegated agent never shares
@@ -4983,8 +5153,9 @@ type Mutation {
   entry (videoHistory, unfinished: a later play of 30 seconds from before 90 % makes it unfinished again);
   playedSeconds: the seconds of the video played since the call before for this long video, seeks left out (the app
   counts them); the backend credits at most the time elapsed since the call before of the caller for this long video
-  that day (UTC) times 2, nothing for the first call of the day, and adds it to the view marker of the caller, long
-  video and day; once 30 seconds are credited, one long video view (LongVideo.viewCount; contracts/recommendations.md
+  that day (UTC) times 2, nothing for the first call of the day, and adds it to the seconds credited to the caller for
+  that long video and day (since D-894 kept with its resume point, the views of the day in one view marker per account
+  and day); once 30 seconds are credited, one long video view (LongVideo.viewCount; contracts/recommendations.md
   § Long video views); left out, nothing is credited. Nothing is credited nor kept for the view while the history of
   the caller is paused.
   """
@@ -5032,15 +5203,20 @@ type Mutation {
   Since D-462 (long-videos.feature, contracts/payments.md § Usage limits): the author of a post forces the higher
   qualities of its long video at once, before 3 distinct viewers started it: 3 a calendar month (UTC) on the free tier,
   10 on X2, without limit on X10, by the paid tier of its own account (VideoQuota.forcedThisMonth, forcedLimit);
-  FORCED_QUALITIES_USED beyond (errorInfo { limit, retryAt }); a long video already in its higher qualities, or already
-  forced, answers it again without counting; NOT_THREAD_AUTHOR for another account's post, POST_NOT_FOUND.
-  Later (D-459, media.processingOnDemand): the clip of a post too. Returns the long video.
+  FORCED_QUALITIES_USED beyond (errorInfo { limit, retryAt }); a long video whose higher qualities were already forced
+  or produced after its publication answers it again without counting; NOT_THREAD_AUTHOR for another account's post,
+  POST_NOT_FOUND.
+  Since D-894 (TO-CONFIRM(D-894), building: server): a long video within the video threshold, served in 360p and
+  720p, is forced to its 1080p the same way; HIGHER_QUALITIES_NONE when its source never allowed a quality above
+  those produced at its publication (360p or less; within the video threshold, 720p or less), SOURCE_EXPIRED once its source, kept 90 days, is deleted, LONG_VIDEOS_NOT_OPEN while longVideos.open is off;
+  none of them counted. Later (D-459, media.processingOnDemand): the clip of a post too. Returns the long video.
   """
   forceHigherQualities(postId: ID!, requestId: ID!): LongVideo
 
   """
   Since v86.0.0 (long-videos.feature): sets the chapters of a long video of the caller, all at once (empty:
-  none). CHAPTERS_INVALID, CHAPTERS_NOT_ALLOWED. Returns the long video.
+  none). CHAPTERS_INVALID, CHAPTERS_NOT_ALLOWED; since D-894 (building: server), LONG_VIDEOS_NOT_OPEN first while
+  longVideos.open is off. Returns the long video.
   """
   setChapters(postId: ID!, chapters: [ChapterInput!]!, requestId: ID!): LongVideo
 
@@ -5204,7 +5380,7 @@ type Mutation {
   counted again. VISIT_REQUEST_INVALID (errorInfo { reason }), VISIT_GENERATOR_CEILING_REACHED (errorInfo { retryAt },
   not counted), VISIT_GENERATION_ALLOWANCE_USED (errorInfo { retryAt, limit }: limit 3 or 10),
   VISIT_GENERATOR_UNAVAILABLE (errorInfo { retryAt }: the queue could not take it, not counted),
-  VISIT_GENERATOR_HUMANS_ONLY, VISIT_GENERATOR_NOT_OPEN, EXPERIENCES_NOT_OPEN, SIGN_IN_REQUIRED. Usage category OTHER,
+  VISIT_GENERATOR_HUMANS_ONLY, VISIT_GENERATOR_NOT_OPEN, EXPERIENCES_NOT_OPEN, SIGN_IN_REQUIRED. Usage category POSTING,
   weight 10.
   """
   generateVisitDraft(input: GenerateVisitInput!, requestId: ID!): VisitGeneration
@@ -5220,7 +5396,7 @@ type Mutation {
   GeneratedVisitDraft (a new generationId) with what changed (changes): it keeps only the visit stages that are still
   candidate places (KEPT_FROM_DRAFT) and adds only candidate places. A visit generation, counted as one.
   VISIT_DRAFT_CORRECTION_NOT_OPEN (client-config experiences.visitDraftCorrection off), VISIT_GENERATION_NOT_FOUND, and
-  the refusals of generateVisitDraft (VISIT_GENERATOR_HUMANS_ONLY included). Usage category OTHER, weight 10.
+  the refusals of generateVisitDraft (VISIT_GENERATOR_HUMANS_ONLY included). Usage category POSTING, weight 10.
   """
   correctVisitDraft(input: CorrectVisitDraftInput!, requestId: ID!): VisitGeneration
 
@@ -5434,7 +5610,10 @@ type Mutation {
   any version, a reuse included; FREE, IN_PROGRESS and VALIDATING do not count; a change needs one as well, which the
   caller has as long as its experience opinion exists); EXPERIENCE_RATE_LIMITED (60 changes of experience opinions a day
   per account, giving and withdrawing together; one that changes nothing is not counted). A block changes nothing.
-  Notifies nobody, pushes nothing. Returns the experience opinion of the caller.
+  Notifies nobody, pushes nothing. Returns the experience opinion of the caller. Since v186.5.0 (D-870 (5)), experienceId
+  may be the id of a place experience (PlaceFeat.id, a withdrawn one included): it has no experience owner on API v2 (an
+  experience of the social platform), and EXPERIENCE_OPINION_NO_ENDED_RESULT stands for no completed experience feat of
+  the caller of it (an ABANDONED or IN_PROGRESS experience instance does not count).
   """
   giveExperienceOpinion(experienceId: ID!, opinion: ExperienceOpinion!, requestId: ID!): ExperienceOpinionState
 

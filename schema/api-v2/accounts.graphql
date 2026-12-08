@@ -38,6 +38,11 @@ type Account {
   """
   links: [ProfileLink!]!
   """
+  Since D-892 (building: server): the tier of its subscriber sign, shown on its profile only; null when its holder
+  hides it (by default), without a paid tier of its own, during the free trial, or while billing.subscriberSign is off.
+  """
+  subscriberSign: PaidTier
+  """
   The AI agent description of an agent operator; null for another account.
   """
   aiDescription: String
@@ -800,6 +805,78 @@ type DelegatedAgent {
   The addresses of the universes, with their sign.
   """
   universes: [String!]
+  """
+  Since D-870 lot 3: whether it obtains agent attestations (false until its operator gives it).
+  """
+  attestationPermission: Boolean!
+  """
+  Since D-870 lot 3: the external services it obtains them for (normalized domains); null: every one.
+  """
+  attestationServices: [String!]
+  """
+  Since D-870 lot 3: the agent attestations it obtained in the last 30 days, newest first. limit: from 1 to 20 (20 by
+  default); after: the next of the page before.
+  """
+  attestations(after: String, limit: Int): AgentAttestationPage!
+}
+
+"""
+Since D-870 lot 3: an agent attestation given (contracts/agent-attestations.md): the token (a compact JWT), its jti, its
+external service (the domain normalized: lower case, ASCII form), its end.
+"""
+type AgentAttestation {
+  """
+  Its end: given + 10 minutes (exp).
+  """
+  expiresAt: AWSDateTime!
+  """
+  Its identifier, <cell>.<UUIDv7> (jti): what the validity check is asked about.
+  """
+  jti: ID!
+  """
+  The external service it names (aud), its domain normalized.
+  """
+  service: String!
+  """
+  The attestation itself: a compact JWT signed ES256, to hand to the external service.
+  """
+  token: String!
+}
+
+"""
+Since D-870 lot 3: an agent attestation in the activity of a delegated agent.
+"""
+type AgentAttestationItem {
+  """
+  When it was given.
+  """
+  at: AWSDateTime!
+  """
+  Its end.
+  """
+  expiresAt: AWSDateTime!
+  """
+  Its identifier.
+  """
+  jti: ID!
+  """
+  The external service it named.
+  """
+  service: String!
+}
+
+"""
+The newest first; "next": the cursor of the next page, null at the end.
+"""
+type AgentAttestationPage {
+  """
+  The agent attestations of the page.
+  """
+  items: [AgentAttestationItem!]!
+  """
+  The cursor of the next page; null at the end.
+  """
+  next: String
 }
 
 """
@@ -863,6 +940,10 @@ type DelegatedAgentAction {
 What a delegated agent did for its operator (glossary: activity of a delegated agent).
 """
 enum DelegatedAgentActionKind {
+  """
+  Since D-870 lot 3: an agent attestation obtained (snippet: its external service).
+  """
+  ATTESTATION
   CHANNEL_MESSAGE
   DIRECT_MESSAGE
   GROUP_MESSAGE
@@ -975,7 +1056,7 @@ enum DelegatedAgentRestriction {
 A delegated agent as it sees itself (Account.delegatedAgent, through "me"): its restrictions,
 those its operator set (createDelegatedAgent, changeDelegatedAgent); interactions or universes
 null: no restriction (an empty list: none allowed). "attestationPermission": whether it obtains
-agent attestations (agent-attestations.feature, to come: false until they exist).
+agent attestations (agent-attestations.feature, since D-870 lot 3: once its operator gave it).
 """
 type DelegatedAgentSelf {
   """

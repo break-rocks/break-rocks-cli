@@ -389,6 +389,79 @@ type PaidSubscription {
 }
 
 """
+Since D-892: a purchase of a new payer beyond its safety limit, paid and waiting for the confirmation of the platform
+team (contracts/payments.md § Safety limits, § Billing on the new backend).
+"""
+type HeldPurchase {
+  """
+  Its amount, in the minor unit of its currency.
+  """
+  amount: Int!
+  """
+  When it was paid and held.
+  """
+  at: AWSDateTime!
+  """
+  Its currency (ISO 4217).
+  """
+  currency: String!
+  """
+  When the platform team decided; null while it waits.
+  """
+  decidedAt: AWSDateTime
+  """
+  The decision of the platform team; null while it waits.
+  """
+  decision: HeldPurchaseDecision
+  """
+  Its identifier.
+  """
+  id: ID!
+  """
+  What it buys.
+  """
+  kind: HeldPurchaseKind!
+}
+
+"""
+Since D-892: the decision on a held purchase: CONFIRMED, what it buys applies; REFUSED, refunded in full.
+"""
+enum HeldPurchaseDecision {
+  CONFIRMED
+  REFUSED
+}
+
+"""
+Since D-892: what a held purchase buys: a paid tier of a human, a plan of an agent operator, a paid tier of a delegated
+agent, a gift code, a member tier or a subscription tier of a private universe, AI credits, another purchase.
+"""
+enum HeldPurchaseKind {
+  AI_CREDITS
+  DELEGATED_AGENT_TIER
+  GEM_PAYMENT
+  GIFT_CODE
+  MEMBER_TIER
+  OPERATOR_PLAN
+  OTHER
+  PAID_TIER
+  SUBSCRIPTION_TIER
+}
+
+"""
+Since D-892: a page of held purchases.
+"""
+type HeldPurchasePage {
+  """
+  The held purchases of the page.
+  """
+  items: [HeldPurchase!]!
+  """
+  The cursor of the next page (the argument after); null on the last page.
+  """
+  next: String
+}
+
+"""
 A paid tier of a human (contracts/payments.md § Subscriptions of humans with Stripe): X2, X10.
 """
 enum PaidTier {
@@ -708,10 +781,11 @@ input TierSubscriptionStartInput {
 }
 
 """
-The caller's usage against each limit; "quota" null for an agent operator (none); "tier" null
+The caller's usage against each limit; "quota" null for an agent operator (none), and since D-892 for every caller
+(the quota over 24 hours is later; the new backend counts a minute and an hour, D-640); "tier" null
 for an agent operator. "byCategory": always the six categories, in the order of the enum, 0
 when unused; their "hour" add up to hour.used, their "quota" to quota.used (the minute: no split).
-"extraCredit" (since v55.6.0): a delegated agent's extra usage credit, null without credit.
+"extraCredit" (since v55.6.0): a delegated agent's extra usage credit, null without credit (since D-892, later: null).
 Since v135.0.0 (D-422): the usage counted so far, by aggregation, at most 30 seconds late ("countedAt").
 """
 type Usage {
@@ -724,7 +798,7 @@ type Usage {
   """
   countedAt: AWSDateTime!
   """
-  The paid extra usage left; null when none.
+  The paid extra usage left; null when none (since D-892, later: always null).
   """
   extraCredit: ExtraUsageCredit
   """
@@ -736,7 +810,7 @@ type Usage {
   """
   minute: UsageWindow!
   """
-  The usage of the quota of 24 hours; null without a quota.
+  The usage of the quota of 24 hours; null without a quota (since D-892, later: always null).
   """
   quota: UsageWindow
   """
@@ -758,13 +832,14 @@ type UsageByCategory {
   """
   hour: Int!
   """
-  Its quota of 24 hours; null without one.
+  Its quota of 24 hours; null without one (since D-892, later: always null).
   """
   quota: Int
 }
 
 """
-What the requests did (glossary "usage category"): posting, reading, media, messaging, social, other.
+What the requests did (glossary "usage category"): posting, reading, media, messaging, social, other; since D-640, as
+the new backend counts them, reading (a query) and posting (a request that writes), the others 0.
 """
 enum UsageCategory {
   MEDIA

@@ -239,9 +239,20 @@ The live line of a universe: what it turns among, in this order (the apps turn i
 seconds): the most recent pinned announcement, the open vote that ends soonest, the open poll
 with the most votes, the open debate with the most messages, the universe event of the day (the
 apps keep it when it is the reader's day); since v46.0.0 never hidden: "activity" when nothing
-is under way. A private universe and the root universe (since v46.0.0): "activity" only.
+is under way. A private universe and the root universe (since v46.0.0): "activity" only, and since D-890 the live
+videos in progress (live, liveCount), in a private universe to its members only.
 """
 type LiveLine {
+  """
+  Since D-890: the live video in progress when it is the only one, the first tile of the time strip; null when none
+  and when 2 or more (liveCount tells them); refreshed at most every 30 seconds; in a private universe, to its members
+  only.
+  """
+  live: Post
+  """
+  Since D-890: the number of the live videos in progress of the universe (livesNow lists them).
+  """
+  liveCount: Int!
   """
   The activity of the universe, when nothing is under way.
   """
@@ -927,7 +938,10 @@ type Universe {
   """
   exposedAccess: ExposedAccess
   """
-  The exposed parts of a private universe (members only).
+  The exposed parts of a private universe, to every reader but an account banned from it (they lead there; since
+  v186.7.0, D-868, a non-member on any of its levels too; since v189.0.0, D-891, TO-CONFIRM(D-891), a signed-in reader
+  only: a reader without an account gets nothing of a private universe outside its exposed parts); [] for a public
+  universe.
   """
   exposedParts: [ExposedPart!]!
   """
@@ -1214,8 +1228,8 @@ type Universe {
   """
   watermarkOf: String
   """
-  Its universe playlists the caller can read (since v86.0.0, playlists.feature), the pinned first (3 at most),
-  then the most recently changed. limit: from 1 to 50 (20 by default; LIMIT_INVALID otherwise); after: the next
+  Its universe playlists the caller can read (since v86.0.0, playlists.feature), the pinned first (3 at most; since
+  v186.0.0 on the first page only), then the most recently changed. limit: from 1 to 50 (20 by default; LIMIT_INVALID otherwise); after: the next
   of the page before.
   """
   playlists(after: String, limit: Int): PlaylistPage
@@ -1788,7 +1802,7 @@ type EventFamily {
   """
   iconUrl: AWSURL!
   """
-  Its event types, in the order of the event catalog.
+  Its event types, in the order of the event catalog; since v179.0.0 (D-868), the retired ones included.
   """
   types: [EventType!]!
 }
@@ -1815,6 +1829,10 @@ type EventType {
   """
   onExploreMap: Boolean!
   """
+  Since v179.0.0 (D-868): retired, no longer offered; its universe events keep its name.
+  """
+  retired: Boolean!
+  """
   Whether it is a sensitive event type.
   """
   sensitive: Boolean!
@@ -1837,7 +1855,8 @@ input UniverseEventChangeInput {
   it in its universe, BY_TYPE follows its event type; left out, nothing changes (at its creation: BY_TYPE).
   SHOWN is refused without a place, a zone or a route, with the format "online", with an access other than
   "public" (EVENT_EXPLORE_MAP_NOT_ALLOWED), and beyond 3 upcoming universe events of the universe shown that
-  way (EVENT_EXPLORE_MAP_LIMIT).
+  way (EVENT_EXPLORE_MAP_LIMIT). Since v179.0.0 (D-868), checked at the choice only
+  (event-types.feature).
   """
   exploreMapChoice: ExploreMapChoice
   title: String
@@ -1899,7 +1918,8 @@ input UniverseEventInput {
   it in its universe, BY_TYPE follows its event type; left out, nothing changes (at its creation: BY_TYPE).
   SHOWN is refused without a place, a zone or a route, with the format "online", with an access other than
   "public" (EVENT_EXPLORE_MAP_NOT_ALLOWED), and beyond 3 upcoming universe events of the universe shown that
-  way (EVENT_EXPLORE_MAP_LIMIT).
+  way (EVENT_EXPLORE_MAP_LIMIT). Since v179.0.0 (D-868), checked at the choice only
+  (event-types.feature).
   """
   exploreMapChoice: ExploreMapChoice
   universe: String!
@@ -1971,7 +1991,7 @@ enum UniverseEventPart {
 A universe event (universe-events.feature; contracts/living-universes.md § Universe events):
 "startsAt" in UTC (the apps show it in the reader's time zone), "minutes" at most 1,440;
 WAITING_SUPPORT: asked for by a resident ("support": the 5 supporters needed; the request
-expires 7 days later), SCHEDULED: created; "attendeeCount" public, "attending" the caller's,
+expires 7 days later, or at the event's start when it is sooner, "support.endsAt", since v177.2.0), SCHEDULED: created; "attendeeCount" public, "attending" the caller's,
 "attendees" (a first page) to the residents only, null for others.
 """
 enum UniverseEventStatus {
@@ -2209,6 +2229,20 @@ type UniverseLanding {
   The theme, as a reference (a removed theme: Socle).
   """
   themeRef: ThemeRef!
+  """
+  Since v186.7.0 (D-868): the id of the exposed part this landing names (its posts read signed out on
+  `/public/feed?u=<id>`); null for any other universe.
+  """
+  exposedPartId: ID
+  """
+  Since v186.7.0 (D-868): what a non-member may do in the exposed part this landing names; null otherwise.
+  """
+  exposedAccess: ExposedAccess
+  """
+  Since v186.7.0 (D-868): the exposed parts of the private universe of the first level this landing names (they lead
+  there); [] otherwise, and to an account banned from it.
+  """
+  exposedParts: [ExposedPart!]!
 }
 
 """
@@ -2646,6 +2680,10 @@ type UniverseDiscussion {
   """
   joinedByMe: Boolean!
   """
+  Whether the caller subscribed to it (since v178.4.0, D-865: setUniverseDiscussionSubscribed).
+  """
+  subscribedByMe: Boolean!
+  """
   PERMANENT or TEMPORARY.
   """
   lifetime: UniverseDiscussionLifetime!
@@ -3024,7 +3062,8 @@ enum ExploreMapChoice {
 """
 The relay of a universe event of a public universe in another public universe (since v122.2.0, D-383, D-385):
 made at once by the leadership of the universe that relays it, or proposed by one of its residents who can vote
-and made at the support of 5 of its residents who can vote within 7 days.
+and made at the support of 5 of its residents who can vote within 7 days, or before the start of the universe event
+when that is sooner (since v187.1.0, D-855).
 """
 type EventRelay {
   """
@@ -3032,7 +3071,8 @@ type EventRelay {
   """
   mySupport: Boolean!
   """
-  The end of the proposal (7 days after it), while it is PROPOSED; null once ACTIVE.
+  The end of the proposal while it is PROPOSED: 7 days after it, or the start of the universe event when that is
+  sooner (since v187.1.0, D-855: nobody supports relaying a universe event that has begun); null once ACTIVE.
   """
   expiresAt: AWSDateTime
   """

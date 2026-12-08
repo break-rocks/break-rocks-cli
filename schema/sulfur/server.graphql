@@ -492,7 +492,7 @@ type Query {
   followedPlaylists(after: String, limit: Int): PlaylistPage
 
   """
-  Long videos: of an address (a universe, an account), else of my timeline (tab FOLLOWING), or the newest of my favorite universes (tab FOR_YOU, one page). query: refused until search serves it.
+  Long videos: of an address (a universe, an account), else of my timeline (tab FOLLOWING), or the newest of my favorite universes (tab FOR_YOU, one page). query: the long videos the search finds (the posts window), with the filter.
   """
   longVideos(address: String, query: String, after: String, limit: Int, tab: LongVideosTab, filter: LongVideoSearchFilter): PostPage
 
@@ -508,6 +508,11 @@ type Query {
 
   """The long videos I watched 30 s or more, newest first (500 at most)."""
   videoHistory(after: String, limit: Int, unfinished: Boolean): HistoryPage
+
+  """
+  D-894 lot 3 (LV-10, video-mode.feature): the addresses of the public universes among my 50 most recent residences that have a public long video, the most recent residence first, 10 at most; empty when none. A delegated agent: DELEGATED_AGENT_NOT_ALLOWED.
+  """
+  videoUniverseChips: [String!]
 
   """
   My personal invitation link (made the first time it is asked); a human's only.
@@ -580,6 +585,16 @@ type Query {
   The camera filters the app camera offers, named in the language given, for the app's platform and version.
   """
   cameraFilters(appVersion: String, language: String, platform: CameraFilterPlatform!, universe: String): [CameraFilter!]
+
+  """
+  D-869 lot 3 (masks-after-posting.feature): my mask requests — received (sent false or absent: those waiting for my answer, newest first, 20 a page) or sent (sent true: mine with their status, kept 30 days past their end).
+  """
+  myMaskRequests(sent: Boolean, after: String, limit: Int): MaskRequestPage
+
+  """
+  D-869 lot 3: a mask request of mine, as its author or its requester (MASK_REQUESTED and MASK_REQUEST_CLOSED name it); null otherwise.
+  """
+  maskRequest(id: ID!): MaskRequest
 
   """
   The caller's data requests, the most recent first (20 by default, 50 at most).
@@ -872,6 +887,11 @@ type Query {
   creationTemplates: AWSJSON
 
   """
+  Since D-451 (D-870 lot 5): the visit experiences of other owners, UNLISTED or PUBLIC, that link a route of the caller, the detached ones included, the most recently linked first (1 to 50, 20). ROUTE_NOT_FOUND, DELEGATED_AGENT_NOT_ALLOWED, EXPERIENCES_NOT_OPEN.
+  """
+  routeLinks(after: String, limit: Int, routeId: ID!): RouteLinkPage
+
+  """
   An address resolved: its parameters, its canonical address and URL, the object it names (talc's ResolvedAddress).
   """
   resolveAddress(address: String!): ResolvedAddress
@@ -893,6 +913,26 @@ type Query {
   The personal reminders of the caller waiting, the earliest first; 50 at most. REMINDERS_NOT_OPEN, REMINDERS_HUMANS_ONLY.
   """
   myPersonalReminders: [PersonalReminder!]
+
+  """
+  D-890: a playback token of 10 minutes for the live video of the post (POST_NOT_READABLE, PRIVATE_UNIVERSE_MEMBERS_ONLY, LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT).
+  """
+  liveToken(postId: ID!): LivePlayback
+
+  """
+  D-890: the live videos in progress of the universe, the most recently started first (1 to 20 a page).
+  """
+  livesNow(universe: String!, after: String, limit: Int): PostPage
+
+  """
+  D-890: the live videos in progress of the accounts I follow and of my favorite universes, 10 at most (the row of Home).
+  """
+  myLivesNow: [Post!]
+
+  """
+  D-897: my time of live video (my human's for its delegated agent), before going live and at a refusal; null for a delegated agent of an agent operator.
+  """
+  myLiveAllowance: LiveAllowance
 }
 
 type Health {
@@ -1018,7 +1058,12 @@ type Image {
   maskedAfterPosting: Boolean!
 
   """
-  D-869 (1): its camera filter mark (what its upload declared, in the order applied); empty when taken without one, and for an image that is not a post's.
+  D-869 lot 3 (review of #118): its author's alternative text was written before an area hidden after posting: to check (true until written again).
+  """
+  altToReview: Boolean!
+
+  """
+  D-869 (1): its camera filter mark (what its upload declared, in the order applied), served to the image's author only: empty for every other reader, when taken without one, and for an image that is not a post's. Never shown as a mark; kept in the media's data (report evidence, personal data copy).
   """
   filters: [AppliedFilter!]!
 }
@@ -1319,9 +1364,9 @@ type Mutation {
   appealPlatformMeasure(groundOnly: Boolean, measureId: ID!, requestId: ID!, text: String): PlatformMeasure
 
   """
-  talc's report: what is reported (target), the reason; illegal content, the platform rules and an account need goodFaith. Reporting again answers the first report.
+  talc's report: what is reported (target), the reason; illegal content, the platform rules and an account need goodFaith. Reporting again answers the first report. D-869 lot 3: SHOWS_ME (I am in this image) names a post's image (target POST with postId and imageId) and the area (mask, required): a mask request sent to the author (sentTo AUTHOR, maskRequestId).
   """
-  report(target: ReportTargetInput!, reason: ReportReason!, article: Int, details: String, goodFaith: Boolean, mask: AWSJSON, requestId: ID): Report
+  report(target: ReportTargetInput!, reason: ReportReason!, article: Int, details: String, goodFaith: Boolean, mask: MediaMaskInput, requestId: ID): Report
 
   """
   The port's report of a subject by its kind and id (a message: <discussionId>:<messageId>).
@@ -1756,6 +1801,11 @@ type Mutation {
   """
   forceHigherQualities(postId: ID!, requestId: ID): LongVideo
 
+  """
+  D-894 lot 4 (long-video-replies.feature): the author of a post with a long video pins a reply (postId) that answers it directly, or unpins it (pinned false; the reply's author unpins it too). Returns the post answered.
+  """
+  setReplyPinned(postId: ID!, pinned: Boolean!, requestId: ID!): Post
+
   """One post out of my history; none: the whole history cleared."""
   removeFromVideoHistory(postId: ID, requestId: ID): Boolean
 
@@ -1821,6 +1871,11 @@ type Mutation {
   setImageAlt(alt: String!, imageId: ID!, postId: ID!, requestId: ID!): Post
 
   """
+  D-869 lot 3 (TO-CONFIRM(D-876)): after an area mask, the author keeps the alternative text of its image as it is (Image.altToReview false); setImageAlt writes another one.
+  """
+  keepImageAlt(imageId: ID!, postId: ID!, requestId: ID!): Post
+
+  """
   The author turns the automatic subtitles of the clip of its post off, or back on.
   """
   setAutomaticSubtitles(automaticSubtitles: Boolean!, postId: ID!, requestId: ID!): Post
@@ -1836,9 +1891,14 @@ type Mutation {
   correctSubtitles(cues: [SubtitleCueInput!]!, postId: ID!, requestId: ID!): Post
 
   """
-  masks-after-posting.feature (D-284): its author hides areas of an image of its posted post (imageId): the masked version replaces the original (made in seconds by the media processor); masks are only added. A clip or a long video (imageId null): NOT_IMPLEMENTED (D-541). Returns the post.
+  masks-after-posting.feature (D-284, D-869 lot 3): its author — or a moderator of its universe with the article of the charter (a sanction MEDIA_MASK) — hides areas of an image of a posted post (imageId): the masked version replaces the original (made in seconds by the media processor; readers keep the original until it is served); masks are only added, 20 areas at most on an image (MASK_LIMIT). A clip (imageId null, D-869 lot 4): masks on time ranges (startMs, endMs), each area still or tracked on the device (keyframes), made by the media masker in minutes (maskPending until it is; the original served until then), 400 keyframes a request, 6 masks on clips an hour for an author (THROTTLED); NOT_IMPLEMENTED where the masker is not deployed. A long video: NOT_IMPLEMENTED (D-541). Returns the post.
   """
   maskPostMedia(postId: ID!, imageId: ID, masks: [MediaMaskInput!]!, article: Int, requestId: ID!): Post
+
+  """
+  masks-after-posting.feature: the author answers a mask request — accept: its area hidden for everyone (a blur by default, or kind; masks: the area adjusted), or decline. MASK_REQUEST_NOT_FOUND. Returns the request.
+  """
+  answerMaskRequest(id: ID!, accept: Boolean!, kind: MediaMaskKind, masks: [MediaMaskInput!], requestId: ID!): MaskRequest
   requestDataCopy(locale: String, requestId: ID): DataRequest
   requestBulkErasure(requestId: ID, scope: BulkErasureScope!): DataRequest
   cancelBulkErasure(dataRequestId: ID!, requestId: ID): DataRequest
@@ -1998,6 +2058,16 @@ type Mutation {
   actOnContest(act: ContestActInput!, requestId: ID!, runId: ID!): ExperienceRun
 
   """
+  Since D-451 (D-870 lot 5): a route of the caller detached from a visit experience of another owner (no line drawn, its owner told; again: nothing). ROUTE_NOT_FOUND, EXPERIENCE_NOT_FOUND, DELEGATED_AGENT_NOT_ALLOWED, EXPERIENCES_NOT_OPEN.
+  """
+  detachRouteLink(experienceId: ID!, requestId: ID!, routeId: ID!): RouteLink
+
+  """
+  Since D-451 (D-870 lot 5): the detach lifted (the line drawn again while the route is PUBLIC and no block stands; nobody told). ROUTE_NOT_FOUND, EXPERIENCE_NOT_FOUND, DELEGATED_AGENT_NOT_ALLOWED, EXPERIENCES_NOT_OPEN.
+  """
+  allowRouteLink(experienceId: ID!, requestId: ID!, routeId: ID!): RouteLink
+
+  """
   The affinity gesture (D-476): MORE or LESS, or null to withdraw (answers null). Notifies nobody.
   """
   setAffinity(target: AffinityTargetInput!, direction: AffinityDirection, requestId: ID!): Affinity
@@ -2031,6 +2101,11 @@ type Mutation {
   deletePersonalReminder(id: ID!, requestId: ID!): PersonalReminder
 
   """
+  D-875: replaces a personal reminder of the caller by a new one in one write (the former deleted, the new one set, the count unchanged); returns the new one. REMINDER_NOT_FOUND, REMINDER_INVALID.
+  """
+  replacePersonalReminder(id: ID!, input: PersonalReminderInput!, requestId: ID!): PersonalReminder
+
+  """
   The attestation permission of one of my delegated agents: enabled or not, for every external service (services null) or 1 to 20 domains.
   """
   setAttestationPermission(agentId: ID!, enabled: Boolean!, requestId: ID!, services: [String!]): DelegatedAgent
@@ -2039,6 +2114,26 @@ type Mutation {
   An agent attestation for one external service (a JWT, ES256, 10 minutes): a delegated agent for its operator, or an agent operator for itself.
   """
   requestAgentAttestation(requestId: ID!, service: String!): AgentAttestation
+
+  """
+  D-890: starts a live video in universe with the title text; published at its first image (STARTING until then).
+  """
+  startLive(universe: String!, text: String!, encoder: Boolean, requestId: ID!): LiveStart
+
+  """
+  D-890: ends the live video of the post, by its broadcaster or its delegated agent; an ended one answered unchanged.
+  """
+  endLive(postId: ID!, requestId: ID!): Post
+
+  """
+  D-890: keeps or not the replay of the live video of the post (kept by default).
+  """
+  setLiveReplayKept(postId: ID!, kept: Boolean!, requestId: ID!): Post
+
+  """
+  D-890: sends count live hearts (1 to 20, one request every 2 seconds); answers the live heart count, approximate.
+  """
+  reactToLive(postId: ID!, count: Int!, requestId: ID!): Int
 }
 
 """
@@ -2772,6 +2867,16 @@ type LiveLine {
   talc: an open poll of its first level, the one that ends soonest (talc: the most voted); null when none.
   """
   poll: Poll
+
+  """
+  D-890: the live video in progress when it is the only one (the first tile of the time strip); null when none or 2 or more.
+  """
+  live: Post
+
+  """
+  D-890: the number of the live videos in progress of the universe (livesNow lists them).
+  """
+  liveCount: Int!
 }
 
 type LiveLineActivity {
@@ -3271,6 +3376,9 @@ type Post {
   The feat card: the experience instance whose experience feat this post published, as the reader reads it; null for any other post.
   """
   experienceInstance: ExperienceInstance
+
+  """D-890: its live video, in progress or ended; null for any other post."""
+  live: LiveVideo
 }
 
 type Thread {
@@ -3628,6 +3736,8 @@ enum ReportStatus {
 }
 
 enum ReportDestination {
+  """D-869 lot 3: a SHOWS_ME report, a mask request its author answers."""
+  AUTHOR
   PLATFORM_TEAM
   UNIVERSE_MODERATION
 }
@@ -3664,6 +3774,11 @@ type Report {
   D-463 (8): the reporter's platform appeal against the decision; null when none was filed.
   """
   appeal: ReporterAppeal
+
+  """
+  D-869 lot 3: the mask request of a SHOWS_ME report (myMaskRequests, maskRequest); null otherwise.
+  """
+  maskRequestId: ID
 }
 
 """
@@ -6343,6 +6458,9 @@ type UniverseLanding {
   themeOf: String
   governanceLevel: GovernanceLevel
   themeRef: ThemeRef!
+  exposedPartId: ID
+  exposedAccess: ExposedAccess
+  exposedParts: [ExposedPart!]!
 }
 
 input WatermarkSettingInput {
@@ -6605,6 +6723,7 @@ enum CameraRetouchPreset {
   GLOW
   NATURAL
   OFF
+  MY_FILTER
 }
 
 enum ExperiencesView {
@@ -6618,12 +6737,38 @@ type CameraSettings {
   defaultLook: ID!
   defaultRetouchPreset: CameraRetouchPreset!
   rememberLast: Boolean!
+  myFilter: CameraRetouchValues!
+}
+
+"""
+D-874: the personal retouch preset, My filter: one value per slider of the camera retouches (0 to 100, face slimming 0 to 15); its starting values until changed.
+"""
+type CameraRetouchValues {
+  skinSmoothing: Int!
+  blemishRemoval: Int!
+  wrinkleSoftening: Int!
+  darkCircleSoftening: Int!
+  eyeTeethBrightening: Int!
+  faceSlimming: Int!
+}
+
+"""
+D-874: the sliders of the personal retouch preset to change; a field not given stays.
+"""
+input CameraRetouchValuesInput {
+  skinSmoothing: Int
+  blemishRemoval: Int
+  wrinkleSoftening: Int
+  darkCircleSoftening: Int
+  eyeTeethBrightening: Int
+  faceSlimming: Int
 }
 
 input CameraSettingsInput {
   defaultLook: ID
   defaultRetouchPreset: CameraRetouchPreset
   rememberLast: Boolean
+  myFilter: CameraRetouchValuesInput
 }
 
 type NavigationSettings {
@@ -8266,6 +8411,10 @@ type Clip {
   automaticSubtitles: Boolean!
   attribution: String
   license: MediaLicense
+
+  """
+  D-869 (1): its camera filter mark (what its upload declared, in the order applied), served to the clip's author only: empty for every other reader. Never shown as a mark; kept in the media's data (report evidence, personal data copy).
+  """
   filters: [AppliedFilter!]!
   maskPending: Boolean!
   maskedAfterPosting: Boolean!
@@ -8284,6 +8433,10 @@ input ChapterInput {
 
 type LongVideo {
   id: ID!
+
+  """
+  D-894 lot 2: its HLS master — the CDN path (under the cell's media domain), or for a private universe's the API path /media/long-videos/<postId>/master.m3u8 (read with the session token; reread it after a 403).
+  """
   url: String!
   posterUrl: String!
   durationMs: Int!
@@ -8292,12 +8445,12 @@ type LongVideo {
   chapters: [Chapter!]!
 
   """
-  Served in 1080p too (D-462, D-633: forced by its author or asked by its third viewer, converted from its source kept 90 days).
+  D-894: every quality its source allows is served (its master lists them); false while a higher one can still come (its third distinct viewer, or forced).
   """
   higherQualities: Boolean!
 
   """
-  The 1080p MP4's CDN path once produced (talc merged it into an HLS master); null otherwise or for a private universe's.
+  Before D-894 lot 2 only: the 1080p MP4's CDN path. Null for an HLS long video (its url is the master, D-894 Q2).
   """
   higherUrl: String
   myPositionSeconds: Int
@@ -8316,6 +8469,26 @@ type VideoQuota {
   refusedBeyond: Boolean!
   forcedThisMonth: Int!
   forcedLimit: Int
+
+  """
+  D-895 (TO-CONFIRM(D-895)): my audience level (1 to 4, multiplying my video threshold by 1, 2, 5 or 10), computed from the distinct viewers of the 59 UTC days before today; null for a delegated agent.
+  """
+  audienceLevel: Int
+
+  """
+  D-895: the distinct viewers my long videos (and my delegated agents') gained in the 30 UTC days before its computation; null for a delegated agent.
+  """
+  audienceViewers: Int
+
+  """
+  D-895: the distinct viewers missing to the next audience level; null at the level 4 and for a delegated agent.
+  """
+  audienceViewersToNextLevel: Int
+
+  """
+  D-895: the last UTC day my audience level is kept (yyyy-mm-dd: the contract's AWSDate, a scalar this schema does not declare everywhere); null at the level 1 and for a delegated agent.
+  """
+  audienceLevelKeptUntil: String
 }
 
 type HistoryEntry {
@@ -8695,6 +8868,12 @@ enum CameraFilterFamily {
   RETOUCH
 }
 
+"""D-869 (22): the category of a camera retouch."""
+enum CameraFilterCategory {
+  BEAUTY
+  BLEMISH
+}
+
 enum CameraFilterPlatform {
   ANDROID
   IOS
@@ -8702,6 +8881,13 @@ enum CameraFilterPlatform {
 }
 
 type CameraFilter {
+  """D-869 (22): BEAUTY or BLEMISH for a camera retouch, null otherwise."""
+  category: CameraFilterCategory
+
+  """
+  D-869 (22): the effect of the apps it is made with (<effect>@<version>); null for one the apps know by its id.
+  """
+  effect: String
   family: CameraFilterFamily!
   id: ID!
   minAppVersion: String!
@@ -8729,6 +8915,62 @@ type PostMediaVersion {
   cues: [SubtitleCue!]
   imageId: ID
   kind: PostMediaVersionKind!
+}
+
+"""
+A mask request (D-284; D-869 lot 3): a person shown in an image asks its author to hide an area (report reason SHOWS_ME).
+"""
+type MaskRequest {
+  id: ID!
+  postId: ID!
+
+  """The image of the post."""
+  imageId: ID
+  status: MaskRequestStatus!
+
+  """The area asked (a free area is kept as its rectangle, D-824)."""
+  mask: MediaMask!
+
+  """
+  The person asking (its card as it was when it asked; null for the requester's own list).
+  """
+  requester: AccountRef
+
+  """What the person asking added (≤ 1,000 characters)."""
+  note: String
+  createdAt: AWSDateTime!
+
+  """The end of the 90 days it waits for an answer."""
+  expiresAt: AWSDateTime!
+  answeredAt: AWSDateTime
+}
+
+"""A mask as asked or applied: how it hides, and its area."""
+type MediaMask {
+  kind: MediaMaskKind!
+  rectangle: MaskRectangle
+}
+
+type MaskRectangle {
+  x: Float!
+  y: Float!
+  width: Float!
+  height: Float!
+}
+
+"""
+WAITING (90 days at most), ACCEPTED, DECLINED, or EXPIRED (no answer after 90 days).
+"""
+enum MaskRequestStatus {
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  WAITING
+}
+
+type MaskRequestPage {
+  items: [MaskRequest!]!
+  next: String
 }
 
 type DataCopyDownload {
@@ -10096,6 +10338,11 @@ type PlaceFeat {
   mediaKinds: [MediaKind!]!
   myInstanceInProgress: ExperienceInstance
   name: String!
+
+  """
+  D-870 (5): its experience opinions, served by placeFeat and resolveAddress only, while experiences.open is on; null otherwise.
+  """
+  opinions: ExperienceOpinions
   photoRules: [String!]!
   place: PlaceFeatPlace!
   placeWarnings: [String!]!
@@ -10682,6 +10929,21 @@ type ExperiencePage {
   next: String
 }
 
+"""
+Since D-451: a visit experience of another owner that links a route of the caller, as the author of the route reads it.
+"""
+type RouteLink {
+  detachedAt: AWSDateTime
+  experience: Experience!
+  linkedAt: AWSDateTime!
+  routeId: ID!
+}
+
+type RouteLinkPage {
+  items: [RouteLink!]!
+  next: String
+}
+
 type DocumentProblem {
   code: String!
   message: String!
@@ -11180,6 +11442,26 @@ type PersonalReminder {
   beforeMinutes: Int
   text: String!
   createdAt: AWSDateTime!
+
+  """
+  D-875: the title of its universe event, of its proposal, or the start of its post, copied when set (≤ 120 B); null for TIME.
+  """
+  anchorTitle: String
+
+  """
+  D-875: the id of its anchor's universe, copied when set; null for TIME.
+  """
+  universeId: ID
+
+  """
+  D-875: the address of its anchor's universe, with its sign (%paris), copied when set; null for TIME.
+  """
+  universe: String
+
+  """
+  D-875: its post's author, the card copied when set; null for another anchor.
+  """
+  anchorAuthor: AccountRef
 }
 
 """
@@ -11202,4 +11484,61 @@ type AgentAttestationItem {
 type AgentAttestationPage {
   items: [AgentAttestationItem!]!
   next: String
+}
+
+"""
+D-890: the live video of a post (lot B1a: its chat fields come with the live chat, lot B1b).
+"""
+type LiveVideo {
+  state: LiveState!
+  startedAt: AWSDateTime!
+  endedAt: AWSDateTime
+  viewerCount: Int!
+  viewCount: Int!
+  peakViewerCount: Int
+  heartCount: Int!
+  replayKept: Boolean!
+}
+
+enum LiveState {
+  STARTING
+  LIVE
+  AWAY
+  ENDED
+  CUT
+}
+
+type LiveStart {
+  post: Post!
+  ingest: LiveIngest
+}
+
+type LiveIngest {
+  serverUrl: String!
+  broadcastKey: String!
+  expiresAt: AWSDateTime!
+}
+
+type LivePlayback {
+  url: String!
+  token: String!
+  expiresAt: AWSDateTime!
+}
+
+"""
+D-897: the time of live video of an account (counted over the current clock hour and the 24 before it) and what makes it grow.
+"""
+type LiveAllowance {
+  minutesLeft: Int!
+  dailyMinutes: Int!
+  maxMinutes: Int!
+  nextReturnAt: AWSDateTime
+  tier: PaidTier
+  audienceLevel: Int!
+  viewersToNextLevel: Int
+  nextLevelDailyMinutes: Int
+  unwatchedEnd: Boolean!
+  unwatchedMinutes: Int
+  replaysKeptWithoutLimit: Boolean!
+  replayDays: Int!
 }
