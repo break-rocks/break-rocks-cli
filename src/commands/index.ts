@@ -43,6 +43,7 @@ import { billingCommands } from './billing.js';
 import { favoriteCommands } from './favorites.js';
 import { readingCommands, searchCommands } from './search.js';
 import { privateUniverseCommands } from './private-universes.js';
+import { livesCommands } from './lives.js';
 import { civicCommands, civicGovernanceCommands } from './civic.js';
 import { discussionModerationCommands } from './discussions-moderation.js';
 import { eventRelayCommands } from './event-relays.js';
@@ -67,6 +68,7 @@ register(
   playlists.playlistsFollow, playlists.playlistsUnfollow, playlists.playlistsPin, playlists.playlistsUnpin, playlists.playlistsAddLink, playlists.playlistsAddDoc, playlists.playlistsItemEdit, playlists.playlistsItemRemove,
   playlists.playlistsCheck, playlists.playlistsCheckItem, playlists.playlistsResetProgress, playlists.playlistsCheckmarks, playlists.playlistsTags, playlists.playlistsTrack, playlists.playlistsTracks,
   playlists.videosList, playlists.videosChaptersPropose, playlists.videosChaptersSet, playlists.videosPlayback, playlists.videosQuota, history.videosHistory, history.videosHistoryRemove, history.videosHistoryClear, history.settingsVideoHistoryPause,
+  ...livesCommands,
   drafts.postsAlt, drafts.postsMask, drafts.postsSuggestedAlt, drafts.postsSubtitlesOn, drafts.postsSubtitlesOff, drafts.postsSubtitlesCorrect,
   publish.post, publish.reply, publish.quote, publish.repost, publish.like, publish.unlike, publish.dislike, publish.undislike, publish.notInterested,
   publish.follow, publish.unfollow, publish.block, publish.unblock, publish.mute, publish.unmute, publish.report,

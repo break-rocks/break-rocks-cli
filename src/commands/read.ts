@@ -334,6 +334,8 @@ const UNIVERSE_KINDS: Record<string, (n: Notification, fact: (name: string) => s
   UNIVERSE_SUCCESSOR: (n) => `named a successor of ${n.universe}`,
   UNIVERSE_DELETED: (n) => `${n.universe} is deleted: deleted for good in ${n.days ?? 30} days; export your posts until then (posts export)`,
   UNIVERSE_INACTIVE: (n) => `${n.universe} is archived in ${n.days ?? '?'} days without activity, unless its owner reactivates it (universes private reactivate)`,
+  // D-890: a followed broadcaster is live (its post in the link: lives watch <post>).
+  LIVE_STARTED: (n) => `a live video started${n.universe ? ` in ${n.universe}` : ''} (lives watch)`,
   UNIVERSE_DECLARATION_REJECTED: (n, fact) => `the declaration of ${n.universe} was found false: 30 days to choose a member tier, no new member meanwhile${fact('reason') ? ` — ${fact('reason')}` : ''}`,
 };
 /** One line a notification: unread mark, when, what (the private universes' kinds told; the others by kind), its link. */

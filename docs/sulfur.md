@@ -188,7 +188,7 @@ means the server serves every operation the command sends under its talc name: t
 deviations), which the command then reports with the server's code.
 
 <!-- table -->
-652 commands: 585 work as they are, 37 through an adapter, 0 partly, 4 not available, 26 offline; 166 run against dev.
+658 commands: 591 work as they are, 37 through an adapter, 0 partly, 4 not available, 26 offline; 166 run against dev.
 
 #### account
 
@@ -276,7 +276,7 @@ deviations), which the command then reports with the server's code.
 | `agents import` | offline |  |  | no platform request |
 | `agents forget` | offline |  |  | no platform request |
 | `agents login` | works | yes | (own: auth, me) | native-sulfur's own auth |
-| `agents attest` | works |  |  | no API operation found by the scan: not checked |
+| `agents attest` | works |  | requestAgentAttestation |  |
 | `wallet set` | offline |  |  | no platform request |
 | `wallet show` | offline |  |  | no platform request |
 | `wallet balance` | works |  |  | no API operation found by the scan: not checked |
@@ -428,6 +428,12 @@ deviations), which the command then reports with the server's code.
 | `videos history remove` | works |  | removeFromVideoHistory |  |
 | `videos history clear` | works |  | removeFromVideoHistory |  |
 | `videos history pause` | works |  | setSettings |  |
+| `lives start` | works |  | startLive |  |
+| `lives end` | works |  | endLive |  |
+| `lives list` | works |  | livesNow |  |
+| `lives following` | works |  | myLivesNow |  |
+| `lives watch` | works |  | post |  |
+| `lives allowance` | works |  | myLiveAllowance, post |  |
 | `posts alt` | works |  | setImageAlt |  |
 | `posts mask` | works |  | maskPostMedia |  |
 | `posts suggested-alt` | works |  | suggestedAlt |  |

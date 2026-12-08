@@ -5,6 +5,29 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-08
+
+`specs/common` pinned on v191.0.0 and the API v2 contract resynced (`lives.graphql` and `gems.graphql` new; additive
+elsewhere: `title` of a restored or reused appearance, `explorationTokens` of the clip feed, new notification kinds);
+native-sulfur's schema resynced at server main 20283a79 with the live videos of break-rocks-server#150 and #153
+(D-890 lot B1a, D-897), not merged yet.
+
+### Added
+
+- `lives start <universe> <title>` (`startLive`): goes live from the app, or with `--encoder` from an encoder such as OBS:
+  the ingest (server and stream key) is written once, in the answer, only when the server answers it; never in a
+  progress line, a notice or a `--dry-run`.
+- `lives end` (`endLive`, confirmation), `lives list <universe>` (`livesNow`), `lives following` (`myLivesNow`).
+- `lives watch <post>`: the first state of a live video and each change of its state, viewers or hearts, every 15 s,
+  until it ends (`ENDED`, `CUT`), `--duration` or Ctrl-C (`--jsonl`, `--exec`).
+- `lives allowance` (`myLiveAllowance`, D-897): the minutes of live video left, how time comes back and how it grows.
+- `me notifications` tells `LIVE_STARTED`.
+
+### Changed
+
+- `--watch` (and `lives watch`) may write the first read and stop on its own when what it follows is over
+  (`stoppedBy: "ended"`).
+
 ## [0.57.1] - 2026-12-07
 
 ### Fixed
