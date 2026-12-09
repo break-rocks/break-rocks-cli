@@ -74,15 +74,19 @@ extend type Mutation {
   Puts a theme version, or the base theme (number 1), in force in a universe (since v176.1.0, D-759): by who applies an
   appearance at once, at once; a resident who can vote of a public universe, or the leadership with propose true, files
   instead a proposal of the kind APPEARANCE that does it once adopted, with the optional reason text;
-  THEME_SET_NOT_ALLOWED for anyone else. THEME_VERSION_NOT_FOUND.
+  THEME_SET_NOT_ALLOWED for anyone else. THEME_VERSION_NOT_FOUND. title (since v177.1.0, D-850): the title of the
+  proposal, as in restoreUniverseAppearance; absent, the one the social platform writes names the theme version, or the
+  base theme.
   """
-  useUniverseThemeVersion(universe: String!, number: Int!, propose: Boolean, text: String, requestId: ID!): UniverseAppearanceUse
+  useUniverseThemeVersion(universe: String!, number: Int!, propose: Boolean, title: String, text: String, requestId: ID!): UniverseAppearanceUse
 
   """
   Deletes a theme version of a universe that is not in force (since v176.1.0, D-759): by who applies an appearance at
   once, at once; a resident who can vote of a public universe, or the leadership with propose true, files instead a
   proposal of the kind APPEARANCE that deletes it once adopted, with the optional reason text; THEME_SET_NOT_ALLOWED for
-  anyone else. THEME_VERSION_NOT_FOUND (the base theme, number 1, is never deleted), THEME_VERSION_IN_USE.
+  anyone else. THEME_VERSION_NOT_FOUND (the base theme, number 1, is never deleted), THEME_VERSION_IN_USE. title (since
+  v177.1.0, D-850): the title of the proposal, as in restoreUniverseAppearance; absent, the one the social platform
+  writes names the theme version.
   """
-  deleteUniverseThemeVersion(universe: String!, number: Int!, propose: Boolean, text: String, requestId: ID!): UniverseAppearanceUse
+  deleteUniverseThemeVersion(universe: String!, number: Int!, propose: Boolean, title: String, text: String, requestId: ID!): UniverseAppearanceUse
 }

@@ -60,7 +60,14 @@ export type WatchSummary = { watched: true; mode: 'realtime' | 'polling'; reads:
  * (told on stderr), then each new key is written and executed; a last read at the end of --duration.
  * The summary is the answer, or a line on stderr with --jsonl.
  */
-export async function watchItems<T>(ctx: Context, input: WatchInput, read: () => Promise<T[]>, key: (item: T) => string, live?: LiveSource): Promise<WatchSummary | undefined> {
+export type WatchOptions<T> = {
+  /** The first read written too (a state followed, not new items): not only the baseline. */
+  showFirst?: boolean;
+  /** The watch stops after a read whose items say it is over (stoppedBy "ended"). */
+  until?: (items: T[]) => boolean;
+};
+
+export async function watchItems<T>(ctx: Context, input: WatchInput, read: () => Promise<T[]>, key: (item: T) => string, live?: LiveSource, options: WatchOptions<T> = {}): Promise<WatchSummary | undefined> {
   const interval = Math.max(MIN_INTERVAL, input.interval ?? 30);
   const started = ctx.now();
   const deadline = input.duration ? started + input.duration * 1000 : Number.POSITIVE_INFINITY;
@@ -68,7 +75,7 @@ export async function watchItems<T>(ctx: Context, input: WatchInput, read: () =>
   const out = ctx.io.out;
   let reads = 0, emitted = 0, failures = 0;
   let stoppedBy = 'duration';
-  let stop = false;
+  let stop = false, ended = false;
   const collected: unknown[] = [];
   const collect = !!ctx.io.collectWatch;
   if (collect && !input.duration) throw usageError('INVALID_INPUT', 'Here --watch needs --duration (at most 300 seconds)');
@@ -78,7 +85,7 @@ export async function watchItems<T>(ctx: Context, input: WatchInput, read: () =>
   const emit = async (items: T[], first: boolean) => {
     const fresh = items.filter((i) => !seen.has(key(i)));
     for (const i of fresh) seen.add(key(i));
-    if (first) return fresh.length;
+    if (first && !options.showFirst) return fresh.length;
     // Oldest first: the order they happened in.
     for (const item of [...fresh].reverse()) {
       emitted++;
@@ -94,7 +101,9 @@ export async function watchItems<T>(ctx: Context, input: WatchInput, read: () =>
       ctx.progress(`No answer (${(error as CliError).code}): trying again`);
     }
     reads++;
-    return emit(items, first);
+    const count = await emit(items, first);
+    if (options.until?.(items)) { ended = true; stop = true; }
+    return count;
   };
   const mode: WatchSummary['mode'] = 'polling';
   const events = 0;
@@ -111,7 +120,8 @@ export async function watchItems<T>(ctx: Context, input: WatchInput, read: () =>
       if (stop) break;
       await readOnce();
     }
-    if (stop) stoppedBy = 'signal';
+    if (ended) stoppedBy = 'ended';
+    else if (stop) stoppedBy = 'signal';
   } finally { process.removeListener('SIGINT', onSignal); }
   const summary: WatchSummary = { watched: true, mode, reads, events, items: emitted, seconds: Math.round((ctx.now() - started) / 1000), stoppedBy, ...(collect ? { newItems: collected } : {}) };
   // With --jsonl, stdout carries the items only: the summary goes to stderr.

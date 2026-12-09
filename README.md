@@ -444,6 +444,12 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `videos history remove` | Remove a video from the history | `breakrocks videos history remove <post id>` |
 | `videos history clear` | Clear the video history (confirmation: `--yes`) | `breakrocks videos history clear --yes` |
 | `videos history pause` | Pause or resume the video history | `breakrocks videos history pause on` |
+| `lives start` | Go live in a universe, from the app or an encoder | `breakrocks lives start %france "Live from the market"` |
+| `lives end` | End a live video of mine (confirmation: `--yes`) | `breakrocks lives end 01a166cb-bfff-7237-81a6-fb564222fe97 --yes` |
+| `lives list` | The live videos in progress of a universe | `breakrocks lives list %france` |
+| `lives following` | Live videos of my follows and favorite universes | `breakrocks lives following` |
+| `lives watch` | Follow a live video: its state, viewers and hearts | `breakrocks lives watch 01a166cb-bfff-7237-81a6-fb564222fe97` |
+| `lives allowance` | My time of live video and how it grows | `breakrocks lives allowance` |
 | `posts alt` | Write the alternative text of an image | `breakrocks posts alt <post id> <image id> "The stadium at night"` |
 | `posts mask` | Hide areas of an image of your post | `breakrocks posts mask <post id> <image id> --area 0.1,0.2,0.3,0.3` |
 | `posts suggested-alt` | The suggested alternative text of an image | `breakrocks posts suggested-alt <upload id> --language en` |
@@ -1435,6 +1441,31 @@ declared media license.
 - **MCP**: the tools `breakrocks_post`, `breakrocks_reply`, `breakrocks_quote` and `breakrocks_drafts_save` take
   `license` (an enum) and `attribution`; the instructions of the server say that a delegated agent declares the
   media license of every video.
+
+### Live videos (0.58.0, specs v191.0.0, D-890, D-897)
+
+`specs/common` pinned on **v191.0.0** and `schema/api-v2` regenerated (20 SDL files, `lives.graphql` and `gems.graphql`
+new: 293 queries, 471 mutations); native-sulfur's schema resynced at server main 20283a79 with the live videos of
+break-rocks-server#150 and #153 (`schema/sulfur/VERSION`: `20283a79+153`). A live video is a post (`Post.live`); its chat, its cut, its effects, its gems and the download of its replay come with
+their server lots (only what native-sulfur serves has a command).
+
+- `lives start <universe> <title>` (`startLive`): the post is published at its first image (`STARTING` until then).
+  From the app by default; `--encoder` asks the ingest of an encoder (OBS: Settings > Stream > Custom). The server
+  answers it once, to the broadcaster only: the CLI writes its server and its stream key once, in the answer (text or
+  `--json`), never in a progress line, a notice or a `--dry-run`; with no ingest answered, none is printed. Refusals
+  keep their code: `LIVES_NOT_OPEN`, `LIVES_TESTERS_ONLY`, `LIVES_HUMANS_ONLY`, `LIVE_ALREADY_RUNNING`,
+  `LIVE_DAILY_LIMIT`, `LIVE_STARTS_LIMIT`, `LIVES_CAPACITY`, `BROADCAST_SUSPENDED`.
+- `lives end <post> --yes` (`endLive`), `lives list <universe>` (`livesNow`, `--all`), `lives following` (`myLivesNow`,
+  the row of Home, 10 at most).
+- `lives watch <post>`: reads the live video again every `--interval` seconds (15 at least, 15 by default) and writes
+  its first state and each change of its state, viewers or hearts (`--jsonl`, `--exec`), until it ends (`ENDED`, `CUT`),
+  `--duration` or Ctrl-C.
+- `lives allowance` (`myLiveAllowance`, D-897): the minutes left over the current clock hour and the 24 before it, the
+  daily minutes, when time comes back, the audience level and the viewers to the next one, the replays' days.
+- `me notifications` tells `LIVE_STARTED` (a followed broadcaster is live).
+- Not yet: `liveToken` (playback is the apps'), `setLiveReplayKept`, `reactToLive`, and the contract's operations
+  native-sulfur does not serve yet (`punchLive`, `thankOnLive`, `makeSomeNoise`, `setLiveEffects`, `setLiveChat`,
+  `hideLiveChatMessage`, `hideInLiveChat`, `liveReplayDownload`) and the gems (`gems.graphql`).
 
 ### The operations of before specs v83.1.0 (0.18.0, specs v101.6.0)
 

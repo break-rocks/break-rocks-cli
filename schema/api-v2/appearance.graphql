@@ -1085,6 +1085,12 @@ type ThemeRef {
   """
   name: String!
   """
+  Since v178.1.0 (D-863): its name as shown, never null on the new backend (a country theme's primary universe name as
+  written, another platform theme's title in the app's language, an account theme's name); "name" stays its identifier
+  (an account theme's id on the new backend, D-632). Null from a backend that does not serve it: show "name".
+  """
+  title: String
+  """
   The address of the universe, with its sign ("%paris").
   """
   universe: String

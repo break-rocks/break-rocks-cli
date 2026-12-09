@@ -301,14 +301,15 @@ enum ConnectionRequestStatus {
 }
 
 """
-What a discussion is: a conversation (the direct messages between two connected accounts), a group chat
-or a channel. "Discussion" is a word of the API only, never of the specs: one name for the three places
+What a discussion is: a conversation (the direct messages between two connected accounts), a group chat,
+a channel or, since D-890, the live chat of a live video (LIVE_CHAT). "Discussion" is a word of the API only, never of the specs: one name for the four places
 where a message is written (api-design.md P-3, G-1).
 """
 enum DiscussionKind {
   CONVERSATION
   GROUP_CHAT
   CHANNEL
+  LIVE_CHAT
 }
 
 """
@@ -331,17 +332,22 @@ type DiscussionRef {
   The address of the channel ("%team-fra./tech&dev"); null otherwise.
   """
   channel: String
+  """
+  Since D-890: the post of the live video whose live chat it is (lives.graphql); null otherwise.
+  """
+  livePostId: ID
 }
 
 """
 A discussion as an argument: exactly one of accountId (the conversation with that account), groupChatId
-(a group chat) or channel (the address of a channel, "%team-fra./tech&dev"). None or several:
-DISCUSSION_TARGET_INVALID.
+(a group chat), channel (the address of a channel, "%team-fra./tech&dev") or, since D-890, livePostId (the live chat
+of the live video of that post: sendMessage and messages only). None or several: DISCUSSION_TARGET_INVALID.
 """
 input DiscussionRefInput {
   accountId: ID
   groupChatId: ID
   channel: String
+  livePostId: ID
 }
 
 """

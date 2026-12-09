@@ -89,6 +89,15 @@ type PlaceFeat {
   The experience instance of the caller in progress for this place experience; null when none.
   """
   myInstanceInProgress: ExperienceInstance
+  """
+  Since v186.5.0 (D-870 (5), contracts/experiences.md § Experience opinions): its experience opinions as the caller may read
+  them, served by the detail reads only (placeFeat, resolveAddress); null = not served here (placeFeats, mapPlaceFeats,
+  ExperienceInstance.placeFeat, the cards) or while the experiences are not open (experiences.open off). likeCount for
+  whoever reads it, a visitor not signed in included; dislikeCount always null on API v2 (an experience of the social
+  platform); myOpinion and canGiveOpinion for the caller (canGiveOpinion: a human acting itself holding a completed
+  experience feat of it). Given and withdrawn with giveExperienceOpinion and withdrawExperienceOpinion, experienceId its id.
+  """
+  opinions: ExperienceOpinions
 }
 
 """

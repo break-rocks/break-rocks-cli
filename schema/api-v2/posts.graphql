@@ -8,8 +8,9 @@ type Clip {
   """
   Its camera filter mark (since v101.16.0, D-317, camera-filters.feature): the camera filters baked into it by the app
   camera, declared with requestMediaUpload (MediaUploadInput.filters), in the order applied, "natural" included; empty
-  when taken without one. Shown as "Edited with a filter" only for a camera look other than "natural", a camera
-  retouch above the preset NATURAL or an AR effect (contracts/media.md); always kept in the evidence of a report.
+  when taken without one. Metadata only: never shown with the media by the apps (D-869, contracts/media.md); always
+  kept in the evidence of a report and in the data copy. Author only (since v186.17.0, D-869):
+  served to the media's author; an empty list for every other reader, a visitor included.
   """
   filters: [AppliedFilter!]!
   """
@@ -103,6 +104,25 @@ type ClipSubtitles {
 }
 
 """
+The answer of requestAutomaticSubtitles (since v184.0.0, D-869 (10)).
+"""
+type AutomaticSubtitlesRequest {
+  """
+  Where the automatic subtitles of the clip are.
+  """
+  status: AutomaticSubtitlesStatus!
+}
+
+"""
+WRITTEN, PENDING (within 2 minutes) or NONE (none will be written).
+"""
+enum AutomaticSubtitlesStatus {
+  NONE
+  PENDING
+  WRITTEN
+}
+
+"""
 An image on the media CDN: <url>/<width>.webp, a width among widths (in pixels, at most the original's);
 blurhash draws a placeholder of the right colors while it loads. The images of posts, messages,
 universes (banner, logo), link previews and avatars (G-10: was PostImage).
@@ -111,8 +131,9 @@ type Image {
   """
   Its camera filter mark (since v101.16.0, D-317, camera-filters.feature): the camera filters baked into it by the app
   camera, declared with requestMediaUpload (MediaUploadInput.filters), in the order applied, "natural" included; empty
-  when taken without one. Shown as "Edited with a filter" only for a camera look other than "natural", a camera
-  retouch above the preset NATURAL or an AR effect (contracts/media.md); always kept in the evidence of a report.
+  when taken without one. Metadata only: never shown with the media by the apps (D-869, contracts/media.md); always
+  kept in the evidence of a report and in the data copy. Author only (since v186.17.0, D-869):
+  served to the media's author; an empty list for every other reader, a visitor included.
   """
   filters: [AppliedFilter!]!
   """
@@ -168,6 +189,15 @@ type Image {
   as suggested by AI; false for a text the author wrote or corrected, and without alt.
   """
   altSuggested: Boolean!
+  """
+  Whether its author is asked to check alt again (since D-869 lot 3, masks-after-posting.feature,
+  D-876): true once an area of it was hidden after posting while it had an alternative text (the text
+  may describe the hidden area), until the author writes it again (setImageAlt, at any time) or keeps it as it is
+  (keepImageAlt); an edit of the post keeps it while the text stays the same; false otherwise and without alt.
+  Its automatic alternative text and its suggestion, which described the original, are dropped by the mask and
+  written again for the masked version.
+  """
+  altToReview: Boolean!
   """
   Its automatic alternative text (automatic-alternative-text.feature, since v78.0.0, D-214), for an image of a
   post, a reply or a quote posted without an alternative text, at most 1,000 visible characters: its suggested
@@ -657,6 +687,11 @@ type Post {
   """
   longVideo: LongVideo
   """
+  Since D-890 (lives.graphql): its live video, in progress or ended; once ended, longVideo holds its replay. Null for
+  any other post.
+  """
+  live: LiveVideo
+  """
   The id of the reply its author pinned (since v136.4.0, D-434, long-video-replies.feature, setReplyPinned); an
   attribute of the post item, read with it: no extra read, no field resolver. Null for a post without a pinned reply,
   and for every reply.
@@ -829,7 +864,7 @@ The feed filters of a public universe of the first level (universe-page.feature,
 default. Since v76.0.0 (D-209, profile-tabs.feature), CLIPS and IMAGES filter the posts of an address with
 an account, for the profile tabs "Clips" and "Photos": the posts of the account (never its
 replies nor its reposts) with a vertical or square clip (CLIPS), or with at least one image (IMAGES), the
-most recent first.
+most recent first. Since v179.0.0 (D-868), on a universe too (Query.posts).
 """
 enum PostsFilter {
   ALL
@@ -1497,6 +1532,12 @@ A mask to add to a media of a posted post (since v92.0.0, D-284, maskPostMedia, 
 (x, y, width, height from 0 to 1 of the image or the video frame) or a free area (points, 3 to 100, from 0 to 1),
 its kind, and, on a clip or a long video, its time range and its keyframes (2 to 20, each a time within the range
 and the area at that time; the area moves between them).
+Since D-869 lot 4 (clips): startMs and endMs required on a clip (endMs at most 1 second past its
+end, 40 ms long at least); its area either one rectangle or free area held still over the range (no keyframes), or
+its keyframes, 2 at least, in time order within the range, 10 a second of the range at most (a face followed on the
+device sends one every 100 ms), 400 in all over the masks of one request (the request's body is 64 KB at most: send
+coordinates rounded to 4 decimals); a free area is masked as the rectangle that
+holds it. Not both an area and keyframes. MASK_INVALID otherwise.
 """
 input MediaMaskInput {
   kind: MediaMaskKind!
@@ -1545,7 +1586,8 @@ enum MediaMaskKind {
 
 """
 A mask request (since v92.0.0, D-284): a person shown in a media asks its author to hide an area (report with the
-reason SHOWS_ME); the author accepts (the mask is added) or declines it.
+reason SHOWS_ME); the author accepts (the mask is added) or declines it. Since D-869 lot 3 (images; D-876 Q12): its
+area, its requester (to the author), its note, its end and its answer; a clip's or a long video's comes with lot 4.
 """
 type MaskRequest {
   """
@@ -1561,22 +1603,96 @@ type MaskRequest {
   """
   imageId: ID
   """
-  WAITING, ACCEPTED or DECLINED.
+  WAITING, ACCEPTED, DECLINED or, since D-869 lot 3, EXPIRED.
   """
   status: MaskRequestStatus!
+  """
+  Since D-869 lot 3: the area asked (a free area is kept as the rectangle holding it, D-824) and the kind the person
+  asking chose.
+  """
+  mask: MediaMask!
+  """
+  Since D-869 lot 3 (D-876 Q11): the person asking, its name, handle and avatar as they were when it asked (copied
+  then); shown to the author only, null in the requester's own list.
+  """
+  requester: AccountRef
+  """
+  Since D-869 lot 3: what the person asking added (the report's details, 0 to 1,000 characters); null when none.
+  """
+  note: String
   """
   When it was asked.
   """
   createdAt: AWSDateTime!
+  """
+  Since D-869 lot 3 (D-876 Q15): the end of the 90 days it waits for an answer (EXPIRED after it).
+  """
+  expiresAt: AWSDateTime!
+  """
+  Since D-869 lot 3: when the author answered; null while it waits or once expired.
+  """
+  answeredAt: AWSDateTime
 }
 
 """
-The state of a mask request (since v92.0.0).
+A mask as asked or applied (since D-869 lot 3): how it hides its area, and the area.
+"""
+type MediaMask {
+  """
+  How it hides: BLUR, PIXELATION or SOLID_FILL.
+  """
+  kind: MediaMaskKind!
+  """
+  The area, in fractions of the image (a free area as the rectangle holding it).
+  """
+  rectangle: MaskRectangle
+}
+
+"""
+A rectangle of a mask, in fractions of the media (since D-869 lot 3).
+"""
+type MaskRectangle {
+  """
+  Its left edge, from 0 to 1 of the width.
+  """
+  x: Float!
+  """
+  Its top edge, from 0 to 1 of the height.
+  """
+  y: Float!
+  """
+  Its width, a fraction of the width.
+  """
+  width: Float!
+  """
+  Its height, a fraction of the height.
+  """
+  height: Float!
+}
+
+"""
+The state of a mask request (since v92.0.0): WAITING (90 days at most), ACCEPTED, DECLINED or, since D-869 lot 3,
+EXPIRED (no answer after 90 days, shown "No answer").
 """
 enum MaskRequestStatus {
   ACCEPTED
   DECLINED
+  EXPIRED
   WAITING
+}
+
+"""
+A page of mask requests (since D-869 lot 3).
+"""
+type MaskRequestPage {
+  """
+  The mask requests of the page.
+  """
+  items: [MaskRequest!]!
+  """
+  The cursor of the next page; null on the last page.
+  """
+  next: String
 }
 
 """
@@ -1619,6 +1735,14 @@ Camera filters), approved by the platform team and offered by the app camera.
 """
 type CameraFilter {
   """
+  Since v184.0.0 (D-869 (22)): BEAUTY or BLEMISH for a camera retouch, null otherwise.
+  """
+  category: CameraFilterCategory
+  """
+  Since v184.0.0: the effect of the apps it is made with, "<effect>@<version>" (contracts/media.md).
+  """
+  effect: String
+  """
   Its family.
   """
   family: CameraFilterFamily!
@@ -1643,6 +1767,14 @@ type CameraFilter {
   filter of the social platform.
   """
   universe: String
+}
+
+"""
+The category of a camera retouch (since v184.0.0, contracts/media.md § Beauty and blemish reduction).
+"""
+enum CameraFilterCategory {
+  BEAUTY
+  BLEMISH
 }
 
 """

@@ -107,6 +107,10 @@ type Report {
   Since D-463 (8): the reporter's platform appeal against the decision; null when none was filed.
   """
   appeal: ReporterAppeal
+  """
+  Since D-869 lot 3: the mask request of a SHOWS_ME report (maskRequest, myMaskRequests); null otherwise.
+  """
+  maskRequestId: ID
 }
 
 """
@@ -162,6 +166,10 @@ enum ReporterAppealOutcome {
 The moderation of the universe (a private universe: its owner and admins), or the platform team.
 """
 enum ReportDestination {
+  """
+  Since D-869 lot 3: a SHOWS_ME report, the mask request its author answers (D-876).
+  """
+  AUTHOR
   PLATFORM_TEAM
   UNIVERSE_MODERATION
 }
@@ -813,4 +821,30 @@ type TermsAcceptance {
   The version of the terms of use the account accepted.
   """
   terms: String!
+}
+
+"""
+Since v182.0.0 (D-870 (19)): a question of the platform team to the reporter or the author of a case of a report.
+"""
+type PlatformTeamQuestion {
+  "REPORTER or AUTHOR."
+  about: PlatformTeamQuestionAbout!
+  "The answer, once given."
+  answer: String
+  "When it was answered."
+  answeredAt: AWSDateTime
+  "When it was asked."
+  askedAt: AWSDateTime!
+  "Its identifier."
+  id: ID!
+  "The question."
+  text: String!
+  "Answered until this date."
+  until: AWSDateTime!
+}
+
+"Since v182.0.0: whom a platform team question asks."
+enum PlatformTeamQuestionAbout {
+  AUTHOR
+  REPORTER
 }

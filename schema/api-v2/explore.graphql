@@ -444,6 +444,11 @@ type Recommendation {
   """
   account: AccountRef
   """
+  v186.3.0 (D-868): the exploration token its plays carry (the clip fact's x), opaque; null but on an exploration
+  clip served to an app that asked explorationTokens (contracts/recommendations.md).
+  """
+  explorationToken: String
+  """
   The field of the universe; null when none.
   """
   field: UniverseField

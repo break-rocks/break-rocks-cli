@@ -1,0 +1,848 @@
+# Gems (since D-898, D-904, D-907, D-908; building: not yet): features/billing/gem-sending.feature, gem-balance.feature,
+# gem-receiving.feature, gem-earnings.feature, moderation/gem-moderation.feature; the rules and the longer
+# descriptions: contracts/payments.md § Gems; errors.md § Gems; realtime.md § Live videos; notifications.md § Gems.
+# Amounts are integers in the minor unit of their currency (an ISO 4217 code).
+
+extend type Query {
+  """
+  The gem offer of the caller, in the currency of its gem balance (its billing country before its first top-up): the
+  gem ladder, the gem top-ups (with the product of the store when store is given), the thresholds and its gem balance
+  (payments.md § Gems). GEMS_NOT_OPEN, PROVIDER_NOT_AVAILABLE, COUNTRY_NOT_SERVED,
+  CURRENCY_NOT_SUPPORTED (no money settings in the currency of the caller). Weight 1.
+  """
+  gemOffer(store: PaymentStore): GemOffer
+  """
+  The gem balance of the caller. Weight 1.
+  """
+  myGemBalance: GemBalance
+  """
+  The gems the caller sent, the newest first, from 1 to 50 a page (20 by default). Weight 2.
+  """
+  myGemsSent(after: String, limit: Int): GemPage
+  """
+  The gem statement of the caller for month (YYYY-MM, UTC), ready on the 1st of the next month; null before.
+  Weight 2.
+  """
+  myGemStatement(month: String!): GemStatement
+  """
+  The gem payments of the caller (top-ups and gems paid in one payment) with their receipts, the newest first, from 1
+  to 50 a page (20 by default). Weight 2.
+  """
+  myGemPayments(after: String, limit: Int): GemPaymentPage
+  """
+  The gem recipient state of the caller: its gems on or off and why, each condition, its agreement, its verification.
+  Weight 1.
+  """
+  myGemRecipient: GemRecipient
+  """
+  The gem earnings of the caller for the current UTC month so far, and its amounts pending, available, withheld and
+  owed. GEMS_RECIPIENTS_ONLY. Weight 2.
+  """
+  myGemEarnings: GemEarnings
+  """
+  The closed months of the gem earnings of the caller, the newest first, from 1 to 24 a page (12 by default).
+  Weight 2.
+  """
+  myGemEarningMonths(after: String, limit: Int): GemEarningMonthPage
+  """
+  The gem payouts of the caller, the newest first, from 1 to 50 a page (20 by default). Weight 2.
+  """
+  myGemPayouts(after: String, limit: Int): GemPayoutPage
+  """
+  The gems of the live video of the post postId, to its broadcaster only (LIVE_BROADCASTER_ONLY), with every name,
+  the newest first, never by amount, from 1 to 50 a page (50 by default). LIVE_NOT_FOUND. Weight 2.
+  """
+  liveGems(postId: ID!, after: String, limit: Int): GemPage
+}
+
+extend type Mutation {
+  """
+  Sends a gem from the gem balance of the caller (payments.md § Gems): GEMS_NOT_OPEN, PROVIDER_NOT_AVAILABLE,
+  COUNTRY_NOT_SERVED, GEMS_HUMANS_ONLY, GEM_TO_SELF, GEMS_NOT_ACCEPTED, GEMS_UNAVAILABLE, GEMS_PAUSED,
+  GEM_PRICE_INVALID (the price shown is not the current one), GEM_MESSAGE_INVALID, GEM_CONFIRMATION_REQUIRED, GEM_SPENDING_LIMIT, GEM_BALANCE_TOO_LOW, LIVE_NOT_FOUND,
+  LIVE_ENDED, LIVE_CUT, GEMS_CAPACITY. Weight 2.
+  """
+  sendGem(input: SendGemInput!, requestId: ID!): Gem
+  """
+  Starts a payment on the web: a gem top-up, a gem top-up and send, or a large gem in one payment (payments.md
+  § Gems). GEM_TOP_UP_INVALID, GEM_BALANCE_LIMIT, GEM_ONE_PAYMENT_INVALID, and the refusals of sendGem for a gem.
+  Weight 10.
+  """
+  startGemPayment(input: GemPaymentInput!, requestId: ID!): GemCheckout
+  """
+  Links a consumable purchase of a store (a gem top-up, with or without its gem): STORE_PURCHASE_INVALID,
+  STORE_PURCHASE_OTHER_ACCOUNT, GEM_BALANCE_LIMIT, COUNTRY_NOT_SERVED; the same proof answers the same top-up.
+  Weight 10.
+  """
+  submitGemTopUp(input: StorePurchaseInput!, send: SendGemInput, requestId: ID!): GemCheckout
+  """
+  Links a consumable purchase of a store of a large gem paid in one payment (the product rocks.break.gems.gem.<kind>
+  of a gem above confirmAbove, at its store price; payments.md § Gems), the store proof checked as submitGemTopUp, and
+  sends that gem: STORE_PURCHASE_INVALID, STORE_PURCHASE_OTHER_ACCOUNT, GEM_ONE_PAYMENT_INVALID (not the product of
+  the gem sent, or not a large gem), and the refusals of sendGem, the store purchase then not acknowledged and the
+  person told how to ask the store for its refund; the same proof answers the same gem. Weight 10.
+  """
+  submitGemStorePayment(input: StorePurchaseInput!, send: SendGemInput!, requestId: ID!): GemCheckout
+  """
+  Settles the gem debt of the caller by a card payment of its amount on the web (GemCheckout PENDING with the page of
+  the payment provider, then PAID); once paid, its gems come back on unless it turned them off itself. GEM_NO_DEBT,
+  GEMS_RECIPIENTS_ONLY. Weight 10.
+  """
+  settleGemDebt(returnPath: String, requestId: ID!): GemCheckout
+  """
+  Sets the gem spending limit of the caller (amount in the minor unit; null: no limit): lower at once, higher or
+  none 24 hours later (GemBalance.spendingLimitNext). GEM_SPENDING_LIMIT_INVALID. Weight 2.
+  """
+  setGemSpendingLimit(amount: Int, requestId: ID!): GemBalance
+  """
+  Refunds the unused gem balance topped up on the web to the cards that paid it; the store parts stay, told in the
+  answer. GEM_NOTHING_TO_REFUND. Weight 10.
+  """
+  refundGemBalance(requestId: ID!): GemRefund
+  """
+  Accepts a version of the gem recipient agreement: the current one, or the one announced to apply on
+  agreementNextAppliesAt (accepted early, the gems never turn off when it applies); GEM_AGREEMENT_VERSION for any
+  other. Weight 2.
+  """
+  acceptGemRecipientAgreement(version: Int!, requestId: ID!): GemRecipient
+  """
+  The page of the payment provider where the caller verifies its identity and bank account, or, verified, its payout
+  account; the payout account needs a recent sign-in by a strong sign-in method (REAUTHENTICATION_REQUIRED). GEMS_COUNTRY_NOT_SUPPORTED,
+  GEMS_HUMANS_ONLY. Weight 10.
+  """
+  openGemPayoutAccount(returnPath: String, requestId: ID!): PaymentPage
+  """
+  Turns the gems of the caller on (from its next live video) or off (at once). On needs every condition
+  (GEMS_CONDITIONS_NOT_MET, errorInfo { missing }) and a recent sign-in by a strong sign-in method
+  (REAUTHENTICATION_REQUIRED); GEMS_RECEIVE_NOT_OPEN. Weight 5.
+  """
+  setGemsAccepted(accepted: Boolean!, requestId: ID!): GemRecipient
+  """
+  Turns the gems on or off for the live video of the post postId only, by its broadcaster (LIVE_BROADCASTER_ONLY),
+  before it starts or while it goes on. Weight 2.
+  """
+  setLiveGemsAccepted(postId: ID!, accepted: Boolean!, requestId: ID!): LiveVideo
+  """
+  Hides (hidden true) or shows again the message of a gem of the live video of the post postId, for everyone, by its
+  broadcaster (LIVE_BROADCASTER_ONLY); the gem still counts. GEM_NOT_FOUND. Weight 2.
+  """
+  hideLiveGemMessage(postId: ID!, gemId: ID!, hidden: Boolean!, requestId: ID!): Boolean
+}
+
+"""
+The gem offer of an account in one currency (payments.md § Gems).
+"""
+type GemOffer {
+  """
+  The currency (ISO 4217).
+  """
+  currency: String!
+  """
+  The gem ladder in that currency: twelve gems, the smallest first.
+  """
+  ladder: [GemPricePoint!]!
+  """
+  The gem top-ups, the smallest first.
+  """
+  topUps: [GemTopUpOffer!]!
+  """
+  A gem above this amount is confirmed (sendGem confirmed true) and may be paid in one payment.
+  """
+  confirmAbove: Int!
+  """
+  The most of unused gem balance (the safety limit).
+  """
+  balanceLimit: Int!
+  """
+  The most characters of the message of a gem (150).
+  """
+  messageMax: Int!
+  """
+  Whether the app may show the payment on the web beside the store (the store country allows it).
+  """
+  webLink: Boolean!
+  """
+  Whether the last gem of the caller hid its name (the choice kept).
+  """
+  hideName: Boolean!
+  """
+  The gem preselected: the last one the caller sent when it is 10 or less; null otherwise or at the first gem.
+  """
+  preselected: GemKind
+  """
+  The gem balance of the caller.
+  """
+  balance: GemBalance!
+}
+
+"""
+One gem of the gem ladder and its price.
+"""
+type GemPricePoint {
+  """
+  The gem.
+  """
+  kind: GemKind!
+  """
+  Its price in the currency of the offer.
+  """
+  amount: Int!
+  """
+  The product of the store of this gem paid in one payment (rocks.break.gems.gem.<kind>), when a store was asked and
+  the gem is a large gem; null otherwise.
+  """
+  storeProduct: String
+}
+
+"""
+A gem top-up offered.
+"""
+type GemTopUpOffer {
+  """
+  The credit it adds to the gem balance.
+  """
+  credit: Int!
+  """
+  The product of the store (rocks.break.gems.topup.<n>) when a store was asked; null on the web.
+  """
+  storeProduct: String
+}
+
+"""
+The twelve gems of the gem ladder (their prices: payments.md § Gems, D-908).
+"""
+enum GemKind {
+  PEBBLE
+  QUARTZ
+  AMBER
+  TURQUOISE
+  JADE
+  AMETHYST
+  TOPAZ
+  OPAL
+  SAPPHIRE
+  EMERALD
+  RUBY
+  DIAMOND
+}
+
+"""
+A gem balance: real currency, for gems only, never transferable nor withdrawable.
+"""
+type GemBalance {
+  """
+  Its currency; null before its first gem top-up.
+  """
+  currency: String
+  """
+  What it holds, spendable (a held top-up not included).
+  """
+  amount: Int!
+  """
+  The part of it topped up on the web, refunded by refundGemBalance.
+  """
+  refundableOnWeb: Int!
+  """
+  The part of it topped up with a store, refunded by that store only.
+  """
+  inStores: Int!
+  """
+  The gems sent in the current UTC month, those paid in one payment included.
+  """
+  spentThisMonth: Int!
+  """
+  The gem spending limit of a month; null: none.
+  """
+  spendingLimit: Int
+  """
+  A higher limit, or none, set and applying 24 hours later; null when none waits.
+  """
+  spendingLimitNext: GemSpendingLimitChange
+}
+
+"""
+A change of the gem spending limit that waits 24 hours.
+"""
+type GemSpendingLimitChange {
+  """
+  The limit it sets; null: no limit.
+  """
+  amount: Int
+  """
+  When it applies.
+  """
+  at: AWSDateTime!
+}
+
+"""
+A gem to send. Exactly one gem per input; amount (minor unit) and currency are the price its giver was shown, refused
+with GEM_PRICE_INVALID when they are not the price of kind on the current gem ladder.
+"""
+input SendGemInput {
+  postId: ID!
+  kind: GemKind!
+  amount: Int!
+  currency: String!
+  message: String
+  emotion: LiveReaction
+  hideName: Boolean!
+  confirmed: Boolean!
+}
+
+"""
+A payment on the web: topUp the credit of a gem top-up (5, 10, 20, 50 or 100 in the currency), with send the gem
+sent once it is paid; or topUp null and send a large gem paid in one payment (above confirmAbove).
+"""
+input GemPaymentInput {
+  topUp: Int
+  send: SendGemInput
+  returnPath: String
+}
+
+"""
+A payment started (startGemPayment, submitGemTopUp).
+"""
+type GemCheckout {
+  """
+  Its id.
+  """
+  id: ID!
+  """
+  Its state.
+  """
+  status: GemPaymentStatus!
+  """
+  The page of the payment provider to pay on the web; null once paid or for a store.
+  """
+  page: PaymentPage
+  """
+  The gem balance after it (unchanged until paid).
+  """
+  balance: GemBalance!
+  """
+  The gem it sends; null without one or before it is paid.
+  """
+  gem: Gem
+}
+
+"""
+The state of a gem payment: PENDING (to pay), PAID (applied), HELD (a held purchase, payments.md § Safety limits),
+REFUNDED (refused, or its live video ended before it was confirmed).
+"""
+enum GemPaymentStatus {
+  PENDING
+  PAID
+  HELD
+  REFUNDED
+}
+
+"""
+A gem, as its giver, its broadcaster or a viewer reads it.
+"""
+type Gem {
+  """
+  Its id.
+  """
+  id: ID!
+  """
+  The gem.
+  """
+  kind: GemKind!
+  """
+  Its amount, in its currency.
+  """
+  amount: Int!
+  """
+  Its currency, the giver's: never converted.
+  """
+  currency: String!
+  """
+  Its giver; null to a viewer when its name is hidden.
+  """
+  from: AccountRef
+  """
+  Whether its giver hid its name from the viewers.
+  """
+  nameHidden: Boolean!
+  """
+  Its message; null without one, hidden, or while the live chat is off.
+  """
+  message: String
+  """
+  Its emotion, one of the live reactions; null without one.
+  """
+  emotion: LiveReaction
+  """
+  The post of its live video.
+  """
+  postId: ID!
+  """
+  When it was sent.
+  """
+  at: AWSDateTime!
+  """
+  Whether it was paid in one payment, outside the gem balance.
+  """
+  onePayment: Boolean!
+  """
+  Whether it was refunded (a stolen card, its live video cut).
+  """
+  refunded: Boolean!
+  """
+  The class of its gem highlight.
+  """
+  highlight: GemHighlightClass!
+}
+
+"""
+The class of a gem highlight by amount: LINE (under 1, 5 s), BUBBLE (1 to 10, 15 s), CARD (20 to 100, 60 s, after
+its gem rock and its gem scene), PINNED (200, 357, 500: pinned 3 min, after its gem rock and its gem scene).
+"""
+enum GemHighlightClass {
+  LINE
+  BUBBLE
+  CARD
+  PINNED
+}
+
+"""
+A page of gems.
+"""
+type GemPage {
+  """
+  The gems.
+  """
+  items: [Gem!]!
+  """
+  The cursor of the next page; null on the last.
+  """
+  next: String
+}
+
+"""
+The gem statement of a month of a payer.
+"""
+type GemStatement {
+  """
+  Its month (YYYY-MM, UTC).
+  """
+  month: String!
+  """
+  Its currency.
+  """
+  currency: String!
+  """
+  Topped up in the month.
+  """
+  toppedUp: Int!
+  """
+  Paid in one payment.
+  """
+  onePayments: Int!
+  """
+  The gems sent: their number.
+  """
+  gemCount: Int!
+  """
+  The gems sent: their amount.
+  """
+  sent: Int!
+  """
+  The broadcasters they went to.
+  """
+  broadcasterCount: Int!
+  """
+  Refunded in the month.
+  """
+  refunded: Int!
+  """
+  The gem balance at the end of the month.
+  """
+  balanceAtEnd: Int!
+  """
+  By broadcaster: its gems and their amount, at most 100.
+  """
+  byBroadcaster: [GemStatementLine!]!
+  """
+  Its document and its table, links of 15 minutes.
+  """
+  downloads: [PaymentPage!]!
+}
+
+"""
+The gems of a statement to one broadcaster.
+"""
+type GemStatementLine {
+  """
+  The broadcaster.
+  """
+  broadcaster: AccountRef!
+  """
+  The gems.
+  """
+  gemCount: Int!
+  """
+  Their amount.
+  """
+  amount: Int!
+}
+
+"""
+A gem payment of a payer and its receipt.
+"""
+type GemPayment {
+  """
+  Its id.
+  """
+  id: ID!
+  """
+  TOP_UP or ONE_PAYMENT.
+  """
+  kind: GemPaymentKind!
+  """
+  Its amount paid.
+  """
+  amount: Int!
+  """
+  Its currency.
+  """
+  currency: String!
+  """
+  Its taxes included.
+  """
+  tax: Int!
+  """
+  Where it was paid: web, apple or google.
+  """
+  provider: String!
+  """
+  When.
+  """
+  at: AWSDateTime!
+  """
+  Its state.
+  """
+  status: GemPaymentStatus!
+  """
+  Its receipt on the web; null for a store, which sends its own.
+  """
+  receipt: PaymentPage
+}
+
+"""
+What a gem payment paid: TOP_UP (a gem top-up) or ONE_PAYMENT (a large gem in one payment).
+"""
+enum GemPaymentKind {
+  TOP_UP
+  ONE_PAYMENT
+  DEBT
+}
+
+"""
+A page of gem payments.
+"""
+type GemPaymentPage {
+  """
+  The payments.
+  """
+  items: [GemPayment!]!
+  """
+  The cursor of the next page; null on the last.
+  """
+  next: String
+}
+
+"""
+The answer of refundGemBalance.
+"""
+type GemRefund {
+  """
+  Refunded to the cards, within 5 to 10 days.
+  """
+  refunded: Int!
+  """
+  Left in the gem balance, topped up with a store: refunded by the store only.
+  """
+  leftInStores: Int!
+  """
+  The gem balance after it.
+  """
+  balance: GemBalance!
+}
+
+"""
+The gem recipient state of an account.
+"""
+type GemRecipient {
+  """
+  Whether its gems are on.
+  """
+  accepted: Boolean!
+  """
+  Whether it turned them off itself (they do not come back by themselves).
+  """
+  turnedOffByOwner: Boolean!
+  """
+  Each condition of receiving gems and whether it is met.
+  """
+  conditions: [GemCondition!]!
+  """
+  The version of the gem recipient agreement accepted; 0 when none.
+  """
+  agreementVersion: Int!
+  """
+  The current version of the gem recipient agreement.
+  """
+  agreementCurrentVersion: Int!
+  """
+  Since D-909: the version announced, applying on agreementNextAppliesAt (at least 15 days after its announcement);
+  null when none is announced.
+  """
+  agreementNextVersion: Int
+  """
+  Since D-909: when the announced version applies; null when none is announced.
+  """
+  agreementNextAppliesAt: AWSDateTime
+  """
+  When it accepted it; null when never.
+  """
+  agreementAcceptedAt: AWSDateTime
+  """
+  The state of the verification of its identity and bank account.
+  """
+  verification: GemVerification!
+  """
+  The date by which the payment provider needs more information; null otherwise.
+  """
+  verificationDueBy: AWSDateTime
+  """
+  The last four characters of its bank account; null before it is verified.
+  """
+  bankAccountLast4: String
+}
+
+"""
+A condition of receiving gems.
+"""
+type GemCondition {
+  """
+  Which.
+  """
+  kind: GemConditionKind!
+  """
+  Whether it is met.
+  """
+  met: Boolean!
+}
+
+"""
+The conditions of receiving gems: STRONG_SIGN_IN (a passkey, Apple or Google), COUNTRY (paid out there, not
+sanctioned), AGREEMENT (the current version), VERIFIED (identity and bank account), GOOD_STANDING (no broadcast
+suspension, no platform measure in progress), NO_DEBT_OVERDUE.
+"""
+enum GemConditionKind {
+  STRONG_SIGN_IN
+  COUNTRY
+  AGREEMENT
+  VERIFIED
+  GOOD_STANDING
+  NO_DEBT_OVERDUE
+}
+
+"""
+The verification of a gem recipient by the payment provider: NONE (not started), PENDING, VERIFIED, MORE_INFORMATION
+(due by verificationDueBy), STOPPED_EARLY (continued where it stopped), COUNTRY_NOT_SUPPORTED.
+"""
+enum GemVerification {
+  NONE
+  PENDING
+  VERIFIED
+  MORE_INFORMATION
+  STOPPED_EARLY
+  COUNTRY_NOT_SUPPORTED
+}
+
+"""
+The gem earnings of a gem recipient: the month in its payout currency (the gems in other currencies converted at
+the rate of the day each was received, for the share tiers), its earnings in its payout currency, and those in other
+currencies in otherCurrencies.
+"""
+type GemEarnings {
+  """
+  Its payout currency.
+  """
+  currency: String!
+  """
+  The current UTC month so far.
+  """
+  month: GemEarningMonth!
+  """
+  Pending (21 days after each gem, or 7).
+  """
+  pending: Int!
+  """
+  Available, paid out from the payout minimum.
+  """
+  available: Int!
+  """
+  Withheld while checked.
+  """
+  withheld: Int!
+  """
+  The gem debt to recover.
+  """
+  debt: Int!
+  """
+  Whether the gem debt is overdue (180 days).
+  """
+  debtOverdue: Boolean!
+  """
+  The days a gem stays pending now: 21, or 7 after 3 payouts without a dispute.
+  """
+  pendingDays: Int!
+  """
+  The payout minimum.
+  """
+  payoutMinimum: Int!
+  """
+  The earnings in the other currencies of its gems, one per currency.
+  """
+  otherCurrencies: [GemCurrencyEarnings!]!
+}
+
+"""
+The gem earnings of a gem recipient in one currency other than its payout currency.
+"""
+type GemCurrencyEarnings {
+  """
+  The currency.
+  """
+  currency: String!
+  """
+  Pending.
+  """
+  pending: Int!
+  """
+  Available, converted at the payout, its currency fee told before.
+  """
+  available: Int!
+  """
+  Withheld while checked, net.
+  """
+  withheld: Int!
+}
+
+"""
+An amount in a currency.
+"""
+type GemAmount {
+  """
+  The amount.
+  """
+  amount: Int!
+  """
+  Its currency.
+  """
+  currency: String!
+}
+
+"""
+A month of a gem recipient: what it brought in, its cost of a month, its share and its share tier.
+"""
+type GemEarningMonth {
+  """
+  The month (YYYY-MM, UTC).
+  """
+  month: String!
+  """
+  Brought in: the gems net of taxes and payment fees, and the commission of its paid memberships.
+  """
+  broughtIn: Int!
+  """
+  The cost of a month.
+  """
+  cost: Int!
+  """
+  Its share (so far for the current month).
+  """
+  share: Int!
+  """
+  The rate of its share tier now, in percent (50, 70, 80).
+  """
+  tierRate: Int!
+  """
+  What more it brings in before the next share tier; null at the last one.
+  """
+  toNextTier: Int
+  """
+  Whether the month is closed (the 5th of the next month).
+  """
+  closed: Boolean!
+}
+
+"""
+A page of months.
+"""
+type GemEarningMonthPage {
+  """
+  The months.
+  """
+  items: [GemEarningMonth!]!
+  """
+  The cursor of the next page; null on the last.
+  """
+  next: String
+}
+
+"""
+A gem payout to the bank account of a gem recipient.
+"""
+type GemPayout {
+  """
+  Its id.
+  """
+  id: ID!
+  """
+  Its amount, its fees deducted.
+  """
+  amount: Int!
+  """
+  Its currency.
+  """
+  currency: String!
+  """
+  Its payout and currency fees.
+  """
+  fees: Int!
+  """
+  When.
+  """
+  at: AWSDateTime!
+  """
+  PAID, IN_TRANSIT or FAILED.
+  """
+  status: GemPayoutStatus!
+}
+
+"""
+The state of a gem payout.
+"""
+enum GemPayoutStatus {
+  IN_TRANSIT
+  PAID
+  FAILED
+}
+
+"""
+A page of gem payouts.
+"""
+type GemPayoutPage {
+  """
+  The payouts.
+  """
+  items: [GemPayout!]!
+  """
+  The cursor of the next page; null on the last.
+  """
+  next: String
+}

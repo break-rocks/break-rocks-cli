@@ -483,7 +483,10 @@ enum PersonalReminderAnchor {
 """
 Since D-460 (the personal reminders): a personal reminder (createPersonalReminder). anchor; at (TIME and POST: the time, 5 minutes to
 1 year ahead); eventId (UNIVERSE_EVENT), proposalId (VOTE_END), postId (POST); beforeMinutes (UNIVERSE_EVENT: 15 to
-10,080; VOTE_END: 60 to 10,080); text, 0 to 200 visible characters. Out of these bounds: REMINDER_INVALID.
+10,080; VOTE_END: 60 to 10,080); text, 0 to 200 visible characters. Out of these bounds: REMINDER_INVALID (since
+D-875, with errorInfo { reason }, contracts/errors.md). Since D-875, an anchored time is at least 2 minutes ahead when
+set: a universe event less than 17 minutes before its start, a vote less than 62 minutes before its end, has no delay
+left (REMINDER_INVALID TOO_CLOSE).
 """
 input PersonalReminderInput {
   anchor: PersonalReminderAnchor!
@@ -528,6 +531,35 @@ type PersonalReminder {
   Its text, as the caller wrote it; empty when none.
   """
   text: String!
+  """
+  Since D-875 (the delay chosen): UNIVERSE_EVENT and VOTE_END, the minutes before the start or the end; null otherwise.
+  """
+  beforeMinutes: Int
+  """
+  Since D-875: when it was set.
+  """
+  createdAt: AWSDateTime!
+  """
+  Since D-875 (D-873, Q7, to confirm): the title of what it reminds of, copied when it is set (never read again): the
+  title of its universe event, of its proposal, or the start of its post; at most 120 bytes of UTF-8, cut at a character
+  with "…"; null for TIME and for a post without text. Shown when the text is empty.
+  """
+  anchorTitle: String
+  """
+  Since D-875 (Q7, to confirm): the identifier of the universe of its universe event, of its proposal or of its post,
+  copied when it is set; null for TIME. The identifier decides; the address displays.
+  """
+  universeId: ID
+  """
+  Since D-875 (Q7, to confirm): the address of that universe, with its sign ("%paris"), copied when it is set; null for
+  TIME. It opens the anchor: the universe event in its universe, the governance page of the universe for a proposal.
+  """
+  universe: String
+  """
+  Since D-875 (Q7, to confirm): the author of its post, the card copied when it is set (never read again); null for
+  another anchor.
+  """
+  anchorAuthor: AccountRef
 }
 
 """

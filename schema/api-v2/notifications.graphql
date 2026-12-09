@@ -192,6 +192,10 @@ type Notification {
   """
   channel: String
   """
+  Since v178.4.0 (D-865): CHANNEL_MESSAGE, the messages sent since the previous push of the channel; null otherwise.
+  """
+  messageCount: Int
+  """
   The other participant of the conversation; null otherwise.
   """
   conversationWith: ID
@@ -249,6 +253,12 @@ type Notification {
   """
   eventZone: Zone
   """
+  Since v186.2.0 (D-870): the facts the client shows, by name, as the new backend serves them for every kind
+  (contracts/notifications.md, the facts column); PERSONAL_REMINDER_DELETED carries `why` (EVENT_CANCELLED,
+  VOTE_WITHDRAWN, VOTE_ENDED, POST_REMOVED). Empty when it has none; a client ignores a fact it does not know.
+  """
+  facts: [NotificationFact!]!
+  """
   The group chat, as shown; null otherwise.
   """
   group: GroupRef
@@ -294,6 +304,18 @@ type Notification {
   The note; null when none.
   """
   note: String
+  "Since v182.0.0: PLATFORM_TEAM_QUESTION, the question asked; null otherwise."
+  platformTeamQuestionId: ID
+  """
+  Since D-892: PURCHASE_HELD and PURCHASE_DECIDED, the held purchase (its decision on PURCHASE_DECIDED); null
+  otherwise.
+  """
+  heldPurchase: HeldPurchase
+  """
+  Since D-898: GEMS_RECEIVED, GEM_PAYOUT, GEM_STATEMENT_READY, GEMS_CONDITIONS_CHANGED, GEM_EARNINGS_WITHHELD,
+  GEM_REFUNDED and, since D-909, GEM_AGREEMENT_ANNOUNCED, their facts (notifications.md § Gems); null for the other kinds.
+  """
+  gems: NotificationGems
   """
   The post.
   """
@@ -331,7 +353,8 @@ type Notification {
   """
   sanction: NotificationSanction
   """
-  MASK_REQUESTED (since v92.0.0, D-284): the mask request to answer (answerMaskRequest); null otherwise.
+  MASK_REQUESTED (since v92.0.0, D-284): the mask request to answer (answerMaskRequest); since D-869 lot 3,
+  MASK_REQUEST_CLOSED too (the request ended, maskRequest); null otherwise.
   """
   maskRequestId: ID
   """
@@ -433,6 +456,7 @@ enum NotificationCategory {
   GROUP_CHATS
   INVITATIONS_AND_JOIN_REQUESTS
   LIKES
+  LIVES
   MENTIONS
   MODERATION
   NEW_FOLLOWERS
@@ -475,6 +499,20 @@ enum NotificationCategorySettingValue {
   OFF
   ON
   PUSH_OFF
+}
+
+"""
+Since v186.2.0 (D-870): a fact of a notification, by name ("why" of PERSONAL_REMINDER_DELETED).
+"""
+type NotificationFact {
+  """
+  Its name.
+  """
+  name: String!
+  """
+  Its value, as text.
+  """
+  value: String!
 }
 
 """
@@ -560,21 +598,27 @@ enum NotificationKind {
   LINKED_ROUTE_CHANGED
   LINKED_ROUTE_DETACHED
   MAP_STALKING_ALERT
+  MASK_NOT_APPLIED
   MASK_REQUESTED
+  MASK_REQUEST_CLOSED
   MEET_UP_SOON
   MESSAGE_PUBLICATION_FAILED
   MENTION
   MODERATOR_DESIGNATED
   PERSONAL_REMINDER
+  PERSONAL_REMINDER_DELETED
   PLATFORM_APPEAL_DECIDED
   PLATFORM_APPEAL_OVERDUE
   PLATFORM_MEASURE
+  PLATFORM_TEAM_QUESTION
   POST_DRAFT_EXPIRES_SOON
   POST_PUBLICATION_FAILED
   PRIVATE_POST_REPOSTED
   PROJECT_NOTE
   PROJECT_REPORTED_DONE
   PROPOSAL_REFUSED
+  PURCHASE_DECIDED
+  PURCHASE_HELD
   QUOTE
   REPLY
   REPLY_PINNED
@@ -627,6 +671,17 @@ enum NotificationKind {
   UNIVERSE_VOTE_OPENED
   UNIVERSE_VOTE_RESULT
   VOTES_FIRST_RECEIVED
+  LIVE_CUT
+  LIVE_REPLAY_ENDING
+  LIVE_REPLAY_READY
+  LIVE_STARTED
+  GEMS_RECEIVED
+  GEM_PAYOUT
+  GEM_STATEMENT_READY
+  GEMS_CONDITIONS_CHANGED
+  GEM_EARNINGS_WITHHELD
+  GEM_REFUNDED
+  GEM_AGREEMENT_ANNOUNCED
 }
 
 """
@@ -1006,6 +1061,11 @@ type Settings {
   stay; false by default.
   """
   universeHistoryPaused: Boolean!
+  """
+  Since D-892 (building: server): whether the caller chose to show its subscriber sign (setSubscriberSignShown); false
+  by default; kept without a paid tier.
+  """
+  subscriberSignShown: Boolean!
   """
   Whether the history of the long videos is paused (since v122.3.0, D-386): nothing new is kept while paused.
   """
@@ -1441,7 +1501,7 @@ enum ExperiencesView {
 The settings of the app camera (since v101.16.0, D-317, camera-filters.feature), kept with the account: the default
 camera filter, a camera look of the camera filter catalog ("natural" by default); the default preset of the camera
 retouches (NATURAL by default); whether the app camera opens with the camera filters last used (true by default),
-which the app keeps on the device. A minor has the same defaults, never face slimming.
+which the app keeps on the device.
 """
 type CameraSettings {
   """
@@ -1540,7 +1600,7 @@ enum MapThumbnails {
 """
 A preset of the camera retouches (camera-filters.feature; skin smoothing, blemish removal, dark circle softening, eye
 and teeth brightening, face slimming, from 0 to 100): OFF, every slider at 0; NATURAL, the default, 35, 60, 30, 15
-and 0; GLOW, 50, 70, 40, 25 and 0 (contracts/media.md). Face slimming at most 15 for an adult, 0 for a minor.
+and 0; GLOW, 50, 70, 40, 25 and 0 (contracts/media.md). Face slimming at most 15.
 """
 enum CameraRetouchPreset {
   GLOW
@@ -1548,3 +1608,43 @@ enum CameraRetouchPreset {
   OFF
 }
 
+
+"""
+Since D-898: the facts of a notification of the gems (notifications.md § Gems).
+"""
+type NotificationGems {
+  """
+  The gems it groups (GEMS_RECEIVED, GEM_REFUNDED); 0 for the others.
+  """
+  count: Int!
+  """
+  Its amount: the gems as sent, a payout, a month sent, withheld or refunded; null without one.
+  """
+  amount: Int
+  """
+  The currency of amount; null without one.
+  """
+  currency: String
+  """
+  GEMS_CONDITIONS_CHANGED: the condition that changed (GemConditionKind), and whether the gems are back on; null for
+  the others.
+  """
+  condition: GemConditionKind
+  """
+  GEMS_CONDITIONS_CHANGED: whether the gems are on after the change; false for the others.
+  """
+  accepted: Boolean!
+  """
+  GEM_STATEMENT_READY: its month (YYYY-MM); null for the others.
+  """
+  month: String
+  """
+  GEM_AGREEMENT_ANNOUNCED: the version of the gem recipient agreement announced; null for the others.
+  """
+  agreementVersion: Int
+  """
+  GEM_AGREEMENT_ANNOUNCED: when it applies; GEM_EARNINGS_WITHHELD: when the earnings withheld are expected to become
+  available; null for the others.
+  """
+  at: AWSDateTime
+}
