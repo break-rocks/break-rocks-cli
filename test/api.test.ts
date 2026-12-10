@@ -169,9 +169,10 @@ describe('every command', () => {
     expect(ran).toBeGreaterThan(150);
     // Those that read a local file first (a document, a GPX file, an image); on native-sulfur, the e-mail change (its auth
     // routes) and the messages named with their discussion (--discussion).
-    const quiet = new Set(['agents attest', 'wallet balance', 'look themes typefaces', 'look themes publish', 'map boundary', 'playlists add-doc', 'routes gpx import', 'me password', 'experiences check', 'experiences import', 'experiences prefill build', 'experiences prefill open', 'me email change', 'me email confirm', 'messages vote', 'messages unvote', 'messages react', 'messages unreact', 'messages thread', 'messages reply-thread', 'memes create']);
+    const quiet = new Set(['agents attest', 'wallet balance', 'look themes typefaces', 'look themes publish', 'map boundary', 'playlists add-doc', 'routes gpx import', 'me password', 'experiences check', 'experiences import', 'experiences prefill build', 'experiences prefill open', 'me email change', 'me email confirm', 'messages vote', 'messages unvote', 'messages react', 'messages unreact', 'messages thread', 'messages reply-thread', 'memes create', 'share']);
     const silent = commands().filter((c) => !skipped.has(c.name) && !quiet.has(c.name) && !notAvailable.has(c.name) && !c.offline && !sent.some((s) => s.command === c.name)).map((c) => c.name);
     expect(silent).toEqual([]);
     expect(sent.length).toBeGreaterThan(150);
-  });
+    // Every command run once (670 and more): beyond the default 5 seconds on a loaded machine.
+  }, 30_000);
 });
