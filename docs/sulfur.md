@@ -188,7 +188,7 @@ means the server serves every operation the command sends under its talc name: t
 deviations), which the command then reports with the server's code.
 
 <!-- table -->
-658 commands: 591 work as they are, 37 through an adapter, 0 partly, 4 not available, 26 offline; 166 run against dev.
+666 commands: 599 work as they are, 37 through an adapter, 0 partly, 4 not available, 26 offline; 166 run against dev.
 
 #### account
 
@@ -441,7 +441,7 @@ deviations), which the command then reports with the server's code.
 | `posts subtitles off` | works |  | setAutomaticSubtitles |  |
 | `posts subtitles correct` | works |  | correctSubtitles |  |
 | `posts create` | adapted | yes | createPost, setPostPlace, (media upload) | adapted: media upload (requestUpload); arguments not taken (refused when given): createPost(authorship) |
-| `posts reply` | adapted | yes | replyTo, (media upload) | adapted: media upload (requestUpload); arguments not taken (refused when given): replyTo(authorship) |
+| `posts reply` | adapted | yes | replyTo, (media upload) | adapted: media upload (requestUpload); arguments not taken (refused when given): replyTo(authorship, meme) |
 | `posts quote` | adapted | yes | quote, (media upload) | adapted: media upload (requestUpload); arguments not taken (refused when given): quote(authorship) |
 | `posts repost` | works | yes | repost | arguments not taken (refused when given): repost(authorship) |
 | `posts like` | works | yes | setLike |  |
@@ -467,6 +467,14 @@ deviations), which the command then reports with the server's code.
 
 | Command | On sulfur | Dev | Operations | Note |
 |---|---|---|---|---|
+| `memes list` | works |  | myMemes |  |
+| `memes created` | works |  | myMemes |  |
+| `memes create` | works |  | createMeme |  |
+| `memes keep` | works |  | keepMeme |  |
+| `memes forget` | works |  | forgetMeme |  |
+| `memes delete` | works |  | deleteMeme |  |
+| `memes add` | works |  | addMemeToCollection |  |
+| `memes picker` | works |  | memePicker |  |
 | `messages meetups answer` | works |  | answerMeetUp |  |
 | `messages meetups change` | works |  | changeMeetUp |  |
 | `messages meetups cancel` | works |  | cancelMeetUp |  |

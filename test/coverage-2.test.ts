@@ -13,13 +13,14 @@ import { themePersonalSaved } from '../src/commands/themes-online.js';
 import { meCommands } from '../src/commands/me.js';
 import { privateUniverseCommands } from '../src/commands/private-universes.js';
 import { livesAllowance, livesEnd, livesFollowing, livesList, livesStart } from '../src/commands/lives.js';
+import { memesAdd, memesCreated, memesDelete, memesForget, memesKeep, memesList, memesPicker } from '../src/commands/memes.js';
 import { tools } from '../src/mcp/server.js';
 import { findCommand, type AnyCommand } from '../src/registry.js';
 import { scripted } from './scripted.js';
 import { SERVER } from '../src/sulfur/schema.generated.js';
 import { ADAPTERS } from '../src/sulfur/talc.js';
 
-export const ADDED: AnyCommand[] = [...meCommands, ...chatCommands, ...privateUniverseCommands, ...civicCommands, ...civicGovernanceCommands, ...discussionModerationCommands, ...billingCommands, ...favoriteCommands, themePersonalSaved, ...searchCommands, ...readingCommands, livesStart, livesEnd, livesList, livesFollowing, livesAllowance];
+export const ADDED: AnyCommand[] = [...meCommands, ...chatCommands, ...privateUniverseCommands, ...civicCommands, ...civicGovernanceCommands, ...discussionModerationCommands, ...billingCommands, ...favoriteCommands, themePersonalSaved, ...searchCommands, ...readingCommands, livesStart, livesEnd, livesList, livesFollowing, livesAllowance, memesList, memesCreated, memesKeep, memesForget, memesDelete, memesAdd, memesPicker];
 
 /** The words of an example, as a shell splits them (quotes kept together), without "breakrocks". */
 export function words(example: string): string[] {

@@ -98,14 +98,14 @@ async function textOf(ctx: Context, input: ComposeInput): Promise<string> {
 export type Plan = { text: string; images: CheckedImage[]; video?: CheckedVideo; link?: string; sources?: PostSourceInput[]; requestId: string; license?: LicenseChoice };
 
 /** Everything checked before anything is sent (POST_EMPTY, POST_TOO_MANY_IMAGES, POST_IMAGES_AND_CLIP, the media). */
-export async function plan(ctx: Context, input: ComposeInput, requireText = false): Promise<Plan> {
+export async function plan(ctx: Context, input: ComposeInput, requireText = false, mayBeEmpty = false): Promise<Plan> {
   const text = checkText(await textOf(ctx, input));
   const images = (input.image ?? []).map((path, i) => checkImage(ctx, path, input.alt?.[i]));
   if ((input.alt?.length ?? 0) > images.length) throw usageError('INVALID_INPUT', 'More --alt than --image');
   if (images.length > MAX_POST_IMAGES) throw usageError('POST_TOO_MANY_IMAGES', 'A post has at most 4 images');
   const video = input.video ? checkVideo(ctx, input.video) : undefined;
   if (video && images.length) throw usageError('POST_IMAGES_AND_CLIP', 'A post has images or a clip, not both');
-  if (!text.trim() && !images.length && !video && (requireText || !input.link)) throw usageError('POST_EMPTY', 'A post has a text or media');
+  if (!mayBeEmpty && !text.trim() && !images.length && !video && (requireText || !input.link)) throw usageError('POST_EMPTY', 'A post has a text or media');
   const sources = sourcesOf(input.source);
   return { text, images, ...(video ? { video } : {}), ...(input.link ? { link: input.link } : {}), ...(sources ? { sources } : {}), requestId: input.requestId ?? uuidv7(ctx.now()) };
 }

@@ -20,7 +20,7 @@ export const PART_BYTES = 64 * 1024 * 1024;
 const PART_ATTEMPTS = 4;
 
 export type SulfurKind = 'image' | 'clip' | 'video' | 'document';
-export type SulfurDestination = 'post' | 'reply' | 'quote' | 'dm' | 'group' | 'channel' | 'universeImage' | 'universeBanner' | 'theme' | 'avatar' | 'eventCover' | 'pageImage' | 'playlist' | 'feat';
+export type SulfurDestination = 'post' | 'reply' | 'quote' | 'dm' | 'group' | 'channel' | 'universeImage' | 'universeBanner' | 'theme' | 'avatar' | 'eventCover' | 'pageImage' | 'playlist' | 'feat' | 'meme';
 export type SulfurFile = { path: string; name: string; type: string; bytes: number };
 type Grant = { mediaId: string; uploadId: string; form: { url: string; fields: string } | null; parts: { n: number; url: string }[] | null; expiresAt: string };
 type State = { version: 2; uploadId: string; mediaId: string; size: number; mtimeMs: number; partSha256: string[]; etags: Record<string, string>; expiresAt: string };

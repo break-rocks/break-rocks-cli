@@ -65,13 +65,13 @@ extend type Mutation {
   sendGem(input: SendGemInput!, requestId: ID!): Gem
   """
   Starts a payment on the web: a gem top-up, a gem top-up and send, or a large gem in one payment (payments.md
-  § Gems). GEM_TOP_UP_INVALID, GEM_BALANCE_LIMIT, GEM_ONE_PAYMENT_INVALID, and the refusals of sendGem for a gem.
+  § Gems). GEM_TOP_UP_INVALID, GEM_ONE_PAYMENT_INVALID, and the refusals of sendGem for a gem.
   Weight 10.
   """
   startGemPayment(input: GemPaymentInput!, requestId: ID!): GemCheckout
   """
   Links a consumable purchase of a store (a gem top-up, with or without its gem): STORE_PURCHASE_INVALID,
-  STORE_PURCHASE_OTHER_ACCOUNT, GEM_BALANCE_LIMIT, COUNTRY_NOT_SERVED; the same proof answers the same top-up.
+  STORE_PURCHASE_OTHER_ACCOUNT, COUNTRY_NOT_SERVED; the same proof answers the same top-up.
   Weight 10.
   """
   submitGemTopUp(input: StorePurchaseInput!, send: SendGemInput, requestId: ID!): GemCheckout
@@ -149,10 +149,6 @@ type GemOffer {
   A gem above this amount is confirmed (sendGem confirmed true) and may be paid in one payment.
   """
   confirmAbove: Int!
-  """
-  The most of unused gem balance (the safety limit).
-  """
-  balanceLimit: Int!
   """
   The most characters of the message of a gem (150).
   """

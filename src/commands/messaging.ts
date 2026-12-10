@@ -70,25 +70,37 @@ function placeOf(i: ComposeInput & PlaceSend): Record<string, unknown> | undefin
   return { place: { name: i.placeName.trim(), point: pointOf(i.placePoint, '--place-point') } };
 }
 
+/** --meme (D-921): a meme of the account's choice (its id), alone or with a text. */
+type MemeSend = { meme?: string };
+const memeProp = { meme: str('Send a meme (its id: memes list, memes picker), alone or with a text; never with images, a video, a place nor an arrival (MEME_SHAPE)') };
+/** The meme of a message, checked: alone or with a text and a link (MEME_SHAPE otherwise). */
+function memeOf(i: ComposeInput & PlaceSend & MemeSend): { meme: string } | undefined {
+  if (i.meme === undefined) return undefined;
+  if (!i.meme.trim()) throw usageError('INVALID_INPUT', '--meme: the id of a meme');
+  if (i.image?.length || i.video !== undefined || i.placePoint !== undefined || i.placeName !== undefined || i.arrival !== undefined) throw usageError('MEME_SHAPE', 'A meme is sent alone or with a text: no image, video, place nor arrival');
+  return { meme: i.meme.trim() };
+}
+
 /** Sends a message with its media in [to] (sendMessage); its requestId (a UUIDv7) makes it once, and its id is <cell>-<requestId>. */
-async function sendTo(ctx: Context, to: Discussion, i: ComposeInput & PlaceSend & { respondsTo?: string; unblock?: boolean; stance?: string }, operation: string, shown: Record<string, unknown>) {
+async function sendTo(ctx: Context, to: Discussion, i: ComposeInput & PlaceSend & MemeSend & { respondsTo?: string; unblock?: boolean; stance?: string }, operation: string, shown: Record<string, unknown>) {
+  const meme = memeOf(i);
   const alone = placeOf(i);
-  const p: Plan = alone ? { text: '', images: [], requestId: i.requestId ?? uuidv7(ctx.now()) } : await plan(ctx, i);
-  if (i.dryRun) return { ...dryRunOf(p, { operation, ...shown, ...(i.stance ? { stance: i.stance } : {}) }), ...alone };
+  const p: Plan = alone ? { text: '', images: [], requestId: i.requestId ?? uuidv7(ctx.now()) } : await plan(ctx, i, false, !!meme);
+  if (i.dryRun) return { ...dryRunOf(p, { operation, ...shown, ...(i.stance ? { stance: i.stance } : {}) }), ...alone, ...meme };
   const destination = 'accountId' in to ? 'DIRECT_MESSAGE' : 'groupChatId' in to ? 'GROUP_MESSAGE' : 'CHANNEL_MESSAGE';
   const media = await sendMedia(ctx, p, { destination });
-  const input = { to, text: alone ? null : p.text, link: p.link ?? null, respondsTo: i.respondsTo ?? null, ...(i.unblock !== undefined ? { unblock: i.unblock } : {}), ...(i.stance ? { stance: i.stance } : {}), ...alone, images: media.images ?? null, clip: media.clip ?? null };
+  const input = { to, text: alone || (meme && !p.text) ? null : p.text, ...meme, link: p.link ?? null, respondsTo: i.respondsTo ?? null, ...(i.unblock !== undefined ? { unblock: i.unblock } : {}), ...(i.stance ? { stance: i.stance } : {}), ...alone, images: media.images ?? null, clip: media.clip ?? null };
   return whileProcessing(ctx, async () => (await api<{ sendMessage: unknown }>(ctx, `mutation($input: SendMessageInput!, $requestId: ID!) { sendMessage(input: $input, requestId: $requestId) ${MESSAGE} }`, { input, requestId: p.requestId })).sendMessage, wait(p));
 }
 
 const messageRequestId = { requestId: str('An idempotency key (a UUIDv7 of the last 24 hours; one is made when absent): sent again, the message is made once; its id is <cell>-<requestId>', { pattern: '^[0-9a-fA-F-]{36}$' }) };
 
-type DmInput = ComposeInput & PlaceSend & { account: string; respondsTo?: string; unblock?: boolean };
+type DmInput = ComposeInput & PlaceSend & MemeSend & { account: string; respondsTo?: string; unblock?: boolean };
 export const dm: Command<DmInput, unknown> = {
   name: 'dm', summary: 'Send a direct message: text, images or a clip, a link, or a place or an arrival alone (sendMessage)',
   description: 'The account by @handle or id. The media as in post. --place-point <lat>,<lon> with --place-name sends a place, --arrival <zone name> an arrival notice, each alone. A first message to an account not connected is refused unless it accepts it at once: connections request first. --request-id (a UUIDv7, made when absent) makes the message once even when sent again.',
-  examples: ['breakrocks messages direct send @alice "Hello!"', 'breakrocks messages direct send @alice "The photo" --image photo.jpg', 'echo "Hello" | breakrocks messages direct send @alice -', 'breakrocks messages direct send @alice --place-point 48.8530,2.3690 --place-name Bastille'],
-  input: object({ account: str('The account: @handle or its id'), ...composeProps, ...placeProps, ...arrivalProp, ...messageRequestId, respondsTo: str('The message answered'), unblock: bool('Unblock the account to write to it') }, ['account']),
+  examples: ['breakrocks messages direct send @alice "Hello!"', 'breakrocks messages direct send @alice "The photo" --image photo.jpg', 'echo "Hello" | breakrocks messages direct send @alice -', 'breakrocks messages direct send @alice --place-point 48.8530,2.3690 --place-name Bastille', 'breakrocks messages direct send @alice --meme <meme id>'],
+  input: object({ account: str('The account: @handle or its id'), ...composeProps, ...memeProp, ...placeProps, ...arrivalProp, ...messageRequestId, respondsTo: str('The message answered'), unblock: bool('Unblock the account to write to it') }, ['account']),
   output: outputSchema('Message', 1), args: { positionals: ['account', 'text'] },
   run: async (ctx, i) => (i.dryRun ? sendTo(ctx, { accountId: i.account }, i, 'sendMessage', { account: i.account }) : sendTo(ctx, { accountId: await accountIdOf(ctx, i.account) }, i, 'sendMessage', { account: i.account })),
   quiet: (r) => (r as { id?: string }).id,
@@ -193,9 +205,9 @@ export const groupsList: Command<{ max?: number }, unknown> = {
 const grp = { id: 'The group chat' };
 const onGroup = { rename: { groupChatId: 'id' }, descriptions: { ...grp, account: 'The account: @handle or its id' } };
 export const groupsShow = apiCommand({ name: 'groups show', summary: 'A group chat', kind: 'query', op: 'groupChat', positionals: ['id'], descriptions: grp, examples: ['breakrocks messages groups show <group id>'] });
-export const groupsSend: Command<ComposeInput & PlaceSend & { id: string; respondsTo?: string }, unknown> = {
+export const groupsSend: Command<ComposeInput & PlaceSend & MemeSend & { id: string; respondsTo?: string }, unknown> = {
   name: 'groups send', summary: 'Send a message in a group chat, with its media, or a place or an arrival alone (sendMessage)', examples: ['breakrocks messages groups send <group id> "See you at 6 pm"', 'breakrocks messages groups send <group id> --file note.md --image plan.png', 'breakrocks messages groups send <group id> --arrival "Gare de Lyon"'],
-  input: object({ id: str('The group chat'), ...composeProps, ...placeProps, ...arrivalProp, ...messageRequestId, respondsTo: str('The message answered') }, ['id']), output: outputSchema('Message', 1), args: { positionals: ['id', 'text'] },
+  input: object({ id: str('The group chat'), ...composeProps, ...memeProp, ...placeProps, ...arrivalProp, ...messageRequestId, respondsTo: str('The message answered') }, ['id']), output: outputSchema('Message', 1), args: { positionals: ['id', 'text'] },
   run: async (ctx, i) => sendTo(ctx, { groupChatId: i.id }, i, 'sendMessage', { id: i.id }),
   quiet: (r) => (r as { id?: string }).id,
 };
@@ -227,9 +239,9 @@ export const groupsDecline = apiCommand({ name: 'groups decline', summary: 'Decl
 
 // The channels of a universe: their messages are those of a discussion { channel }.
 const ch = { channel: 'The channel (%universe&name)' };
-export const channelsSend: Command<ComposeInput & PlaceSend & { channel: string; respondsTo?: string; stance?: string }, unknown> = {
-  name: 'channels send', summary: 'Send a message in a channel or a universe discussion, with its media, or a place alone (sendMessage; --stance in a temporary one)', examples: ['breakrocks discussions send %paris&velo "See you at 6 pm"', 'breakrocks discussions send %paris&budget "Too expensive" --stance AGAINST', 'breakrocks discussions send %paris&velo --place-point 48.8530,2.3690 --place-name Bastille'],
-  input: object({ channel: str(ch.channel), ...composeProps, ...placeProps, ...messageRequestId, respondsTo: str('The message answered'), stance: str('The stance of a contribution in a temporary universe discussion: FOR, AGAINST or QUESTION (STANCE_NOT_ALLOWED elsewhere)', { enum: ['FOR', 'AGAINST', 'QUESTION'] }) }, ['channel']), output: outputSchema('Message', 1), args: { positionals: ['channel', 'text'] },
+export const channelsSend: Command<ComposeInput & PlaceSend & MemeSend & { channel: string; respondsTo?: string; stance?: string }, unknown> = {
+  name: 'channels send', summary: 'Send a message in a channel or a universe discussion, with its media, or a place alone (sendMessage; --stance in a temporary one)', examples: ['breakrocks discussions send %paris&velo "See you at 6 pm"', 'breakrocks discussions send %paris&budget "Too expensive" --stance AGAINST', 'breakrocks discussions send %paris&velo --place-point 48.8530,2.3690 --place-name Bastille', 'breakrocks discussions send %paris&velo "So true" --meme <meme id>'],
+  input: object({ channel: str(ch.channel), ...composeProps, ...memeProp, ...placeProps, ...messageRequestId, respondsTo: str('The message answered'), stance: str('The stance of a contribution in a temporary universe discussion: FOR, AGAINST or QUESTION (STANCE_NOT_ALLOWED elsewhere)', { enum: ['FOR', 'AGAINST', 'QUESTION'] }) }, ['channel']), output: outputSchema('Message', 1), args: { positionals: ['channel', 'text'] },
   run: async (ctx, i) => sendTo(ctx, { channel: i.channel }, i, 'sendMessage', { channel: i.channel }),
   quiet: (r) => (r as { id?: string }).id,
 };

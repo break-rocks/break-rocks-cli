@@ -14,9 +14,11 @@ type Message = {
   id: string; createdAt?: string; author?: { handle?: string } | null; text?: string | null; deletedForMe?: boolean; deleted?: boolean;
   place?: { name?: string | null } | null; arrival?: { zoneName?: string | null } | null; stance?: string | null; language?: string | null; via?: { agentName?: string | null } | null;
   quickPoll?: { question?: string; choices?: string[]; totals?: number[] | null; myChoice?: number | null } | null; myVote?: string | null;
+  meme?: { id: string; removed?: boolean } | null;
 };
-/** What a message carries beside its text: its place, arrival, stance, quick poll, agent and language. */
+/** What a message carries beside its text: its meme, place, arrival, stance, quick poll, agent and language. */
 const messageExtras = (m: Message) => [
+  m.meme ? (m.meme.removed ? 'meme removed' : `meme: ${m.meme.id}`) : '',
   m.place?.name ? `place: ${m.place.name}` : '', m.arrival?.zoneName ? `arrived: ${m.arrival.zoneName}` : '', m.stance ? `stance: ${m.stance}` : '', m.myVote ? `my vote: ${m.myVote}` : '',
   m.quickPoll ? `poll: ${m.quickPoll.question ?? ''} [${(m.quickPoll.choices ?? []).map((c, n) => `${n === m.quickPoll?.myChoice ? '*' : ''}${c}${m.quickPoll?.totals ? ` ${m.quickPoll.totals[n] ?? 0}` : ''}`).join(' | ')}]` : '',
   m.via?.agentName ? `via ${m.via.agentName}` : '', m.language ? `(${m.language})` : '',

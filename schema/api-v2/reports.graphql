@@ -302,9 +302,13 @@ Since D-467 (experience-moderation.feature, contracts/experiences.md § Moderati
 genuine", for the target EXPERIENCE_RESULT only (a contested experience result), to whom its experience is reported;
 PLATFORM_RULES stays admitted for it; RESULT_NOT_GENUINE for another target: REPORT_REASON_NOT_ALLOWED.
 Since D-498: COUNTERFEIT_DOCUMENT also for CONTEST_ENTRY (someone else's work), to the platform team.
+Since D-921 (moderation/copyright.feature; building: server lot 2): COPYRIGHT, a copyright infringement, for a
+content that carries an image, a meme, a clip or a video (POST, CHANNEL_MESSAGE, DIRECT_MESSAGE, GROUP_MESSAGE, MEME),
+always to the platform team, with goodFaith (REPORT_REASON_NOT_ALLOWED for a content without one).
 """
 enum ReportReason {
   CHARTER_ARTICLE
+  COPYRIGHT
   COUNTERFEIT_DOCUMENT
   HARASSMENT
   ILLEGAL
@@ -367,6 +371,7 @@ enum ReportTarget {
   LAYOUT
   LOCATABLE
   MAP_PRESENCE
+  MEME
   PLACE_MESSAGE
   PLATFORM_AGENT_TEXT
   PLATFORM_SEARCH_WORD
@@ -419,6 +424,11 @@ input ReportTargetInput {
   Since D-498: CONTEST_ENTRY, the contest entry reported.
   """
   entryId: ID
+  """
+  Since D-921: MEME, the meme reported (ILLEGAL, PLATFORM_RULES, COPYRIGHT to the platform team; with universe,
+  OFF_TOPIC, SPAM_OR_FLOOD, CHARTER_ARTICLE to the moderation of the meme collection of that universe).
+  """
+  memeId: ID
 }
 
 """
@@ -502,6 +512,10 @@ type ReportTargetRef {
   participant); null otherwise.
   """
   runId: ID
+  """
+  Since D-921: MEME, the meme reported.
+  """
+  memeId: ID
 }
 
 """

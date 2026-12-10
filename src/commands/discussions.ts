@@ -83,21 +83,36 @@ const reactionsText = (r: unknown) => {
   const mine = new Set(m.myReactions ?? []);
   return `${m.id}: ${m.reactions?.length ? m.reactions.map((x) => `${x.reaction} ${x.count}${mine.has(x.reaction) ? ' (yours)' : ''}`).join(', ') : 'no reaction'}`;
 };
-const message = { messageId: 'The message of the universe discussion', emoji: 'Exactly one emoji (up to 20 distinct emoji per message)', text: 'The reply (2,000 visible characters at most)' };
+const message = { messageId: 'The message of the universe discussion', emoji: 'Exactly one emoji, or a meme reaction meme:<meme id> (up to 20 distinct reactions per message)', text: 'The reply (2,000 visible characters at most)' };
+/**
+ * The reaction of messages react and unreact: one emoji, or a meme reaction (D-921): --meme <id>, or the emoji meme:<id>
+ * (counted among the 20 distinct reactions; MEME_NOT_FOUND, MEME_REMOVED).
+ */
+const reactionInput = {
+  hide: ['reaction'], positionals: ['messageId', 'emoji'],
+  extra: { emoji: str(message.emoji), meme: str('A meme reaction: the meme (its id), instead of an emoji') },
+};
+function reactionOf(i: Record<string, unknown>): Record<string, unknown> {
+  const emoji = typeof i.emoji === 'string' ? i.emoji.trim() : undefined, meme = typeof i.meme === 'string' ? i.meme.trim() : undefined;
+  if (emoji && meme) throw usageError('INVALID_INPUT', 'An emoji or --meme, not both');
+  if (!emoji && !meme) throw usageError('INVALID_INPUT', 'An emoji, or --meme <meme id>');
+  const { emoji: _e, meme: _m, ...rest } = i;
+  return { ...rest, reaction: meme ? `meme:${meme}` : emoji };
+}
 
 export const messagesReact = apiCommand({
   name: 'messages react', summary: 'React to a message of a universe discussion with one emoji (reactToMessage; adding it again changes nothing)',
-  kind: 'mutation', op: 'reactToMessage', positionals: ['messageId', 'reaction'], rename: { reaction: 'emoji' }, descriptions: message, select: MESSAGE, dry: true, text: reactionsText,
-  examples: ['breakrocks messages react <message id> 👍', 'breakrocks messages react <message id> 🎉 --dry-run'],
-  extra: { discussion: str('The id of the discussion that holds the message (discussions show): native-sulfur names a message with it'), threadRoot: str('The root message of its thread') },
-  prepare: (i, ctx) => { sulfurHint(ctx, 'discussionId', i.discussion); sulfurHint(ctx, 'threadRoot', i.threadRoot); return Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'discussion' && k !== 'threadRoot')); }
+  kind: 'mutation', op: 'reactToMessage', ...reactionInput, descriptions: message, select: MESSAGE, dry: true, text: reactionsText,
+  examples: ['breakrocks messages react <message id> 👍', 'breakrocks messages react <message id> 🎉 --dry-run', 'breakrocks messages react <message id> --meme <meme id>'],
+  extra: { ...reactionInput.extra, discussion: str('The id of the discussion that holds the message (discussions show): native-sulfur names a message with it'), threadRoot: str('The root message of its thread') },
+  prepare: (i, ctx) => { sulfurHint(ctx, 'discussionId', i.discussion); sulfurHint(ctx, 'threadRoot', i.threadRoot); return reactionOf(Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'discussion' && k !== 'threadRoot'))); }
 });
 export const messagesUnreact = apiCommand({
   name: 'messages unreact', summary: 'Remove your reaction from a message of a universe discussion (unreactToMessage; one you did not add: nothing changes)',
-  kind: 'mutation', op: 'unreactToMessage', positionals: ['messageId', 'reaction'], rename: { reaction: 'emoji' }, descriptions: message, select: MESSAGE, dry: true, text: reactionsText,
-  examples: ['breakrocks messages unreact <message id> 👍'],
-  extra: { discussion: str('The id of the discussion that holds the message (discussions show): native-sulfur names a message with it'), threadRoot: str('The root message of its thread') },
-  prepare: (i, ctx) => { sulfurHint(ctx, 'discussionId', i.discussion); sulfurHint(ctx, 'threadRoot', i.threadRoot); return Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'discussion' && k !== 'threadRoot')); }
+  kind: 'mutation', op: 'unreactToMessage', ...reactionInput, descriptions: message, select: MESSAGE, dry: true, text: reactionsText,
+  examples: ['breakrocks messages unreact <message id> 👍', 'breakrocks messages unreact <message id> --meme <meme id>'],
+  extra: { ...reactionInput.extra, discussion: str('The id of the discussion that holds the message (discussions show): native-sulfur names a message with it'), threadRoot: str('The root message of its thread') },
+  prepare: (i, ctx) => { sulfurHint(ctx, 'discussionId', i.discussion); sulfurHint(ctx, 'threadRoot', i.threadRoot); return reactionOf(Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'discussion' && k !== 'threadRoot'))); }
 });
 export const messagesThread = apiCommand({
   name: 'messages thread', summary: 'The thread replies of a message of a universe discussion, the oldest first (threadMessages; --all)',
