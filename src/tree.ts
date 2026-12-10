@@ -689,8 +689,8 @@ export const DOMAINS: { name: string; groups: string[]; line: string }[] = [
   { name: 'governance', groups: ['governance', 'proposals', 'jury', 'moderation'], line: 'governance, proposals, jury, moderation' },
   { name: 'look', groups: ['look'], line: 'look (themes, personal, appearance, layouts, studio)' },
   { name: 'explore', groups: ['explore', 'search', 'accounts', 'connections', 'interests'], line: 'explore, search, accounts, connections, interests' },
-  { name: 'money', groups: ['subscription', 'ads', 'gift-codes'], line: 'subscription, ads, gift-codes' },
-  { name: 'tools', groups: ['doctor', 'usage', 'links', 'schema', 'batch', 'mcp', 'completion', 'update', 'config', 'help', 'version'], line: 'doctor, usage, links, schema, batch, mcp, completion, update, config' },
+  { name: 'money', groups: ['subscription', 'ads', 'gift-codes', 'gems'], line: 'subscription, ads, gift-codes, gems' },
+  { name: 'tools', groups: ['doctor', 'usage', 'links', 'share', 'schema', 'batch', 'mcp', 'completion', 'update', 'config', 'help', 'version'], line: 'doctor, usage, links, share, schema, batch, mcp, completion, update, config' },
 ];
 
 /** The summary of a group or a subgroup in the lists (breakrocks help <group>, the completion). */
@@ -728,7 +728,7 @@ export const GROUP_SUMMARIES: Record<string, string> = {
   'look appearance': 'The appearance of a universe: what is applied, the editor', 'look layouts': 'Layouts', 'look studio': 'The drafts of the studio',
   explore: 'Explore (the Map view of Experiences), discovery', search: 'The platform search', accounts: 'Accounts: read, follow, block, mute', connections: 'Connections between accounts', interests: 'Your interest profile',
   subscription: 'The paid tiers of the account', 'subscription renewal': 'The automatic renewal', 'subscription billing-day': 'The billing day',
-  ads: 'Advertising', 'ads interests': 'Your ad interests', 'gift-codes': 'Gift codes of the paid tiers',
+  ads: 'Advertising', 'ads interests': 'Your ad interests', 'gift-codes': 'Gift codes of the paid tiers', gems: 'Gems: send on live videos, balance, top-ups, statements',
   doctor: 'Check the CLI', usage: 'Usage and limits', schema: 'JSON Schemas of the commands', batch: 'Actions of a file', mcp: 'The MCP server',
   completion: 'Shell completion', update: 'Update the CLI', config: 'CLI profiles and settings', help: 'This help', version: 'The version',
 };

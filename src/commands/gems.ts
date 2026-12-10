@@ -1,0 +1,246 @@
+// Gems, the sending side (D-898, D-904, D-907, D-908; lot C1 of local/reframing/gems-sulfur.md; contracts/api-v2/gems.graphql,
+// payments.md § Gems, errors.md § Gems; features/billing/gem-sending.feature, gem-balance.feature): the gem offer of the
+// account (the gem ladder in the currency of its gem balance, the gem top-ups, the gems confirmed above confirmAbove), its gem
+// balance, a gem sent on a live video (its price read from the current gem ladder, never typed: the platform refuses a price
+// it did not show, GEM_PRICE_INVALID), a large gem paid in one payment, a gem top-up (a payment page of the provider, never
+// paid from the CLI), the gem statement of a month, the gems sent, and the gem spending limit. Receiving gems (earnings,
+// payouts, the recipient agreement) comes with the receiving lot. Every amount is an integer in the minor unit of its
+// currency (1000 EUR = 10.00 EUR).
+import { apiCommand } from '../api/command.js';
+import type { Context } from '../context.js';
+import { usageError } from '../errors.js';
+import { uuidv7 } from '../ids.js';
+import type { Command } from '../registry.js';
+import { bool, int, object, str } from '../schema.js';
+import { api } from '../session.js';
+import { pageText } from './shared.js';
+
+export const GEM_KINDS = ['PEBBLE', 'QUARTZ', 'AMBER', 'TURQUOISE', 'JADE', 'AMETHYST', 'TOPAZ', 'OPAL', 'SAPPHIRE', 'EMERALD', 'RUBY', 'DIAMOND'] as const;
+export const LIVE_REACTIONS = ['HEART', 'KISS', 'BRAVO', 'LAUGH', 'WOW', 'FIRE', 'SUPPORT', 'MOVED'] as const;
+export type GemKind = (typeof GEM_KINDS)[number];
+
+type Balance = { currency?: string | null; amount: number; refundableOnWeb?: number; inStores?: number; spentThisMonth?: number; spendingLimit?: number | null; spendingLimitNext?: { amount?: number | null; at?: string } | null };
+export type GemOffer = { currency: string; ladder: { kind: GemKind; amount: number }[]; topUps: { credit: number }[]; confirmAbove: number; messageMax: number; webLink?: boolean; hideName: boolean; preselected?: GemKind | null; balance: Balance };
+type Gem = { id?: string; kind?: string; amount?: number; currency?: string; postId?: string; at?: string; message?: string | null; nameHidden?: boolean; onePayment?: boolean; refunded?: boolean; highlight?: string };
+type Checkout = { id?: string; status?: string; page?: { url?: string; expiresAt?: string } | null; balance?: Balance; gem?: Gem | null };
+type Statement = { month: string; currency: string; toppedUp: number; onePayments: number; gemCount: number; sent: number; broadcasterCount: number; refunded: number; balanceAtEnd: number; byBroadcaster?: { broadcaster?: { handle?: string; id?: string }; gemCount: number; amount: number }[]; downloads?: { url?: string; expiresAt?: string }[] };
+
+const BALANCE = '{ currency amount refundableOnWeb inStores spentThisMonth spendingLimit spendingLimitNext { amount at } }';
+const OFFER = `{ currency ladder { kind amount } topUps { credit } confirmAbove messageMax webLink hideName preselected balance ${BALANCE} }`;
+const GEM = '{ id kind amount currency postId at message nameHidden onePayment refunded highlight }';
+const CHECKOUT = `{ id status page { url expiresAt } balance ${BALANCE} gem ${GEM} }`;
+
+/** The digits after the decimal point of a currency (ISO 4217: 2 for EUR, 0 for JPY, 3 for KWD). */
+export function minorDigits(currency: string): number {
+  try { return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2; } catch { return 2; }
+}
+/** An amount in the minor unit of its currency, told ("1050", "EUR" → "10.50 EUR"; "500", "JPY" → "500 JPY"). */
+export function gemMoney(amount: number | null | undefined, currency: string | null | undefined): string {
+  if (amount == null) return '-';
+  if (!currency) return String(amount);
+  const digits = minorDigits(currency);
+  return `${(amount / 10 ** digits).toFixed(digits)} ${currency}`;
+}
+
+/** The gem balance in a few lines. */
+export function balanceText(r: unknown): string {
+  const b = r as Balance | null;
+  if (!b) return '(none)';
+  const c = b.currency;
+  const lines = [`balance ${gemMoney(b.amount, c)}${c ? '' : ' (no gem top-up yet)'}`, `  topped up on the web ${gemMoney(b.refundableOnWeb ?? 0, c)} (refundable), in the stores ${gemMoney(b.inStores ?? 0, c)}`, `  sent this month ${gemMoney(b.spentThisMonth ?? 0, c)}`];
+  lines.push(`  spending limit ${b.spendingLimit == null ? 'none' : `${gemMoney(b.spendingLimit, c)} a month`}`);
+  if (b.spendingLimitNext) lines.push(`  from ${b.spendingLimitNext.at}: ${b.spendingLimitNext.amount == null ? 'no limit' : `${gemMoney(b.spendingLimitNext.amount, c)} a month`}`);
+  return lines.join('\n');
+}
+
+export function offerText(r: unknown): string {
+  const o = r as GemOffer | null;
+  if (!o) return '(none)';
+  return [
+    `Gem ladder (${o.currency}); above ${gemMoney(o.confirmAbove, o.currency)} a gem is confirmed and may be paid in one payment:`,
+    ...o.ladder.map((p) => `  ${p.kind.padEnd(9)} ${gemMoney(p.amount, o.currency)}${p.kind === o.preselected ? '  (last sent)' : ''}`),
+    `Gem top-ups: ${o.topUps.map((t) => gemMoney(t.credit, o.currency)).join(', ') || '-'}`,
+    `Message: ${o.messageMax} characters at most; name hidden by default: ${o.hideName ? 'yes' : 'no'}`,
+    balanceText(o.balance),
+  ].join('\n');
+}
+
+export const gemLine = (g: Gem) => [
+  `[${g.id}]`, g.at ?? '', g.kind ?? '', gemMoney(g.amount, g.currency), g.postId ? `live ${g.postId}` : '', g.onePayment ? 'one payment' : '', g.nameHidden ? 'name hidden' : '',
+  g.refunded ? 'refunded' : '', g.message ? JSON.stringify(g.message) : '',
+].filter(Boolean).join('  ');
+
+export function checkoutText(r: unknown): string {
+  const c = r as Checkout | null;
+  if (!c) return '(none)';
+  const lines = [`Payment ${c.id ?? ''}: ${c.status ?? '?'}`];
+  if (c.page?.url) lines.push(`Pay in a browser: ${c.page.url}${c.page.expiresAt ? ` (until ${c.page.expiresAt})` : ''}`, 'Nothing is paid from the command line; the gem balance changes once the payment provider confirms (breakrocks gems balance).');
+  if (c.gem) lines.push(`Gem sent: ${gemLine(c.gem)}`);
+  if (c.status === 'HELD') lines.push('Held: the payment is checked before it applies (payments.md § Safety limits).');
+  if (c.balance) lines.push(balanceText(c.balance));
+  return lines.join('\n');
+}
+
+const graphemes = (s: string) => [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s)].length;
+
+/** The gem offer of the account, as the platform prices it now. */
+export const readOffer = async (ctx: Context): Promise<GemOffer> => {
+  const { gemOffer } = await api<{ gemOffer: GemOffer | null }>(ctx, `{ gemOffer ${OFFER} }`);
+  if (!gemOffer) throw usageError('GEMS_NOT_OPEN', 'No gem offer: the gems are not on sale for this account');
+  return gemOffer;
+};
+
+type SendInput = { postId: string; kind: string; message?: string; emotion?: string; hideName?: boolean; onePayment?: boolean; returnPath?: string; dryRun?: boolean };
+
+/** The gem to send, priced from the current gem ladder; the message checked as the platform checks it. */
+export function gemToSend(offer: GemOffer, i: Omit<SendInput, 'onePayment' | 'returnPath' | 'dryRun'>, confirmed: boolean): Record<string, unknown> {
+  const kind = i.kind.trim().toUpperCase();
+  const price = offer.ladder.find((p) => p.kind === kind);
+  if (!price) throw usageError('INVALID_INPUT', `No gem ${i.kind}: one of ${GEM_KINDS.join(', ')}`, { kind: i.kind });
+  if (i.message !== undefined && graphemes(i.message) > offer.messageMax) throw usageError('GEM_MESSAGE_INVALID', `The message of a gem has at most ${offer.messageMax} characters`, { max: offer.messageMax });
+  if (i.emotion !== undefined && !(LIVE_REACTIONS as readonly string[]).includes(i.emotion.toUpperCase())) throw usageError('INVALID_INPUT', `--emotion: one of ${LIVE_REACTIONS.join(', ')}`);
+  return {
+    postId: i.postId, kind, amount: price.amount, currency: offer.currency,
+    ...(i.message ? { message: i.message } : {}), ...(i.emotion ? { emotion: i.emotion.toUpperCase() } : {}),
+    hideName: i.hideName ?? offer.hideName, confirmed,
+  };
+}
+
+const sendProperties = {
+  postId: str('The post of the live video'),
+  kind: str(`The gem: ${GEM_KINDS.join(', ')} (its price read from the gem ladder: breakrocks gems offer)`, { enum: [...GEM_KINDS, ...GEM_KINDS.map((k) => k.toLowerCase())] }),
+  message: str('Its message (150 characters at most), shown in the live chat'),
+  emotion: str(`Its emotion, a live reaction: ${LIVE_REACTIONS.join(', ')}`),
+  hideName: bool('Hide my name from the viewers (the broadcaster still sees it); by default as for my last gem'),
+};
+
+export const gemsSend: Command<SendInput, unknown> = {
+  name: 'gems send', summary: 'Send a gem on a live video, from my gem balance',
+  description: 'sendGem: the price of the gem read from the gem offer of the account (gemOffer), in the currency of its gem balance, then the gem sent from the gem balance once confirmed (every gem is a payment: --yes). A large gem (above confirmAbove, 50 in euros) may be paid in one payment instead (--one-payment: startGemPayment, a payment page opened in a browser). Refusals: GEMS_NOT_OPEN, GEMS_HUMANS_ONLY, GEM_TO_SELF, GEMS_NOT_ACCEPTED, GEMS_UNAVAILABLE, GEMS_PAUSED, GEM_PRICE_INVALID, GEM_MESSAGE_INVALID, GEM_SPENDING_LIMIT, GEM_BALANCE_TOO_LOW (top up and send: gems topup), LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT, GEMS_CAPACITY.',
+  api: 'sendGem', interactive: true,
+  examples: ['breakrocks gems send 01a166cb-bfff-7237-81a6-fb564222fe97 amber --message "Great show" --yes', 'breakrocks gems send 01a166cb-bfff-7237-81a6-fb564222fe97 diamond --one-payment --yes', 'breakrocks gems send 01a166cb-bfff-7237-81a6-fb564222fe97 pebble --dry-run'],
+  input: object({
+    ...sendProperties,
+    onePayment: bool('A large gem paid in one payment (a payment page), outside the gem balance'),
+    returnPath: str('With --one-payment: where the payment page comes back (a path of the web app)'),
+    dryRun: bool('Tell the gem and its price, without sending anything'),
+  }, ['postId', 'kind']),
+  output: { description: 'The gem sent (sendGem), or the payment started (startGemPayment) with --one-payment' },
+  args: { positionals: ['postId', 'kind'] },
+  run: async (ctx, i) => {
+    const offer = await readOffer(ctx);
+    const large = (send: Record<string, unknown>) => (send.amount as number) > offer.confirmAbove;
+    const send = gemToSend(offer, i, true);
+    if (i.onePayment && !large(send)) throw usageError('GEM_ONE_PAYMENT_INVALID', `Only a large gem (above ${gemMoney(offer.confirmAbove, offer.currency)}) is paid in one payment; this one is sent from the gem balance`, { kind: send.kind, amount: send.amount });
+    const price = `${String(send.kind)} (${gemMoney(send.amount as number, offer.currency)})`;
+    if (i.dryRun) return { dryRun: true, operation: i.onePayment ? 'startGemPayment' : 'sendGem', variables: i.onePayment ? { input: { topUp: null, send, ...(i.returnPath ? { returnPath: i.returnPath } : {}) } } : { input: send } };
+    if (i.onePayment) {
+      await ctx.confirm(`Pay ${price} in one payment for the live video ${i.postId}? A payment page opens in a browser.`, { kind: send.kind, amount: send.amount, currency: offer.currency });
+      return (await api<{ startGemPayment: Checkout }>(ctx, `mutation($input: GemPaymentInput!, $requestId: ID!) { startGemPayment(input: $input, requestId: $requestId) ${CHECKOUT} }`, { input: { topUp: null, send, ...(i.returnPath ? { returnPath: i.returnPath } : {}) }, requestId: uuidv7(ctx.now()) })).startGemPayment;
+    }
+    // TO-CONFIRM(D-898): every gem sent from the CLI is confirmed (a payment), not only above confirmAbove as in the apps.
+    await ctx.confirm(`Send ${price} on the live video ${i.postId} from your gem balance (${gemMoney(offer.balance.amount, offer.currency)})?`, { kind: send.kind, amount: send.amount, currency: offer.currency });
+    return (await api<{ sendGem: Gem }>(ctx, `mutation($input: SendGemInput!, $requestId: ID!) { sendGem(input: $input, requestId: $requestId) ${GEM} }`, { input: send, requestId: uuidv7(ctx.now()) })).sendGem;
+  },
+  text: (r) => {
+    const x = r as Record<string, unknown> | null;
+    if (x?.dryRun) return [`${String(x.operation)} (dry run: nothing sent)`, JSON.stringify(x.variables)].join('\n');
+    if (x && 'status' in x) return checkoutText(x);
+    return x ? `Gem sent: ${gemLine(x as Gem)}` : '(none)';
+  },
+  quiet: (r) => ((r as { id?: string } | null)?.id ?? undefined),
+};
+
+type TopUpInput = { credit: number; postId?: string; kind?: string; message?: string; emotion?: string; hideName?: boolean; returnPath?: string; dryRun?: boolean };
+
+export const gemsTopup: Command<TopUpInput, unknown> = {
+  name: 'gems topup', summary: 'Top up my gem balance on the web, and send a gem once paid',
+  description: 'startGemPayment: a gem top-up of the currency of the gem balance (5, 10, 20, 50 or 100 in euros: breakrocks gems offer), in the minor unit (1000 = 10.00); the address of the payment page, paid in a browser, never from the CLI; the gem balance grows once the payment provider confirms. With --post-id and --kind, the gem is sent once it is paid (top up and send). The stores\' top-ups are the apps\'. Refusals: GEMS_NOT_OPEN, PROVIDER_NOT_AVAILABLE, GEM_TOP_UP_INVALID, and those of gems send for a gem.',
+  api: 'startGemPayment', interactive: true,
+  examples: ['breakrocks gems topup 1000 --yes', 'breakrocks gems topup 2000 --post-id 01a166cb-bfff-7237-81a6-fb564222fe97 --kind amber --yes'],
+  input: object({
+    credit: int('The gem top-up, in the minor unit of the currency (1000 = 10.00): one of the gem offer'),
+    postId: str('Send a gem once paid: the post of the live video'),
+    kind: sendProperties.kind, message: sendProperties.message, emotion: sendProperties.emotion, hideName: sendProperties.hideName,
+    returnPath: str('Where the payment page comes back (a path of the web app)'),
+    dryRun: bool('Tell what would be sent, without sending anything'),
+  }, ['credit']),
+  output: { description: 'The payment started (startGemPayment): its state, the page of the payment provider, the gem balance' },
+  args: { positionals: ['credit'] },
+  run: async (ctx, i) => {
+    if ((i.postId === undefined) !== (i.kind === undefined)) throw usageError('INVALID_INPUT', 'Top up and send: give both --post-id and --kind');
+    const offer = await readOffer(ctx);
+    if (!offer.topUps.some((t) => t.credit === i.credit)) throw usageError('GEM_TOP_UP_INVALID', `A gem top-up is one of ${offer.topUps.map((t) => `${t.credit} (${gemMoney(t.credit, offer.currency)})`).join(', ')}`, { credit: i.credit, topUps: offer.topUps.map((t) => t.credit) });
+    const send = i.postId && i.kind ? gemToSend(offer, { postId: i.postId, kind: i.kind, message: i.message, emotion: i.emotion, hideName: i.hideName }, true) : undefined;
+    const input = { topUp: i.credit, ...(send ? { send } : {}), ...(i.returnPath ? { returnPath: i.returnPath } : {}) };
+    if (i.dryRun) return { dryRun: true, operation: 'startGemPayment', variables: { input } };
+    await ctx.confirm(`Top up ${gemMoney(i.credit, offer.currency)}${send ? ` and send ${String(send.kind)} (${gemMoney(send.amount as number, offer.currency)}) on the live video ${i.postId}` : ''}? A payment page opens in a browser.`, { credit: i.credit, currency: offer.currency });
+    return (await api<{ startGemPayment: Checkout }>(ctx, `mutation($input: GemPaymentInput!, $requestId: ID!) { startGemPayment(input: $input, requestId: $requestId) ${CHECKOUT} }`, { input, requestId: uuidv7(ctx.now()) })).startGemPayment;
+  },
+  text: (r) => { const x = r as Record<string, unknown> | null; return x?.dryRun ? [`${String(x.operation)} (dry run: nothing sent)`, JSON.stringify(x.variables)].join('\n') : checkoutText(x); },
+  quiet: (r) => ((r as { page?: { url?: string } | null } | null)?.page?.url ?? undefined),
+};
+
+export const gemsOffer = apiCommand({
+  name: 'gems offer', summary: 'The gem ladder, the gem top-ups and my gem balance',
+  description: 'gemOffer: the twelve gems and their prices in the currency of the gem balance (the billing country before the first top-up), the gem top-ups, the amount above which a gem is confirmed and may be paid in one payment, the gem balance. GEMS_NOT_OPEN, PROVIDER_NOT_AVAILABLE, COUNTRY_NOT_SERVED, CURRENCY_NOT_SUPPORTED.',
+  kind: 'query', op: 'gemOffer', hide: ['store'], select: OFFER, text: offerText,
+  examples: ['breakrocks gems offer', 'breakrocks gems offer --json'],
+});
+
+export const gemsBalance = apiCommand({
+  name: 'gems balance', summary: 'My gem balance and gem spending limit',
+  description: 'myGemBalance: what it holds (real currency, for gems only, never transferable nor withdrawable), the part topped up on the web (refundable) and in the stores, the gems sent this month, the gem spending limit and a change waiting 24 hours.',
+  kind: 'query', op: 'myGemBalance', select: BALANCE, text: balanceText,
+  examples: ['breakrocks gems balance', 'breakrocks gems balance --json'],
+});
+
+export const gemsSent = apiCommand({
+  name: 'gems sent', summary: 'The gems I sent, the newest first',
+  description: 'myGemsSent: 1 to 50 a page (20 by default); --all follows the pages.', kind: 'query', op: 'myGemsSent', select: `{ items ${GEM} next }`, text: pageText(gemLine),
+  examples: ['breakrocks gems sent', 'breakrocks gems sent --all --json'],
+});
+
+export function statementText(r: unknown): string {
+  const s = r as Statement | null;
+  if (!s) return 'Not ready: a gem statement is ready on the 1st of the next month (UTC)';
+  const m = (n: number) => gemMoney(n, s.currency);
+  return [
+    `Gem statement ${s.month} (${s.currency})`,
+    `  topped up ${m(s.toppedUp)}, paid in one payment ${m(s.onePayments)}, refunded ${m(s.refunded)}`,
+    `  ${s.gemCount} gem(s) sent for ${m(s.sent)} to ${s.broadcasterCount} broadcaster(s); balance at the end ${m(s.balanceAtEnd)}`,
+    ...(s.byBroadcaster ?? []).map((l) => `  @${l.broadcaster?.handle ?? l.broadcaster?.id ?? '?'}  ${l.gemCount} gem(s)  ${m(l.amount)}`),
+    ...(s.downloads ?? []).map((d) => `  download: ${d.url}${d.expiresAt ? ` (until ${d.expiresAt})` : ''}`),
+  ].join('\n');
+}
+
+export const gemsStatement = apiCommand({
+  name: 'gems statement', summary: 'My gem statement of a month',
+  description: 'myGemStatement: a month (YYYY-MM, UTC), ready on the 1st of the next month (none before): topped up, paid in one payment, the gems sent and to whom (100 broadcasters at most), refunded, the gem balance at its end, and its document and table (links of 15 minutes).',
+  kind: 'query', op: 'myGemStatement', positionals: ['month'], descriptions: { month: 'The month, YYYY-MM (UTC)' },
+  select: '{ month currency toppedUp onePayments gemCount sent broadcasterCount refunded balanceAtEnd byBroadcaster { broadcaster { id handle } gemCount amount } downloads { url expiresAt } }',
+  text: statementText, examples: ['breakrocks gems statement 2026-11', 'breakrocks gems statement 2026-11 --json'],
+});
+
+type LimitInput = { amount?: string; dryRun?: boolean };
+export const gemsLimit: Command<LimitInput, unknown> = {
+  name: 'gems limit', summary: 'Read or set my monthly gem spending limit',
+  description: 'Without an amount: the gem spending limit (myGemBalance). With one (in the minor unit of the currency of the gem balance, 5000 = 50.00) or "none": setGemSpendingLimit; a lower limit applies at once, a higher one or none 24 hours later (spendingLimitNext). GEM_SPENDING_LIMIT_INVALID: 0 or less, or above the most of the currency.',
+  api: 'setGemSpendingLimit',
+  examples: ['breakrocks gems limit', 'breakrocks gems limit 5000', 'breakrocks gems limit none'],
+  input: object({ amount: str('The limit a month, in the minor unit of the currency (5000 = 50.00), or "none"'), dryRun: bool('Tell what would be sent, without sending anything') }),
+  output: { description: 'The gem balance (its spending limit, and the change waiting 24 hours)' },
+  args: { positionals: ['amount'] },
+  run: async (ctx, i) => {
+    if (i.amount === undefined) return (await api<{ myGemBalance: Balance | null }>(ctx, `{ myGemBalance ${BALANCE} }`)).myGemBalance;
+    const given = i.amount.trim().toLowerCase();
+    if (given !== 'none' && !/^\d+$/.test(given)) throw usageError('INVALID_INPUT', 'The gem spending limit: a whole number in the minor unit of the currency (5000 = 50.00), or "none"');
+    const amount = given === 'none' ? null : Number(given);
+    if (amount !== null && amount <= 0) throw usageError('GEM_SPENDING_LIMIT_INVALID', 'A gem spending limit is above 0 (or "none")');
+    if (i.dryRun) return { dryRun: true, operation: 'setGemSpendingLimit', variables: { amount } };
+    return (await api<{ setGemSpendingLimit: Balance }>(ctx, `mutation($amount: Int, $requestId: ID!) { setGemSpendingLimit(amount: $amount, requestId: $requestId) ${BALANCE} }`, { amount, requestId: uuidv7(ctx.now()) })).setGemSpendingLimit;
+  },
+  text: (r) => { const x = r as Record<string, unknown> | null; return x?.dryRun ? [`${String(x.operation)} (dry run: nothing sent)`, JSON.stringify(x.variables)].join('\n') : balanceText(x); },
+};
+
+export const gemsCommands = [gemsOffer, gemsBalance, gemsSend, gemsTopup, gemsSent, gemsStatement, gemsLimit];
