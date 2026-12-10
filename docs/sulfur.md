@@ -188,7 +188,7 @@ means the server serves every operation the command sends under its talc name: t
 deviations), which the command then reports with the server's code.
 
 <!-- table -->
-666 commands: 599 work as they are, 37 through an adapter, 0 partly, 4 not available, 26 offline; 166 run against dev.
+673 commands: 604 work as they are, 37 through an adapter, 1 partly, 5 not available, 26 offline; 166 run against dev.
 
 #### account
 
@@ -201,6 +201,7 @@ deviations), which the command then reports with the server's code.
 | `me capabilities` | adapted | yes | me, delegatedAgentAllowance, myUsage | adapted: me |
 | `me measures` | works | yes | myPlatformMeasures |  |
 | `me measures appeal` | works |  | appealPlatformMeasure |  |
+| `me measures counter-notice` | not available |  | fileCounterNotice | not served: fileCounterNotice |
 | `me terms` | works | yes | myTermsAcceptance |  |
 | `me terms accept` | works |  | acceptTerms, myTermsAcceptance |  |
 | `me reports appeal` | works |  | appealReportDecision |  |
@@ -470,11 +471,17 @@ deviations), which the command then reports with the server's code.
 | `memes list` | works |  | myMemes |  |
 | `memes created` | works |  | myMemes |  |
 | `memes create` | works |  | createMeme |  |
+| `memes show` | works |  | meme |  |
 | `memes keep` | works |  | keepMeme |  |
 | `memes forget` | works |  | forgetMeme |  |
 | `memes delete` | works |  | deleteMeme |  |
 | `memes add` | works |  | addMemeToCollection |  |
+| `memes remove` | works |  | removeMemeFromCollection |  |
+| `memes collection` | works |  | universeMemes |  |
 | `memes picker` | works |  | memePicker |  |
+| `memes platform` | works |  | platformMemes |  |
+| `memes feature` | works |  | setFeaturedMemes |  |
+| `memes adders` | partly |  | memeCollectionAdders, setMemeCollectionAdders | not served: memeCollectionAdders |
 | `messages meetups answer` | works |  | answerMeetUp |  |
 | `messages meetups change` | works |  | changeMeetUp |  |
 | `messages meetups cancel` | works |  | cancelMeetUp |  |

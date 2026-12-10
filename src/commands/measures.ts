@@ -6,6 +6,7 @@
 // The trusted flaggers, the authority orders and the transparency report are internal (backoffice-cli).
 import { apiCommand } from '../api/command.js';
 import { selection } from '../api/graphql.js';
+import { bool } from '../schema.js';
 import { usageError } from '../errors.js';
 import { api } from '../session.js';
 import { pageText } from './shared.js';
@@ -14,7 +15,7 @@ type Measure = { id: string; kind: string; article?: number; startsAt?: string; 
 /** What a measure targets (PlatformMeasureTargetKind, v126.1.0); a value not known yet: a content without its kind. */
 export const TARGET_KINDS: Record<string, string> = {
   ACCOUNT: 'the account', AGENT_TEXT: 'an agent text', CHANNEL_MESSAGE: 'a channel message', CONNECTION_REQUEST_MESSAGE: 'a connection request message', DIRECT_MESSAGE: 'a direct message',
-  GROUP_CHAT: 'a group chat', GROUP_MESSAGE: 'a group message', MAP_PRESENCE: 'a map presence', PLAYLIST: 'a playlist', POST: 'a post', REPLY: 'a reply', THEME: 'a theme',
+  GROUP_CHAT: 'a group chat', GROUP_MESSAGE: 'a group message', MAP_PRESENCE: 'a map presence', MEME: 'a meme', PLAYLIST: 'a playlist', POST: 'a post', REPLY: 'a reply', THEME: 'a theme',
   UNIVERSE_BANNER: 'a universe banner', UNIVERSE_PAGE: 'a universe page', UNIVERSE_SEARCH_WORD: 'a universe search word', UNIVERSE_SEARCH_WORDS: 'the whole list of universe search words', UNIVERSE_TERRITORY: 'a universe territory',
 };
 export const targetLabel = (kind: string | null | undefined) => (kind ? TARGET_KINDS[kind] ?? 'a content' : null);
@@ -32,6 +33,25 @@ export const meMeasuresAppeal = apiCommand({
   kind: 'mutation', op: 'appealPlatformMeasure', positionals: ['measureId'], dry: true, descriptions: { measureId: 'The measure (me measures)', text: 'Why (2,000 characters at most)' },
   confirm: (i) => `Appeal the measure ${String(i.measureId)}? An appeal is made once.`, text: (r) => (r ? measureLine(r as Measure) : '(none)'),
   examples: ['breakrocks me measures appeal <measure id> --text "The post quoted a news article" --yes'],
+});
+/** A counter-notice text: at most 2,000 visible characters (PLATFORM_APPEAL_TEXT_TOO_LONG). */
+export const COUNTER_NOTICE_MAX_TEXT = 2000;
+export const meMeasuresCounterNotice = apiCommand({
+  name: 'me measures counter-notice', summary: 'Contest a removal for a copyright infringement, once',
+  description: 'The author of a content removed for a copyright infringement (D-921, reports.md § Copyright infringements) declares in good faith (--good-faith, required: COUNTER_NOTICE_GOOD_FAITH_REQUIRED) that the removal is a mistake or that the use is allowed (a license, a quotation, a parody or a pastiche), with a text of at most 2,000 characters. A platform appeal of the removal: decided by another member of the platform team; the reporter is told of it and of its decision; granted, the content is put back, the measure cancelled and its file accepted again. Its status: me measures (appeal OPEN, then DECIDED with its outcome). COUNTER_NOTICE_NOT_AVAILABLE for another measure; PLATFORM_APPEAL_EXISTS, PLATFORM_APPEAL_DEADLINE_PASSED, PLATFORM_MEASURE_NOT_FOUND. Never by a delegated agent.',
+  kind: 'mutation', op: 'fileCounterNotice', positionals: ['measureId'], dry: true,
+  // goodFaith is always true when sent: the flag is checked here, so that its absence is told as the platform tells it.
+  fixed: { goodFaith: true }, extra: { goodFaith: bool('Declare in good faith that the removal is a mistake or that the use is allowed (required)') },
+  descriptions: { measureId: 'The measure: the removal for a copyright infringement (me measures)', text: `Why the removal is a mistake or the use allowed (${COUNTER_NOTICE_MAX_TEXT} characters at most)` },
+  prepare: (i) => {
+    const { goodFaith, ...rest } = i;
+    if (goodFaith !== true) throw usageError('COUNTER_NOTICE_GOOD_FAITH_REQUIRED', 'A counter-notice carries the good-faith declaration: --good-faith');
+    if (typeof rest.text === 'string' && [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(rest.text)].length > COUNTER_NOTICE_MAX_TEXT) throw usageError('PLATFORM_APPEAL_TEXT_TOO_LONG', `A counter-notice has at most ${COUNTER_NOTICE_MAX_TEXT} characters`, { max: COUNTER_NOTICE_MAX_TEXT });
+    return rest;
+  },
+  confirm: (i) => `File the counter-notice of the measure ${String(i.measureId)}? It is filed once, and the reporter is told of it.`,
+  text: (r) => (r ? [measureLine(r as Measure), 'Counter-notice filed: its status in me measures.'].join('\n') : '(none)'),
+  examples: ['breakrocks me measures counter-notice <measure id> --good-faith --text "A parody of the poster, allowed as a pastiche" --yes'],
 });
 type Terms = { terms: string; rules: string; acceptedAt: string; latestTerms: string; latestRules: string; latestTermsAppliesAt?: string; latestRulesAppliesAt?: string };
 const termsText = (r: unknown) => {

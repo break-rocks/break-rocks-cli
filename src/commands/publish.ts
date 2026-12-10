@@ -181,16 +181,27 @@ export const plainly = async <T>(send: () => Promise<T>): Promise<T> => { try { 
 /** The plan of a post whose only media is a long video (no text needed). */
 const emptyPlan = (ctx: Context, input: ComposeInput): Plan => ({ text: '', images: [], ...(input.link ? { link: input.link } : {}), ...(sourcesOf(input.source) ? { sources: sourcesOf(input.source) } : {}), requestId: input.requestId ?? uuidv7(ctx.now()) });
 
-export const reply: Command<ComposeInput & LicenseInput & { id: string }, unknown> = {
-  name: 'reply', summary: 'Reply to a post (replyTo), with images or a clip', examples: ['breakrocks posts reply 01a166cb-bfff-7237-81a6-fb564222fe97 "Bien vu !"', 'breakrocks posts reply <id> --file reply.txt --image a.png'],
-  input: object({ id: str('The post replied to'), ...composeProps, ...licenseProps }, ['id']), output: composeOutput, args: { positionals: ['id', 'text'] },
+/** --meme of a reply (D-921 lot 2): a meme (its id), alone or with a text and a link; never with images nor a clip (MEME_SHAPE). */
+function replyMemeOf(input: ComposeInput & { meme?: string }): string | undefined {
+  if (input.meme === undefined) return undefined;
+  if (!input.meme.trim()) throw usageError('INVALID_INPUT', '--meme: the id of a meme');
+  if (input.image?.length || input.video !== undefined) throw usageError('MEME_SHAPE', 'A meme is sent alone or with a text: no image nor video');
+  return input.meme.trim();
+}
+
+export const reply: Command<ComposeInput & LicenseInput & { id: string; meme?: string }, unknown> = {
+  name: 'reply', summary: 'Reply to a post (replyTo), with images or a clip, or with a meme (--meme)',
+  description: 'The media as in post. --meme <id> (memes list, memes picker) replies with a meme, alone or with a text, never with images nor a clip (MEME_SHAPE); a meme removed or that you may not see: MEME_REMOVED, MEME_NOT_FOUND. A post takes a meme in a reply, never as a reaction.',
+  examples: ['breakrocks posts reply 01a166cb-bfff-7237-81a6-fb564222fe97 "Bien vu !"', 'breakrocks posts reply <id> --file reply.txt --image a.png', 'breakrocks posts reply <id> --meme <meme id>', 'breakrocks posts reply <id> "So true" --meme <meme id>'],
+  input: object({ id: str('The post replied to'), ...composeProps, meme: str('Reply with a meme (its id: memes list, memes picker), alone or with a text; never with images nor a video (MEME_SHAPE)'), ...licenseProps }, ['id']), output: composeOutput, args: { positionals: ['id', 'text'] },
   run: async (ctx, input) => {
-    const p = await plan(ctx, input);
+    const meme = replyMemeOf(input);
+    const p = await plan(ctx, input, false, !!meme);
     withLicense(ctx, p, input);
-    if (input.dryRun) return dryRunOf(p, { operation: 'replyTo', id: input.id });
-    const media = await sendMedia(ctx, p, { destination: 'POST', address: await universeOfPost(ctx, p, input.id), post: 'reply' });
-    const vars = { postId: input.id, text: p.text, link: p.link ?? null, requestId: p.requestId, images: media.images ?? null, clip: media.clip ?? null, sources: p.sources ?? null };
-    return whileProcessing(ctx, async () => (await api<{ replyTo: unknown }>(ctx, `mutation($postId: ID!, $text: String!, $link: String, $requestId: ID!, $images: [ImageAttachmentInput!], $clip: ID, $sources: [PostSourceInput!]) { replyTo(postId: $postId, text: $text, link: $link, requestId: $requestId, images: $images, clip: $clip, sources: $sources) ${POST} }`, vars)).replyTo, wait(p));
+    if (input.dryRun) return { ...dryRunOf(p, { operation: 'replyTo', id: input.id }), ...(meme ? { meme } : {}) };
+    const media = meme ? {} as Record<string, unknown> : await sendMedia(ctx, p, { destination: 'POST', address: await universeOfPost(ctx, p, input.id), post: 'reply' });
+    const vars = { postId: input.id, text: p.text, link: p.link ?? null, requestId: p.requestId, images: media.images ?? null, clip: media.clip ?? null, meme: meme ?? null, sources: p.sources ?? null };
+    return whileProcessing(ctx, async () => (await api<{ replyTo: unknown }>(ctx, `mutation($postId: ID!, $text: String!, $link: String, $requestId: ID!, $images: [ImageAttachmentInput!], $clip: ID, $meme: ID, $sources: [PostSourceInput!]) { replyTo(postId: $postId, text: $text, link: $link, requestId: $requestId, images: $images, clip: $clip, meme: $meme, sources: $sources) ${POST} }`, vars)).replyTo, wait(p));
   },
   quiet: (r) => (r as { id?: string }).id,
 };
@@ -399,32 +410,41 @@ const onChannel = { positionals: ['channel'], extra: { channel: str(ch.channel) 
 export const channelsJoin = apiCommand({ name: 'channels join', summary: 'Join a channel (joinUniverseDiscussion)', kind: 'mutation', op: 'joinUniverseDiscussion', ...onChannel, examples: ['breakrocks discussions channels join %paris&velo'] });
 export const channelsLeave = apiCommand({ name: 'channels leave', summary: 'Leave a channel (leaveUniverseDiscussion)', kind: 'mutation', op: 'leaveUniverseDiscussion', ...onChannel, examples: ['breakrocks discussions channels leave %paris&velo'] });
 
-const REPORT_TARGETS = ['post', 'channel-message', 'direct-message', 'group-message', 'group', 'theme', 'layout', 'banner', 'page', 'territory', 'playlist', 'playlist-item', 'route', 'post-place', 'place-message', 'map-presence'] as const;
+const REPORT_TARGETS = ['post', 'channel-message', 'direct-message', 'group-message', 'group', 'theme', 'layout', 'banner', 'page', 'territory', 'playlist', 'playlist-item', 'route', 'post-place', 'place-message', 'map-presence', 'meme'] as const;
 /** The reasons of a report, read from the contract (ReportReason). */
 export const REPORT_REASONS: readonly string[] = enumValues('ReportReason') ?? [];
 /** At most 1,000 characters of details (specs v99.1.0, M-09: REPORT_DETAILS_TOO_LONG). */
 export const REPORT_DETAILS_MAX = 1000;
-type ReportInput = { target: (typeof REPORT_TARGETS)[number]; id: string; reason: string; article?: number; channel?: string; account?: string; group?: string; message?: string; part?: string; block?: string; item?: string; post?: string; details?: string; goodFaith?: boolean };
+type ReportInput = { target: (typeof REPORT_TARGETS)[number]; id: string; reason: string; article?: number; channel?: string; account?: string; group?: string; message?: string; part?: string; block?: string; item?: string; post?: string; universe?: string; details?: string; goodFaith?: boolean };
+/** The targets a copyright infringement is reported on (D-921, reports.md § Copyright infringements): a content that may carry an image, a meme, a clip or a video. */
+export const COPYRIGHT_TARGETS: readonly string[] = ['post', 'channel-message', 'direct-message', 'group-message', 'meme'];
 export const report: Command<ReportInput, unknown> = {
-  name: 'report', summary: 'Report a post, a message, a group, a theme, a layout, a banner, a page, a territory, a playlist, a route, a place or a map presence (report)',
+  name: 'report', summary: 'Report a post, a message, a group, a theme, a layout, a banner, a page, a territory, a playlist, a route, a place, a map presence or a meme (report)',
   description: [
     'report post <id>; report channel-message <message id> --channel %u&name; report direct-message <message id> --account @h; report group-message <group id> --message <message id>; report group <group id>;',
     'report theme %u/name [--part]; report layout %u/name; report banner %u; report page %u/name [--block]; report territory %u; report playlist <playlist id>; report playlist-item <playlist id> --item <item id> | --post <post id>;',
-    'report route <route id>; report post-place <post id>; report place-message <message id> --channel %u&name | --account @h | --group <group id>; report map-presence @handle.',
+    'report route <route id>; report post-place <post id>; report place-message <message id> --channel %u&name | --account @h | --group <group id>; report map-presence @handle; report meme <meme id> [--universe %u].',
     `The reason is a ReportReason (${REPORT_REASONS.join(', ')}); --article names the article of the rules or the charter; --details adds a free text (at most ${REPORT_DETAILS_MAX} characters).`,
     'ILLEGAL needs --good-faith: the reporter declares in good faith that the content is illegal (DSA art. 16(2), REPORT_GOOD_FAITH_REQUIRED).',
+    'COPYRIGHT (a copyright infringement, D-921) is for a post, a message or a meme that carries an image, a meme, a clip or a video, always to the platform team: --good-faith is required and --details names the work and its rights holder (REPORT_REASON_NOT_ALLOWED for a content without one).',
+    'A meme: ILLEGAL, PLATFORM_RULES and COPYRIGHT go to the platform team; with --universe (the universe whose meme collection holds it), OFF_TOPIC, SPAM_OR_FLOOD and CHARTER_ARTICLE go to its moderation.',
   ].join(' '),
-  examples: ['breakrocks moderation report post <id> --reason SPAM_OR_FLOOD', 'breakrocks moderation report theme %paris/stade-nuit --reason ILLEGAL --part BANNER --details "A logo that is not theirs" --good-faith', 'breakrocks moderation report channel-message <message id> --channel %paris&velo --reason OFF_TOPIC', 'breakrocks moderation report route <route id> --reason MISLEADING'],
+  examples: ['breakrocks moderation report post <id> --reason SPAM_OR_FLOOD', 'breakrocks moderation report theme %paris/stade-nuit --reason ILLEGAL --part BANNER --details "A logo that is not theirs" --good-faith', 'breakrocks moderation report channel-message <message id> --channel %paris&velo --reason OFF_TOPIC', 'breakrocks moderation report route <route id> --reason MISLEADING', 'breakrocks moderation report meme <meme id> --reason COPYRIGHT --good-faith --details "My photo, taken in 2024; I hold its rights"', 'breakrocks moderation report meme <meme id> --universe %paris --reason OFF_TOPIC'],
   input: object({
-    target: str('What is reported', { enum: REPORT_TARGETS }), id: str('Its id (a theme, a layout or a page: %universe/name; a banner or a territory: %universe; a map presence: @handle or the account id)'),
+    target: str('What is reported', { enum: REPORT_TARGETS }), id: str('Its id (a theme, a layout or a page: %universe/name; a banner or a territory: %universe; a map presence: @handle or the account id; a meme: its id)'),
     reason: str('The reason (ReportReason)', { enum: REPORT_REASONS }), article: int('The article of the rules or the charter'),
-    details: str(`Details, a free text (at most ${REPORT_DETAILS_MAX} characters)`, { maxLength: REPORT_DETAILS_MAX }), goodFaith: bool('Declare in good faith that the content is illegal (required with ILLEGAL)'),
+    details: str(`Details, a free text (at most ${REPORT_DETAILS_MAX} characters)`, { maxLength: REPORT_DETAILS_MAX }), goodFaith: bool('Declare in good faith that the content is illegal, or infringes the copyright of the work named (required with ILLEGAL and COPYRIGHT)'),
     channel: str('For a channel message or a place sent in a channel: the channel (%universe&name)'), account: str('For a direct message or a place sent in one: the other account (@handle or id)'), group: str('For a place sent in a group chat: the group id'), message: str('For a group message: the message id'),
-    part: str('For a theme: the part reported (ThemeReportPart)'), block: str('For a page: the block reported'), item: str('For a playlist item: the id of a course link or document'), post: str('For a playlist item: the id of its post'),
+    part: str('For a theme: the part reported (ThemeReportPart)'), block: str('For a page: the block reported'), item: str('For a playlist item: the id of a course link or document'), post: str('For a playlist item: the id of its post'), universe: str('For a meme: the universe whose meme collection holds it (OFF_TOPIC, SPAM_OR_FLOOD, CHARTER_ARTICLE go to its moderation)'),
   }, ['target', 'id', 'reason']),
   output: outputSchema('Report', 1), args: { positionals: ['target', 'id'] },
   run: async (ctx, i) => {
     if (i.reason === 'ILLEGAL' && !i.goodFaith) throw usageError('REPORT_GOOD_FAITH_REQUIRED', 'ILLEGAL: --good-faith is required (you declare in good faith that the content is illegal)');
+    if (i.reason === 'COPYRIGHT') {
+      if (!COPYRIGHT_TARGETS.includes(i.target)) throw usageError('REPORT_REASON_NOT_ALLOWED', `COPYRIGHT is reported on a content that carries an image, a meme, a clip or a video: ${COPYRIGHT_TARGETS.join(', ')}`);
+      if (!i.goodFaith) throw usageError('REPORT_GOOD_FAITH_REQUIRED', 'COPYRIGHT: --good-faith is required (you declare in good faith that the content infringes the copyright of the work you name in --details)');
+    }
+    if (i.universe !== undefined && i.target !== 'meme') throw usageError('INVALID_INPUT', '--universe is for a meme only');
     const named = () => refOf(i.id, 'id') as { universe: string; name: string };
     const discussion = async () => {
       if ([i.channel, i.account, i.group].filter(Boolean).length !== 1) throw usageError('INVALID_INPUT', 'One of --channel, --account or --group is needed');
@@ -448,6 +468,7 @@ export const report: Command<ReportInput, unknown> = {
       case 'post-place': target = { kind: 'POST_PLACE', postId: i.id }; break;
       case 'place-message': target = { kind: 'PLACE_MESSAGE', discussion: await discussion(), messageId: i.id }; break;
       case 'map-presence': target = { kind: 'MAP_PRESENCE', accountId: await accountIdOf(ctx, i.id) }; break;
+      case 'meme': target = { kind: 'MEME', memeId: i.id, ...(i.universe ? { universe: i.universe } : {}) }; break;
     }
     const vars = { t: target, reason: i.reason, article: i.article ?? null, details: i.details ?? null, goodFaith: i.goodFaith ?? null, r: uuidv7(ctx.now()) };
     return (await api<{ report: unknown }>(ctx, `mutation($t: ReportTargetInput!, $reason: ReportReason!, $article: Int, $details: String, $goodFaith: Boolean, $r: ID!) { report(target: $t, reason: $reason, article: $article, details: $details, goodFaith: $goodFaith, requestId: $r) ${selection('Report', 1)} }`, vars)).report;

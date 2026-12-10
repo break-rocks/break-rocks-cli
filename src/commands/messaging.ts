@@ -36,7 +36,21 @@ const sameDiscussion = (d: Discussion) => (e: Record<string, unknown>) => {
   return true; // a channel: its Event API channel is already the channel's
 };
 
-type InboxItem = { kind: string; account?: { id: string } | null; group?: { id: string } | null; lastAt: string; unread: boolean };
+type InboxItem = { kind: string; account?: { id: string; handle?: string | null } | null; group?: { id: string; name?: string | null } | null; universeDiscussion?: string | null; lastAt: string; lastFromMe?: boolean; lastKind?: string | null; lastText?: string; mutedByMe?: boolean; unread: boolean };
+/**
+ * What the last message of an inbox item is, in words. A meme (D-921): MEME once the server serves it; until then the
+ * server answers a meme message TEXT, its lastText its text or empty, and TEXT with an empty lastText is a meme alone
+ * (a text message is never empty; messages.graphql InboxLastKind).
+ */
+export function lastOf(x: InboxItem): string {
+  const text = x.lastText ? ` ${JSON.stringify(x.lastText.replace(/\s+/g, ' ').slice(0, 80))}` : '';
+  const kind = x.lastKind === 'MEME' || (x.lastKind === 'TEXT' && !x.lastText) ? 'meme' : x.lastKind ? x.lastKind.toLowerCase().replace(/_/g, ' ') : '';
+  return `${x.lastFromMe ? 'me: ' : ''}${kind === 'text' ? '' : `[${kind}]`}${kind === 'text' ? text.trimStart() : text}`.trim();
+}
+const inboxLine = (x: InboxItem) => [
+  x.unread ? '*' : ' ', x.account ? (x.account.handle ? `@${x.account.handle}` : x.account.id) : x.group ? `group ${x.group.name ?? x.group.id}` : x.universeDiscussion ?? x.kind,
+  x.lastAt, lastOf(x), x.mutedByMe ? '(muted)' : '',
+].filter(Boolean).join('  ');
 export const inbox: Command<{ unread?: boolean; after?: string; all?: boolean; max?: number } & WatchInput, unknown> = {
   name: 'inbox', summary: 'The conversations and group chats, the unread first (--unread; --watch)',
   examples: ['breakrocks messages inbox', 'breakrocks messages inbox --unread --json', 'breakrocks messages inbox --watch --jsonl'],
@@ -51,6 +65,7 @@ export const inbox: Command<{ unread?: boolean; after?: string; all?: boolean; m
     for (let p = 0; p < (i.all ? i.max ?? 10 : 1); p++) { const r = await read(next); const { items: got, next: n, ...more } = r; rest = more; items.push(...got); next = n; if (!next) break; }
     return { ...rest, items: items.filter(keep), next };
   },
+  text: (r) => { const p = r as { items?: InboxItem[]; next?: string | null; watched?: boolean } | null; if (p?.watched) return `Watched: ${JSON.stringify(r)}`; return Array.isArray(p?.items) && p.items.length ? [...p.items.map(inboxLine), ...(p.next ? [`next: ${p.next}`] : [])].join('\n') : '(none)'; },
 };
 
 /** --place-point with --place-name (a place sent alone), and --arrival (an arrival notice, sent alone). */

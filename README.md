@@ -211,6 +211,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `me capabilities` | What the profile may do now | `breakrocks me capabilities --json` |
 | `me measures` | The platform measures the account received | `breakrocks me measures` |
 | `me measures appeal` | Appeal a platform measure (confirmation: `--yes`) | `breakrocks me measures appeal <measure id> --text "The post quoted a news article" --yes` |
+| `me measures counter-notice` | Contest a removal for a copyright infringement, once (`--good-faith`, confirmation: `--yes`) | `breakrocks me measures counter-notice <measure id> --good-faith --text "A parody of the poster" --yes` |
 | `me terms` | The terms the account accepted | `breakrocks me terms` |
 | `me terms accept` | Accept the latest terms (confirmation: `--yes`) | `breakrocks me terms accept --yes` |
 | `me profile show` | Show the account profile: handle, display name, bio, links | `breakrocks me profile show` |
@@ -457,7 +458,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `posts subtitles off` | Turn the automatic subtitles off | `breakrocks posts subtitles off <post id>` |
 | `posts subtitles correct` | Correct the subtitles of your clip | `breakrocks posts subtitles correct <post id> --file @clip.vtt` |
 | `posts create` | Publish a post | `breakrocks posts create "Match tonight #football" --in %test-village-sport` |
-| `posts reply` | Reply to a post | `breakrocks posts reply 01a166cb-bfff-7237-81a6-fb564222fe97 "Bien vu !"` |
+| `posts reply` | Reply to a post (with media, or a meme: `--meme`) | `breakrocks posts reply 01a166cb-bfff-7237-81a6-fb564222fe97 "Bien vu !"` |
 | `posts quote` | Quote a post | `breakrocks posts quote <id> "À lire" --in %paris` |
 | `posts repost` | Repost a post | `breakrocks posts repost <id>` |
 | `posts like` | Like a post | `breakrocks posts like <id>` |
@@ -591,11 +592,17 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `memes list` | My memes: those I kept and created | `breakrocks memes list` |
 | `memes created` | The memes I created, even those I forgot | `breakrocks memes created` |
 | `memes create` | Create a meme from an image file, or find the same one | `breakrocks memes create cat.gif --alt "A cat falls off a table" --keywords cat,fail` |
+| `memes show` | A meme by its id, with its alternative text | `breakrocks memes show 01a166cb-bfff-7237-81a6-fb564222fe97` |
 | `memes keep` | Keep a meme in My memes | `breakrocks memes keep 01a166cb-bfff-7237-81a6-fb564222fe97` |
 | `memes forget` | Take a meme out of My memes (it stays for others) | `breakrocks memes forget 01a166cb-bfff-7237-81a6-fb564222fe97` |
 | `memes delete` | Delete a meme I created, everywhere (confirmation: `--yes`) | `breakrocks memes delete 01a166cb-bfff-7237-81a6-fb564222fe97 --yes` |
 | `memes add` | Add a meme to the meme collection of a universe | `breakrocks memes add 01a0f2d4-7a3e-7c11-9d2b-5be1c0a2d3e4 01a166cb-bfff-7237-81a6-fb564222fe97` |
 | `memes picker` | The meme picker of a universe: featured, popular, newest | `breakrocks memes picker 01a0f2d4-7a3e-7c11-9d2b-5be1c0a2d3e4` |
+| `memes collection` | The whole meme collection of a universe, newest first | `breakrocks memes collection %france` |
+| `memes platform` | The platform memes, offered in every meme picker | `breakrocks memes platform` |
+| `memes remove` | Remove a meme from the meme collection of a universe | `breakrocks memes remove %france 01a166cb-bfff-7237-81a6-fb564222fe97 --article 3` |
+| `memes feature` | Set the featured memes of a universe (12 at most) | `breakrocks memes feature %france 01a166cb-bfff-7237-81a6-fb564222fe97` |
+| `memes adders` | Who adds memes to a private universe; or choose it | `breakrocks memes adders %famille OWNER_AND_ADMINS` |
 
 #### Map
 
@@ -1449,6 +1456,37 @@ declared media license.
 - **MCP**: the tools `breakrocks_post`, `breakrocks_reply`, `breakrocks_quote` and `breakrocks_drafts_save` take
   `license` (an enum) and `attribution`; the instructions of the server say that a delegated agent declares the
   media license of every video.
+
+### Memes, lot 2, and copyright infringements (0.60.0, specs v192.5.0, D-921 lot 2)
+
+`specs/common` pinned on **v192.5.0** and `schema/api-v2` regenerated (21 SDL files: 299 queries, 481 mutations; the
+media destination `MEME`, the discovery reach of D-922). native-sulfur's schema is unchanged: what server lot 2 adds
+(`replyTo(meme)`, `Post.meme`, `ReportReason.COPYRIGHT`, `ReportTarget.MEME`, `fileCounterNotice`, the media reason
+`REMOVED_FILE`) answers `NOT_AVAILABLE` until it is served, and works once the schema is resynced.
+
+- `memes show <id>` (`meme`): a meme, with its alternative text: its author's, else the automatic one the platform
+  writes (`memes create` without `--alt` says so).
+- `memes collection <universe>` (`universeMemes`, `--all`), `memes platform` (`platformMemes`).
+- `memes remove <universe> <id> [--article n]` (`removeMemeFromCollection`: its adder; a moderator with an article of
+  the charter, a sanction of the moderation log; the owner or an admin of a private universe), `memes feature
+  <universe> <ids…>` (`setFeaturedMemes`, 12 at most, checked before anything is sent), `memes adders <universe>
+  [MEMBERS|OWNER_AND_ADMINS]` (without a choice: `memeCollectionAdders`, the choice in force; with one:
+  `setMemeCollectionAdders`). `memes collection` tells who added each meme (`Meme.addedBy`).
+- `posts reply <id> [text] --meme <id>` (`replyTo(meme)`): a meme alone or with a text, never with images nor a video
+  (`MEME_SHAPE`); the reply lines tell `meme: <id>` or `meme removed`.
+- `moderation report meme <id> [--universe %u]` (the target `MEME`), and the reason `COPYRIGHT` on a post, a message or a
+  meme: `--good-faith` required and `--details` naming the work and its rights holder (`REPORT_GOOD_FAITH_REQUIRED`,
+  `REPORT_REASON_NOT_ALLOWED` checked before anything is sent).
+- `me measures counter-notice <measure id> --good-faith [--text]` (`fileCounterNotice`): once, within 6 months, 2,000
+  characters at most (`COUNTER_NOTICE_GOOD_FAITH_REQUIRED`, `PLATFORM_APPEAL_TEXT_TOO_LONG` checked before anything is
+  sent); its status: `me measures` (its appeal). A measure against a meme reads `a meme`.
+- `messages inbox` prints one line an item; a meme reads `[meme]` (`MEME`, or `TEXT` with an empty `lastText` while
+  the server answers a meme so).
+- `COUNTER_NOTICE_*` and the media reason `REMOVED_FILE` (the file of a removed content, refused until a counter-notice
+  granted) are told in clear sentences.
+- `memeCollectionAdders`, `Meme.addedBy` and `InboxLastKind.MEME` follow the names of break-rocks-server's lot 2, not in
+  the contract yet (media.md § Memes, Not served yet; TO-CONFIRM(D-921)): `memes adders` without a choice answers
+  `NOT_AVAILABLE` and `added by` is left out until the server serves them.
 
 ### Memes (0.59.0, specs v192.4.0, D-921 lot 1)
 

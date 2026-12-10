@@ -166,8 +166,9 @@ export const meInteractions = apiCommand({
   text: (r) => (r ? Object.entries(r as Record<string, unknown>).filter(([, v]) => v != null).map(([k, v]) => `${k}: ${String(v)}`).join('\n') : '(none)'),
   examples: ['breakrocks me interactions'],
 });
-type PostLine = { id: string; createdAt?: string; author?: { handle?: string } | null; text?: string | null; universe?: string | null };
-const postLine = (p: PostLine) => `${p.id}  ${p.createdAt ?? ''}  ${p.author?.handle ? `@${p.author.handle}` : '(deleted)'}${p.universe ? `  ${p.universe}` : ''}  ${(p.text ?? '').replace(/\s+/g, ' ').slice(0, 80)}`;
+type PostLine = { id: string; createdAt?: string; author?: { handle?: string } | null; text?: string | null; universe?: string | null; meme?: { id: string; removed?: boolean } | null };
+/** A reply with a meme (D-921 lot 2) tells it after its text: meme: <id>, or meme removed. */
+const postLine = (p: PostLine) => `${p.id}  ${p.createdAt ?? ''}  ${p.author?.handle ? `@${p.author.handle}` : '(deleted)'}${p.universe ? `  ${p.universe}` : ''}  ${(p.text ?? '').replace(/\s+/g, ' ').slice(0, 80)}${p.meme ? (p.meme.removed ? '  meme removed' : `  meme: ${p.meme.id}`) : ''}`;
 export const mePosts = apiCommand({
   name: 'me posts', summary: 'The posts the account liked or reposted (myPosts LIKED or REPOSTED)', kind: 'query', op: 'myPosts', positionals: ['kind'], descriptions: { kind: 'LIKED or REPOSTED' },
   text: pageText(postLine), examples: ['breakrocks me posts LIKED', 'breakrocks me posts REPOSTED --all --json'],

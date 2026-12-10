@@ -8,8 +8,9 @@ import { usageError } from '../errors.js';
 import type { JsonSchema } from '../schema.js';
 import { listText, pageText } from './shared.js';
 
-type PostLine = { id: string; createdAt?: string; author?: { handle?: string } | null; text?: string | null; universe?: string | null };
-const postLine = (p: PostLine) => `${p.id}  ${p.createdAt ?? ''}  ${p.author?.handle ? `@${p.author.handle}` : '(deleted)'}${p.universe ? `  ${p.universe}` : ''}  ${(p.text ?? '').replace(/\s+/g, ' ').slice(0, 80)}`;
+type PostLine = { id: string; createdAt?: string; author?: { handle?: string } | null; text?: string | null; universe?: string | null; meme?: { id: string; removed?: boolean } | null };
+/** A reply with a meme (D-921 lot 2) tells it after its text: meme: <id>, or meme removed. */
+const postLine = (p: PostLine) => `${p.id}  ${p.createdAt ?? ''}  ${p.author?.handle ? `@${p.author.handle}` : '(deleted)'}${p.universe ? `  ${p.universe}` : ''}  ${(p.text ?? '').replace(/\s+/g, ' ').slice(0, 80)}${p.meme ? (p.meme.removed ? '  meme removed' : `  meme: ${p.meme.id}`) : ''}`;
 
 type Results = { text?: string | null; postsStatus?: string; addresses?: string[]; tags?: string[]; accounts?: { handle?: string }[]; universeResults?: { universes?: { name?: string }[] }[]; posts?: PostLine[]; next?: string | null };
 export const search = apiCommand({

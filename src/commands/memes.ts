@@ -1,8 +1,11 @@
-// Memes (D-921 lot 1; features/media/memes.feature, contracts/api-v2/memes.graphql, contracts/media.md § Memes): My memes
+// Memes (D-921; features/media/memes.feature, contracts/api-v2/memes.graphql, contracts/media.md § Memes): My memes
 // (kept, created), a meme created from a file (its SHA-256 first: a meme of the same file is given back, nothing sent; else
 // the file is uploaded with the media destination meme, then the meme created), kept, forgotten or deleted, added to the
 // meme collection of a universe, and the meme picker of a universe. A meme is sent in a message (--meme) and given as a meme
-// reaction (messages react --meme, or the reaction meme:<id>). The replies with a meme come with server lot 2.
+// reaction (messages react --meme, or the reaction meme:<id>). Lot 2: a meme by its id, the whole meme collection of a
+// universe, the platform memes, a meme removed from a meme collection, the featured memes and who adds memes to the meme
+// collection of a private universe; a reply with a meme (posts reply --meme); a meme reported as a copyright infringement
+// (moderation report meme).
 import { basename } from 'node:path';
 import { apiCommand } from '../api/command.js';
 import { selection } from '../api/graphql.js';
@@ -14,7 +17,7 @@ import type { Command } from '../registry.js';
 import { bool, list, object, str } from '../schema.js';
 import { api } from '../session.js';
 import { sha256Of, sulfurUpload } from '../sulfur/media.js';
-import { doneText, pageText } from './shared.js';
+import { doneText, listText, pageText } from './shared.js';
 
 /** A meme file at the request: an image (JPEG, PNG, WebP or GIF) of at most 5 MB (a still meme 2 MB at most, checked by the platform). */
 export const MEME_UPLOAD_MAX_BYTES = 5 * 1_000_000;
@@ -105,6 +108,7 @@ export const memesCreate: Command<CreateInput, CreateAnswer> = {
     const lines = [memeLine(r.meme)];
     if (r.existing) lines.push('A meme of the same file existed: given back and kept in My memes (its alternative text and keywords unchanged).');
     else if (r.meme.state === 'PROCESSING') lines.push('Being checked: seen by you only until it is READY.');
+    if (!r.existing && !r.meme.alt) lines.push('No alternative text given: the platform writes an automatic one (memes show tells it).');
     return lines.join('\n');
   },
   quiet: (r) => r.meme?.id,
@@ -151,4 +155,72 @@ export const memesPicker = apiCommand({
   examples: ['breakrocks memes picker 01a0f2d4-7a3e-7c11-9d2b-5be1c0a2d3e4', 'breakrocks memes picker %france --json'],
 });
 
-export const memesCommands = [memesList, memesCreated, memesCreate, memesKeep, memesForget, memesDelete, memesAdd, memesPicker];
+export const memesShow = apiCommand({
+  name: 'memes show', summary: 'A meme by its id, with its alternative text',
+  description: 'meme: to any signed-in account (a meme is shared by its nature); none when it does not exist, was refused, or is still being checked and you are not its author; a removed meme: "meme removed" and nothing else. The alternative text is its author\'s, else the automatic one the platform wrote; none yet: not written yet.',
+  kind: 'query', op: 'meme', positionals: ['id'], descriptions: memeId, select: MEME, text: memeText,
+  examples: ['breakrocks memes show 01a166cb-bfff-7237-81a6-fb564222fe97', 'breakrocks memes show 01a166cb-bfff-7237-81a6-fb564222fe97 --json'],
+});
+
+const onUniverse = { universe: 'The universe: its id, or its address (%name)' };
+/** A meme of a meme collection: its line, then who added it (Meme.addedBy, D-921 lot 2 as the server serves it; TO-CONFIRM(D-921): not in the contract yet). */
+export const collectionLine = (m: Meme & { addedBy?: { id: string; handle?: string | null } | null }) => `${memeLine(m)}${m.addedBy ? `  added by ${m.addedBy.handle ? `@${m.addedBy.handle}` : m.addedBy.id}` : ''}`;
+export const memesCollection = apiCommand({
+  name: 'memes collection', summary: 'The whole meme collection of a universe, newest first',
+  description: 'universeMemes (a sub-universe answers its first level\'s): 1 to 100 a page (30 by default), each with who added it (to remove one: memes remove); a private universe to its members only. UNIVERSE_NOT_FOUND.',
+  kind: 'query', op: 'universeMemes', positionals: ['universe'], descriptions: onUniverse, select: `{ items ${MEME.replace(/\}$/, ' addedBy { id handle } }')} next }`, text: pageText(collectionLine),
+  examples: ['breakrocks memes collection %france', 'breakrocks memes collection 01a0f2d4-7a3e-7c11-9d2b-5be1c0a2d3e4 --all --json'],
+});
+
+export const memesPlatform = apiCommand({
+  name: 'memes platform', summary: 'The platform memes, offered in every meme picker',
+  description: 'platformMemes: at most 100, in the order the platform team set; made by the platform team, of its own, never an image of a third party; usable without any universe.',
+  kind: 'query', op: 'platformMemes', select: MEME, text: listText(memeLine),
+  examples: ['breakrocks memes platform', 'breakrocks memes platform --json'],
+});
+
+export const memesRemove = apiCommand({
+  name: 'memes remove', summary: 'Remove a meme from the meme collection of a universe',
+  description: 'removeMemeFromCollection: the account that added it, without a sanction; a moderator of a public universe with --article (an article of its charter, MEME_REMOVAL_ARTICLE_REQUIRED), a sanction in its moderation log, appealed as the removal of a post; the owner or an admin of a private universe, without an article. Another account: MEME_REMOVAL_MODERATORS_ONLY. A meme not in the meme collection: nothing changes.',
+  kind: 'mutation', op: 'removeMemeFromCollection', positionals: ['universe', 'id'], descriptions: { ...onUniverse, ...memeId, article: 'The article of the charter (a moderator removing the meme of another account)' }, dry: true, text: doneText,
+  examples: ['breakrocks memes remove %france 01a166cb-bfff-7237-81a6-fb564222fe97', 'breakrocks memes remove %france 01a166cb-bfff-7237-81a6-fb564222fe97 --article 3'],
+});
+
+export const memesFeature = apiCommand({
+  name: 'memes feature', summary: 'Set the featured memes of a universe (12 at most)',
+  description: 'setFeaturedMemes: its leadership (the owner or an admin of a private universe; FEATURED_MEMES_LEADERSHIP_ONLY), each meme of its meme collection (MEME_NOT_IN_COLLECTION), at most 12 (FEATURED_MEMES_LIMIT); the list given replaces the featured memes. A universe without a leadership has none yet.',
+  kind: 'mutation', op: 'setFeaturedMemes', positionals: ['universe', 'ids'], descriptions: { ...onUniverse, ids: 'The memes (their ids), in their order: 12 at most' }, select: MEME, dry: true, text: listText(memeLine),
+  prepare: (i) => { if (Array.isArray(i.ids) && i.ids.length > 12) throw usageError('FEATURED_MEMES_LIMIT', 'A universe has at most 12 featured memes', { max: 12 }); return i; },
+  examples: ['breakrocks memes feature %france 01a166cb-bfff-7237-81a6-fb564222fe97 01a166cc-0000-7237-81a6-fb564222fe97', 'breakrocks memes feature %france --dry-run'],
+});
+
+type AddersInput = { universe: string; adders?: string; requestId?: string; dryRun?: boolean };
+const addersText = (r: unknown) => {
+  if (r && typeof r === 'object' && 'dryRun' in r) return `setMemeCollectionAdders (dry run: nothing sent)\n${JSON.stringify(r)}`;
+  return r === 'OWNER_AND_ADMINS' || r === 'MEMBERS' ? `Memes added by: ${r === 'OWNER_AND_ADMINS' ? 'the owner and the admins only' : 'every member'} (${r})` : 'A public universe: its residents add memes';
+};
+/**
+ * Who adds memes to the meme collection of a private universe: read (memeCollectionAdders, D-921 lot 2 as the server serves
+ * it; TO-CONFIRM(D-921): not in the contract yet, media.md § Memes, Not served yet), or chosen (setMemeCollectionAdders).
+ */
+export const memesAdders: Command<AddersInput, unknown> = {
+  name: 'memes adders', summary: 'Who adds memes to a private universe; or choose it',
+  description: 'Without a choice: memeCollectionAdders, the choice in force (MEMBERS, the default, or OWNER_AND_ADMINS), read by its members; a public universe: its residents add. With MEMBERS or OWNER_AND_ADMINS: setMemeCollectionAdders, by its owner or an admin (MEME_COLLECTION_ADDERS_ONLY; a public universe: INVALID_REQUEST); the choice in force is answered.',
+  api: 'memeCollectionAdders, setMemeCollectionAdders',
+  examples: ['breakrocks memes adders %famille', 'breakrocks memes adders %famille OWNER_AND_ADMINS', 'breakrocks memes adders 01a0f2d4-7a3e-7c11-9d2b-5be1c0a2d3e4 MEMBERS --dry-run'],
+  input: object({
+    universe: str(onUniverse.universe), adders: str('The choice: MEMBERS (every member, the default) or OWNER_AND_ADMINS; none: read it', { enum: ['MEMBERS', 'OWNER_AND_ADMINS'] }),
+    requestId: str('An idempotency key (a UUIDv7): a choice sent again with it is made once (one is made when absent)'), dryRun: bool('Tell what would be sent (a choice), without sending anything'),
+  }, ['universe']),
+  output: { description: 'The choice in force: MEMBERS, OWNER_AND_ADMINS, or null for a public universe' },
+  args: { positionals: ['universe', 'adders'] },
+  run: async (ctx, i) => {
+    if (!i.adders) return (await api<{ memeCollectionAdders: string | null }>(ctx, 'query($universe: String!) { memeCollectionAdders(universe: $universe) }', { universe: i.universe })).memeCollectionAdders;
+    const vars = { universe: i.universe, adders: i.adders, requestId: i.requestId ?? uuidv7(ctx.now()) };
+    if (i.dryRun) return { dryRun: true, operation: 'setMemeCollectionAdders', variables: vars };
+    return (await api<{ setMemeCollectionAdders: string | null }>(ctx, 'mutation($universe: String!, $adders: MemeCollectionAdders!, $requestId: ID!) { setMemeCollectionAdders(universe: $universe, adders: $adders, requestId: $requestId) }', vars)).setMemeCollectionAdders;
+  },
+  text: addersText,
+};
+
+export const memesCommands = [memesList, memesCreated, memesCreate, memesShow, memesKeep, memesForget, memesDelete, memesAdd, memesRemove, memesCollection, memesPicker, memesPlatform, memesFeature, memesAdders];
