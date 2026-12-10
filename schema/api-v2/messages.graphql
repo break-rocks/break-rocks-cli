@@ -643,7 +643,9 @@ enum InboxItemKind {
 """
 What the last message of an inbox item is: TEXT (a text only), IMAGES (with images), CLIP (with
 a clip), VOICE (a voice message, "lastText" empty), DELETED (deleted for both: "lastText" empty); since v130.0.0
-(D-412), ROUTE_SESSION (the marker of a route group session, "lastText" empty).
+(D-412), ROUTE_SESSION (the marker of a route group session, "lastText" empty). Not served yet (since v192.5.0;
+later, TO-CONFIRM(D-921)): a value for a meme; the server answers a meme message TEXT, "lastText" its text or empty,
+never IMAGES; TEXT with an empty "lastText" is a meme alone (a text message is never empty), shown as a meme.
 """
 enum InboxLastKind {
   ARRIVAL
