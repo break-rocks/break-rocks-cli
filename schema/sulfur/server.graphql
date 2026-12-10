@@ -515,6 +515,26 @@ type Query {
   videoUniverseChips: [String!]
 
   """
+  D-890: a playback token of 10 minutes for the live video of the post (POST_NOT_READABLE, PRIVATE_UNIVERSE_MEMBERS_ONLY, LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT). D-905: accessKinds, the accesses the app plays (absent: TOKEN only); a live played SIGNED answers UNAVAILABLE to an app that does not list SIGNED.
+  """
+  liveToken(postId: ID!, accessKinds: [LivePlaybackAccess!]): LivePlayback
+
+  """
+  D-890: the live videos in progress of the universe, the most recently started first (1 to 20 a page).
+  """
+  livesNow(universe: String!, after: String, limit: Int): PostPage
+
+  """
+  D-890: the live videos in progress of the accounts I follow and of my favorite universes, 10 at most (the row of Home).
+  """
+  myLivesNow: [Post!]
+
+  """
+  D-897: my time of live video (my human's for its delegated agent), before going live and at a refusal; null for a delegated agent of an agent operator.
+  """
+  myLiveAllowance: LiveAllowance
+
+  """
   My personal invitation link (made the first time it is asked); a human's only.
   """
   personalInvitationLink: PersonalInvitationLink
@@ -629,6 +649,54 @@ type Query {
   The gift codes I bought, the newest first: a page of `limit` (100 at most), older than `before` (a purchasedAt) when given.
   """
   myGiftCodes(before: AWSDateTime, limit: Int): [GiftCode!]
+
+  """
+  D-892 lot B3 (contracts/payments.md § Billing on the new backend): my held purchases, the newest first — a human or an agent operator, its own only. limit 1 to 50 (20 by default; LIMIT_INVALID otherwise); after: the next of the page before.
+  """
+  myHeldPurchases(after: String, limit: Int): HeldPurchasePage
+
+  """
+  D-898 lot G1: the gem offer of the caller, in the currency of its gem balance (its billing country before its first top-up). GEMS_NOT_OPEN, PROVIDER_NOT_AVAILABLE, COUNTRY_NOT_SERVED, CURRENCY_NOT_SUPPORTED.
+  """
+  gemOffer(store: PaymentStore): GemOffer
+
+  """D-898 lot G1: the gem balance of the caller."""
+  myGemBalance: GemBalance
+
+  """
+  D-898 lot G1: the gem statement of the caller for month (YYYY-MM, UTC), ready on the 1st of the next month; null before.
+  """
+  myGemStatement(month: String!): GemStatement
+
+  """
+  D-898 lot G1: the gem payments of the caller with their receipts, the newest first, 1 to 50 a page (20 by default).
+  """
+  myGemPayments(after: String, limit: Int): GemPaymentPage
+
+  """
+  D-898 lot G2: the gems the caller sent, the newest first, 1 to 50 a page (20 by default).
+  """
+  myGemsSent(after: String, limit: Int): GemPage
+
+  """
+  D-898 lot G2: the gem recipient state of the caller: its gems on or off, each condition, its agreement, its verification.
+  """
+  myGemRecipient: GemRecipient
+
+  """
+  D-898 lot G2: the gem earnings of the caller for the current UTC month so far, and its amounts pending, available, withheld and owed. GEMS_RECIPIENTS_ONLY.
+  """
+  myGemEarnings: GemEarnings
+
+  """
+  D-898 lot G2: the closed months of the gem earnings of the caller, the newest first, 1 to 24 a page (12 by default).
+  """
+  myGemEarningMonths(after: String, limit: Int): GemEarningMonthPage
+
+  """
+  D-898 lot G2: the gems of the live video of the post postId, to its broadcaster only (LIVE_BROADCASTER_ONLY), every name, the newest first, 1 to 50 a page. LIVE_NOT_FOUND.
+  """
+  liveGems(postId: ID!, after: String, limit: Int): GemPage
 
   """
   A route by its id, as the caller reads it (ROUTE_NOT_FOUND; WRONG_CELL { cell } for a route of another cell).
@@ -915,24 +983,27 @@ type Query {
   myPersonalReminders: [PersonalReminder!]
 
   """
-  D-890: a playback token of 10 minutes for the live video of the post (POST_NOT_READABLE, PRIVATE_UNIVERSE_MEMBERS_ONLY, LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT).
+  D-921: My memes of the caller, the most recently kept or created first (1 to 100 a page, 30 by default); created: the memes it created, the newest first, kept even once forgotten. Weight 2.
   """
-  liveToken(postId: ID!): LivePlayback
+  myMemes(after: String, limit: Int, created: Boolean): MemePage
 
   """
-  D-890: the live videos in progress of the universe, the most recently started first (1 to 20 a page).
+  D-921: a meme by its id; null when unknown, refused, or processing and not the caller's; removed: removed true. Weight 1.
   """
-  livesNow(universe: String!, after: String, limit: Int): PostPage
+  meme(id: ID!): Meme
 
   """
-  D-890: the live videos in progress of the accounts I follow and of my favorite universes, 10 at most (the row of Home).
+  D-921: the meme picker of a universe (its first level's): featured, most used recently, newest; rebuilt within 5 minutes. Weight 1.
   """
-  myLivesNow: [Post!]
+  memePicker(universe: String!): MemePicker
 
   """
-  D-897: my time of live video (my human's for its delegated agent), before going live and at a refusal; null for a delegated agent of an agent operator.
+  D-921: the meme collection of a universe (its first level's), the most recently added first (1 to 100 a page, 30 by default). Weight 2.
   """
-  myLiveAllowance: LiveAllowance
+  universeMemes(universe: String!, after: String, limit: Int): MemePage
+
+  """D-921: the platform memes, at most 100. Weight 1."""
+  platformMemes: [Meme!]
 }
 
 type Health {
@@ -1810,6 +1881,51 @@ type Mutation {
   removeFromVideoHistory(postId: ID, requestId: ID): Boolean
 
   """
+  D-890: starts a live video in universe with the title text; published at its first image (STARTING until then). D-905: ingestKinds, the ingests the client sends (absent: RTMPS only); SEGMENTS only when listed and offered by the server, RTMPS otherwise.
+  """
+  startLive(universe: String!, text: String!, encoder: Boolean, ingestKinds: [LiveIngestKind!], requestId: ID!): LiveStart
+
+  """
+  D-890: ends the live video of the post, by its broadcaster or its delegated agent; an ended one answered unchanged.
+  """
+  endLive(postId: ID!, requestId: ID!): Post
+
+  """
+  D-890: keeps or not the replay of the live video of the post (kept by default).
+  """
+  setLiveReplayKept(postId: ID!, kept: Boolean!, requestId: ID!): Post
+
+  """
+  D-890, D-904: sends count live hearts and the other live reactions (20 at most in all, 1 at least; one request every 2 seconds); answers the live heart count, approximate. hammerTaps and gemId are the gems' (lot G2): ignored until then.
+  """
+  reactToLive(postId: ID!, count: Int!, reactions: [LiveReactionCountInput!], hammerTaps: Int, gemId: ID, requestId: ID!): Int
+
+  """
+  D-890 (lot B1b): the live chat turned off or on and its slow mode (0 automatic, 5, 15), by its broadcaster.
+  """
+  setLiveChat(postId: ID!, open: Boolean!, slowSeconds: Int!, requestId: ID!): LiveVideo
+
+  """
+  D-890 (lot B1b): a message of the live chat hidden for everyone, or shown again, by its broadcaster.
+  """
+  hideLiveChatMessage(postId: ID!, messageId: ID!, hidden: Boolean!, requestId: ID!): Boolean
+
+  """
+  D-890 (lot B1b): an account hidden in the live chat until the live video ends (its messages shown to it alone), or shown again, by its broadcaster.
+  """
+  hideInLiveChat(postId: ID!, accountId: ID!, hidden: Boolean!, requestId: ID!): Boolean
+
+  """
+  G-14, D-890 (lot B1b): the Event API channels of a reading, leased until until. Served here for livePostId (the live chat of a live video: its renewals count its live viewer count); address, threadId and channel: LIVE_TARGET_INVALID until their own lot.
+  """
+  watch(address: String, threadId: ID, channel: String, livePostId: ID): LiveWatch
+
+  """
+  D-905: more segment upload grants for my live video in progress, from segment from (its broadcaster's encoder only; LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT, UNAVAILABLE when its ingest is not segments).
+  """
+  renewLiveIngest(postId: ID!, from: Int!, requestId: ID!): LiveIngest
+
+  """
   Renews my personal invitation link: a new code; the former one still lets people register, without credit.
   """
   renewPersonalInvitationLink(requestId: ID!): PersonalInvitationLink
@@ -1918,6 +2034,71 @@ type Mutation {
   redeemGiftCode(code: String!, requestId: ID!): PaidSubscription
   refundGiftCode(code: String!, requestId: ID!): GiftCode
   submitStorePurchase(input: StorePurchaseInput!, requestId: ID!): PaidSubscription
+
+  """
+  D-892 lot B2 (D-459, D-462): the free trial of Plus — 7 days of X2, provider trial, no payment method, no renewal, once per account (behind billing.trial).
+  """
+  startPlusTrial(requestId: ID!): PaidSubscription
+
+  """
+  D-892 lot B2 (D-459): show or hide my subscriber sign on my profile (hidden by default; behind billing.subscriberSign).
+  """
+  setSubscriberSignShown(requestId: ID!, shown: Boolean!): Boolean
+
+  """
+  D-898 lot G1: starts a gem top-up on the web (topUp: 5, 10, 20, 50 or 100 in the currency). GEM_TOP_UP_INVALID, GEMS_NOT_OPEN, GEMS_HUMANS_ONLY, CURRENCY_NOT_SUPPORTED.
+  """
+  startGemPayment(input: GemPaymentInput!, requestId: ID!): GemCheckout
+
+  """
+  D-898 lots G1, G2: links a consumable purchase of a store (a gem top-up, with or without its gem): STORE_PURCHASE_INVALID, STORE_PURCHASE_OTHER_ACCOUNT, COUNTRY_NOT_SERVED; the same proof answers the same top-up.
+  """
+  submitGemTopUp(input: StorePurchaseInput!, send: SendGemInput, requestId: ID!): GemCheckout
+
+  """
+  D-898 lot G2: sends a gem from the gem balance of the caller. GEMS_NOT_OPEN, GEMS_HUMANS_ONLY, GEM_TO_SELF, GEMS_NOT_ACCEPTED, GEMS_UNAVAILABLE, GEMS_PAUSED, GEM_PRICE_INVALID, GEM_MESSAGE_INVALID, GEM_CONFIRMATION_REQUIRED, GEM_SPENDING_LIMIT, GEM_BALANCE_TOO_LOW, LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT, GEMS_CAPACITY.
+  """
+  sendGem(input: SendGemInput!, requestId: ID!): Gem
+
+  """
+  D-898 lot G2: links a consumable purchase of a store of a large gem paid in one payment and sends that gem: GEM_ONE_PAYMENT_INVALID and the refusals of sendGem (the purchase then not acknowledged); the same proof answers the same gem.
+  """
+  submitGemStorePayment(input: StorePurchaseInput!, send: SendGemInput!, requestId: ID!): GemCheckout
+
+  """
+  D-898 lot G2: accepts a version of the gem recipient agreement, the current one or the one announced. GEM_AGREEMENT_VERSION.
+  """
+  acceptGemRecipientAgreement(version: Int!, requestId: ID!): GemRecipient
+
+  """
+  D-898 lot G2: the page of the payment provider to verify one's identity and bank account, or, verified, the payout account (REAUTHENTICATION_REQUIRED). GEMS_COUNTRY_NOT_SUPPORTED, GEMS_RECEIVE_NOT_OPEN, GEMS_HUMANS_ONLY.
+  """
+  openGemPayoutAccount(returnPath: String, requestId: ID!): PaymentPage
+
+  """
+  D-898 lot G2: turns the gems of the caller on (from its next live video; every condition and a recent strong sign-in) or off (at once). GEMS_CONDITIONS_NOT_MET, REAUTHENTICATION_REQUIRED, GEMS_RECEIVE_NOT_OPEN.
+  """
+  setGemsAccepted(accepted: Boolean!, requestId: ID!): GemRecipient
+
+  """
+  D-898 lot G2: turns the gems on or off for the live video of the post postId only, by its broadcaster (LIVE_BROADCASTER_ONLY).
+  """
+  setLiveGemsAccepted(postId: ID!, accepted: Boolean!, requestId: ID!): LiveVideo
+
+  """
+  D-898 lot G2: hides or shows again the message of a gem of the live video of the post postId, by its broadcaster (LIVE_BROADCASTER_ONLY); the gem still counts. GEM_NOT_FOUND.
+  """
+  hideLiveGemMessage(postId: ID!, gemId: ID!, hidden: Boolean!, requestId: ID!): Boolean
+
+  """
+  D-898 lot G1: sets the gem spending limit of the caller (null: none): lower at once, higher or none 24 hours later. GEM_SPENDING_LIMIT_INVALID.
+  """
+  setGemSpendingLimit(amount: Int, requestId: ID!): GemBalance
+
+  """
+  D-898 lot G1: refunds the unused gem balance topped up on the web to the cards that paid it; the store parts stay. GEM_NOTHING_TO_REFUND.
+  """
+  refundGemBalance(requestId: ID!): GemRefund
   saveMapRoute(input: MapRouteInput!, requestId: ID!): MapRoute
   deleteMapRoute(id: ID!, requestId: ID!): Boolean
 
@@ -2116,24 +2297,38 @@ type Mutation {
   requestAgentAttestation(requestId: ID!, service: String!): AgentAttestation
 
   """
-  D-890: starts a live video in universe with the title text; published at its first image (STARTING until then).
+  D-921: creates a meme (sha256 first: the meme of that file, or uploadRequired; then upload, the media id). Weight 5.
   """
-  startLive(universe: String!, text: String!, encoder: Boolean, requestId: ID!): LiveStart
+  createMeme(input: CreateMemeInput!, requestId: ID!): MemeCreation
+
+  """D-921: keeps a meme in My memes (a reference). Weight 2."""
+  keepMeme(id: ID!, requestId: ID!): Meme
+
+  """D-921: takes a meme out of My memes only. Weight 2."""
+  forgetMeme(id: ID!, requestId: ID!): Boolean
+
+  """D-921: deletes a meme of the caller: gone everywhere. Weight 5."""
+  deleteMeme(id: ID!, requestId: ID!): Boolean
 
   """
-  D-890: ends the live video of the post, by its broadcaster or its delegated agent; an ended one answered unchanged.
+  D-921: adds a meme to the meme collection of a universe (its first level's). Weight 2.
   """
-  endLive(postId: ID!, requestId: ID!): Post
+  addMemeToCollection(id: ID!, universe: String!, requestId: ID!): Meme
 
   """
-  D-890: keeps or not the replay of the live video of the post (kept by default).
+  D-921: removes a meme from a meme collection: its adder; a moderator with an article; the owner or an admin of a private universe. Weight 2.
   """
-  setLiveReplayKept(postId: ID!, kept: Boolean!, requestId: ID!): Post
+  removeMemeFromCollection(id: ID!, universe: String!, article: Int, requestId: ID!): Boolean
 
   """
-  D-890: sends count live hearts (1 to 20, one request every 2 seconds); answers the live heart count, approximate.
+  D-921: sets the featured memes of a universe (≤ 12, in order): its leadership, or the owner or an admin of a private universe. Weight 2.
   """
-  reactToLive(postId: ID!, count: Int!, requestId: ID!): Int
+  setFeaturedMemes(universe: String!, ids: [ID!]!, requestId: ID!): [Meme!]
+
+  """
+  D-921: who adds to the meme collection of a private universe (its owner or an admin). Weight 2.
+  """
+  setMemeCollectionAdders(universe: String!, adders: MemeCollectionAdders!, requestId: ID!): MemeCollectionAdders
 }
 
 """
@@ -2284,6 +2479,11 @@ type Account {
   Its series and account playlists: the public ones, all of them for the account itself.
   """
   playlists(after: String, limit: Int): PlaylistPage
+
+  """
+  D-892 lot B2: the tier of the subscriber sign shown on the profile — null when hidden, without an own paid tier, or during the free trial.
+  """
+  subscriberSign: PaidTier
 }
 
 type Relation {
@@ -3364,6 +3564,9 @@ type Post {
   clip: Clip
   longVideo: LongVideo
 
+  """D-890: its live video, in progress or ended; null for any other post."""
+  live: LiveVideo
+
   """
   The post history of its media's descriptions: its author, whoever reported it and its universe's moderation (null for any other reader).
   """
@@ -3376,9 +3579,6 @@ type Post {
   The feat card: the experience instance whose experience feat this post published, as the reader reads it; null for any other post.
   """
   experienceInstance: ExperienceInstance
-
-  """D-890: its live video, in progress or ended; null for any other post."""
-  live: LiveVideo
 }
 
 type Thread {
@@ -3485,6 +3685,14 @@ type Notification {
   tierPrice: NotificationTierPrice
   aiTask: NotificationAiTask
   facts: [NotificationFact!]!
+
+  """
+  D-892 lot B3: PURCHASE_HELD and PURCHASE_DECIDED, the held purchase (its decision on PURCHASE_DECIDED); null otherwise.
+  """
+  heldPurchase: HeldPurchase
+
+  """D-898: the facts of a notification of the gems; null for the others."""
+  gems: NotificationGems
 }
 
 type NotificationFact {
@@ -3810,6 +4018,11 @@ input DiscussionRefInput {
 
   """Port: any discussion by its id."""
   id: ID
+
+  """
+  D-890 (lot B1b): the live chat of the live video of that post (sendMessage and messages only).
+  """
+  livePostId: ID
 }
 
 input SendMessageInput {
@@ -3857,6 +4070,11 @@ input SendMessageInput {
   talc (D-276): the stance of a contribution of a temporary universe discussion only (STANCE_NOT_ALLOWED elsewhere); it stays as sent.
   """
   stance: DebateStance
+
+  """
+  D-921: a meme (its id), alone or with a text, never with images, a clip, a voice message, a place, a meet-up nor an arrival notice (MEME_SHAPE); MEME_NOT_FOUND, MEME_REMOVED.
+  """
+  meme: ID
 }
 
 """
@@ -3965,6 +4183,7 @@ enum DiscussionKind {
   CHANNEL
   CONVERSATION
   GROUP_CHAT
+  LIVE_CHAT
 }
 
 enum EphemeralDuration {
@@ -4091,6 +4310,11 @@ type DiscussionRef {
   groupChat: GroupRef
   channel: String
 
+  """
+  D-890 (lot B1b): the post of the live video whose live chat it is; null otherwise.
+  """
+  livePostId: ID
+
   """Port: the discussion's id."""
   id: ID!
 }
@@ -4119,8 +4343,14 @@ type InboxItem {
 }
 
 type MessageReactionCount {
+  """An emoji, or a meme reaction: meme:<the meme's id> (D-921)."""
   reaction: String!
   count: Int!
+
+  """
+  D-921: the meme of a meme reaction (meme:<id>; removed: removed true); null for an emoji.
+  """
+  meme: Meme
 }
 
 type Voice {
@@ -4256,6 +4486,11 @@ type Message {
   talc: the route of the first route URL of its text as the caller may read it; null when none, unreadable, with images or a clip.
   """
   routeCard: MapRoute
+
+  """
+  D-921: its meme (a reference; deleted since: removed true); null when none.
+  """
+  meme: Meme
 }
 
 """
@@ -6678,6 +6913,11 @@ type Settings {
   The subtitles shown by default (the reader's choice; talc Settings.subtitles).
   """
   subtitles: Boolean!
+
+  """
+  D-892 lot B2: whether I chose to show my subscriber sign on my profile (false by default).
+  """
+  subscriberSignShown: Boolean!
 }
 
 enum SettingsPart {
@@ -8503,6 +8743,189 @@ type HistoryPage {
   paused: Boolean!
 }
 
+"""
+D-890: the live video of a post (lot B1a: its chat fields come with the live chat, lot B1b).
+"""
+type LiveVideo {
+  state: LiveState!
+
+  """
+  Lot B1b: its live chat (kind LIVE_CHAT): sendMessage (to.livePostId), messages, watch(livePostId).
+  """
+  chat: DiscussionRef!
+  chatMessageCount: Int
+  chatOpen: Boolean!
+  slowSeconds: Int!
+
+  """
+  D-904: the counts of its live reactions by kind, the heart included, to its broadcaster only; empty to another reader.
+  """
+  reactionCounts: [LiveReactionCount!]!
+  startedAt: AWSDateTime!
+  endedAt: AWSDateTime
+  viewerCount: Int!
+  viewCount: Int!
+  peakViewerCount: Int
+  heartCount: Int!
+  replayKept: Boolean!
+
+  """D-898 lot G2: whether a gem may be sent on it now; never why not."""
+  gemsAccepted: Boolean!
+
+  """
+  D-898 lot G2: whether its gems are paused (urgent review: lot G3, false until then).
+  """
+  gemsPaused: Boolean!
+
+  """
+  D-898 lot G2: the number of its gems, to its broadcaster only; null to another reader.
+  """
+  gemCount: Int
+
+  """
+  D-898 lot G2: the sum of its gems by currency, as sent, to its broadcaster only; empty to another reader.
+  """
+  gemTotals: [GemAmount!]!
+}
+
+enum LiveReaction {
+  HEART
+  KISS
+  BRAVO
+  LAUGH
+  WOW
+  FIRE
+  SUPPORT
+  MOVED
+}
+
+input LiveReactionCountInput {
+  reaction: LiveReaction!
+  count: Int!
+}
+
+type LiveReactionCount {
+  reaction: LiveReaction!
+  count: Int!
+}
+
+type LiveWatch {
+  accountId: ID
+  eventChannels: [LiveChannel!]!
+  tagKeys: [String!]!
+  universeKey: String
+  until: AWSDateTime!
+}
+
+type LiveChannel {
+  eventChannel: String!
+  shard: String!
+}
+
+enum LiveState {
+  STARTING
+  LIVE
+  AWAY
+  ENDED
+  CUT
+}
+
+type LiveStart {
+  post: Post!
+  ingest: LiveIngest
+}
+
+type LiveIngest {
+  """
+  D-905: RTMPS: the encoder's server; SEGMENTS: the upload host (each grant carries its own URL).
+  """
+  serverUrl: String!
+
+  """D-905: the RTMPS broadcast key; empty for SEGMENTS."""
+  broadcastKey: String!
+  expiresAt: AWSDateTime!
+
+  """D-905: how the encoder sends (null from servers before D-905: RTMPS)."""
+  kind: LiveIngestKind
+
+  """D-905: the segment uploads (SEGMENTS only)."""
+  segments: LiveSegmentsIngest
+}
+
+"""
+D-905: an encoder's ingest: an RTMPS server and key, or CMAF segments uploaded one by one.
+"""
+enum LiveIngestKind {
+  RTMPS
+  SEGMENTS
+}
+
+"""
+D-905: CMAF segments of segmentSeconds: init.m4s once (initUpload, while the init is not received), then each segment n with its grant's URL (HTTP PUT, the headers sent as given); more from renewLiveIngest after renewAfter.
+"""
+type LiveSegmentsIngest {
+  segmentSeconds: Int!
+  maxSegmentBytes: Int!
+  maxKbps: Int!
+  headers: [LivePair!]!
+  initHeaders: [LivePair!]!
+  initUpload: String
+  grants: [LiveUploadGrant!]!
+  renewAfter: AWSDateTime!
+  expiresAt: AWSDateTime!
+}
+
+"""D-905: one segment's upload: its number and its presigned URL."""
+type LiveUploadGrant {
+  number: Int!
+  url: String!
+}
+
+"""D-905: a header or a cookie."""
+type LivePair {
+  name: String!
+  value: String!
+}
+
+type LivePlayback {
+  url: String!
+
+  """D-905: the playback token (TOKEN); empty for SIGNED."""
+  token: String!
+  expiresAt: AWSDateTime!
+
+  """
+  D-905: TOKEN (append ?token=) or SIGNED (send cookies on every request, or append signedQuery); null from servers before D-905: TOKEN.
+  """
+  access: LivePlaybackAccess
+  cookies: [LivePair!]
+  signedQuery: String
+}
+
+"""D-905: how a player is let in."""
+enum LivePlaybackAccess {
+  TOKEN
+  SIGNED
+}
+
+"""
+D-897: the time of live video of an account (counted over the current clock hour and the 24 before it) and what makes it grow.
+"""
+type LiveAllowance {
+  minutesLeft: Int!
+  dailyMinutes: Int!
+  maxMinutes: Int!
+  nextReturnAt: AWSDateTime
+  tier: PaidTier
+  audienceLevel: Int!
+  viewersToNextLevel: Int
+  nextLevelDailyMinutes: Int
+  unwatchedEnd: Boolean!
+  unwatchedMinutes: Int
+  replaysKeptWithoutLimit: Boolean!
+  replayDays: Int!
+}
+
 type PersonalInvitationLink {
   code: String!
   createdAt: AWSDateTime!
@@ -9087,6 +9510,61 @@ input RectificationInput {
   value: String
 }
 
+"""
+D-892 lot B3: a purchase of a new payer beyond its safety limit: paid, applied once the platform team confirms it (within 1 business day), refunded in full when refused. amount in the minor unit.
+"""
+type HeldPurchase {
+  id: ID!
+  kind: HeldPurchaseKind!
+  amount: Int!
+  currency: String!
+  at: AWSDateTime!
+  decidedAt: AWSDateTime
+
+  """
+  CONFIRMED: what it buys applies; REFUSED: its subscription cancelled and what was paid refunded; null while it waits.
+  """
+  decision: HeldPurchaseDecision
+
+  """
+  Review of #149: what the decision did, once applied — REFUNDED, NOTHING_PAID (cancelled, nothing was charged), DISPUTED, REFUNDED_BEFORE, APPLIED; null before.
+  """
+  outcome: HeldPurchaseOutcome
+
+  """Refunded (minor unit), once applied."""
+  refunded: Int
+}
+
+enum HeldPurchaseDecision {
+  CONFIRMED
+  REFUSED
+}
+
+enum HeldPurchaseOutcome {
+  APPLIED
+  DISPUTED
+  NOTHING_PAID
+  REFUNDED
+  REFUNDED_BEFORE
+}
+
+enum HeldPurchaseKind {
+  AI_CREDITS
+  DELEGATED_AGENT_TIER
+  GEM_PAYMENT
+  GIFT_CODE
+  MEMBER_TIER
+  OPERATOR_PLAN
+  OTHER
+  PAID_TIER
+  SUBSCRIPTION_TIER
+}
+
+type HeldPurchasePage {
+  items: [HeldPurchase!]!
+  next: String
+}
+
 enum PaidTier {
   X10
   X2
@@ -9297,6 +9775,271 @@ type SellerIdentity {
   email: String!
   name: String!
   registrationNumber: String
+}
+
+type GemOffer {
+  currency: String!
+  ladder: [GemPricePoint!]!
+  topUps: [GemTopUpOffer!]!
+  confirmAbove: Int!
+  messageMax: Int!
+  webLink: Boolean!
+  hideName: Boolean!
+  preselected: GemKind
+  balance: GemBalance!
+}
+
+type GemPricePoint {
+  kind: GemKind!
+  amount: Int!
+  storeProduct: String
+}
+
+type GemTopUpOffer {
+  credit: Int!
+  storeProduct: String
+}
+
+enum GemKind {
+  PEBBLE
+  QUARTZ
+  AMBER
+  TURQUOISE
+  JADE
+  AMETHYST
+  TOPAZ
+  OPAL
+  SAPPHIRE
+  EMERALD
+  RUBY
+  DIAMOND
+}
+
+type GemBalance {
+  currency: String
+  amount: Int!
+  refundableOnWeb: Int!
+  inStores: Int!
+  spentThisMonth: Int!
+  spendingLimit: Int
+  spendingLimitNext: GemSpendingLimitChange
+}
+
+type GemSpendingLimitChange {
+  amount: Int
+  at: AWSDateTime!
+}
+
+"""
+D-898 lots G1, G2: a gem top-up on the web (topUp), with send a gem sent once it is paid; or topUp null and send a large gem paid in one payment.
+"""
+input GemPaymentInput {
+  topUp: Int
+  send: SendGemInput
+  returnPath: String
+}
+
+type GemCheckout {
+  id: ID!
+  status: GemPaymentStatus!
+  page: PaymentPage
+  balance: GemBalance!
+
+  """D-898 lot G2: the gem it sends; null without one or before it is paid."""
+  gem: Gem
+}
+
+"""D-898 lot G2: a gem to send, at the price its giver was shown."""
+input SendGemInput {
+  postId: ID!
+  kind: GemKind!
+  amount: Int!
+  currency: String!
+  message: String
+  emotion: LiveReaction
+  hideName: Boolean!
+  confirmed: Boolean!
+}
+
+"""D-898 lot G2: a gem, as its giver or its broadcaster reads it."""
+type Gem {
+  id: ID!
+  kind: GemKind!
+  amount: Int!
+  currency: String!
+  from: AccountRef
+  nameHidden: Boolean!
+  message: String
+  emotion: LiveReaction
+  postId: ID!
+  at: AWSDateTime!
+  onePayment: Boolean!
+  refunded: Boolean!
+  highlight: GemHighlightClass!
+}
+
+enum GemHighlightClass {
+  LINE
+  BUBBLE
+  CARD
+  PINNED
+}
+
+type GemPage {
+  items: [Gem!]!
+  next: String
+}
+
+type GemRecipient {
+  accepted: Boolean!
+  turnedOffByOwner: Boolean!
+  conditions: [GemCondition!]!
+  agreementVersion: Int!
+  agreementCurrentVersion: Int!
+  agreementNextVersion: Int
+  agreementNextAppliesAt: AWSDateTime
+  agreementAcceptedAt: AWSDateTime
+  verification: GemVerification!
+  verificationDueBy: AWSDateTime
+  bankAccountLast4: String
+}
+
+type GemCondition {
+  kind: GemConditionKind!
+  met: Boolean!
+}
+
+enum GemVerification {
+  NONE
+  PENDING
+  VERIFIED
+  MORE_INFORMATION
+  STOPPED_EARLY
+  COUNTRY_NOT_SUPPORTED
+}
+
+type GemEarnings {
+  currency: String!
+  month: GemEarningMonth!
+  pending: Int!
+  available: Int!
+  withheld: Int!
+  debt: Int!
+  debtOverdue: Boolean!
+  pendingDays: Int!
+  payoutMinimum: Int!
+  otherCurrencies: [GemCurrencyEarnings!]!
+}
+
+type GemCurrencyEarnings {
+  currency: String!
+  pending: Int!
+  available: Int!
+  withheld: Int!
+}
+
+type GemAmount {
+  amount: Int!
+  currency: String!
+}
+
+type GemEarningMonth {
+  month: String!
+  broughtIn: Int!
+  cost: Int!
+  share: Int!
+  tierRate: Int!
+  toNextTier: Int
+  closed: Boolean!
+}
+
+type GemEarningMonthPage {
+  items: [GemEarningMonth!]!
+  next: String
+}
+
+enum GemPaymentStatus {
+  PENDING
+  PAID
+  HELD
+  REFUNDED
+}
+
+type GemStatement {
+  month: String!
+  currency: String!
+  toppedUp: Int!
+  onePayments: Int!
+  gemCount: Int!
+  sent: Int!
+  broadcasterCount: Int!
+  refunded: Int!
+  balanceAtEnd: Int!
+  byBroadcaster: [GemStatementLine!]!
+  downloads: [PaymentPage!]!
+}
+
+type GemStatementLine {
+  broadcaster: AccountRef!
+  gemCount: Int!
+  amount: Int!
+}
+
+type GemPayment {
+  id: ID!
+  kind: GemPaymentKind!
+  amount: Int!
+  currency: String!
+  tax: Int!
+  provider: String!
+  at: AWSDateTime!
+  status: GemPaymentStatus!
+  receipt: PaymentPage
+}
+
+enum GemPaymentKind {
+  TOP_UP
+  ONE_PAYMENT
+  DEBT
+}
+
+type GemPaymentPage {
+  items: [GemPayment!]!
+  next: String
+}
+
+type GemRefund {
+  refunded: Int!
+
+  """
+  D-898 lot G1 (review of #157, I4; TO-CONFIRM(D-909), not in the contract yet): what the provider failed to refund, retried daily.
+  """
+  pending: Int!
+  leftInStores: Int!
+  balance: GemBalance!
+}
+
+"""
+D-898 lot G1: the facts of a notification of the gems (GEM_STATEMENT_READY in lot G1).
+"""
+type NotificationGems {
+  count: Int!
+  amount: Int
+  currency: String
+
+  """GEMS_CONDITIONS_CHANGED (lot G3): its condition; null for the others."""
+  condition: GemConditionKind
+  accepted: Boolean!
+  month: String
+}
+
+enum GemConditionKind {
+  STRONG_SIGN_IN
+  COUNTRY
+  AGREEMENT
+  VERIFIED
+  GOOD_STANDING
+  NO_DEBT_OVERDUE
 }
 
 enum RouteDifficulty {
@@ -11487,58 +12230,61 @@ type AgentAttestationPage {
 }
 
 """
-D-890: the live video of a post (lot B1a: its chat fields come with the live chat, lot B1b).
+D-921: a meme (a still image, an animated image of ≤ 6 s, a sticker), served as one WebP of ≤ 512 px; removed: its id and removed only.
 """
-type LiveVideo {
-  state: LiveState!
-  startedAt: AWSDateTime!
-  endedAt: AWSDateTime
-  viewerCount: Int!
-  viewCount: Int!
-  peakViewerCount: Int
-  heartCount: Int!
-  replayKept: Boolean!
+type Meme {
+  id: ID!
+
+  """
+  The CDN path of its WebP (the client prefixes the cell's media domain); null when removed.
+  """
+  url: String
+  width: Int
+  height: Int
+  animated: Boolean!
+  durationMs: Int
+  blurhash: String
+  alt: String
+  keywords: [String!]!
+  author: AccountRef
+  createdAt: AWSDateTime
+
+  """PROCESSING (its author's only), READY, REMOVED."""
+  state: String!
+  removed: Boolean!
+
+  """
+  In My memes of the caller (false where not read: a message, a meme reaction).
+  """
+  kept: Boolean!
 }
 
-enum LiveState {
-  STARTING
-  LIVE
-  AWAY
-  ENDED
-  CUT
+type MemePage {
+  items: [Meme!]!
+  next: String
 }
 
-type LiveStart {
-  post: Post!
-  ingest: LiveIngest
+type MemeCreation {
+  meme: Meme
+  uploadRequired: Boolean!
 }
 
-type LiveIngest {
-  serverUrl: String!
-  broadcastKey: String!
-  expiresAt: AWSDateTime!
+type MemePicker {
+  universeId: ID!
+  featured: [Meme!]!
+  popular: [Meme!]!
+  newest: [Meme!]!
+  builtAt: AWSDateTime!
 }
 
-type LivePlayback {
-  url: String!
-  token: String!
-  expiresAt: AWSDateTime!
+enum MemeCollectionAdders {
+  MEMBERS
+  OWNER_AND_ADMINS
 }
 
-"""
-D-897: the time of live video of an account (counted over the current clock hour and the 24 before it) and what makes it grow.
-"""
-type LiveAllowance {
-  minutesLeft: Int!
-  dailyMinutes: Int!
-  maxMinutes: Int!
-  nextReturnAt: AWSDateTime
-  tier: PaidTier
-  audienceLevel: Int!
-  viewersToNextLevel: Int
-  nextLevelDailyMinutes: Int
-  unwatchedEnd: Boolean!
-  unwatchedMinutes: Int
-  replaysKeptWithoutLimit: Boolean!
-  replayDays: Int!
+input CreateMemeInput {
+  sha256: String!
+  upload: ID
+  alt: String
+  keywords: [String!]
 }

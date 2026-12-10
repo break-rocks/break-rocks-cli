@@ -54,11 +54,11 @@ describe('the contract of the API', () => {
     // @ts-expect-error the generator is a script without types
     const { parse: parseSdl, readContract } = await import('../scripts/gen-schema-lib.mjs');
     expect({ ...parseSdl(readContract(source)), version: readFileSync(join(source, 'VERSION'), 'utf8').trim() }).toEqual(JSON.parse(JSON.stringify(GENERATED)));
-    expect(GENERATED.version).toBe('v191.0.0');
-    // The descriptions ("""…""") are not fields: Query holds the 293 reads of API v2, Mutation its 471 writes.
-    expect(Object.keys(GENERATED.query).length).toBe(293);
-    expect(Object.keys(GENERATED.mutation).length).toBe(471);
-    expect(readdirSync(source).filter((f) => f.endsWith('.graphql')).length).toBe(20);
+    expect(GENERATED.version).toBe('v192.4.0');
+    // The descriptions ("""…""") are not fields: Query holds the 298 reads of API v2, Mutation its 480 writes.
+    expect(Object.keys(GENERATED.query).length).toBe(298);
+    expect(Object.keys(GENERATED.mutation).length).toBe(480);
+    expect(readdirSync(source).filter((f) => f.endsWith('.graphql')).length).toBe(21);
   });
   it('takes a requestId on every mutation but the four ephemeral signals', () => {
     const without = Object.entries(GENERATED.mutation).filter(([, f]) => !f[1]?.requestId).map(([n]) => n).sort();
@@ -169,7 +169,7 @@ describe('every command', () => {
     expect(ran).toBeGreaterThan(150);
     // Those that read a local file first (a document, a GPX file, an image); on native-sulfur, the e-mail change (its auth
     // routes) and the messages named with their discussion (--discussion).
-    const quiet = new Set(['agents attest', 'wallet balance', 'look themes typefaces', 'look themes publish', 'map boundary', 'playlists add-doc', 'routes gpx import', 'me password', 'experiences check', 'experiences import', 'experiences prefill build', 'experiences prefill open', 'me email change', 'me email confirm', 'messages vote', 'messages unvote', 'messages react', 'messages unreact', 'messages thread', 'messages reply-thread']);
+    const quiet = new Set(['agents attest', 'wallet balance', 'look themes typefaces', 'look themes publish', 'map boundary', 'playlists add-doc', 'routes gpx import', 'me password', 'experiences check', 'experiences import', 'experiences prefill build', 'experiences prefill open', 'me email change', 'me email confirm', 'messages vote', 'messages unvote', 'messages react', 'messages unreact', 'messages thread', 'messages reply-thread', 'memes create']);
     const silent = commands().filter((c) => !skipped.has(c.name) && !quiet.has(c.name) && !notAvailable.has(c.name) && !c.offline && !sent.some((s) => s.command === c.name)).map((c) => c.name);
     expect(silent).toEqual([]);
     expect(sent.length).toBeGreaterThan(150);

@@ -493,6 +493,11 @@ type Post {
   """
   clip: Clip
   """
+  The meme of a reply (since D-921, memes.graphql; building: server lot 2), alone or with its text; null when none.
+  A meme deleted since is answered removed true ("meme removed").
+  """
+  meme: Meme
+  """
   Whether it is deleted.
   """
   deleted: Boolean!

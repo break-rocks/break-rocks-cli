@@ -2532,8 +2532,10 @@ type Mutation {
   Since D-474, while agents.actForHuman is on: authorship, from the personal agent of a human only (AgentAuthorship;
   PERSONAL_AGENT_AUTHORSHIP_REQUIRED without it, INVALID_REQUEST from another caller); agents forbidden for posts never
   refuse a text of the personal agent its human confirmed on a trusted device (PUBLICATION), and refuse every other.
+  Since D-921 (building: server lot 2): meme, a meme (its id) alone or with the text (text may then be empty), never
+  with images nor a clip (MEME_SHAPE); MEME_NOT_FOUND, MEME_REMOVED.
   """
-  replyTo(authorship: AgentAuthorship, clip: ID, postId: ID!, images: [ImageAttachmentInput!], link: String, sources: [PostSourceInput!], text: String!, requestId: ID!): Post
+  replyTo(authorship: AgentAuthorship, clip: ID, meme: ID, postId: ID!, images: [ImageAttachmentInput!], link: String, sources: [PostSourceInput!], text: String!, requestId: ID!): Post
 
   """
   Reposts a post (postId), in its universe or in another one the caller may post in; UNIVERSE_AGENTS_FORBIDDEN
@@ -3476,7 +3478,8 @@ type Mutation {
   v83.1.0): reaction is exactly one emoji grapheme (REACTION_INVALID otherwise); one reaction per emoji and per
   account (adding it again changes nothing), several emoji per account; at most 20 distinct emoji per message
   (REACTION_EMOJI_LIMIT for a 21st). Who may read and write the discussion (the access codes of sendMessage); MESSAGE_NOT_FOUND (a deleted message too); since v136.0.0 (D-422), a message not PUBLISHED: MESSAGE_NOT_PUBLISHED. Returns the message
-  (reactions, myReactions).
+  (reactions, myReactions). Since D-921 (building: server lot 1), a meme reaction: reaction "meme:<the meme's id>",
+  counted among the 20 distinct (REACTION_EMOJI_LIMIT), MEME_NOT_FOUND, MEME_REMOVED.
   """
   reactToMessage(messageId: ID!, reaction: String!, requestId: ID!): Message
 
@@ -3676,6 +3679,16 @@ type Mutation {
   PLATFORM_APPEAL_NOT_AVAILABLE when the measure has no ground.
   """
   appealPlatformMeasure(measureId: ID!, text: String, groundOnly: Boolean, requestId: ID!): PlatformMeasure
+
+  """
+  Since D-921 (moderation/copyright.feature, reports.md § Copyright infringements; building: server lot 2): the
+  author of a content removed for a copyright infringement files its counter-notice, a platform appeal of that
+  removal: once, within 6 months, goodFaith true (COUNTER_NOTICE_GOOD_FAITH_REQUIRED), a text of at most 2,000
+  characters (PLATFORM_APPEAL_TEXT_TOO_LONG); COUNTER_NOTICE_NOT_AVAILABLE for another platform measure;
+  PLATFORM_MEASURE_NOT_FOUND, PLATFORM_APPEAL_DEADLINE_PASSED, PLATFORM_APPEAL_EXISTS as appealPlatformMeasure. The
+  reporter is told of it and of its decision. Returns the measure with its appeal.
+  """
+  fileCounterNotice(measureId: ID!, text: String, goodFaith: Boolean!, requestId: ID!): PlatformMeasure
 
   """
   Since D-463 (8): the reporter files a reporter's platform appeal against a decision NO_ACTION of the platform team

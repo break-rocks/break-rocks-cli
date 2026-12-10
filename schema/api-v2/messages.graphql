@@ -877,6 +877,11 @@ type Message {
   """
   voice: Voice
   """
+  Its meme (since D-921, memes.graphql; building: server lot 1), alone or with a text; null when none. A meme deleted
+  since is answered removed true ("meme removed").
+  """
+  meme: Meme
+  """
   The preview of its link, when the sender accepted it (contracts/messages.md § Link previews).
   """
   link: LinkPreview
@@ -1071,9 +1076,14 @@ A reaction to a message and how many accounts gave it (since v83.0.0; free emoji
 """
 type MessageReactionCount {
   """
-  The emoji: exactly one emoji grapheme.
+  The emoji: exactly one emoji grapheme; since D-921 (building: server lot 1), a meme reaction is "meme:<the meme's
+  id>".
   """
   reaction: String!
+  """
+  The meme of a meme reaction (since D-921): its image, or removed true; null for an emoji.
+  """
+  meme: Meme
   """
   How many accounts gave it.
   """
@@ -1234,6 +1244,12 @@ input SendMessageInput {
   images: [ImageAttachmentInput!]
   clip: ID
   voice: ID
+  """
+  Since D-921 (building: server lot 1): a meme (its id), alone or with a text, never with images, a clip, a voice
+  message, a place, a message meet-up nor an arrival notice (MEME_SHAPE); MEME_NOT_FOUND, MEME_REMOVED; a live chat
+  takes none (INVALID_REQUEST).
+  """
+  meme: ID
   link: String
   place: PlaceInput
   meetUp: MeetUpInput

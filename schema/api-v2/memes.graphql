@@ -1,0 +1,232 @@
+# Memes (since D-921; building: server, lot 1): features/media/memes.feature, moderation/copyright.feature; the
+# rules and the longer descriptions: contracts/media.md § Memes; errors.md § Memes. A meme's id is the id of its media
+# (a cell id); a meme is served openly by its CDN path, never by a signed URL.
+
+extend type Query {
+  """
+  My memes of the caller: the memes it created and kept, the most recently kept or created first, from 1 to 100 a
+  page (30 by default); a meme removed meanwhile is left out (a page may hold fewer items than limit). Since v192.4.0,
+  created true: the memes the caller created, the newest first, even those it forgot (to delete them). Weight 2.
+  """
+  myMemes(after: String, limit: Int, created: Boolean): MemePage
+  """
+  A meme by its id, to any signed-in caller (a meme is shared by its nature); null when it does not exist, was
+  refused, or is still being processed and the caller is not its author; a removed meme is answered with removed
+  true and nothing else of it. Weight 1.
+  """
+  meme(id: ID!): Meme
+  """
+  The meme picker of a universe (an address or an id; a sub-universe answers its first level's): its featured
+  memes, its memes most used recently and its newest memes, the same for every reader; its featured and newest memes
+  rebuilt within 5 minutes of a change, its most used within 20 minutes (since v192.4.0), a meme removed since left
+  out (media.md § Memes). A private universe to its members only. UNIVERSE_NOT_FOUND. Weight 1.
+  """
+  memePicker(universe: String!): MemePicker
+  """
+  The whole meme collection of a universe (an address or an id; a sub-universe answers its first level's), the most
+  recently added first, from 1 to 100 a page (30 by default). UNIVERSE_NOT_FOUND. Weight 2.
+  """
+  universeMemes(universe: String!, after: String, limit: Int): MemePage
+  """
+  The platform memes, at most 100, in the order the platform team set. Weight 1.
+  """
+  platformMemes: [Meme!]
+}
+
+extend type Mutation {
+  """
+  Creates a meme from a file (media.md § Memes). First call with sha256 only: a meme with the same file gives it back
+  (kept in My memes, nothing counted, uploadRequired false); none: uploadRequired true and nothing is written, the
+  app uploads the file (requestUpload, the media destination meme) and calls again with upload, the media id. A
+  file already refused: MEDIA_REFUSED. With upload: MEME_UPLOAD_INVALID (not the caller's, not of the media
+  destination meme, or another SHA-256), MEME_TOO_LARGE (errorInfo { max }), MEME_TOO_LONG, MEME_KEYWORDS_INVALID,
+  MEME_ALT_TOO_LONG, MEMES_DAILY_LIMIT (errorInfo { max, retryAt }), MY_MEMES_FULL. A media still being processed gives
+  a meme PROCESSING, seen by its author only until it is READY. Weight 5.
+  """
+  createMeme(input: CreateMemeInput!, requestId: ID!): MemeCreation
+  """
+  Keeps a meme in My memes of the caller: a reference, never a copy; keeping it again changes nothing.
+  MEME_NOT_FOUND, MEME_REMOVED, MY_MEMES_FULL (errorInfo { max }). Weight 2.
+  """
+  keepMeme(id: ID!, requestId: ID!): Meme
+  """
+  Takes a meme out of My memes of the caller only; the meme stays for everyone else. A meme not kept: nothing
+  changes. Weight 2.
+  """
+  forgetMeme(id: ID!, requestId: ID!): Boolean
+  """
+  Deletes a meme of the caller: it leaves every meme collection and every My memes, and every message, reply and meme
+  reaction shows it removed within 1 minute. MEME_NOT_FOUND, MEME_AUTHOR_ONLY. A meme deleted already: nothing
+  changes. Weight 5.
+  """
+  deleteMeme(id: ID!, requestId: ID!): Boolean
+  """
+  Adds a meme to the meme collection of a universe (an address or an id; a sub-universe adds to its first level's):
+  a resident of a public universe (MEME_COLLECTION_RESIDENTS_ONLY), a member of a private universe as its owner and
+  admins chose (MEME_COLLECTION_ADDERS_ONLY); once per meme (adding it again changes nothing). MEME_NOT_FOUND,
+  MEME_REMOVED, UNIVERSE_NOT_FOUND, SATURATED (the meme collection takes at most 20 additions a second). Weight 2.
+  """
+  addMemeToCollection(id: ID!, universe: String!, requestId: ID!): Meme
+  """
+  Removes a meme from the meme collection of a universe: the account that added it, without a sanction; a moderator
+  of a public universe with an article of its charter (article, required: MEME_REMOVAL_ARTICLE_REQUIRED), a sanction
+  in its moderation log; the owner or an admin of a private universe, without an article. Another account:
+  MEME_REMOVAL_MODERATORS_ONLY. A meme not in the meme collection: nothing changes. Weight 2.
+  """
+  removeMemeFromCollection(id: ID!, universe: String!, article: Int, requestId: ID!): Boolean
+  """
+  Sets the featured memes of a universe, in their order, at most 12 (FEATURED_MEMES_LIMIT), each of its meme
+  collection (MEME_NOT_IN_COLLECTION): its leadership (FEATURED_MEMES_LEADERSHIP_ONLY; a universe without a
+  leadership has none yet), or the owner or an admin of a private universe. Returns them. Weight 2.
+  """
+  setFeaturedMemes(universe: String!, ids: [ID!]!, requestId: ID!): [Meme!]
+  """
+  Chooses who adds memes to the meme collection of a private universe: MEMBERS (the default) or OWNER_AND_ADMINS;
+  its owner or an admin only (MEME_COLLECTION_ADDERS_ONLY); a public universe: INVALID_REQUEST. Weight 2.
+  """
+  setMemeCollectionAdders(universe: String!, adders: MemeCollectionAdders!, requestId: ID!): MemeCollectionAdders
+}
+
+"""
+A meme (features/media/memes.feature): a still image, an animated image of at most 6 seconds without sound, or a
+sticker with a transparent background, served as one WebP image of at most 512 pixels on its long side. The same
+type in My memes, a meme collection, a message, a reply and a meme reaction; a removed meme keeps only its id and
+removed true.
+"""
+type Meme {
+  """
+  Its id: the id of its media.
+  """
+  id: ID!
+  """
+  The URL of its WebP image on the media CDN of its cell (served openly; an animated meme is an animated WebP); null
+  when removed.
+  """
+  url: String
+  """
+  Its width in pixels, as served; null when removed.
+  """
+  width: Int
+  """
+  Its height in pixels, as served; null when removed.
+  """
+  height: Int
+  """
+  Whether it is animated.
+  """
+  animated: Boolean!
+  """
+  Its length in milliseconds (an animated meme); null otherwise.
+  """
+  durationMs: Int
+  """
+  The BlurHash of a still meme, to draw while its image loads; null for an animated or removed meme.
+  """
+  blurhash: String
+  """
+  Its alternative text, given by its author, else its automatic alternative text; null when none yet.
+  """
+  alt: String
+  """
+  Its keywords, at most 5.
+  """
+  keywords: [String!]!
+  """
+  Its author (the card of when it was created); null when removed.
+  """
+  author: AccountRef
+  """
+  When it was created.
+  """
+  createdAt: AWSDateTime
+  """
+  PROCESSING (its file being checked: seen by its author only), READY, REMOVED.
+  """
+  state: String!
+  """
+  Removed: deleted by its author, or removed by the platform team; shown as "meme removed".
+  """
+  removed: Boolean!
+  """
+  Whether it is in My memes of the caller (false where it is not read: a message, a meme reaction).
+  """
+  kept: Boolean!
+}
+
+"""
+A page of memes.
+"""
+type MemePage {
+  """
+  The memes of this page.
+  """
+  items: [Meme!]!
+  """
+  The cursor of the next page (the argument after); null on the last page.
+  """
+  next: String
+}
+
+"""
+The answer of createMeme: the meme, or that its file is to be uploaded first.
+"""
+type MemeCreation {
+  """
+  The meme created, or the meme of the same file that existed; null when uploadRequired.
+  """
+  meme: Meme
+  """
+  True when no meme has this file: the app uploads it (the media destination meme) and calls createMeme again with
+  upload.
+  """
+  uploadRequired: Boolean!
+}
+
+"""
+The meme picker of a universe (media.md § Memes): the same document for every reader, rebuilt within 5 minutes (its
+most used within 20 minutes, since v192.4.0).
+The stickers of its universe theme (read with the theme) and the platform memes (platformMemes) are shown around it
+by the app.
+"""
+type MemePicker {
+  """
+  The id of the universe of the first level whose meme collection it is.
+  """
+  universeId: ID!
+  """
+  The featured memes, in their order, at most 12.
+  """
+  featured: [Meme!]!
+  """
+  The memes most used recently in the universe (a use counting half after 10 days), at most 48.
+  """
+  popular: [Meme!]!
+  """
+  The memes most recently added, at most 48.
+  """
+  newest: [Meme!]!
+  """
+  When it was built.
+  """
+  builtAt: AWSDateTime!
+}
+
+"""
+Who adds memes to the meme collection of a private universe: MEMBERS or OWNER_AND_ADMINS.
+"""
+enum MemeCollectionAdders {
+  MEMBERS
+  OWNER_AND_ADMINS
+}
+
+"""
+A meme to create (createMeme): sha256 (the lowercase hex SHA-256 of the file), upload (the media id of its file,
+uploaded with the media destination meme; absent on the first call), alt (at most 1,000 visible characters), keywords
+(at most 5, each of 1 to 32 characters, without a space at either end; duplicates kept once).
+"""
+input CreateMemeInput {
+  sha256: String!
+  upload: ID
+  alt: String
+  keywords: [String!]
+}
