@@ -58,6 +58,25 @@ const REFUSAL_TELLERS: Record<string, (info: Record<string, unknown>) => string 
   PROVIDER_NOT_AVAILABLE: () => 'Not available yet: payments are closed on this platform until its payment provider is set up',
   MESSAGE_ID_INVALID: () => 'The identifier of the message is too far from the platform clock (a message is dated within the last minute): check the date and time of this machine, then send it again',
   CURSOR_INVALID: () => 'This cursor is no longer valid (it belongs to another list, or the list changed): start again from the first page, without --after',
+  // Memes (D-921; errors.md § Memes).
+  MEME_NOT_FOUND: () => 'No such meme: it does not exist, was refused, or is still being checked (seen by its author only until then)',
+  MEME_REMOVED: () => 'This meme was removed (deleted by its author or by the platform team): it can no longer be kept, added, sent or given as a reaction',
+  MEME_UPLOAD_INVALID: () => 'The upload of this meme does not match: it is not a file you sent for a meme, or not the same file (SHA-256); run memes create again',
+  MEME_TOO_LARGE: (i) => `This file is too large for a meme: a still meme has 2 MB at most, an animated meme 5 MB${typeof i.max === 'number' ? ` (at most ${i.max / 1_000_000} MB here)` : ''}`,
+  MEME_TOO_LONG: () => 'This animated meme is too long: 6 seconds at most',
+  MEME_KEYWORDS_INVALID: () => 'A meme has at most 5 keywords, each of 1 to 32 characters',
+  MEME_ALT_TOO_LONG: () => 'The alternative text of a meme has at most 1,000 characters',
+  MEMES_DAILY_LIMIT: (i) => `You created as many memes as allowed today${typeof i.max === 'number' ? ` (${i.max})` : ''}: try again${typeof i.retryAt === 'string' ? ` from ${i.retryAt}` : ' tomorrow (UTC)'}; a meme of a file that exists already never counts`,
+  MY_MEMES_FULL: (i) => `My memes is full${typeof i.max === 'number' ? ` (${i.max} memes)` : ''}: forget a meme (memes forget) to keep or create another`,
+  MEME_AUTHOR_ONLY: () => 'Only the author of a meme deletes it (to take it out of My memes: memes forget)',
+  MEME_COLLECTION_RESIDENTS_ONLY: () => 'Only a resident adds a meme to the meme collection of a public universe',
+  MEME_COLLECTION_ADDERS_ONLY: () => 'The meme collection of this private universe takes memes from its owner and admins only, as they chose',
+  MEME_REMOVAL_MODERATORS_ONLY: () => 'Only the account that added this meme, a moderator of the universe, or the owner or an admin of a private universe removes it',
+  MEME_REMOVAL_ARTICLE_REQUIRED: () => 'A moderator removes the meme of another account under an article of the charter: give the article',
+  MEME_NOT_IN_COLLECTION: () => 'A featured meme is a meme of the meme collection of the universe: add it first',
+  FEATURED_MEMES_LIMIT: (i) => `A universe has at most ${typeof i.max === 'number' ? i.max : 12} featured memes`,
+  FEATURED_MEMES_LEADERSHIP_ONLY: () => 'Only the leadership of a public universe (the owner or an admin of a private universe) sets its featured memes',
+  MEME_SHAPE: () => 'A meme is sent alone or with a text: never with images, a clip, a voice message, a place, a meet-up nor an arrival notice',
 };
 
 /** The sentence of a refusal told above, from its errorInfo; undefined for another code. */

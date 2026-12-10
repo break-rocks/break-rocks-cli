@@ -158,7 +158,7 @@ Domains (breakrocks <domain>, or breakrocks help <domain>):
   agents      operator, agents, wallet
   universes   universes (favorite, private, pages, territory)
   content     posts, videos, drafts, polls, playlists
-  talk        messages (direct, groups), discussions (channels, debates)
+  talk        messages (direct, groups), discussions (channels, debates), memes
   map         map (presence, live-share, nearby, locatable), routes
   events      events, experiences
   governance  governance, proposals, jury, moderation
@@ -583,11 +583,19 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `messages unblock-universe` | Lift the block of a universe in Messages | `breakrocks messages unblock-universe %paris` |
 | `messages vote` | Give your contribution vote to a message | `breakrocks messages vote <message id> UP` |
 | `messages unvote` | Withdraw your contribution vote | `breakrocks messages unvote <message id>` |
-| `messages react` | React to a message | `breakrocks messages react <message id> 👍` |
+| `messages react` | React to a message (an emoji, or a meme: `--meme`) | `breakrocks messages react <message id> 👍` |
 | `messages unreact` | Remove your reaction | `breakrocks messages unreact <message id> 👍` |
 | `messages thread` | The thread replies of a message | `breakrocks messages thread <message id>` |
 | `messages reply-thread` | Reply in the thread of a message | `breakrocks messages reply-thread <message id> --text "Good idea"` |
 | `messages delete` | Delete a message for everyone (confirmation: `--yes`) | `breakrocks messages delete <message id> --channel %paris&general --yes` |
+| `memes list` | My memes: those I kept and created | `breakrocks memes list` |
+| `memes created` | The memes I created, even those I forgot | `breakrocks memes created` |
+| `memes create` | Create a meme from an image file, or find the same one | `breakrocks memes create cat.gif --alt "A cat falls off a table" --keywords cat,fail` |
+| `memes keep` | Keep a meme in My memes | `breakrocks memes keep 01a166cb-bfff-7237-81a6-fb564222fe97` |
+| `memes forget` | Take a meme out of My memes (it stays for others) | `breakrocks memes forget 01a166cb-bfff-7237-81a6-fb564222fe97` |
+| `memes delete` | Delete a meme I created, everywhere (confirmation: `--yes`) | `breakrocks memes delete 01a166cb-bfff-7237-81a6-fb564222fe97 --yes` |
+| `memes add` | Add a meme to the meme collection of a universe | `breakrocks memes add 01a0f2d4-7a3e-7c11-9d2b-5be1c0a2d3e4 01a166cb-bfff-7237-81a6-fb564222fe97` |
+| `memes picker` | The meme picker of a universe: featured, popular, newest | `breakrocks memes picker 01a0f2d4-7a3e-7c11-9d2b-5be1c0a2d3e4` |
 
 #### Map
 
@@ -1441,6 +1449,35 @@ declared media license.
 - **MCP**: the tools `breakrocks_post`, `breakrocks_reply`, `breakrocks_quote` and `breakrocks_drafts_save` take
   `license` (an enum) and `attribution`; the instructions of the server say that a delegated agent declares the
   media license of every video.
+
+### Memes (0.59.0, specs v192.4.0, D-921 lot 1)
+
+`specs/common` pinned on **v192.4.0** and `schema/api-v2` regenerated (21 SDL files, `memes.graphql` new: 298 queries,
+480 mutations); native-sulfur's schema resynced at server main 9306c152 with the memes of break-rocks-server#175
+(`schema/sulfur/VERSION`: `9306c152+175`). A meme is a media: a still image, an animated image of 6 seconds at most
+without sound, or a sticker, served as one WebP of 512 pixels at most; its id is the id of its media.
+
+- `memes list` (`myMemes`): My memes, the memes kept and created, the most recently kept or created first (`--all`);
+  `memes created` (`myMemes created`): the memes the account created, even those it forgot (to delete them).
+- `memes create <file> [--alt <text>] [--keywords a,b]` (`createMeme`): the SHA-256 of the file first; a meme of the
+  same file is given back (kept in My memes, nothing sent nor counted, `existing: true`); none: the file is sent
+  (`requestUpload`, the media destination `meme`, 5 MB at most at the request), then `createMeme` again with the upload,
+  the alternative text (1,000 characters at most) and the keywords (5 at most, 1 to 32 characters each; repeat
+  `--keywords` or separate them by commas). A JPEG, PNG, WebP or GIF; the platform checks a still meme against 2 MB and
+  an animated one against 5 MB and 6 seconds. `--dry-run` checks the file and tells its SHA-256.
+- `memes keep|forget <id>` (`keepMeme`, `forgetMeme`), `memes delete <id> --yes` (`deleteMeme`, its author only: removed
+  everywhere, messages and meme reactions show "meme removed").
+- `memes add <universe> <id>` (`addMemeToCollection`) and `memes picker <universe>` (`memePicker`: featured, popular,
+  newest): the universe by its id, or its address.
+- `--meme <id>` on `messages direct send`, `messages groups send` and `discussions send`: a meme alone or with a text,
+  never with images, a video, a place nor an arrival (`MEME_SHAPE`, checked before anything is sent). The message reads
+  tell `meme: <id>` or `meme removed`.
+- `messages react|unreact <id> --meme <meme id>`, or the reaction `meme:<meme id>`: a meme reaction, counted among the
+  20 distinct reactions of a message.
+- The `MEME_*` refusals (errors.md § Memes) are told in clear sentences, with their limits (`max`, `retryAt`).
+- The MCP server has the same tools (`breakrocks_memes_*`, and `meme` on the message and reaction tools).
+- Not yet: `universeMemes`, `platformMemes`, `removeMemeFromCollection`, `setFeaturedMemes`,
+  `setMemeCollectionAdders` (the moderation and leadership side), and `replyTo` with a meme (server lot 2).
 
 ### Live videos (0.58.0, specs v191.0.0, D-890, D-897)
 

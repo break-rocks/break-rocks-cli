@@ -5,6 +5,32 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+## [0.59.0] - 2026-12-10
+
+`specs/common` pinned on v192.4.0 and the API v2 contract resynced (`memes.graphql` new; `Message.meme`,
+`SendMessageInput.meme`, `MessageReactionCount.meme`, `replyTo(meme)`; additive elsewhere); native-sulfur's schema
+resynced at server main 9306c152 with the memes of break-rocks-server#175 (D-921 lot 1).
+
+### Added
+
+- `memes list` (`myMemes`): My memes, kept and created; `memes created` (`myMemes created`): the memes I created, even
+  forgotten.
+- `memes create <file> [--alt] [--keywords]` (`createMeme`): the SHA-256 of the file first (a meme of the same file is
+  given back, nothing sent); else the file is uploaded (`requestUpload`, the media destination `meme`, 5 MB at most) and
+  the meme created with its alternative text and keywords. The file, the keywords and the alternative text are checked
+  before anything is sent; `--dry-run` tells the SHA-256.
+- `memes keep|forget <id>`, `memes delete <id>` (confirmation), `memes add <universe> <id>` (`addMemeToCollection`),
+  `memes picker <universe>` (`memePicker`); a universe by its id or its address.
+- `--meme <id>` on `messages direct send`, `messages groups send` and `discussions send`: a meme alone or with a text
+  (`MEME_SHAPE` checked before anything is sent); the message lines tell `meme: <id>` or `meme removed`.
+- `messages react|unreact <id> --meme <meme id>` (or the reaction `meme:<meme id>`): a meme reaction.
+- The `MEME_*`, `MY_MEMES_FULL`, `MEMES_DAILY_LIMIT` and `FEATURED_MEMES_*` refusals told in clear sentences.
+- The MCP server has the same tools.
+
+### Changed
+
+- `messages react|unreact`: the emoji is optional when `--meme` is given (one of them).
+
 ## [0.58.0] - 2026-12-08
 
 `specs/common` pinned on v191.0.0 and the API v2 contract resynced (`lives.graphql` and `gems.graphql` new; additive
