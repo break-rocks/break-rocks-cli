@@ -54,7 +54,7 @@ describe('the contract of the API', () => {
     // @ts-expect-error the generator is a script without types
     const { parse: parseSdl, readContract } = await import('../scripts/gen-schema-lib.mjs');
     expect({ ...parseSdl(readContract(source)), version: readFileSync(join(source, 'VERSION'), 'utf8').trim() }).toEqual(JSON.parse(JSON.stringify(GENERATED)));
-    expect(GENERATED.version).toBe('v192.7.0');
+    expect(GENERATED.version).toBe('v192.8.0');
     // The descriptions ("""…""") are not fields: Query holds the 302 reads of API v2, Mutation its 481 writes.
     expect(Object.keys(GENERATED.query).length).toBe(302);
     expect(Object.keys(GENERATED.mutation).length).toBe(481);

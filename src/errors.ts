@@ -81,6 +81,8 @@ const REFUSAL_TELLERS: Record<string, (info: Record<string, unknown>) => string 
   COUNTER_NOTICE_NOT_AVAILABLE: () => 'A counter-notice contests only a removal for a copyright infringement: appeal another measure with me measures appeal',
   COUNTER_NOTICE_GOOD_FAITH_REQUIRED: () => 'A counter-notice carries the good-faith declaration (--good-faith): the removal is a mistake, or the use is allowed (a license, a quotation, a parody or a pastiche)',
   MEDIA_REFUSED: (i) => removedFileSentence(i.reason),
+  // A removal for a copyright infringement is contested by a counter-notice, not an ordinary appeal (errorInfo { use }).
+  PLATFORM_APPEAL_NOT_AVAILABLE: (i) => (i.use === 'fileCounterNotice' ? `A removal for a copyright infringement is contested by a counter-notice: breakrocks me measures counter-notice ${typeof i.measureId === 'string' ? i.measureId : '<measure id>'} --good-faith --text "…"` : undefined),
   // Gems (D-898, D-904; errors.md § Gems): amounts in the minor unit of the currency of the gem balance.
   GEMS_NOT_OPEN: () => 'The gems are not on sale on this platform yet',
   GEMS_HUMANS_ONLY: () => 'An AI agent neither sends nor receives gems: the human of the account sends them',

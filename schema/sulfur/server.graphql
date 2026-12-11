@@ -191,6 +191,16 @@ type Query {
   myConnections(after: String, limit: Int): AccountRefPage!
 
   """
+  Specs v192.6.0 (D-890): the accounts hidden in the live chat of the live video of the post postId, 1 to 100 a page (50 by default), to its broadcaster and the moderators of its universe (LIVE_CHAT_MODERATORS_ONLY); empty 28 hours after its start.
+  """
+  liveChatHiddenAccounts(postId: ID!, after: String, limit: Int): AccountRefPage
+
+  """
+  Specs v192.6.0 (D-890): the messages its broadcaster hid in the live chat of the live video of the post postId, the newest first, 1 to 100 a page (50 by default), with their text while its hide is their last change (hiddenBy BROADCASTER), to its broadcaster and the moderators of its universe.
+  """
+  liveChatHiddenMessages(postId: ID!, after: String, limit: Int): MessagePage
+
+  """
   Where I stand with several accounts (talc; at most 16: TOO_MANY_IDS), in the order asked; one BatchGetItem in my partition.
   """
   connectionStates(accountIds: [ID!]!): [ConnectionState!]
@@ -697,6 +707,11 @@ type Query {
   D-898 lot G2: the closed months of the gem earnings of the caller, the newest first, 1 to 24 a page (12 by default).
   """
   myGemEarningMonths(after: String, limit: Int): GemEarningMonthPage
+
+  """
+  D-898 lot G3: the gem payouts of the caller, the newest first, 1 to 50 a page (20 by default).
+  """
+  myGemPayouts(after: String, limit: Int): GemPayoutPage
 
   """
   D-898 lot G2: the gems of the live video of the post postId, to its broadcaster only (LIVE_BROADCASTER_ONLY), every name, the newest first, 1 to 50 a page. LIVE_NOT_FOUND.
@@ -1449,6 +1464,11 @@ type Mutation {
   appealPlatformMeasure(groundOnly: Boolean, measureId: ID!, requestId: ID!, text: String): PlatformMeasure
 
   """
+  D-921 lot 2 (copyright.feature): the counter-notice of a removal for a copyright infringement, its platform appeal: once, within 6 months, goodFaith true, a text of at most 2,000 characters.
+  """
+  fileCounterNotice(measureId: ID!, text: String, goodFaith: Boolean!, requestId: ID!): PlatformMeasure
+
+  """
   talc's report: what is reported (target), the reason; illegal content, the platform rules and an account need goodFaith. Reporting again answers the first report. D-869 lot 3: SHOWS_ME (I am in this image) names a post's image (target POST with postId and imageId) and the area (mask, required): a mask request sent to the author (sentTo AUTHOR, maskRequestId).
   """
   report(target: ReportTargetInput!, reason: ReportReason!, article: Int, details: String, goodFaith: Boolean, mask: MediaMaskInput, requestId: ID): Report
@@ -2113,6 +2133,11 @@ type Mutation {
   D-898 lot G1: sets the gem spending limit of the caller (null: none): lower at once, higher or none 24 hours later. GEM_SPENDING_LIMIT_INVALID.
   """
   setGemSpendingLimit(amount: Int, requestId: ID!): GemBalance
+
+  """
+  D-898 lot G3: settles the gem debt of the caller by a card payment of its amount on the web (GemCheckout PENDING with the page of the payment provider, then PAID; the fake paid at once); once paid, its gems come back on unless it turned them off itself. GEM_NO_DEBT, GEMS_RECIPIENTS_ONLY.
+  """
+  settleGemDebt(returnPath: String, requestId: ID!): GemCheckout
 
   """
   D-898 lot G1: refunds the unused gem balance topped up on the web to the cards that paid it; the store parts stay. GEM_NOTHING_TO_REFUND.
@@ -3879,6 +3904,19 @@ type PlatformMeasure {
   automatedDecision: Boolean!
   automatedDetection: Boolean!
   cancelled: Boolean!
+
+  """
+  D-921 lot 2 (copyright.feature): a removal for a copyright infringement, the work it named; else null.
+  """
+  copyrightWork: String
+
+  """
+  D-921 lot 2: its author may file a counter-notice now (fileCounterNotice): a removal for a copyright infringement in force, none filed, within 6 months.
+  """
+  counterNoticeOpen: Boolean!
+
+  """D-921 lot 2: until when, while counterNoticeOpen; else null."""
+  counterNoticeUntil: String
   countedWithin90Days: Int!
   countries: [String!]
   days: Int
@@ -3943,6 +3981,11 @@ enum ThemeReportPart {
 
 enum ReportReason {
   CHARTER_ARTICLE
+
+  """
+  D-921 (copyright.feature): a copyright infringement, for a content that carries an image, a meme, a clip or a video, to the platform team, with goodFaith.
+  """
+  COPYRIGHT
   COUNTERFEIT_DOCUMENT
   HARASSMENT
   ILLEGAL
@@ -4243,6 +4286,15 @@ enum MessageDeletedBy {
   MODERATOR
 }
 
+"""
+Specs v192.6.0 (D-890): who hid a message: its live video's broadcaster, its author hidden in the live chat (to its broadcaster and moderators), or the moderation.
+"""
+enum MessageHiddenBy {
+  BROADCASTER
+  HIDDEN_ACCOUNT
+  MODERATION
+}
+
 enum InboxLastKind {
   ARRIVAL
   CLIP
@@ -4417,6 +4469,11 @@ type Message {
   expiresAt: AWSDateTime
   deleted: Boolean!
   deletedBy: MessageDeletedBy
+
+  """
+  Specs v192.6.0: who hid it; null while shown and once deleted (a hidden message: empty text, null contents, but in liveChatHiddenMessages).
+  """
+  hiddenBy: MessageHiddenBy
   deletedForMe: Boolean!
   pending: Boolean!
   publication: MessagePublication!
@@ -5312,6 +5369,11 @@ input ReportTargetInput {
   """
   runId: ID
   entryId: ID
+
+  """
+  D-921 (copyright.feature): MEME, the meme reported (ILLEGAL, PLATFORM_RULES, COPYRIGHT, to the platform team).
+  """
+  memeId: ID
 }
 
 type UniverseGovernance {
@@ -5786,6 +5848,7 @@ type ReportTargetRef {
   experienceVersion: String
   runId: ID
   entryId: ID
+  memeId: ID
 }
 
 type ReportReasonCount {
@@ -8851,6 +8914,11 @@ type LiveVideo {
   slowSeconds: Int!
 
   """
+  Specs v192.6.0: the slow mode its broadcaster set (0 automatic, 5, 15), to every reader; slowSeconds is the one that applies.
+  """
+  broadcasterSlowSeconds: Int!
+
+  """
   D-904: the counts of its live reactions by kind, the heart included, to its broadcaster only; empty to another reader.
   """
   reactionCounts: [LiveReactionCount!]!
@@ -8866,7 +8934,7 @@ type LiveVideo {
   gemsAccepted: Boolean!
 
   """
-  D-898 lot G2: whether its gems are paused (urgent review: lot G3, false until then).
+  D-898 lot G3: whether its gems are paused (urgent review in the lives tray); never why.
   """
   gemsPaused: Boolean!
 
@@ -9963,6 +10031,11 @@ type Gem {
   from: AccountRef
   nameHidden: Boolean!
   message: String
+
+  """
+  Specs v192.6.0: whether its broadcaster hid its message (to its broadcaster in liveGems, which then reads the message); false to another reader.
+  """
+  messageHidden: Boolean!
   emotion: LiveReaction
   postId: ID!
   at: AWSDateTime!
@@ -10058,6 +10131,29 @@ enum GemPaymentStatus {
   REFUNDED
 }
 
+"""
+D-898 lot G3: a gem payout to the bank account of a gem recipient: its amount, its fees deducted.
+"""
+type GemPayout {
+  id: ID!
+  amount: Int!
+  currency: String!
+  fees: Int!
+  at: AWSDateTime!
+  status: GemPayoutStatus!
+}
+
+enum GemPayoutStatus {
+  IN_TRANSIT
+  PAID
+  FAILED
+}
+
+type GemPayoutPage {
+  items: [GemPayout!]!
+  next: String
+}
+
 type GemStatement {
   month: String!
   currency: String!
@@ -10124,6 +10220,16 @@ type NotificationGems {
   condition: GemConditionKind
   accepted: Boolean!
   month: String
+
+  """
+  GEM_AGREEMENT_ANNOUNCED: the version announced (not sent yet); null for the others.
+  """
+  agreementVersion: Int
+
+  """
+  GEM_EARNINGS_WITHHELD: when the earnings withheld are expected to become available; null for the others.
+  """
+  at: AWSDateTime
 }
 
 enum GemConditionKind {

@@ -5,6 +5,22 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-11
+
+`specs/common` pinned on v192.8.0 and the API v2 contract resynced (`PlatformMeasure.copyrightWork`, `counterNoticeOpen`,
+`counterNoticeUntil`); native-sulfur's schema resynced at server main 1f0640a0 with the copyright infringements of
+break-rocks-server#186.
+
+### Changed
+
+- `me measures counter-notice` (`fileCounterNotice`) and `moderation report meme` with the reason `COPYRIGHT` now
+  work on native-sulfur (they answered `NOT_AVAILABLE`).
+- `me measures`: a removal for a copyright infringement names the work (`copyrightWork`) and offers the counter-notice
+  only while it is open (`counterNoticeOpen`, until `counterNoticeUntil`), never the ordinary appeal; its counter-notice
+  reads `counter-notice OPEN`, then its outcome.
+- `me measures appeal` on such a removal (`PLATFORM_APPEAL_NOT_AVAILABLE`, `use: fileCounterNotice`) tells the
+  counter-notice command to run.
+
 ## [0.62.0] - 2026-12-11
 
 `specs/common` pinned on v192.7.0 and the API v2 contract resynced (302 queries, 481 mutations:

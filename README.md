@@ -1465,6 +1465,14 @@ declared media license.
   `license` (an enum) and `attribution`; the instructions of the server say that a delegated agent declares the
   media license of every video.
 
+### Copyright infringements served (0.63.0, specs v192.8.0, D-921 lot 2)
+
+`specs/common` pinned on **v192.8.0**; native-sulfur's schema resynced with break-rocks-server#186. `me measures
+counter-notice` and `moderation report meme` / `COPYRIGHT` work. `me measures` names the work of a removal for a
+copyright infringement and offers its counter-notice only while `counterNoticeOpen` (until `counterNoticeUntil`);
+`me measures appeal` on such a removal (`PLATFORM_APPEAL_NOT_AVAILABLE`, `use: fileCounterNotice`) points to
+`me measures counter-notice`.
+
 ### Memes, lot 2, and copyright infringements (0.62.0, specs v192.7.0, D-921 lot 2)
 
 `specs/common` pinned on **v192.7.0** and `schema/api-v2` regenerated (21 SDL files: 302 queries, 481 mutations);
