@@ -452,6 +452,11 @@ type Query {
   notInterestedList(after: String, limit: Int): NotInterestedEntryPage!
   mutedFromDiscovery(after: String, limit: Int): MutedUniversePage!
 
+  """
+  D-922 (TO-CONFIRM(D-922)): my discovery reach — normal, promoted or reduced — with its figures, thresholds and my last appeal (contracts/recommendations.md § Discovery on the new backend).
+  """
+  myDiscoveryReach: DiscoveryReach!
+
   """The 1–2 most recent unfinished long videos (the Continue card)."""
   continueWatching(limit: Int): [ContinueItem!]!
   watchHistory(after: String, limit: Int): WatchHistoryPage!
@@ -1004,6 +1009,11 @@ type Query {
 
   """D-921: the platform memes, at most 100. Weight 1."""
   platformMemes: [Meme!]
+
+  """
+  D-921 lot 2: who adds memes to the meme collection of a private universe (its members only: UNIVERSE_NOT_FOUND otherwise); null for a public universe, whose residents add. Weight 1.
+  """
+  memeCollectionAdders(universe: String!): MemeCollectionAdders
 }
 
 type Health {
@@ -1405,7 +1415,11 @@ type Mutation {
   clip, longVideo (port line 2c): a processed media id (requestUpload kind clip or video); a long video is a subscriber's (D-454). place (port line 6d): placed on the map. document (talc D-269): a document uploaded for the post (requestUpload kind document), alone beside the text. announcement: an announcement of the leadership (a public universe of the first level; governance's, server backlog 6).
   """
   createPost(requestId: ID!, text: String!, universe: String, images: [ImageAttachmentInput!], link: String, replyPolicy: ReplyPolicy, sources: [PostSourceInput!], clip: ID, longVideo: ID, place: PostPlaceInput, document: PostDocumentInput, announcement: Boolean): Post
-  replyTo(postId: ID!, requestId: ID!, text: String!, images: [ImageAttachmentInput!], link: String, sources: [PostSourceInput!], clip: ID): Post
+
+  """
+  meme (D-921 lot 2, memes.graphql): a meme (its id) alone or with the text (text may then be empty), never with images nor a clip (MEME_SHAPE); MEME_NOT_FOUND, MEME_REMOVED.
+  """
+  replyTo(postId: ID!, requestId: ID!, text: String!, images: [ImageAttachmentInput!], link: String, sources: [PostSourceInput!], clip: ID, meme: ID): Post
 
   """
   document (talc D-269, server branch 4): a document uploaded for the quote (requestUpload kind document, destination quote), alone beside the text.
@@ -1789,6 +1803,11 @@ type Mutation {
   undoNotInterested(scope: String!, id: ID!): Boolean!
   removeInterest(target: String!): Boolean!
   setRecommendations(on: Boolean!): Boolean!
+
+  """
+  D-922: a discovery reach appeal (a reduced discovery reach only; 1 to 2,000 characters; one open at a time; again 30 days after a refused one).
+  """
+  appealDiscoveryReach(text: String!, requestId: ID): DiscoveryReach!
   removeFromHistory(postId: ID!): Boolean!
   clearHistory: Int!
 
@@ -3579,6 +3598,11 @@ type Post {
   The feat card: the experience instance whose experience feat this post published, as the reader reads it; null for any other post.
   """
   experienceInstance: ExperienceInstance
+
+  """
+  D-921 lot 2: the meme of a reply (a reference; deleted since: removed true); null when none.
+  """
+  meme: Meme
 }
 
 type Thread {
@@ -4230,6 +4254,11 @@ enum InboxLastKind {
   ROUTE_SESSION
   TEXT
   VOICE
+
+  """
+  D-921 lot 2: a meme, alone or with a text (lastText its text or empty).
+  """
+  MEME
 }
 
 enum ConnectionRequestStatus {
@@ -7643,6 +7672,7 @@ enum RecommendationKind {
 
 enum RecommendationReason {
   AFFINITY
+  CHOSEN_FIELD
   FAVORITE_UNIVERSE
   FOLLOWED
   INFERRED_INTEREST
@@ -7651,6 +7681,51 @@ enum RecommendationReason {
   TAG_ENGAGED
   TERRITORY
   TRENDING
+}
+
+enum DiscoveryReachStatus {
+  NORMAL
+  PROMOTED
+  REDUCED
+}
+
+enum DiscoveryReachAppealState {
+  LIFTED
+  OPEN
+  REFUSED
+}
+
+"""D-922: the last discovery reach appeal of an account."""
+type DiscoveryReachAppeal {
+  state: DiscoveryReachAppealState!
+  text: String!
+  askedAt: AWSDateTime!
+  decidedAt: AWSDateTime
+
+  """The member's written reason, once decided."""
+  reason: String
+  liftedUntil: AWSDateTime
+}
+
+"""
+D-922: an account's discovery reach (D-859): its status and multiplier in force (a lift counted), what its figures give, the figures and the thresholds.
+"""
+type DiscoveryReach {
+  status: DiscoveryReachStatus!
+  multiplier: Float!
+  computedStatus: DiscoveryReachStatus!
+  computedMultiplier: Float!
+  exposures: Int!
+  negativeRate: Float!
+  positiveRate: Float!
+  minExposures: Int!
+  reduceFrom: [Float!]!
+  promoteFrom: [Float!]!
+  promoteBelow: Float!
+  computedOn: String
+  setAside: String
+  appeal: DiscoveryReachAppeal
+  canAppeal: Boolean!
 }
 
 enum RecommendationFallback {
@@ -7708,6 +7783,14 @@ type Recommendation {
   D-868 (14): a clip of the exploration stages, served to an app that asked explorationTokens: the token its plays report (the clip fact's x), bound to the reader, the clip and the set.
   """
   explorationToken: String
+
+  """
+  D-922: the affinities of the recommendation as its set ranked it, the strongest first (Why this post without a call while the set lasts).
+  """
+  affinities: [RecommendationAffinity!]!
+
+  """D-922: a promoted discovery reach of its author weighed on its rank."""
+  appreciatedAuthor: Boolean!
 }
 
 type OnboardingSuggestions {
@@ -7800,6 +7883,11 @@ type ExploreUniverse {
   nextLevelThreshold: Int
   postCount: Int
   residentCount: Int
+
+  """
+  D-922: why the list puts it first for me (field:<FIELD>, interest:field:<FIELD>, interest:universe), or null.
+  """
+  affinityReason: String
   territory: Territory
 }
 
@@ -7816,6 +7904,11 @@ type TrendingTag {
   tag: String!
   topPost: Post
   universe: String
+
+  """
+  D-922: why the list puts it first for me (tag: a tag I engaged with, interest:tag), or null.
+  """
+  affinityReason: String
 }
 
 type TrendingTagPage {
@@ -12245,6 +12338,11 @@ type Meme {
   durationMs: Int
   blurhash: String
   alt: String
+
+  """
+  D-921 lot 2 (v192.7.0): alt is its automatic alternative text, written by the platform (read as such by the screen readers); false for its author's text, without alt, and when removed.
+  """
+  altAutomatic: Boolean!
   keywords: [String!]!
   author: AccountRef
   createdAt: AWSDateTime
@@ -12257,6 +12355,11 @@ type Meme {
   In My memes of the caller (false where not read: a message, a meme reaction).
   """
   kept: Boolean!
+
+  """
+  D-921 lot 2: who added it to the meme collection read (universeMemes only; null elsewhere, and for an addition made before it was kept).
+  """
+  addedBy: AccountRef
 }
 
 type MemePage {

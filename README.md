@@ -1465,15 +1465,15 @@ declared media license.
   `license` (an enum) and `attribution`; the instructions of the server say that a delegated agent declares the
   media license of every video.
 
-### Memes, lot 2, and copyright infringements (0.60.0, specs v192.5.0, D-921 lot 2)
+### Memes, lot 2, and copyright infringements (0.62.0, specs v192.7.0, D-921 lot 2)
 
-`specs/common` pinned on **v192.5.0** and `schema/api-v2` regenerated (21 SDL files: 299 queries, 481 mutations; the
-media destination `MEME`, the discovery reach of D-922). native-sulfur's schema is unchanged: what server lot 2 adds
-(`replyTo(meme)`, `Post.meme`, `ReportReason.COPYRIGHT`, `ReportTarget.MEME`, `fileCounterNotice`, the media reason
-`REMOVED_FILE`) answers `NOT_AVAILABLE` until it is served, and works once the schema is resynced.
+`specs/common` pinned on **v192.7.0** and `schema/api-v2` regenerated (21 SDL files: 302 queries, 481 mutations);
+native-sulfur's schema resynced at server main 366a4447 (break-rocks-server#181, memes lot 2). What the copyright lot of
+the server adds (`fileCounterNotice`, `ReportTarget.MEME`) answers `NOT_AVAILABLE` until it is merged and the schema
+resynced.
 
-- `memes show <id>` (`meme`): a meme, with its alternative text: its author's, else the automatic one the platform
-  writes (`memes create` without `--alt` says so).
+- `memes show <id>` (`meme`): a meme, with its alternative text: its author's, else the automatic one, told "written by
+  the platform" (`altAutomatic`; `memes create` without `--alt` says one is written).
 - `memes collection <universe>` (`universeMemes`, `--all`), `memes platform` (`platformMemes`).
 - `memes remove <universe> <id> [--article n]` (`removeMemeFromCollection`: its adder; a moderator with an article of
   the charter, a sanction of the moderation log; the owner or an admin of a private universe), `memes feature
@@ -1488,14 +1488,9 @@ media destination `MEME`, the discovery reach of D-922). native-sulfur's schema 
 - `me measures counter-notice <measure id> --good-faith [--text]` (`fileCounterNotice`): once, within 6 months, 2,000
   characters at most (`COUNTER_NOTICE_GOOD_FAITH_REQUIRED`, `PLATFORM_APPEAL_TEXT_TOO_LONG` checked before anything is
   sent); its status: `me measures` (its appeal). A measure against a meme reads `a meme`.
-- `messages inbox` prints one line an item; a meme reads `[meme]` (`MEME`, or `TEXT` with an empty `lastText` while
-  the server answers a meme so).
+- `messages inbox` prints one line an item; a meme reads `[meme]` (`InboxLastKind.MEME`).
 - `COUNTER_NOTICE_*` and the media reason `REMOVED_FILE` (the file of a removed content, refused until a counter-notice
   granted) are told in clear sentences.
-- `memeCollectionAdders`, `Meme.addedBy` and `InboxLastKind.MEME` follow the names of break-rocks-server's lot 2, not in
-  the contract yet (media.md § Memes, Not served yet; TO-CONFIRM(D-921)): `memes adders` without a choice answers
-  `NOT_AVAILABLE` and `added by` is left out until the server serves them.
-
 ### Gems, the sending side, and share (0.61.0, specs v192.4.0, D-898 lot C1, D-891 lot C1)
 
 - **Gems** (`contracts/api-v2/gems.graphql`, payments.md § Gems): `gems offer` (the gem ladder in the currency of the gem

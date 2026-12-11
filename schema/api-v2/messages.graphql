@@ -643,9 +643,8 @@ enum InboxItemKind {
 """
 What the last message of an inbox item is: TEXT (a text only), IMAGES (with images), CLIP (with
 a clip), VOICE (a voice message, "lastText" empty), DELETED (deleted for both: "lastText" empty); since v130.0.0
-(D-412), ROUTE_SESSION (the marker of a route group session, "lastText" empty). Not served yet (since v192.5.0;
-later, TO-CONFIRM(D-921)): a value for a meme; the server answers a meme message TEXT, "lastText" its text or empty,
-never IMAGES; TEXT with an empty "lastText" is a meme alone (a text message is never empty), shown as a meme.
+(D-412), ROUTE_SESSION (the marker of a route group session, "lastText" empty); since v192.7.0 (D-921), MEME (a
+meme, alone or with a text: "lastText" its text or empty).
 """
 enum InboxLastKind {
   ARRIVAL
@@ -654,6 +653,7 @@ enum InboxLastKind {
   IMAGES
   LIVE_SHARE
   MEET_UP
+  MEME
   PLACE
   ROUTE_SESSION
   TEXT
@@ -1017,6 +1017,13 @@ type Message {
   """
   deletedBy: MessageDeletedBy
   """
+  Since v192.6.0 (D-890): who hid it, so that the apps tell it apart from a deleted message and say who hid it in its
+  place (live-chat.feature); null while it is shown, and once deleted. A hidden message has an empty text and null
+  contents, except BROADCASTER in liveChatHiddenMessages. Carried as stored by the message itself in its events and in the tail of
+  its discussion (realtime.md § Live videos): never a read of its own.
+  """
+  hiddenBy: MessageHiddenBy
+  """
   The caller deleted it for itself: returned by messageChanges only, without text, so that the app drops
   it; never in a page of messages.
   """
@@ -1100,6 +1107,19 @@ enum MessageDeletedBy {
   AUTHOR
   ADMIN
   MODERATOR
+}
+
+"""
+Since v192.6.0 (D-890): who hid a message. BROADCASTER: the broadcaster of a live video hid this message of its live
+chat (hideLiveChatMessage), which it may show again. HIDDEN_ACCOUNT: its author is hidden in the live chat
+(hideInLiveChat), answered to its broadcaster and the moderators of its universe only, its author seeing its message as
+shown. MODERATION: the moderation of the universe removed it on a report, or the platform team hid or masked it, also after
+its broadcaster hid it; its broadcaster never shows it again. A message deleted is answered by deleted and deletedBy.
+"""
+enum MessageHiddenBy {
+  BROADCASTER
+  HIDDEN_ACCOUNT
+  MODERATION
 }
 
 """

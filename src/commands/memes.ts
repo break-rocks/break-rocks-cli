@@ -25,7 +25,7 @@ export const MEME_MAX_ALT = 1000;
 export const MEME_MAX_KEYWORDS = 5;
 export const MEME_MAX_KEYWORD = 32;
 
-type Meme = { id: string; url?: string | null; width?: number | null; height?: number | null; animated?: boolean; durationMs?: number | null; alt?: string | null; keywords?: string[]; author?: { handle?: string | null } | null; state?: string; removed?: boolean; kept?: boolean };
+type Meme = { id: string; url?: string | null; width?: number | null; height?: number | null; animated?: boolean; durationMs?: number | null; alt?: string | null; altAutomatic?: boolean; keywords?: string[]; author?: { handle?: string | null } | null; state?: string; removed?: boolean; kept?: boolean };
 type MemeCreation = { meme?: Meme | null; uploadRequired?: boolean };
 type Picker = { universeId?: string; featured?: Meme[]; popular?: Meme[]; newest?: Meme[]; builtAt?: string };
 
@@ -36,7 +36,7 @@ export function memeLine(m: Meme): string {
   if (m.removed) return `[${m.id}]  meme removed`;
   return [
     `[${m.id}]`, m.state && m.state !== 'READY' ? m.state : '', m.animated ? `animated${m.durationMs != null ? ` ${(m.durationMs / 1000).toFixed(1)} s` : ''}` : 'still',
-    m.width && m.height ? `${m.width}x${m.height}` : '', m.author?.handle ? `@${m.author.handle}` : '', m.alt ? JSON.stringify(m.alt) : '',
+    m.width && m.height ? `${m.width}x${m.height}` : '', m.author?.handle ? `@${m.author.handle}` : '', m.alt ? `${JSON.stringify(m.alt)}${m.altAutomatic ? ' (written by the platform)' : ''}` : '',
     (m.keywords ?? []).length ? (m.keywords ?? []).map((k) => `"${k}"`).join(' ') : '', m.kept ? '(kept)' : '', m.url ?? '',
   ].filter(Boolean).join('  ');
 }
@@ -163,12 +163,12 @@ export const memesShow = apiCommand({
 });
 
 const onUniverse = { universe: 'The universe: its id, or its address (%name)' };
-/** A meme of a meme collection: its line, then who added it (Meme.addedBy, D-921 lot 2 as the server serves it; TO-CONFIRM(D-921): not in the contract yet). */
+/** A meme of a meme collection: its line, then who added it (Meme.addedBy, since v192.7.0). */
 export const collectionLine = (m: Meme & { addedBy?: { id: string; handle?: string | null } | null }) => `${memeLine(m)}${m.addedBy ? `  added by ${m.addedBy.handle ? `@${m.addedBy.handle}` : m.addedBy.id}` : ''}`;
 export const memesCollection = apiCommand({
   name: 'memes collection', summary: 'The whole meme collection of a universe, newest first',
   description: 'universeMemes (a sub-universe answers its first level\'s): 1 to 100 a page (30 by default), each with who added it (to remove one: memes remove); a private universe to its members only. UNIVERSE_NOT_FOUND.',
-  kind: 'query', op: 'universeMemes', positionals: ['universe'], descriptions: onUniverse, select: `{ items ${MEME.replace(/\}$/, ' addedBy { id handle } }')} next }`, text: pageText(collectionLine),
+  kind: 'query', op: 'universeMemes', positionals: ['universe'], descriptions: onUniverse, select: `{ items ${MEME} next }`, text: pageText(collectionLine),
   examples: ['breakrocks memes collection %france', 'breakrocks memes collection 01a0f2d4-7a3e-7c11-9d2b-5be1c0a2d3e4 --all --json'],
 });
 
@@ -199,10 +199,7 @@ const addersText = (r: unknown) => {
   if (r && typeof r === 'object' && 'dryRun' in r) return `setMemeCollectionAdders (dry run: nothing sent)\n${JSON.stringify(r)}`;
   return r === 'OWNER_AND_ADMINS' || r === 'MEMBERS' ? `Memes added by: ${r === 'OWNER_AND_ADMINS' ? 'the owner and the admins only' : 'every member'} (${r})` : 'A public universe: its residents add memes';
 };
-/**
- * Who adds memes to the meme collection of a private universe: read (memeCollectionAdders, D-921 lot 2 as the server serves
- * it; TO-CONFIRM(D-921): not in the contract yet, media.md § Memes, Not served yet), or chosen (setMemeCollectionAdders).
- */
+/** Who adds memes to the meme collection of a private universe: read (memeCollectionAdders, since v192.7.0), or chosen (setMemeCollectionAdders). */
 export const memesAdders: Command<AddersInput, unknown> = {
   name: 'memes adders', summary: 'Who adds memes to a private universe; or choose it',
   description: 'Without a choice: memeCollectionAdders, the choice in force (MEMBERS, the default, or OWNER_AND_ADMINS), read by its members; a public universe: its residents add. With MEMBERS or OWNER_AND_ADMINS: setMemeCollectionAdders, by its owner or an admin (MEME_COLLECTION_ADDERS_ONLY; a public universe: INVALID_REQUEST); the choice in force is answered.',

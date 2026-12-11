@@ -7,21 +7,24 @@ import { refusalText, removedFileSentence } from '../src/errors.js';
 import { scripted, UUID_V7 } from './scripted.js';
 
 const MEME_ID = 'eu-01a166cb-bfff-7237-81a6-fb564222fe97';
-const meme = (over: Record<string, unknown> = {}) => ({ id: MEME_ID, url: '/p/ab/eu-01a1/1/meme.webp', width: 512, height: 384, animated: false, durationMs: null, blurhash: null, alt: 'A cat on a table, automatic', keywords: [], author: { id: 'eu-ada', handle: 'ada' }, createdAt: '2026-12-10T09:00:00.000Z', state: 'READY', removed: false, kept: false, ...over });
+const meme = (over: Record<string, unknown> = {}) => ({ id: MEME_ID, url: '/p/ab/eu-01a1/1/meme.webp', width: 512, height: 384, animated: false, durationMs: null, blurhash: null, alt: 'A cat on a table', altAutomatic: true, keywords: [], author: { id: 'eu-ada', handle: 'ada' }, createdAt: '2026-12-10T09:00:00.000Z', state: 'READY', removed: false, kept: false, ...over });
 
 describe('memes show, collection, platform', () => {
   it('show reads meme by its id, with its alternative text (its author\'s, else the automatic one)', async () => {
     const { h, calls } = scripted({ meme: meme() });
     expect(await h.run('memes', 'show', MEME_ID)).toBe(0);
     expect(calls[0]).toMatchObject({ field: 'meme', variables: { id: MEME_ID } });
-    expect(h.lines.join('\n')).toBe(`[${MEME_ID}]  still  512x384  @ada  "A cat on a table, automatic"  /p/ab/eu-01a1/1/meme.webp`);
+    expect(h.lines.join('\n')).toBe(`[${MEME_ID}]  still  512x384  @ada  "A cat on a table" (written by the platform)  /p/ab/eu-01a1/1/meme.webp`);
+    const own = scripted({ meme: meme({ alt: 'Mine', altAutomatic: false }) });
+    expect(await own.h.run('memes', 'show', MEME_ID)).toBe(0);
+    expect(own.h.lines.join('\n')).not.toContain('written by the platform');
   });
   it('collection reads universeMemes of a universe, page by page', async () => {
     const { h, calls } = scripted({ universeMemes: { items: [meme(), { id: 'eu-gone', removed: true }], next: 'n2' } });
     expect(await h.run('memes', 'collection', '%paris')).toBe(0);
     expect(calls[0]).toMatchObject({ field: 'universeMemes', variables: { universe: '%paris' } });
     expect(h.lines.join('\n')).toContain('[eu-gone]  meme removed\nnext: n2');
-    expect(calls[0].query).not.toContain('addedBy'); // not served yet: left out, read back as null
+    expect(calls[0].query).toContain('addedBy');
   });
   it('collection tells who added a meme once the server serves it', async () => {
     const { collectionLine } = await import('../src/commands/memes.js');
@@ -58,11 +61,11 @@ describe('memes remove, feature, adders', () => {
     expect(calls[0]).toMatchObject({ field: 'setMemeCollectionAdders', variables: { universe: '%famille', adders: 'OWNER_AND_ADMINS' } });
     expect(h.lines.join('\n')).toBe('Memes added by: the owner and the admins only (OWNER_AND_ADMINS)');
   });
-  it('adders without a choice reads memeCollectionAdders once the server serves it; until then NOT_AVAILABLE', async () => {
+  it('adders without a choice reads memeCollectionAdders', async () => {
     const { h, calls } = scripted({ memeCollectionAdders: 'MEMBERS' });
-    const code = await h.run('memes', 'adders', '%famille');
-    if (code === 0) { expect(calls[0]).toMatchObject({ field: 'memeCollectionAdders', variables: { universe: '%famille' } }); expect(h.lines.join('\n')).toContain('every member'); }
-    else { expect(h.errors.join('\n')).toContain('NOT_AVAILABLE'); expect(calls).toHaveLength(0); }
+    expect(await h.run('memes', 'adders', '%famille')).toBe(0);
+    expect(calls[0]).toMatchObject({ field: 'memeCollectionAdders', variables: { universe: '%famille' } });
+    expect(h.lines.join('\n')).toContain('every member');
   });
   it('adders --dry-run sends nothing', async () => {
     const { h, calls } = scripted();
@@ -85,11 +88,14 @@ describe('posts reply --meme', () => {
     expect(calls).toHaveLength(0);
     expect(h.errors.join('\n')).toContain('MEME_SHAPE');
   });
-  it('sends replyTo(meme) once the server takes it; until then NOT_AVAILABLE, nothing sent without the meme', async () => {
-    const { h, calls } = scripted();
-    const code = await h.run('posts', 'reply', 'eu-p1', 'So true', '--meme', MEME_ID);
-    if (code === 0) expect(calls.at(-1)).toMatchObject({ field: 'replyTo', variables: { postId: 'eu-p1', text: 'So true', meme: MEME_ID } });
-    else { expect(h.errors.join('\n')).toContain('NOT_AVAILABLE'); expect(calls.filter((c) => c.field === 'replyTo')).toHaveLength(0); }
+  it('sends replyTo(meme), a meme with a text, and a meme alone with an empty text', async () => {
+    const { h, calls } = scripted({ replyTo: { id: 'eu-r1' } });
+    expect(await h.run('posts', 'reply', 'eu-p1', 'So true', '--meme', MEME_ID)).toBe(0);
+    expect(calls.at(-1)).toMatchObject({ field: 'replyTo', variables: { postId: 'eu-p1', text: 'So true', meme: MEME_ID } });
+    expect(calls.filter((c) => c.field === 'requestUpload')).toHaveLength(0);
+    const alone = scripted({ replyTo: { id: 'eu-r2' } });
+    expect(await alone.h.run('posts', 'reply', 'eu-p1', '--meme', MEME_ID)).toBe(0);
+    expect(alone.calls.at(-1)).toMatchObject({ field: 'replyTo', variables: { text: '', meme: MEME_ID } });
   });
   it('a reply without a meme sends no meme', async () => {
     const { h, calls } = scripted({ replyTo: { id: 'eu-r1' } });
@@ -165,16 +171,16 @@ describe('me measures counter-notice', () => {
 });
 
 describe('the inbox and the refusals of lot 2', () => {
-  it('tells a meme: MEME, or TEXT with an empty lastText (a meme alone)', () => {
+  it('tells a meme: MEME, with its text if any', () => {
     const item = { kind: 'CONVERSATION', lastAt: '2026-12-10T09:00:00.000Z', unread: false };
     expect(lastOf({ ...item, lastKind: 'MEME', lastText: '' })).toBe('[meme]');
-    expect(lastOf({ ...item, lastKind: 'TEXT', lastText: '' })).toBe('[meme]');
+    expect(lastOf({ ...item, lastKind: 'TEXT', lastText: 'Hi' })).toBe('"Hi"');
     expect(lastOf({ ...item, lastKind: 'MEME', lastText: 'So true', lastFromMe: true })).toBe('me: [meme] "So true"');
     expect(lastOf({ ...item, lastKind: 'TEXT', lastText: 'Hello' })).toBe('"Hello"');
     expect(lastOf({ ...item, lastKind: 'IMAGES', lastText: '' })).toBe('[images]');
   });
   it('messages inbox prints one line an item', async () => {
-    const { h } = scripted({ inbox: { items: [{ kind: 'CONVERSATION', account: { id: 'eu-bob', handle: 'bob' }, lastAt: '2026-12-10T09:00:00.000Z', lastFromMe: false, lastKind: 'TEXT', lastText: '', mutedByMe: false, unread: true }], next: null } });
+    const { h } = scripted({ inbox: { items: [{ kind: 'CONVERSATION', account: { id: 'eu-bob', handle: 'bob' }, lastAt: '2026-12-10T09:00:00.000Z', lastFromMe: false, lastKind: 'MEME', lastText: '', mutedByMe: false, unread: true }], next: null } });
     expect(await h.run('messages', 'inbox')).toBe(0);
     expect(h.lines.join('\n')).toBe('*  @bob  2026-12-10T09:00:00.000Z  [meme]');
   });

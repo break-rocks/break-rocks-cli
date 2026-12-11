@@ -188,7 +188,7 @@ means the server serves every operation the command sends under its talc name: t
 deviations), which the command then reports with the server's code.
 
 <!-- table -->
-681 commands: 612 work as they are, 37 through an adapter, 1 partly, 5 not available, 26 offline; 166 run against dev.
+681 commands: 613 work as they are, 37 through an adapter, 0 partly, 5 not available, 26 offline; 166 run against dev.
 
 #### account
 
@@ -442,7 +442,7 @@ deviations), which the command then reports with the server's code.
 | `posts subtitles off` | works |  | setAutomaticSubtitles |  |
 | `posts subtitles correct` | works |  | correctSubtitles |  |
 | `posts create` | adapted | yes | createPost, setPostPlace, (media upload) | adapted: media upload (requestUpload); arguments not taken (refused when given): createPost(authorship) |
-| `posts reply` | adapted | yes | replyTo, (media upload) | adapted: media upload (requestUpload); arguments not taken (refused when given): replyTo(authorship, meme) |
+| `posts reply` | adapted | yes | replyTo, (media upload) | adapted: media upload (requestUpload); arguments not taken (refused when given): replyTo(authorship) |
 | `posts quote` | adapted | yes | quote, (media upload) | adapted: media upload (requestUpload); arguments not taken (refused when given): quote(authorship) |
 | `posts repost` | works | yes | repost | arguments not taken (refused when given): repost(authorship) |
 | `posts like` | works | yes | setLike |  |
@@ -481,7 +481,7 @@ deviations), which the command then reports with the server's code.
 | `memes picker` | works |  | memePicker |  |
 | `memes platform` | works |  | platformMemes |  |
 | `memes feature` | works |  | setFeaturedMemes |  |
-| `memes adders` | partly |  | memeCollectionAdders, setMemeCollectionAdders | not served: memeCollectionAdders |
+| `memes adders` | works |  | memeCollectionAdders, setMemeCollectionAdders |  |
 | `messages meetups answer` | works |  | answerMeetUp |  |
 | `messages meetups change` | works |  | changeMeetUp |  |
 | `messages meetups cancel` | works |  | cancelMeetUp |  |

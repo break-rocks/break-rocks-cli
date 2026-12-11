@@ -37,14 +37,10 @@ const sameDiscussion = (d: Discussion) => (e: Record<string, unknown>) => {
 };
 
 type InboxItem = { kind: string; account?: { id: string; handle?: string | null } | null; group?: { id: string; name?: string | null } | null; universeDiscussion?: string | null; lastAt: string; lastFromMe?: boolean; lastKind?: string | null; lastText?: string; mutedByMe?: boolean; unread: boolean };
-/**
- * What the last message of an inbox item is, in words. A meme (D-921): MEME once the server serves it; until then the
- * server answers a meme message TEXT, its lastText its text or empty, and TEXT with an empty lastText is a meme alone
- * (a text message is never empty; messages.graphql InboxLastKind).
- */
+/** What the last message of an inbox item is, in words; a meme (InboxLastKind MEME, since v192.7.0, D-921): [meme], with its text if any. */
 export function lastOf(x: InboxItem): string {
   const text = x.lastText ? ` ${JSON.stringify(x.lastText.replace(/\s+/g, ' ').slice(0, 80))}` : '';
-  const kind = x.lastKind === 'MEME' || (x.lastKind === 'TEXT' && !x.lastText) ? 'meme' : x.lastKind ? x.lastKind.toLowerCase().replace(/_/g, ' ') : '';
+  const kind = x.lastKind === 'MEME' ? 'meme' : x.lastKind ? x.lastKind.toLowerCase().replace(/_/g, ' ') : '';
   return `${x.lastFromMe ? 'me: ' : ''}${kind === 'text' ? '' : `[${kind}]`}${kind === 'text' ? text.trimStart() : text}`.trim();
 }
 const inboxLine = (x: InboxItem) => [

@@ -37,6 +37,24 @@ extend type Query {
   an authority order: a video kept only as evidence is never downloaded. Weight 5.
   """
   liveReplayDownload(postId: ID!): LiveReplayDownload
+  """
+  Since v192.6.0 (D-890, TO-CONFIRM(D-890): the moderators read it, only the broadcaster undoes): the accounts hidden in
+  the live chat of the live video of the post postId (hideInLiveChat), from 1 to 100 a page (50 by default), to its
+  broadcaster, its delegated agent and the moderators of its universe (LIVE_CHAT_MODERATORS_ONLY), while it goes on and
+  until 28 hours after it started (then empty); read from the live video's own list, never from its viewers. LIVE_NOT_FOUND.
+  Weight 2.
+  """
+  liveChatHiddenAccounts(postId: ID!, after: String, limit: Int): AccountRefPage
+  """
+  Since v192.6.0 (D-890, TO-CONFIRM(D-890)): the messages its broadcaster hid in the live chat of the live video of the
+  post postId (hideLiveChatMessage), the newest message first, from 1 to 100 a page (50 by default), to its broadcaster,
+  its delegated agent and the moderators of its universe (LIVE_CHAT_MODERATORS_ONLY), while it goes on and until 28 hours
+  after it started (then empty). Each with Message.hiddenBy: BROADCASTER, with its text and its contents, so that its
+  broadcaster may show it again; MODERATION once the moderation removed it since, without its text, never shown again
+  by its broadcaster. Never the messages of an account hidden in the live chat (liveChatHiddenAccounts), never a message
+  the moderation alone removed, never a message deleted. LIVE_NOT_FOUND. Weight 2.
+  """
+  liveChatHiddenMessages(postId: ID!, after: String, limit: Int): MessagePage
 }
 
 extend type Mutation {
@@ -100,13 +118,14 @@ extend type Mutation {
   setLiveChat(postId: ID!, open: Boolean!, slowSeconds: Int!, requestId: ID!): LiveVideo
   """
   Hides (hidden true) or shows again a message of the live chat of the live video of the post postId, for everyone, by
-  its broadcaster (LIVE_BROADCASTER_ONLY).
+  its broadcaster (LIVE_BROADCASTER_ONLY); listed by liveChatHiddenMessages while hidden. Since v192.6.0: a message the
+  moderation removed is never shown again by its broadcaster (TRANSITION_REFUSED).
   """
   hideLiveChatMessage(postId: ID!, messageId: ID!, hidden: Boolean!, requestId: ID!): Boolean
   """
   Hides (hidden true) or shows again an account in the live chat of the live video of the post postId until it ends,
   by its broadcaster (LIVE_BROADCASTER_ONLY); its messages are accepted and shown to that account alone, which is told
-  nothing.
+  nothing; listed by liveChatHiddenAccounts while hidden.
   """
   hideInLiveChat(postId: ID!, accountId: ID!, hidden: Boolean!, requestId: ID!): Boolean
 }
@@ -202,6 +221,12 @@ type LiveVideo {
   25 a second; TO-CONFIRM(D-890)).
   """
   slowSeconds: Int!
+  """
+  Since v192.6.0: the slow mode its broadcaster set (setLiveChat): 0 (automatic), 5 or 15, to every reader; slowSeconds
+  is the interval that applies. Read from the live video itself and told by live.chat (realtime.md § Live videos), never
+  a read of its own.
+  """
+  broadcasterSlowSeconds: Int!
   """
   Whether its replay is kept (true by default); the replay itself is the long video of the post.
   """
