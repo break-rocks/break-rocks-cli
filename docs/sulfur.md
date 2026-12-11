@@ -188,7 +188,7 @@ means the server serves every operation the command sends under its talc name: t
 deviations), which the command then reports with the server's code.
 
 <!-- table -->
-673 commands: 604 work as they are, 37 through an adapter, 1 partly, 5 not available, 26 offline; 166 run against dev.
+681 commands: 612 work as they are, 37 through an adapter, 1 partly, 5 not available, 26 offline; 166 run against dev.
 
 #### account
 
@@ -884,6 +884,13 @@ deviations), which the command then reports with the server's code.
 | `gift-codes buy` | works | yes | buyGiftCode |  |
 | `gift-codes redeem` | works |  | redeemGiftCode |  |
 | `gift-codes refund` | works |  | refundGiftCode |  |
+| `gems offer` | works |  | gemOffer |  |
+| `gems balance` | works |  | myGemBalance |  |
+| `gems send` | works |  | sendGem, startGemPayment |  |
+| `gems topup` | works |  | startGemPayment |  |
+| `gems sent` | works |  | myGemsSent |  |
+| `gems statement` | works |  | myGemStatement |  |
+| `gems limit` | works |  | setGemSpendingLimit |  |
 | `ads campaigns` | works | yes | myAdCampaigns |  |
 | `ads show` | works |  | adCampaign |  |
 | `ads create` | works |  | createAdCampaign |  |
@@ -918,6 +925,7 @@ deviations), which the command then reports with the server's code.
 | `config unset` | offline |  |  | no platform request |
 | `usage` | works | yes | universe, myStandingIn, delegatedAgentAllowance, myUsage |  |
 | `doctor` | works | yes | (own: auth, me) | native-sulfur's own auth |
+| `share` | works |  |  | no API operation found by the scan: not checked |
 | `links shorten` | works | yes | createShortLink |  |
 | `links resolve` | works |  | shortLink |  |
 | `batch` | works |  |  | no API operation found by the scan: not checked |

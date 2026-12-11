@@ -38,6 +38,28 @@ answer `NOT_AVAILABLE` until it is merged and the schema resynced.
 - `memeCollectionAdders`, `Meme.addedBy` and `InboxLastKind.MEME` follow the names of server lot 2; the contract does not
   carry them yet (media.md § Memes, Not served yet; TO-CONFIRM(D-921)).
 
+## [0.61.0] - 2026-12-10
+
+### Added
+
+- `gems offer` (`gemOffer`): the gem ladder in the currency of the gem balance, the gem top-ups, the amount above which a
+  gem is confirmed and may be paid in one payment, the gem balance.
+- `gems balance` (`myGemBalance`): the gem balance, its parts topped up on the web and in the stores, the gems sent this
+  month, the gem spending limit and its change waiting 24 hours.
+- `gems send <post> <gem>` (`sendGem`): the price read from the current gem ladder (`gemOffer`), every gem confirmed
+  (`--yes`; TO-CONFIRM(D-898): the apps confirm above `confirmAbove` only), `--message` (checked against `messageMax`),
+  `--emotion`, `--hide-name` (by default as for the last gem), `--dry-run`; `--one-payment`: a large gem paid in one
+  payment (`startGemPayment`, a payment page).
+- `gems topup <credit>` (`startGemPayment`): a gem top-up of the offer, a payment page paid in a browser; `--post-id`
+  and `--kind` send a gem once paid.
+- `gems sent` (`myGemsSent`), `gems statement <YYYY-MM>` (`myGemStatement`), `gems limit [<amount>|none]`
+  (`myGemBalance`, `setGemSpendingLimit`).
+- `share <target>`: the canonical URL of a post, a universe, a universe event or a profile (by its account id, a
+  `@handle` resolved), on the site of the environment (D-891, lot C1 of the public pages).
+- The gem refusals (`GEM_BALANCE_TOO_LOW` with the top-up that covers it, `GEM_SPENDING_LIMIT`, `GEM_TO_SELF`,
+  `GEMS_NOT_ACCEPTED`, `GEM_PRICE_INVALID`…) told in clear sentences.
+- The MCP server has the same tools.
+
 ## [0.59.0] - 2026-12-10
 
 `specs/common` pinned on v192.4.0 and the API v2 contract resynced (`memes.graphql` new; `Message.meme`,

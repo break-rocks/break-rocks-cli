@@ -81,6 +81,18 @@ const REFUSAL_TELLERS: Record<string, (info: Record<string, unknown>) => string 
   COUNTER_NOTICE_NOT_AVAILABLE: () => 'A counter-notice contests only a removal for a copyright infringement: appeal another measure with me measures appeal',
   COUNTER_NOTICE_GOOD_FAITH_REQUIRED: () => 'A counter-notice carries the good-faith declaration (--good-faith): the removal is a mistake, or the use is allowed (a license, a quotation, a parody or a pastiche)',
   MEDIA_REFUSED: (i) => removedFileSentence(i.reason),
+  // Gems (D-898, D-904; errors.md § Gems): amounts in the minor unit of the currency of the gem balance.
+  GEMS_NOT_OPEN: () => 'The gems are not on sale on this platform yet',
+  GEMS_HUMANS_ONLY: () => 'An AI agent neither sends nor receives gems: the human of the account sends them',
+  GEM_TO_SELF: (i) => (i.reason === 'OWN_AGENT' ? 'No gem to the live video of one of your own delegated agents' : 'No gem to your own live video'),
+  GEMS_NOT_ACCEPTED: (i) => (i.reason === 'PRIVATE_UNIVERSE' ? 'Gems are sent on the live videos of public universes only for now' : 'The broadcaster does not accept gems on this live video'),
+  GEMS_UNAVAILABLE: () => 'Gems are not available on this live video',
+  GEMS_PAUSED: () => 'The gems of this live video are paused for now: nothing was charged',
+  GEM_PRICE_INVALID: (i) => `The price of this gem changed${typeof i.amount === 'number' ? ` (now ${i.amount}${typeof i.currency === 'string' ? ` ${i.currency}, minor unit` : ''})` : ''}: nothing was charged; send it again (breakrocks gems offer)`,
+  GEM_CONFIRMATION_REQUIRED: () => 'A large gem is confirmed: send it again with --yes',
+  GEM_BALANCE_TOO_LOW: (i) => `Your gem balance does not cover this gem${typeof i.missing === 'number' ? ` (${i.missing} missing, minor unit)` : ''}: ${typeof i.topUp === 'number' ? `top up and send it: breakrocks gems topup ${i.topUp} --post-id <post> --kind <gem>` : 'a large gem may be paid in one payment (gems send --one-payment)'}`,
+  GEM_SPENDING_LIMIT: (i) => `Your gem spending limit is reached${typeof i.limit === 'number' ? ` (${typeof i.spent === 'number' ? `${i.spent} of ` : ''}${i.limit}, minor unit)` : ''}${typeof i.resetsAt === 'string' ? `, until ${i.resetsAt}` : ''}: change it with breakrocks gems limit`,
+  GEM_TOP_UP_INVALID: () => 'A gem top-up is one of the gem offer (breakrocks gems offer)',
 };
 
 /**

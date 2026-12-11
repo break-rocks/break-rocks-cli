@@ -164,8 +164,8 @@ Domains (breakrocks <domain>, or breakrocks help <domain>):
   governance  governance, proposals, jury, moderation
   look        look (themes, personal, appearance, layouts, studio)
   explore     explore, search, accounts, connections, interests
-  money       subscription, ads, gift-codes
-  tools       doctor, usage, schema, batch, mcp, completion, update, config
+  money       subscription, ads, gift-codes, gems
+  tools       doctor, usage, links, share, schema, batch, mcp, completion, update, config
 
   breakrocks help <domain>     The commands of a domain (breakrocks help talk, breakrocks talk)
   breakrocks help <word>       Search the commands (breakrocks help invite)
@@ -914,6 +914,13 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `gift-codes buy` | Buy a gift code of a paid tier (confirmation: `--yes`) | `breakrocks gift-codes buy X2 3 --yes` |
 | `gift-codes redeem` | Use a gift code (confirmation: `--yes`) | `breakrocks gift-codes redeem ABCD-EFGH --yes` |
 | `gift-codes refund` | Ask the refund of an unused gift code (confirmation: `--yes`) | `breakrocks gift-codes refund ABCD-EFGH --yes` |
+| `gems offer` | The gem ladder, the gem top-ups and my gem balance | `breakrocks gems offer` |
+| `gems balance` | My gem balance and gem spending limit | `breakrocks gems balance` |
+| `gems send` | Send a gem on a live video, from my gem balance (confirmation: `--yes`) | `breakrocks gems send 01a166cb-bfff-7237-81a6-fb564222fe97 amber --message "Great show" --yes` |
+| `gems topup` | Top up my gem balance on the web, and send a gem once paid (confirmation: `--yes`) | `breakrocks gems topup 1000 --yes` |
+| `gems sent` | The gems I sent, the newest first | `breakrocks gems sent` |
+| `gems statement` | My gem statement of a month | `breakrocks gems statement 2026-11` |
+| `gems limit` | Read or set my monthly gem spending limit | `breakrocks gems limit 5000` |
 | `ads campaigns` | Your ad campaigns | `breakrocks ads campaigns` |
 | `ads show` | Show an ad campaign | `breakrocks ads show <campaign id>` |
 | `ads create` | Create an ad campaign | `breakrocks ads create --name "Autumn" --creatives '[{"format":"IMAGE","headline":"Repairs","text":"Same day","mediaId":"<upload id>","callToAction":"LEARN_MORE","destinationUrl":"https://example.org"}]' --universes %paris --territories FR --languages fr --max-cpm 4 --currency EUR --starts-at 2026-11-15T00:00:00Z` |
@@ -954,6 +961,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `mcp` | Start the MCP server on stdio (offline) | `breakrocks mcp` |
 | `links shorten` | Make the short link /go/<code> of a URL | `breakrocks links shorten "/new/tournament/v/entrants.max=24"` |
 | `links resolve` | The URL a short link stands for | `breakrocks links resolve 7Hk2pQa9xT` |
+| `share` | The link to share of a post, universe, event or profile | `breakrocks share %paris/velo` |
 
 ### The backend, native-sulfur (0.40.0; the only one since 0.49.0)
 
@@ -1487,6 +1495,20 @@ media destination `MEME`, the discovery reach of D-922). native-sulfur's schema 
 - `memeCollectionAdders`, `Meme.addedBy` and `InboxLastKind.MEME` follow the names of break-rocks-server's lot 2, not in
   the contract yet (media.md § Memes, Not served yet; TO-CONFIRM(D-921)): `memes adders` without a choice answers
   `NOT_AVAILABLE` and `added by` is left out until the server serves them.
+
+### Gems, the sending side, and share (0.61.0, specs v192.4.0, D-898 lot C1, D-891 lot C1)
+
+- **Gems** (`contracts/api-v2/gems.graphql`, payments.md § Gems): `gems offer` (the gem ladder in the currency of the gem
+  balance, the gem top-ups, the amount above which a gem is confirmed), `gems balance`, `gems send <post> <gem>` (its
+  price read from the current gem ladder, never typed; every gem confirmed with `--yes`; `--message`, `--emotion`,
+  `--hide-name`; `--one-payment` for a large gem: a payment page), `gems topup <credit>` (a payment page, never paid from
+  the CLI; `--post-id` and `--kind` send a gem once paid), `gems sent`, `gems statement <YYYY-MM>`, `gems limit
+  [<amount>|none]`. Amounts in the minor unit of the currency (1000 EUR = 10.00 EUR). The `GEM*` refusals told in clear
+  sentences. Receiving gems (earnings, payouts, the agreement) comes with the receiving lot.
+- **share** (`contracts/public-pages.md` § Paths): the canonical URL of a post (`/p/<id>`), a universe (`/u/<path>`), a
+  universe event (`/u/<path>/e/event/i/<id>`) or a profile (`/accounts/<id>`, a `@handle` resolved to its id), on the
+  site of the environment (`break.rocks` in production, never the beta host; `BREAKROCKS_PAGES_URL` replaces it): the
+  public page to a person who is not signed in, the app to an account.
 
 ### Memes (0.59.0, specs v192.4.0, D-921 lot 1)
 
