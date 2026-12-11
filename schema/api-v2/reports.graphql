@@ -574,6 +574,21 @@ type PlatformMeasure {
   """
   cancelled: Boolean!
   """
+  Since v192.8.0 (D-921, moderation/copyright.feature): a removal for a copyright infringement, the work (and its
+  rights holder) it names; null for any other measure.
+  """
+  copyrightWork: String
+  """
+  Since v192.8.0 (D-921): whether the caller may file a counter-notice of it now (fileCounterNotice): a removal for a
+  copyright infringement, in force, not appealed yet, within 6 months. False for any other measure: the apps offer
+  the counter-notice only when it is true (appealPlatformMeasure stays for the other measures).
+  """
+  counterNoticeOpen: Boolean!
+  """
+  Since v192.8.0 (D-921): until when the counter-notice can be filed, while counterNoticeOpen; null otherwise.
+  """
+  counterNoticeUntil: AWSDateTime
+  """
   The counted platform measures of the caller within the 90 days before it, it included.
   """
   countedWithin90Days: Int!

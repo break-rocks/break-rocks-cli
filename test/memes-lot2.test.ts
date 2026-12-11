@@ -132,9 +132,11 @@ describe('a copyright infringement reported', () => {
   });
   it('a meme reported: the target MEME, with the universe of its meme collection when given', async () => {
     const { h, calls } = scripted({ report: { id: 'rep1' } });
-    const code = await h.run('moderation', 'report', 'meme', MEME_ID, '--universe', '%paris', '--reason', 'OFF_TOPIC');
-    if (code === 0) expect(calls.at(-1)).toMatchObject({ field: 'report', variables: { t: { kind: 'MEME', memeId: MEME_ID, universe: '%paris' }, reason: 'OFF_TOPIC' } });
-    else expect(h.errors.join('\n')).toContain('NOT_AVAILABLE');
+    expect(await h.run('moderation', 'report', 'meme', MEME_ID, '--universe', '%paris', '--reason', 'OFF_TOPIC')).toBe(0);
+    expect(calls.at(-1)).toMatchObject({ field: 'report', variables: { t: { kind: 'MEME', memeId: MEME_ID, universe: '%paris' }, reason: 'OFF_TOPIC' } });
+    const copyright = scripted({ report: { id: 'rep2' } });
+    expect(await copyright.h.run('moderation', 'report', 'meme', MEME_ID, '--reason', 'COPYRIGHT', '--good-faith', '--details', 'My photo, taken in 2024')).toBe(0);
+    expect(copyright.calls.at(-1)).toMatchObject({ field: 'report', variables: { t: { kind: 'MEME', memeId: MEME_ID }, reason: 'COPYRIGHT', goodFaith: true } });
   });
   it('--universe is for a meme only', async () => {
     const { h, calls } = scripted();
@@ -162,11 +164,29 @@ describe('me measures counter-notice', () => {
     expect(calls).toHaveLength(0);
     expect(h.values.at(-1)).toMatchObject({ variables: { measureId: 'ms1', text: 'A parody', goodFaith: true } });
   });
-  it('sends fileCounterNotice once the server serves it; until then NOT_AVAILABLE', async () => {
-    const { h, calls } = scripted({ fileCounterNotice: { id: 'ms1', kind: 'CONTENT_REMOVAL', targetKind: 'MEME', startsAt: '2026-12-10T09:00:00.000Z', appeal: { status: 'OPEN', outcome: null } } });
-    const code = await h.run('me', 'measures', 'counter-notice', 'ms1', '--good-faith', '--text', 'A parody', '--yes');
-    if (code === 0) { expect(calls.at(-1)).toMatchObject({ field: 'fileCounterNotice', variables: { measureId: 'ms1', goodFaith: true } }); expect(h.lines.join('\n')).toContain('a meme'); }
-    else expect(h.errors.join('\n')).toContain('NOT_AVAILABLE');
+  it('sends fileCounterNotice and tells the counter-notice open', async () => {
+    const { h, calls } = scripted({ fileCounterNotice: { id: 'ms1', kind: 'CONTENT_REMOVAL', targetKind: 'MEME', startsAt: '2026-12-10T09:00:00.000Z', copyrightWork: 'Poster, 2024', counterNoticeOpen: false, appeal: { status: 'OPEN', outcome: null } } });
+    expect(await h.run('me', 'measures', 'counter-notice', 'ms1', '--good-faith', '--text', 'A parody', '--yes')).toBe(0);
+    expect(calls.at(-1)).toMatchObject({ field: 'fileCounterNotice', variables: { measureId: 'ms1', text: 'A parody', goodFaith: true } });
+    expect(calls.at(-1)?.variables.requestId).toMatch(UUID_V7);
+    const out = h.lines.join('\n');
+    expect(out).toContain('a meme');
+    expect(out).toContain('work: "Poster, 2024"');
+    expect(out).toContain('counter-notice OPEN');
+  });
+  it('me measures offers the counter-notice only while it is open, with the work and until when', async () => {
+    const removal = { id: 'ms1', kind: 'CONTENT_REMOVAL', targetKind: 'MEME', startsAt: '2026-12-10T09:00:00.000Z', copyrightWork: 'Poster, 2024', appealableUntil: '2027-06-10T09:00:00.000Z', appeal: null };
+    const { h } = scripted({ myPlatformMeasures: { items: [{ ...removal, counterNoticeOpen: true, counterNoticeUntil: '2027-06-10T09:00:00.000Z' }, { ...removal, id: 'ms2', counterNoticeOpen: false, counterNoticeUntil: null }, { id: 'ms3', kind: 'CONTENT_REMOVAL', targetKind: 'POST', startsAt: '2026-12-10T09:00:00.000Z', counterNoticeOpen: false, appealableUntil: '2027-06-10T09:00:00.000Z', appeal: null }], next: null } });
+    expect(await h.run('me', 'measures')).toBe(0);
+    const [open, closed, other] = h.lines.join('\n').split('\n');
+    expect(open).toContain('work: "Poster, 2024"  counter-notice until 2027-06-10T09:00:00.000Z (me measures counter-notice ms1 --good-faith)');
+    expect(closed).not.toContain('counter-notice');
+    expect(closed).not.toContain('appealable');
+    expect(other).toContain('appealable until 2027-06-10T09:00:00.000Z');
+  });
+  it('an ordinary appeal of a copyright removal is pointed to the counter-notice', () => {
+    expect(refusalText('PLATFORM_APPEAL_NOT_AVAILABLE', 'PLATFORM_APPEAL_NOT_AVAILABLE', { use: 'fileCounterNotice', measureId: 'ms1' })).toContain('breakrocks me measures counter-notice ms1 --good-faith');
+    expect(refusalText('PLATFORM_APPEAL_NOT_AVAILABLE', 'An authority order', {})).toBe('An authority order');
   });
 });
 
