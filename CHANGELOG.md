@@ -5,6 +5,33 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-11
+
+`specs/common` pinned on v192.7.0 and the API v2 contract resynced (302 queries, 481 mutations:
+`memeCollectionAdders`, `Meme.altAutomatic`, `Meme.addedBy`, `InboxLastKind.MEME`); native-sulfur's schema resynced at
+server main 366a4447 (break-rocks-server#181, memes lot 2). The copyright infringements of the server
+(`fileCounterNotice`, the target `MEME` of a report) are not merged yet: their commands answer `NOT_AVAILABLE` until then.
+
+### Added
+
+- Memes, lot 2 (D-921): `memes show <id>` (`meme`, with its alternative text; an automatic one is told "written by the platform": `altAutomatic`),
+  `memes collection <universe>` (`universeMemes`, with who added each meme: `Meme.addedBy`), `memes platform`
+  (`platformMemes`), `memes remove <universe> <id> [--article]` (`removeMemeFromCollection`), `memes feature <universe>
+  <ids…>` (`setFeaturedMemes`, 12 at most checked before anything is sent), `memes adders <universe>
+  [MEMBERS|OWNER_AND_ADMINS]` (the choice in force read with `memeCollectionAdders`, or set with
+  `setMemeCollectionAdders`). `memes create` without `--alt` tells that the platform writes an automatic one.
+- `posts reply <id> [text] --meme <id>` (`replyTo(meme)`): a meme alone or with a text, never with images nor a video
+  (`MEME_SHAPE`, checked before anything is sent); the reply lines tell `meme: <id>` or `meme removed`.
+- Copyright infringements (D-921, `moderation/copyright.feature`): `moderation report meme <id> [--universe]` (the
+  target `MEME`), the reason `COPYRIGHT` on a post, a message or a meme with `--good-faith` required
+  (`REPORT_GOOD_FAITH_REQUIRED`, `REPORT_REASON_NOT_ALLOWED` checked before anything is sent);
+  `me measures counter-notice <measure id> --good-faith [--text]` (`fileCounterNotice`: once, within 6 months, 2,000
+  characters at most), its status read with `me measures`; a measure against a meme reads `a meme`.
+- `messages inbox` prints one line an item; a meme reads `[meme]` (`InboxLastKind.MEME`).
+- `COUNTER_NOTICE_NOT_AVAILABLE`, `COUNTER_NOTICE_GOOD_FAITH_REQUIRED` and the media reason `REMOVED_FILE` (the file of a
+  content the platform team removed, refused until a counter-notice granted accepts it) told in clear sentences.
+- The MCP server has the same tools.
+
 ## [0.61.0] - 2026-12-10
 
 ### Added

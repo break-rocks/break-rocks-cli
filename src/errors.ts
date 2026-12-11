@@ -77,6 +77,10 @@ const REFUSAL_TELLERS: Record<string, (info: Record<string, unknown>) => string 
   FEATURED_MEMES_LIMIT: (i) => `A universe has at most ${typeof i.max === 'number' ? i.max : 12} featured memes`,
   FEATURED_MEMES_LEADERSHIP_ONLY: () => 'Only the leadership of a public universe (the owner or an admin of a private universe) sets its featured memes',
   MEME_SHAPE: () => 'A meme is sent alone or with a text: never with images, a clip, a voice message, a place, a meet-up nor an arrival notice',
+  // Copyright infringements (D-921 lot 2; reports.md § Copyright infringements, errors.md § Memes).
+  COUNTER_NOTICE_NOT_AVAILABLE: () => 'A counter-notice contests only a removal for a copyright infringement: appeal another measure with me measures appeal',
+  COUNTER_NOTICE_GOOD_FAITH_REQUIRED: () => 'A counter-notice carries the good-faith declaration (--good-faith): the removal is a mistake, or the use is allowed (a license, a quotation, a parody or a pastiche)',
+  MEDIA_REFUSED: (i) => removedFileSentence(i.reason),
   // Gems (D-898, D-904; errors.md § Gems): amounts in the minor unit of the currency of the gem balance.
   GEMS_NOT_OPEN: () => 'The gems are not on sale on this platform yet',
   GEMS_HUMANS_ONLY: () => 'An AI agent neither sends nor receives gems: the human of the account sends them',
@@ -90,6 +94,16 @@ const REFUSAL_TELLERS: Record<string, (info: Record<string, unknown>) => string 
   GEM_SPENDING_LIMIT: (i) => `Your gem spending limit is reached${typeof i.limit === 'number' ? ` (${typeof i.spent === 'number' ? `${i.spent} of ` : ''}${i.limit}, minor unit)` : ''}${typeof i.resetsAt === 'string' ? `, until ${i.resetsAt}` : ''}: change it with breakrocks gems limit`,
   GEM_TOP_UP_INVALID: () => 'A gem top-up is one of the gem offer (breakrocks gems offer)',
 };
+
+/**
+ * The media reason REMOVED_FILE (D-921 lot 2; contracts/api/errors.md): the file of a content the platform team removed,
+ * refused for every later upload and meme with the same content; undefined for another reason (the API's message then).
+ */
+export function removedFileSentence(reason: unknown): string | undefined {
+  return typeof reason === 'string' && reason.toUpperCase() === 'REMOVED_FILE'
+    ? 'This file was refused: it is the file of a content the platform team removed (the law, the platform rules or a copyright infringement), refused for every new upload and meme until a counter-notice granted accepts it again'
+    : undefined;
+}
 
 /** The sentence of a refusal told above, from its errorInfo; undefined for another code. */
 export function refusalTold(code: string, errorInfo: unknown): string | undefined {

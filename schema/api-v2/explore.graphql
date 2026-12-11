@@ -1,3 +1,142 @@
+# Since v192.5.0, the discovery reach and the affinities of D-922 (TO-CONFIRM(D-922)) as break-rocks-server #176 serves
+# them: features/posts/discovery-reach.feature, for-you.feature; contracts/recommendations.md § Discovery on the new
+# backend; errors.md § Discovery reach.
+
+extend type Query {
+  """
+  Since v192.5.0 (D-922): the discovery reach of the caller, normal, promoted or reduced, with its figures, its
+  thresholds and its last discovery reach appeal (recommendations.md § Discovery reach); a delegated agent reads its
+  human's. Weight 1.
+  """
+  myDiscoveryReach: DiscoveryReach
+}
+
+extend type Mutation {
+  """
+  Since v192.5.0 (D-922): a discovery reach appeal of the caller, a text of 1 to 2,000 characters (INVALID_REQUEST);
+  a reduced discovery reach only (DISCOVERY_REACH_NOT_REDUCED), one open at a time (DISCOVERY_REACH_APPEAL_OPEN), again
+  30 days after a refused one (DISCOVERY_REACH_APPEAL_TOO_SOON, errorInfo { retryAt }); never a delegated agent
+  (DELEGATED_AGENT_NOT_ALLOWED). Returns the discovery reach with the appeal. Weight 2.
+  """
+  appealDiscoveryReach(text: String!, requestId: ID!): DiscoveryReach
+}
+
+"""
+Since v192.5.0 (D-922): the discovery reach of an account (D-859): its status and multiplier in force (a lift
+counted), what its figures give, the figures and the thresholds (recommendations.md § Discovery reach).
+"""
+type DiscoveryReach {
+  """
+  Its status in force, a lift counted.
+  """
+  status: DiscoveryReachStatus!
+  """
+  Its multiplier in force: 0.25, 0.5, 0.75, 1, 1.25 or 1.5.
+  """
+  multiplier: Float!
+  """
+  The status its figures give, before a lift.
+  """
+  computedStatus: DiscoveryReachStatus!
+  """
+  The multiplier its figures give, before a lift.
+  """
+  computedMultiplier: Float!
+  """
+  Its discovery exposures, halved every 90 days, rounded.
+  """
+  exposures: Int!
+  """
+  Its smoothed rate of negative discovery feedbacks, 0 to 1.
+  """
+  negativeRate: Float!
+  """
+  Its smoothed rate of positive discovery feedbacks, 0 to 1.
+  """
+  positiveRate: Float!
+  """
+  The discovery exposures below which the status is NORMAL (1,000).
+  """
+  minExposures: Int!
+  """
+  The negative rates from which the multiplier is 0.75, 0.5 and 0.25.
+  """
+  reduceFrom: [Float!]!
+  """
+  The positive rates from which the multiplier is 1.25 and 1.5, with a negative rate under promoteBelow.
+  """
+  promoteFrom: [Float!]!
+  """
+  The negative rate under which a promotion holds (0.01).
+  """
+  promoteBelow: Float!
+  """
+  The last UTC day folded (YYYY-MM-DD); null before the first.
+  """
+  computedOn: String
+  """
+  The last UTC day whose negative discovery feedbacks were a burst (YYYY-MM-DD); null when none.
+  """
+  setAside: String
+  """
+  Its last discovery reach appeal; null when none.
+  """
+  appeal: DiscoveryReachAppeal
+  """
+  Whether the caller may appeal now: REDUCED, no appeal open, none refused in the last 30 days, not a delegated agent.
+  """
+  canAppeal: Boolean!
+}
+
+"""
+Since v192.5.0 (D-922): the last discovery reach appeal of an account.
+"""
+type DiscoveryReachAppeal {
+  """
+  Its state.
+  """
+  state: DiscoveryReachAppealState!
+  """
+  Its text.
+  """
+  text: String!
+  """
+  When it was asked.
+  """
+  askedAt: AWSDateTime!
+  """
+  When it was decided; null while OPEN.
+  """
+  decidedAt: AWSDateTime
+  """
+  The written reason of the member of the platform team, once decided; null before.
+  """
+  reason: String
+  """
+  LIFTED: the end of the lift, 90 days after the decision; null otherwise.
+  """
+  liftedUntil: AWSDateTime
+}
+
+"""
+Since v192.5.0 (D-922): the state of a discovery reach appeal: OPEN (waiting for its decision), LIFTED (the reduction
+lifted for 90 days), REFUSED.
+"""
+enum DiscoveryReachAppealState {
+  LIFTED
+  OPEN
+  REFUSED
+}
+
+"""
+Since v192.5.0 (D-922): the status of a discovery reach: NORMAL, PROMOTED (a multiplier above 1), REDUCED (below 1).
+"""
+enum DiscoveryReachStatus {
+  NORMAL
+  PROMOTED
+  REDUCED
+}
+
 """
 An account to follow: "gained", its new followers of the last 7 days minus those lost (each once, however they
 follow).
@@ -144,6 +283,11 @@ type ExploreUniverse {
   Since D-476: its place with the affinity mode; null otherwise.
   """
   affinityPlacement: AffinityPlacement
+  """
+  Since v192.5.0 (D-922): why the list puts it first for the caller (field:<FIELD>, interest:field:<FIELD>,
+  interest:universe); null otherwise.
+  """
+  affinityReason: String
   """
   The accounts, as shown.
   """
@@ -444,6 +588,16 @@ type Recommendation {
   """
   account: AccountRef
   """
+  Since v192.5.0 (D-922): the affinities of the recommendation as its set ranked it, the strongest first: "Why this
+  post" without a call to whyRecommended while the set lasts (30 minutes); empty for an item of an older cursor.
+  """
+  affinities: [RecommendationAffinity!]!
+  """
+  Since v192.5.0 (D-922): whether a promoted discovery reach of its author weighed on its rank ("The people who
+  discovered its author appreciate them"); a reduced one is never told.
+  """
+  appreciatedAuthor: Boolean!
+  """
   v186.3.0 (D-868): the exploration token its plays carry (the clip fact's x), opaque; null but on an exploration
   clip served to an app that asked explorationTokens (contracts/recommendations.md).
   """
@@ -499,10 +653,13 @@ type RecommendationPage {
 """
 The strongest affinity of the reader with a recommendation: the sentence the apps show. Since
 v66.0.0 (D-178): INFERRED_INTEREST (a clip, from an inferred interest or a chosen field: "universe",
-"tag" or "field"), NEW_ON_PLATFORM (an exploration clip). AFFINITY: an affinity proposal (D-480).
+"tag" or "field"), NEW_ON_PLATFORM (an exploration clip). AFFINITY: an affinity proposal (D-480). Since v192.5.0
+(D-922), CHOSEN_FIELD: from a field the reader chose ("field" set); an inferred interest in a field stays
+INFERRED_INTEREST.
 """
 enum RecommendationReason {
   AFFINITY
+  CHOSEN_FIELD
   FAVORITE_UNIVERSE
   FOLLOWED
   INFERRED_INTEREST
@@ -675,6 +832,11 @@ type TrendingTag {
   """
   affinityPlacement: AffinityPlacement
   """
+  Since v192.5.0 (D-922): why the list puts it first for the caller (tag: a tag the caller engaged with, interest:tag);
+  null otherwise.
+  """
+  affinityReason: String
+  """
   The number of accounts that use it.
   """
   accountCount: Int!
@@ -805,7 +967,7 @@ type RecommendationAffinity {
   """
   tag: String
   """
-  The field, for INFERRED_INTEREST of a field.
+  The field, for INFERRED_INTEREST of a field and, since v192.5.0, CHOSEN_FIELD.
   """
   field: UniverseField
   """

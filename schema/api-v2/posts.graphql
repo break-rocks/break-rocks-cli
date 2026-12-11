@@ -279,6 +279,8 @@ experience proof (submitExperienceMeasure.proofMediaId), read by who reads its e
 of a post, the data recorded in it removed; LONG_VIDEO and VOICE: MEDIA_DESTINATION_INVALID. Since D-485, TOURNAMENT_APPEARANCE.
 Since D-498, CONTEST_ENTRY: the photo (IMAGE), the video (VIDEO, 3 minutes at most) or the audio (VOICE, 5 minutes at
 most) of a contest entry, read as its contest entry, scanned as the media of a post; LONG_VIDEO: MEDIA_DESTINATION_INVALID.
+Since v192.5.0 (D-921, as the server's first lot of the memes serves it: requestUpload's destination meme), MEME: the
+file of a meme (an IMAGE only; createMeme.upload), without an address nor a scope, served openly (media.md § Memes).
 """
 enum MediaDestination {
   CHANNEL_MESSAGE
@@ -289,6 +291,7 @@ enum MediaDestination {
   EXPERIENCE_FEAT
   EXPERIENCE_PROOF
   GROUP_MESSAGE
+  MEME
   POST
   THEME
   TOURNAMENT_APPEARANCE

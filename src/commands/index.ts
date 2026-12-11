@@ -62,7 +62,7 @@ register(
   agentsLogin, agentAttest,
   walletSet, walletShow, walletBalance, walletFaucet,
   whoami, sessionCommand, usage, capabilities, doctor,
-  measures.meMeasures, measures.meMeasuresAppeal, measures.meTerms, measures.meTermsAccept, ...meCommands, ...billingCommands,
+  measures.meMeasures, measures.meMeasuresAppeal, measures.meMeasuresCounterNotice, measures.meTerms, measures.meTermsAccept, ...meCommands, ...billingCommands,
   read.postsList, read.postsShow, publish.postsEdit, publish.postsDelete, publish.postsPin, publish.postsUnpin,
   read.feed, read.render, read.exportPosts,
   drafts.draftsList, drafts.draftsShow, drafts.draftsSave, drafts.draftsSchedule, drafts.draftsPublish, drafts.draftsDelete,

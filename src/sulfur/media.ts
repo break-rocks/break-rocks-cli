@@ -11,7 +11,7 @@ import { closeSync, openAsBlob, openSync, readSync, rmSync, statSync } from 'nod
 import { join } from 'node:path';
 import type { Context } from '../context.js';
 import { readJson, writePrivate } from '../config.js';
-import { CliError, EXIT, networkError, platformRefusal, usageError } from '../errors.js';
+import { CliError, EXIT, networkError, platformRefusal, removedFileSentence, usageError } from '../errors.js';
 import { probeVideo } from '../mp4.js';
 import { sulfurApi } from './session.js';
 
@@ -168,7 +168,7 @@ export async function waitReady(ctx: Context, id: string, maxMs = 3 * 60_000): P
   for (;;) {
     const m = (await mediaStates(ctx, [id]))[0];
     if (m?.state === 'ready') return;
-    if (m?.state === 'refused' || m?.state === 'failed') throw platformRefusal(m.state === 'refused' ? 'MEDIA_REFUSED' : 'MEDIA_FAILED', `The media was ${m.state}${m.reason ? ` (${m.reason})` : ''}`, { mediaId: id, reason: m.reason });
+    if (m?.state === 'refused' || m?.state === 'failed') throw platformRefusal(m.state === 'refused' ? 'MEDIA_REFUSED' : 'MEDIA_FAILED', (m.state === 'refused' ? removedFileSentence(m.reason) : undefined) ?? `The media was ${m.state}${m.reason ? ` (${m.reason})` : ''}`, { mediaId: id, reason: m.reason });
     if (ctx.now() - start > maxMs) throw networkError('MEDIA_NOT_READY', 'The media is still processing: try again in a moment', { mediaId: id });
     ctx.progress('The platform is processing the media…');
     await ctx.io.sleep(2000);

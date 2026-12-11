@@ -54,10 +54,10 @@ describe('the contract of the API', () => {
     // @ts-expect-error the generator is a script without types
     const { parse: parseSdl, readContract } = await import('../scripts/gen-schema-lib.mjs');
     expect({ ...parseSdl(readContract(source)), version: readFileSync(join(source, 'VERSION'), 'utf8').trim() }).toEqual(JSON.parse(JSON.stringify(GENERATED)));
-    expect(GENERATED.version).toBe('v192.4.0');
-    // The descriptions ("""…""") are not fields: Query holds the 298 reads of API v2, Mutation its 480 writes.
-    expect(Object.keys(GENERATED.query).length).toBe(298);
-    expect(Object.keys(GENERATED.mutation).length).toBe(480);
+    expect(GENERATED.version).toBe('v192.7.0');
+    // The descriptions ("""…""") are not fields: Query holds the 302 reads of API v2, Mutation its 481 writes.
+    expect(Object.keys(GENERATED.query).length).toBe(302);
+    expect(Object.keys(GENERATED.mutation).length).toBe(481);
     expect(readdirSync(source).filter((f) => f.endsWith('.graphql')).length).toBe(21);
   });
   it('takes a requestId on every mutation but the four ephemeral signals', () => {
@@ -97,7 +97,7 @@ function sample(s: JsonSchema, name: string): unknown {
 
 /** Inputs of the commands whose required properties are not enough to send a request. */
 const SAMPLES: Record<string, Record<string, unknown>> = {
-  'lives watch': { postId: 'p', duration: 1 }, 'me tour set': { mode: 'BOTH', voiceLanguage: 'fr', autoAdvance: true },   'my-places playlist': { playlist: '@erin>places', inCommon: true }, 'my-places share': { name: 'Bakeries', tag: 'to-try' },
+  'lives watch': { postId: 'p', duration: 1 }, 'me measures counter-notice': { measureId: 'm', goodFaith: true }, 'me tour set': { mode: 'BOTH', voiceLanguage: 'fr', autoAdvance: true },   'my-places playlist': { playlist: '@erin>places', inCommon: true }, 'my-places share': { name: 'Bakeries', tag: 'to-try' },
   'messages groups meeting-point': { id: 'g', clear: true }, 'governance backup-delegate': { universe: '%x', clear: true }, 'interests add': { tags: ['x'] }, 'interests forget': { all: true },
   'posts create': { text: 'x', in: '%x' }, 'messages direct send': { account: '@x', text: 'x' }, 'messages groups send': { id: 'g', text: 'x' }, 'discussions send': { channel: '%x&a', text: 'x' }, 'posts reply': { id: 'p', text: 'x' }, 'posts quote': { id: 'p', text: 'x' }, 'proposals vote': { id: 'p', choice: 'for' }, 'proposals file': { universe: '%x', kind: 'ACTION', title: 'x', tags: ['x'] }, 'look layouts check': { document: '{}', in: '%x', online: true },
   'universes territory set': { universe: '%x', circle: '48.85,2.35', radius: '500', name: 'Place' }, 'explore area': { cells: ['851fb463fffffff'] },

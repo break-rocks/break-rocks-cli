@@ -1,4 +1,4 @@
-# Memes (since D-921; building: server, lot 1): features/media/memes.feature, moderation/copyright.feature; the
+# Memes (since D-921; building: server, lots 1 and 2): features/media/memes.feature, moderation/copyright.feature; the
 # rules and the longer descriptions: contracts/media.md § Memes; errors.md § Memes. A meme's id is the id of its media
 # (a cell id); a meme is served openly by its CDN path, never by a signed URL.
 
@@ -31,6 +31,12 @@ extend type Query {
   The platform memes, at most 100, in the order the platform team set. Weight 1.
   """
   platformMemes: [Meme!]
+  """
+  Who adds memes to the meme collection of a private universe (an address or an id; a sub-universe answers its first
+  level's), as its owner and admins chose (setMemeCollectionAdders; MEMBERS by default), to its members only
+  (UNIVERSE_NOT_FOUND to anybody else); null for a public universe, whose residents add. Since v192.7.0. Weight 1.
+  """
+  memeCollectionAdders(universe: String!): MemeCollectionAdders
 }
 
 extend type Mutation {
@@ -71,7 +77,8 @@ extend type Mutation {
   Removes a meme from the meme collection of a universe: the account that added it, without a sanction; a moderator
   of a public universe with an article of its charter (article, required: MEME_REMOVAL_ARTICLE_REQUIRED), a sanction
   in its moderation log; the owner or an admin of a private universe, without an article. Another account:
-  MEME_REMOVAL_MODERATORS_ONLY. A meme not in the meme collection: nothing changes. Weight 2.
+  MEME_REMOVAL_MODERATORS_ONLY. A meme not in the meme collection: nothing changes. Who added a meme: Meme.addedBy in
+  universeMemes (since v192.7.0). Weight 2.
   """
   removeMemeFromCollection(id: ID!, universe: String!, article: Int, requestId: ID!): Boolean
   """
@@ -82,7 +89,8 @@ extend type Mutation {
   setFeaturedMemes(universe: String!, ids: [ID!]!, requestId: ID!): [Meme!]
   """
   Chooses who adds memes to the meme collection of a private universe: MEMBERS (the default) or OWNER_AND_ADMINS;
-  its owner or an admin only (MEME_COLLECTION_ADDERS_ONLY); a public universe: INVALID_REQUEST. Weight 2.
+  its owner or an admin only (MEME_COLLECTION_ADDERS_ONLY); a public universe: INVALID_REQUEST. The choice is read
+  with memeCollectionAdders (since v192.7.0). Weight 2.
   """
   setMemeCollectionAdders(universe: String!, adders: MemeCollectionAdders!, requestId: ID!): MemeCollectionAdders
 }
@@ -128,6 +136,12 @@ type Meme {
   """
   alt: String
   """
+  Whether alt is its automatic alternative text, written by the platform (since v192.7.0): read as such by the screen
+  readers (as Image.automaticAlt is, automatic-alternative-text.feature); false for a text its author gave, without
+  alt, and when removed. The same wherever the meme is used (a message, a reply, a meme reaction).
+  """
+  altAutomatic: Boolean!
+  """
   Its keywords, at most 5.
   """
   keywords: [String!]!
@@ -151,6 +165,12 @@ type Meme {
   Whether it is in My memes of the caller (false where it is not read: a message, a meme reaction).
   """
   kept: Boolean!
+  """
+  Who added it to the meme collection read (since v192.7.0): its card, in universeMemes only; null elsewhere, for an
+  addition made before the server kept its adder, and when removed. An app offers the removal from the meme collection
+  to its adder and to who removes memes there.
+  """
+  addedBy: AccountRef
 }
 
 """

@@ -124,7 +124,8 @@ extend type Mutation {
   setLiveGemsAccepted(postId: ID!, accepted: Boolean!, requestId: ID!): LiveVideo
   """
   Hides (hidden true) or shows again the message of a gem of the live video of the post postId, for everyone, by its
-  broadcaster (LIVE_BROADCASTER_ONLY); the gem still counts. GEM_NOT_FOUND. Weight 2.
+  broadcaster (LIVE_BROADCASTER_ONLY); the gem still counts; liveGems tells it (Gem.messageHidden). GEM_NOT_FOUND.
+  Weight 2.
   """
   hideLiveGemMessage(postId: ID!, gemId: ID!, hidden: Boolean!, requestId: ID!): Boolean
 }
@@ -361,9 +362,15 @@ type Gem {
   """
   nameHidden: Boolean!
   """
-  Its message; null without one, hidden, or while the live chat is off.
+  Its message; null without one, hidden, or while the live chat is off. Since v192.6.0, to its broadcaster in liveGems,
+  its message even when hidden, with messageHidden, so that it may show it again.
   """
   message: String
+  """
+  Since v192.6.0 (D-890): whether its broadcaster hid its message for everyone (hideLiveGemMessage), to its broadcaster
+  only; false to another reader.
+  """
+  messageHidden: Boolean!
   """
   Its emotion, one of the live reactions; null without one.
   """
