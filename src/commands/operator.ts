@@ -3,7 +3,7 @@
 // The private keys stay in the
 // configuration folder (0600); only public keys, signatures and payments leave the device.
 import { existsSync, readFileSync, renameSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import type { Algorithm, Environment, Profile } from '../config.js';
 import type { Context } from '../context.js';
 import { writePrivate } from '../config.js';
@@ -17,6 +17,7 @@ import { requireOperator } from '../session.js';
 import { agentSignIn } from '../sulfur/agent.js';
 import { forgetSulfurSession } from '../sulfur/session.js';
 import { audienceBase, cellOfId, expectOperatorsOk, fingerprintOfKey, operatorsPost, operatorsRefusal, proofOf, publicPem } from '../sulfur/operators.js';
+import { localPath } from '../local-files.js';
 
 const algorithmSchema = (description: string) => str(description, { enum: ALGORITHMS });
 const paymentSchema = openObject({ usd: str('Amount paid, in USDC'), network: str('CAIP-2 network'), networkName: str('Network'), payTo: str('Recipient'), transaction: str('Transaction hash'), explorer: str('Link to the transaction') });
@@ -71,7 +72,7 @@ export const operatorKeygen: Command<{ algorithm?: Algorithm; recoveryAlgorithm?
     if (profile.kind) throw cliRefusal('KEYS_IN_USE', `The profile "${ctx.profileName}" holds the account ${profile.operatorId}: new keys go through operator recover or operator recovery-key set`, { operatorId: profile.operatorId });
     if (profile.registration) throw cliRefusal('REGISTRATION_PENDING', `A registration is being paid with these keys (${profile.registration.id}): finish it with operator register`, { registrationId: profile.registration.id });
     const dir = ctx.store.keysDir(ctx.profileName);
-    const files = { operator: join(dir, 'operator.pem'), recovery: recoveryOut ? resolve(ctx.io.cwd, recoveryOut) : join(dir, 'recovery.pem') };
+    const files = { operator: join(dir, 'operator.pem'), recovery: recoveryOut ? localPath(ctx, recoveryOut) : join(dir, 'recovery.pem') };
     if (!force && (existsSync(files.operator) || existsSync(files.recovery))) throw usageError('KEYS_EXIST', `Keys exist for the profile "${ctx.profileName}": --force replaces them (the former ones are kept as .old)`, { files });
     const recoveryAlg = recoveryAlgorithm ?? defaultRecoveryAlgorithm();
     const main = generateKeys(algorithm), recovery = generateKeys(recoveryAlg);
@@ -203,7 +204,7 @@ export const operatorRecover: Command<{ newKey?: string; algorithm?: Algorithm }
     const recoveryFile = profile.keys?.recovery;
     if (!recoveryFile || !existsSync(recoveryFile)) throw usageError('KEY_MISSING', 'The recovery key file of the profile is missing', { profile: ctx.profileName });
     const recovery = ed25519(readPrivateKey(recoveryFile, 'The recovery key'), 'The recovery key', 'an Ed25519 recovery key is needed');
-    const pair = newKey ? (() => { const text = readFileSync(resolve(ctx.io.cwd, newKey), 'utf8'); const k = privateKeyFrom(text, newKey); return { privateKey: text, key: k.key, algorithm: k.algorithm }; })() : (() => { const g = generateKeys(algorithm); return { privateKey: g.privateKey, key: privateKeyFrom(g.privateKey, 'the new key').key, algorithm }; })();
+    const pair = newKey ? (() => { const text = readFileSync(localPath(ctx, newKey), 'utf8'); const k = privateKeyFrom(text, newKey); return { privateKey: text, key: k.key, algorithm: k.algorithm }; })() : (() => { const g = generateKeys(algorithm); return { privateKey: g.privateKey, key: privateKeyFrom(g.privateKey, 'the new key').key, algorithm }; })();
     const key = ed25519({ key: pair.key, algorithm: pair.algorithm }, 'The new key', 'an Ed25519 key');
     const pem = publicPem(key);
     await ctx.confirm(`Recover the account ${operatorId} with a new private key (${fingerprint(pem)})? Its sessions end.`);
@@ -230,10 +231,10 @@ export const operatorRecoveryKeySet: Command<{ key?: string; algorithm?: Algorit
   run: async (ctx, { key, algorithm, out }) => {
     const { profile, operatorId, env, cell } = operatorOf(ctx);
     const former = ed25519(readPrivateKey(operatorKeys(ctx, profile).recovery, 'The recovery key'), 'The former recovery key', 'an Ed25519 recovery key is needed');
-    const pair = key ? (() => { const text = readFileSync(resolve(ctx.io.cwd, key), 'utf8'); const k = privateKeyFrom(text, key); return { privateKey: text, key: k.key, algorithm: k.algorithm }; })() : (() => { const a = algorithm ?? defaultRecoveryAlgorithm(); const g = generateKeys(a); return { privateKey: g.privateKey, key: privateKeyFrom(g.privateKey, 'the new recovery key').key, algorithm: a }; })();
+    const pair = key ? (() => { const text = readFileSync(localPath(ctx, key), 'utf8'); const k = privateKeyFrom(text, key); return { privateKey: text, key: k.key, algorithm: k.algorithm }; })() : (() => { const a = algorithm ?? defaultRecoveryAlgorithm(); const g = generateKeys(a); return { privateKey: g.privateKey, key: privateKeyFrom(g.privateKey, 'the new recovery key').key, algorithm: a }; })();
     const next = ed25519({ key: pair.key, algorithm: pair.algorithm }, 'The new recovery key', 'an Ed25519 key');
     const pem = publicPem(next);
-    const target = out ? resolve(ctx.io.cwd, out) : profile.keys?.recovery ?? join(ctx.store.keysDir(ctx.profileName), 'recovery.pem');
+    const target = out ? localPath(ctx, out) : profile.keys?.recovery ?? join(ctx.store.keysDir(ctx.profileName), 'recovery.pem');
     const staged = `${target}.new`;
     writePrivate(staged, pair.privateKey);
     const path = '/v1/operators/recovery-key';

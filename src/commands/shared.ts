@@ -3,11 +3,11 @@
 // (a channel, a group chat or a conversation) a message belongs to.
 import { readFileSync } from 'node:fs';
 import { paint } from '../colour.js';
-import { resolve } from 'node:path';
 import type { Context } from '../context.js';
 import { usageError } from '../errors.js';
 import type { JsonSchema } from '../schema.js';
 import { pointOf } from './geo.js';
+import { localPath } from '../local-files.js';
 
 export { pointOf };
 
@@ -34,7 +34,7 @@ export function pointsOf(value: string, flag: string): { lat: number; lon: numbe
 
 /** The text of a file given as "@path", or the value itself. */
 export function textOrFile(ctx: Context, value: string): string {
-  return value.startsWith('@') ? readFileSync(resolve(ctx.io.cwd, value.slice(1)), 'utf8') : value;
+  return value.startsWith('@') ? readFileSync(localPath(ctx, value.slice(1)), 'utf8') : value;
 }
 
 /** The map cells of resolution 6 of an area shown (1 to 4, as the map reads them). */

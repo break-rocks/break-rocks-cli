@@ -5,7 +5,6 @@
 // debates, polls, events, channels, reports. Tags and mentions are in the text. No mass
 // deletion. The refusals are the platform's.
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { accountIdOf, apiCommand, refOf } from '../api/command.js';
 import { enumValues, outputSchema, selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
@@ -20,6 +19,7 @@ import { discussionAddress, discussionIdOf } from './discussions.js';
 import { BOUNDARY_ID, territoryChoice } from './geo.js';
 import { eventFlags, eventPrepare } from './shared.js';
 import { creationText } from './private-universes.js';
+import { localPath } from '../local-files.js';
 
 const POST = selection('Post', 1);
 const REPLY_POLICIES = ['everyone', 'following', 'mentioned', 'nobody'];
@@ -91,7 +91,7 @@ async function textOf(ctx: Context, input: ComposeInput): Promise<string> {
     if (!ctx.io.readStdin) throw usageError('INVALID_INPUT', 'No stdin to read here: give the text');
     return (await ctx.io.readStdin()).replace(/\r?\n$/, '');
   }
-  if (input.file !== undefined) return readFileSync(resolve(ctx.io.cwd, input.file), 'utf8').replace(/\r?\n$/, '');
+  if (input.file !== undefined) return readFileSync(localPath(ctx, input.file), 'utf8').replace(/\r?\n$/, '');
   return input.text ?? '';
 }
 

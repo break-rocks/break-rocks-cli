@@ -7,7 +7,7 @@
 // backend before v136.2.0 answers OPERATION_NOT_SERVED. A delegated agent creates and sets up an experience for its
 // human (the Automated mark), never makes it public (EXPERIENCE_VISIBILITY_NOT_ALLOWED, refused before anything is sent).
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, join } from 'node:path';
 import type { Context } from '../context.js';
 import { CliError, EXIT, cliRefusal, platformRefusal, usageError, type ExitCode } from '../errors.js';
 import { engineOf, keyOf, loadContract, platformFields, templateFormat, type Contract, type Json } from '../experiences/contract.js';
@@ -20,6 +20,7 @@ import { bool, int, list, object, openObject, str } from '../schema.js';
 import { api } from '../session.js';
 import { pages } from '../api/command.js';
 import { served } from './explore-map.js';
+import { localPath } from '../local-files.js';
 
 const SINCE = 'v136.2.0';
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -140,7 +141,7 @@ export const experiencesShow: Command<{ experience: string; document?: boolean }
 // ---- export ----
 
 function writeOut(ctx: Context, out: string, text: string, force?: boolean): { out: string; bytes: number } {
-  const path = resolve(ctx.io.cwd, out);
+  const path = localPath(ctx, out);
   if (!force && existsSync(path)) throw usageError('FILE_EXISTS', `${out} exists (--force replaces it)`, { path: out });
   writeFileSync(path, text);
   return { out, bytes: Buffer.byteLength(text) };
@@ -174,7 +175,7 @@ async function readSource(ctx: Context, file: string): Promise<{ name: string; t
     if (!ctx.io.readStdin) throw usageError('INVALID_INPUT', 'No standard input to read here: give a file');
     return { name: '-', text: await ctx.io.readStdin() };
   }
-  const path = resolve(ctx.io.cwd, file);
+  const path = localPath(ctx, file);
   if (!existsSync(path) || !statSync(path).isFile()) throw usageError('FILE_NOT_FOUND', `No file ${file}`, { path: file });
   return { name: file, text: readFileSync(path, 'utf8') };
 }
@@ -334,9 +335,9 @@ function batchText(r: BatchResult): string {
 
 /** Each *.json of [dir], in the order of their names. */
 function jsonFiles(ctx: Context, dir: string): string[] {
-  const path = resolve(ctx.io.cwd, dir);
+  const path = localPath(ctx, dir);
   if (!existsSync(path) || !statSync(path).isDirectory()) throw usageError('FILE_NOT_FOUND', `No folder ${dir}`, { path: dir });
-  return readdirSync(path).filter((f) => f.toLowerCase().endsWith('.json') && statSync(join(path, f)).isFile()).sort().map((f) => join(path, f));
+  return readdirSync(path).filter((f) => f.toLowerCase().endsWith('.json') && statSync(join(path, f)).isFile()).sort().map((f) => localPath(ctx, join(path, f)));
 }
 
 export const experiencesImport: Command<ImportInput, ImportResult> = {

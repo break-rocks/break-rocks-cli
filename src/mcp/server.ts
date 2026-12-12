@@ -3,7 +3,8 @@
 // (breakrocks://whoami, breakrocks://capabilities, breakrocks://profiles) and a prompt (theme-prompt).
 // It uses the current profile (or the --profile / --env / --agent / --backend given to `breakrocks mcp`); a tool that asks a
 // confirmation is refused unless its input carries "yes": true; nothing is ever asked on stdin
-// (stdin and stdout are the protocol), progress goes to stderr.
+// (stdin and stdout are the protocol), progress goes to stderr. An agent never runs a local program through a tool (no
+// --exec), and reads or writes local files only in the work folder of the server (src/local-files.ts).
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, GetPromptRequestSchema, ListPromptsRequestSchema, ListResourcesRequestSchema, ListToolsRequestSchema, ReadResourceRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { toolName, toolOf } from '../commands/core.js';
@@ -25,10 +26,20 @@ export type ServerFlags = Pick<GlobalFlags, 'profile' | 'env' | 'agent' | 'backe
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/** The input properties no MCP tool takes: --exec of --watch (an agent never runs a local program). */
+export const TERMINAL_ONLY_PROPERTIES = ['exec'] as const;
+
+/** The input schema of a tool: the command's (with "yes" when it asks a confirmation), without the terminal-only properties. */
+export function mcpInputSchema(c: AnyCommand) {
+  const schema = toolInputSchema(c);
+  const properties = Object.fromEntries(Object.entries(schema.properties).filter(([name]) => !(TERMINAL_ONLY_PROPERTIES as readonly string[]).includes(name)));
+  return { ...schema, properties, ...(schema.required ? { required: schema.required.filter((r) => r in properties) } : {}) };
+}
+
 /** The tools: one per command of the registry (the server itself apart), then the former tool names a command still answers to, deprecated. */
 export const tools = () => commands().filter((c) => c.mcp !== false).flatMap((c) => {
   const description = [c.summary, c.description, c.interactive ? 'Irreversible or paid: refused unless "yes": true.' : '', c.offline ? 'Offline.' : ''].filter(Boolean).join(' ');
-  const tool = { name: toolOf(c), title: `breakrocks ${c.name}`, description, inputSchema: toolInputSchema(c) };
+  const tool = { name: toolOf(c), title: `breakrocks ${c.name}`, description, inputSchema: mcpInputSchema(c) };
   return [tool, ...(c.formerTools ?? []).map((name) => ({ ...tool, name, description: `Deprecated: use ${tool.name}. ${description}` }))];
 });
 
@@ -45,7 +56,8 @@ export const commandOfTool = (name: string): AnyCommand | undefined => {
 export async function callCommand(io: Io, base: ServerFlags, command: AnyCommand, args: Record<string, unknown>) {
   const { yes, ...input } = args;
   if (yes !== undefined && !command.interactive) return failure(usageError('INVALID_INPUT', `input.yes: is not an option of ${command.name}`));
-  const ctx = new Context({ ...io, interactive: false, readStdin: undefined, collectWatch: true }, { ...NO_FLAGS, ...base, json: true, yes: yes === true });
+  for (const name of TERMINAL_ONLY_PROPERTIES) if (input[name] !== undefined) return failure(usageError('EXEC_NOT_ALLOWED', `input.${name}: an MCP tool runs no local program`));
+  const ctx = new Context({ ...io, interactive: false, readStdin: undefined, collectWatch: true, mcp: io.mcp ?? {} }, { ...NO_FLAGS, ...base, json: true, yes: yes === true });
   try {
     const result = await execute(ctx, command, input);
     const exit = command.exitCode?.(result) ?? 0;
@@ -84,7 +96,7 @@ export const ACCOUNT_PROMPTS = [
 export function createServer(io: Io, base: ServerFlags = {}): Server {
   const server = new Server({ name: 'breakrocks', title: 'break.rocks', version: VERSION }, {
     capabilities: { tools: {}, resources: {}, prompts: {} },
-    instructions: 'The break.rocks CLI as tools, with the session of the profile the server started with (a human signed in with breakrocks login at the terminal, an agent operator, or a delegated agent: sign-in with keys; beyond its quota, a delegated agent pays its extra usage with x402 when its profile allows it, breakrocks wallet set --extra-usage, within the caps of the wallet, otherwise the tool is refused PAYMENT_REQUIRED with the conditions): reading, publishing, messages, themes, usage and capabilities, offline theme tools. A delegated agent declares the media license of every video it posts (breakrocks_posts_create, breakrocks_posts_reply, breakrocks_posts_quote, breakrocks_drafts_save: license CC0, CC_BY, CC_BY_SA, PUBLIC_DOMAIN or OWN_WORK_ALL_RIGHTS; attribution, the author and the source, for CC_BY and CC_BY_SA), and has its own video quota, never paid with x402 (VIDEO_QUOTA_EXCEEDED). Read breakrocks://capabilities before acting. Every refusal is { "error": { "code" } } with the code of the contract. Irreversible or paid tools need "yes": true.',
+    instructions: 'The break.rocks CLI as tools, with the session of the profile the server started with (a human signed in with breakrocks login at the terminal, an agent operator, or a delegated agent: sign-in with keys; beyond its quota, a delegated agent pays its extra usage with x402 when its profile allows it, breakrocks wallet set --extra-usage, within the caps of the wallet, otherwise the tool is refused PAYMENT_REQUIRED with the conditions): reading, publishing, messages, themes, usage and capabilities, offline theme tools. A delegated agent declares the media license of every video it posts (breakrocks_posts_create, breakrocks_posts_reply, breakrocks_posts_quote, breakrocks_drafts_save: license CC0, CC_BY, CC_BY_SA, PUBLIC_DOMAIN or OWN_WORK_ALL_RIGHTS; attribution, the author and the source, for CC_BY and CC_BY_SA), and has its own video quota, never paid with x402 (VIDEO_QUOTA_EXCEEDED). Read breakrocks://capabilities before acting. Every refusal is { "error": { "code" } } with the code of the contract. Irreversible or paid tools need "yes": true. The tools run no local program, and read or write local files only inside the work folder of the server (none unless its operator gave one).',
   });
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: tools() }));
   server.setRequestHandler(CallToolRequestSchema, async (request) => {

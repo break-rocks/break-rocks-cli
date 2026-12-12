@@ -6,13 +6,14 @@
 // processes them afterwards: the post waits for it (IMAGE_NOT_READY, CLIP_NOT_READY: the same request sent
 // again with the same requestId).
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
-import { basename, extname, resolve } from 'node:path';
+import { basename, extname } from 'node:path';
 import type { Context } from './context.js';
 import { CliError, platformRefusal, usageError } from './errors.js';
 import { sessionKind } from './session.js';
 import { imageInfo } from './theme/images.js';
 import { notServed } from './sulfur/fit.js';
 import { sulfurUpload, universeIdOf, waitReady, type SulfurDestination, type SulfurKind } from './sulfur/media.js';
+import { localPath } from './local-files.js';
 
 export const MAX_POST_IMAGES = 4;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -28,7 +29,7 @@ export type CheckedImage = { path: string; name: string; type: string; bytes: nu
 export type CheckedVideo = { path: string; name: string; type: string; bytes: number };
 
 function fileAt(ctx: Context, path: string): string {
-  const full = resolve(ctx.io.cwd, path);
+  const full = localPath(ctx, path);
   if (!existsSync(full) || !statSync(full).isFile()) throw usageError('FILE_NOT_FOUND', `No file ${path}`, { path });
   return full;
 }

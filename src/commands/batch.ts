@@ -3,12 +3,12 @@
 // requestId (the one of the line, else one made and told), stopped at the first refusal unless
 // --continue. --yes confirms every action that asks it.
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { Context } from '../context.js';
 import { requestIdOf } from '../ids.js';
 import { asCliError, usageError } from '../errors.js';
 import { MAX_WORDS, deprecationNotice, execute, findCommand, type Command } from '../registry.js';
 import { bool, int, list, object, openObject, parseCommandLine, str } from '../schema.js';
+import { localPath } from '../local-files.js';
 
 type Line = { command?: string; input?: Record<string, unknown>; argv?: string[]; requestId?: string };
 type Outcome = { line: number; command: string; ok: boolean; requestId?: string; result?: unknown; error?: unknown };
@@ -25,7 +25,7 @@ export const batch: Command<{ file: string; continue?: boolean }, BatchResult> =
   run: async (ctx, { file, continue: goOn }) => {
     let text: string;
     if (file === '-') { if (!ctx.io.readStdin) throw usageError('INVALID_INPUT', 'No stdin to read here'); text = await ctx.io.readStdin(); } else {
-      const path = resolve(ctx.io.cwd, file);
+      const path = localPath(ctx, file);
       if (!existsSync(path)) throw usageError('FILE_NOT_FOUND', `No file ${file}`);
       text = readFileSync(path, 'utf8');
     }
@@ -45,6 +45,8 @@ export const batch: Command<{ file: string; continue?: boolean }, BatchResult> =
         name = command.name;
         if (alias) ctx.io.out.error(`line ${n}: ${deprecationNotice(alias, command)}`);
         if (NOT_IN_BATCH.has(command.name)) throw usageError('INVALID_INPUT', `line ${n}: ${command.name} is not an action`);
+        // Through MCP, a batch runs only what the tools run: never a command kept for the terminal (login, config set, update…).
+        if (ctx.io.mcp && command.mcp === false) throw usageError('INVALID_INPUT', `line ${n}: ${command.name} is not an MCP tool`);
         const input = line.argv ? parseCommandLine(command.input, command.args ?? {}, line.argv.slice((alias ?? command.name).split(' ').length)) : { ...(line.input ?? {}) };
         if (input.watch) throw usageError('INVALID_INPUT', `line ${n}: --watch is not an action`);
         let requestId: string | undefined;

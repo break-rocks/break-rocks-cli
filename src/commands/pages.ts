@@ -5,7 +5,7 @@
 // a page or of one of its free blocks. The check is online: the shared library of the design
 // (design-lib/lib/layout) is not shipped in the CLI.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname } from 'node:path';
 import { apiCommand } from '../api/command.js';
 import { outputSchema } from '../api/graphql.js';
 import type { Context } from '../context.js';
@@ -14,6 +14,7 @@ import type { Command } from '../registry.js';
 import { bool, list, object, openObject, str } from '../schema.js';
 import { uuidv7 } from '../ids.js';
 import { api } from '../session.js';
+import { localPath } from '../local-files.js';
 
 export const PAGES_FORMAT = 'break-rocks-layout/3';
 /** A page without its document (the menu). */
@@ -26,7 +27,7 @@ const parsed = (v: unknown) => { if (typeof v !== 'string') return v; try { retu
 
 /** The JSON of a file (INVALID_INPUT when it is none). */
 function readJsonFile(ctx: Context, file: string): unknown {
-  const path = resolve(ctx.io.cwd, file);
+  const path = localPath(ctx, file);
   if (!existsSync(path)) throw usageError('FILE_NOT_FOUND', `No file ${file}`, { file });
   try { return JSON.parse(readFileSync(path, 'utf8')); } catch { throw usageError('INVALID_INPUT', `${file}: not JSON`, { file }); }
 }
@@ -167,7 +168,7 @@ export const pagesExport: Command<{ universe: string; out?: string; force?: bool
   output: openObject({ universe: str('The universe'), out: str('The file written'), pages: { type: 'integer', description: 'Its custom pages' }, document: { description: `The document ${PAGES_FORMAT} (without --out)` } }),
   args: { positionals: ['universe'] },
   run: async (ctx, { universe, out, force }) => {
-    const target = out ? resolve(ctx.io.cwd, out) : undefined;
+    const target = out ? localPath(ctx, out) : undefined;
     if (target && existsSync(target) && !force) throw usageError('FILE_EXISTS', `${out} exists: --force to replace it`);
     const doc = parsed((await api<{ exportUniversePages: unknown }>(ctx, 'query($u: String!) { exportUniversePages(universe: $u) }', { u: universe })).exportUniversePages);
     const pages = isObject(doc) && Array.isArray(doc.pages) ? doc.pages.length : 0;

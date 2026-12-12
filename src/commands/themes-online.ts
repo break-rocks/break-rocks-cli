@@ -4,7 +4,7 @@
 // (the JSON and the images served, at their largest width), the screenshots, deletion,
 // reports; the layouts likewise; the drafts of the studio.
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, join } from 'node:path';
 import { accountIdOf, apiCommand, pages, refOf } from '../api/command.js';
 import { outputSchema, selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
@@ -20,6 +20,7 @@ import { isSystemFile, writeZip } from '../theme/zip.js';
 import { WIDGET_REGISTRY, checkLayout, kindOfLayout } from '../theme/design.js';
 import { catalogText, commandLine, themeText, withLinks, type CatalogPage, type ThemeServed } from '../theme/listing.js';
 import { SIGNED_LINKS_HELP } from '../theme/media-links.js';
+import { localPath } from '../local-files.js';
 
 const THEME = selection('Theme', 2);
 /** A theme or a layout: %universe/name. */
@@ -119,7 +120,7 @@ export const themePublish: Command<{ file: string; images?: string[]; in: string
   }),
   args: { positionals: ['file', 'images'] },
   run: async (ctx, input) => {
-    const path = resolve(ctx.io.cwd, input.file);
+    const path = localPath(ctx, input.file);
     if (!existsSync(path)) throw usageError('FILE_NOT_FOUND', `No file ${input.file}`);
     if (!isZipName(path)) return publishThemeFile(ctx, path, input);
     // The archive of a theme (theme pack, theme export --zip, an export of the apps): its document and its images.
@@ -142,7 +143,7 @@ export const themePublish: Command<{ file: string; images?: string[]; in: string
 
 async function publishThemeFile(ctx: Context, path: string, { images, in: universe, version, dryRun }: { images?: string[]; in: string; version?: boolean; dryRun?: boolean }): Promise<PublishResult> {
   let text = readFileSync(path, 'utf8');
-  const given = (images ?? []).flatMap((p) => { const f = resolve(ctx.io.cwd, p); return statSync(f).isDirectory() ? readdirSync(f).filter((n) => !isSystemFile(n)).map((n) => join(f, n)) : [f]; });
+  const given = (images ?? []).flatMap((p) => { const f = localPath(ctx, p); return statSync(f).isDirectory() ? readdirSync(f).filter((n) => !isSystemFile(n)).map((n) => localPath(ctx, join(f, n))) : [f]; });
   // The scrims, the text scrims and the screenshots are the platform's (THEME_SCRIMS_COMPUTED,
   // THEME_SCREENSHOTS_GENERATED), in a document exported elsewhere: removed, told.
   const removed: string[] = [];
@@ -257,7 +258,7 @@ export const themeExport: Command<{ theme: string; out: string; zip?: boolean; f
     const { scrims: _s, textScrims: _t, screenshots: _x, creator: _c, version: _v, ...clean } = replaceRefs(doc, names);
     void _s; void _t; void _x; void _c; void _v;
     files.unshift({ path: 'theme.json', bytes: new TextEncoder().encode(`${JSON.stringify(clean, null, 2)}\n`) });
-    const target = resolve(ctx.io.cwd, out);
+    const target = localPath(ctx, out);
     if (zip) {
       if (existsSync(target) && !force) throw usageError('FILE_EXISTS', `${out} exists: --force to replace it`);
       const archive = writeZip(files.map((f) => ({ ...f, deflate: f.path.endsWith('.json') })));
@@ -265,8 +266,8 @@ export const themeExport: Command<{ theme: string; out: string; zip?: boolean; f
       return { out: target, files: files.map((f) => ({ path: f.path, bytes: f.bytes.length })), missing };
     }
     mkdirSync(target, { recursive: true });
-    for (const f of files) { const p = join(target, f.path); if (existsSync(p) && !force) throw usageError('FILE_EXISTS', `${p} exists: --force to replace it`); }
-    for (const f of files) writeFileSync(join(target, f.path), f.bytes);
+    for (const f of files) { const p = localPath(ctx, join(target, f.path)); if (existsSync(p) && !force) throw usageError('FILE_EXISTS', `${p} exists: --force to replace it`); }
+    for (const f of files) writeFileSync(localPath(ctx, join(target, f.path)), f.bytes);
     return { out: target, files: files.map((f) => ({ path: join(target, f.path), bytes: f.bytes.length })), missing };
   },
   quiet: (r) => r.out,
@@ -284,12 +285,12 @@ export const themeShots: Command<{ theme: string; out: string; force?: boolean }
     (t.screenshots ?? []).forEach((u, i) => wanted.push([`night-${i + 1}`, u]));
     (t.screenshotsDay ?? []).forEach((u, i) => wanted.push([`day-${i + 1}`, u]));
     for (const [bp, v] of Object.entries(t.pageScreenshots ?? {})) { if (v?.url) wanted.push([`page-${bp}-day`, v.url]); if (v?.urlNight) wanted.push([`page-${bp}-night`, v.urlNight]); }
-    const target = resolve(ctx.io.cwd, out);
+    const target = localPath(ctx, out);
     mkdirSync(target, { recursive: true });
     const files: ExportResult['files'] = [], missing: string[] = [];
     for (const [name, url] of wanted) {
       const ext = /\.(\w+)(?:\?|$)/.exec(url)?.[1] ?? 'webp';
-      const p = join(target, `${name}.${ext}`);
+      const p = localPath(ctx, join(target, `${name}.${ext}`));
       if (existsSync(p) && !force) throw usageError('FILE_EXISTS', `${p} exists: --force to replace it`);
       const bytes = await download(ctx, url, 5);
       if (!bytes) { missing.push(name); continue; }
@@ -311,7 +312,7 @@ export const layoutsCheck: Command<{ document: string; in?: string; online?: boo
   output: openObject({ ok: bool('Not refused'), source: str('offline or platform'), kind: str('public or private (offline)'), refusals: list('The refusals', openObject({ code: str('LAYOUT_*'), path: str('Where'), widget: str('The widget') })), document: { description: 'The document with its derived canvases' } }),
   args: { positionals: ['document'] },
   run: async (ctx, { document, in: universe, online }) => {
-    const text = document.startsWith('@') ? readFileSync(resolve(ctx.io.cwd, document.slice(1)), 'utf8') : document;
+    const text = document.startsWith('@') ? readFileSync(localPath(ctx, document.slice(1)), 'utf8') : document;
     let doc: unknown;
     try { doc = JSON.parse(text); } catch { throw usageError('LAYOUT_FORMAT_INVALID', 'The layout document is not JSON'); }
     if (online) {

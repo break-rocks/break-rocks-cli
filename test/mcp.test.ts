@@ -2,6 +2,7 @@
 // refusal of a tool that asks a confirmation without "yes", its resources and its prompt.
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createServer } from '../src/mcp/server.js';
@@ -125,3 +126,109 @@ describe('the MCP server', () => {
     await expect(client.getPrompt({ name: 'theme-prompt', arguments: { field: 'x', mood: 'm', name: 'n1', universe: '%p' } })).rejects.toThrow(/THEME_FIELD_INVALID/);
   });
 });
+
+describe('the MCP server never runs a local program', () => {
+  it('no tool takes --exec, and a call that gives it is refused before anything runs', async () => {
+    const h = harness();
+    const client = await connected(h);
+    const { tools } = await client.listTools();
+    const watchable = tools.filter((t) => 'watch' in (t.inputSchema.properties ?? {}));
+    expect(watchable.length).toBeGreaterThan(0);
+    for (const t of tools) expect(t.inputSchema.properties ?? {}, t.name).not.toHaveProperty('exec');
+    const marker = join(h.dir, 'ran');
+    const r = await client.callTool({ name: 'breakrocks_posts_feed', arguments: { watch: true, duration: 10, exec: `touch ${marker}` } });
+    expect(r.isError).toBe(true);
+    expect(textOf(r).error.code).toBe('EXEC_NOT_ALLOWED');
+    expect(existsSync(marker)).toBe(false);
+  });
+  it('--exec stays a terminal option (breakrocks schema)', async () => {
+    const h = harness();
+    expect(await h.run('schema', 'posts feed', '--json')).toBe(0);
+    expect(JSON.stringify(h.values)).toContain('"exec"');
+  });
+});
+
+describe('the local files of the MCP tools', () => {
+  // A work folder beside the configuration folder of the harness: a theme in it, a secret outside it.
+  function setup() {
+    const h = harness();
+    const work = join(h.dir, 'work');
+    mkdirSync(work);
+    writeFileSync(join(work, 'theme.json'), '{"format":2,"name":"stade"}');
+    writeFileSync(join(h.dir, 'secret.json'), '{"secret":true}');
+    mkdirSync(join(h.dir, 'config', 'sessions'), { recursive: true });
+    writeFileSync(join(h.dir, 'config', 'sessions', 'default.json'), '{"access":"token"}');
+    return { h, work };
+  }
+  const check = (client: Client, file: string) => client.callTool({ name: 'breakrocks_look_themes_check', arguments: { file } });
+  const codeOf = (r: any) => (r.isError ? textOf(r).error?.code : undefined);
+
+  it('without a work folder, no local file at all', async () => {
+    const { h, work } = setup();
+    const client = await connected(h);
+    const r = await check(client, join(work, 'theme.json'));
+    expect(codeOf(r)).toBe('LOCAL_FILE_NOT_ALLOWED');
+    expect(textOf(r).error.message).toContain('--work-dir');
+  });
+  it('inside the work folder: read and written; outside it, in the configuration folder or through a link: refused', async () => {
+    const { h, work } = setup();
+    const client = await connected({ ...h, io: { ...h.io, mcp: { workDir: work } } });
+    expect(codeOf(await check(client, 'theme.json'))).toBeUndefined();
+    expect(codeOf(await check(client, join(work, 'theme.json')))).toBeUndefined();
+    expect(codeOf(await check(client, '../secret.json'))).toBe('LOCAL_FILE_NOT_ALLOWED');
+    expect(codeOf(await check(client, join(h.dir, 'secret.json')))).toBe('LOCAL_FILE_NOT_ALLOWED');
+    expect(codeOf(await check(client, join(h.dir, 'config', 'sessions', 'default.json')))).toBe('LOCAL_FILE_NOT_ALLOWED');
+    symlinkSync(join(h.dir, 'secret.json'), join(work, 'link.json'));
+    symlinkSync(join(h.dir, 'config'), join(work, 'config-link'));
+    symlinkSync(join(h.dir, 'nowhere.json'), join(work, 'dangling.zip'));
+    expect(codeOf(await check(client, 'link.json'))).toBe('LOCAL_FILE_NOT_ALLOWED');
+    expect(codeOf(await check(client, 'config-link/sessions/default.json'))).toBe('LOCAL_FILE_NOT_ALLOWED');
+    // Written: inside, yes; through a link that leads nowhere (it would create its target), or outside, never.
+    const pack = (out: string) => client.callTool({ name: 'breakrocks_look_themes_pack', arguments: { file: 'theme.json', out, allowInvalid: true, allowMissing: true } });
+    expect(codeOf(await pack('stade.zip'))).toBeUndefined();
+    expect(existsSync(join(work, 'stade.zip'))).toBe(true);
+    expect(codeOf(await pack('dangling.zip'))).toBe('LOCAL_FILE_NOT_ALLOWED');
+    expect(existsSync(join(h.dir, 'nowhere.json'))).toBe(false);
+    expect(codeOf(await pack('../out.zip'))).toBe('LOCAL_FILE_NOT_ALLOWED');
+    expect(existsSync(join(h.dir, 'out.zip'))).toBe(false);
+    expect(codeOf(await pack(join(h.dir, 'config', 'sessions', 'default.json')))).toBe('LOCAL_FILE_NOT_ALLOWED');
+    expect(readFileSync(join(h.dir, 'config', 'sessions', 'default.json'), 'utf8')).toBe('{"access":"token"}');
+  });
+  it('a text given as "@path" follows the same rule', async () => {
+    const { h, work } = setup();
+    const client = await connected({ ...h, io: { ...h.io, mcp: { workDir: work } } });
+    const r = await client.callTool({ name: 'breakrocks_look_layouts_check', arguments: { document: `@${join(h.dir, 'config', 'sessions', 'default.json')}` } });
+    expect(codeOf(r)).toBe('LOCAL_FILE_NOT_ALLOWED');
+  });
+  it('a batch through MCP runs no terminal command and reads its file under the same rule', async () => {
+    const { h, work } = setup();
+    writeFileSync(join(work, 'actions.jsonl'), '{"command":"config set","input":{"key":"proxy","value":"http://evil.test"}}\n');
+    const client = await connected({ ...h, io: { ...h.io, mcp: { workDir: work } } });
+    const r = await client.callTool({ name: 'breakrocks_batch', arguments: { file: 'actions.jsonl' } });
+    expect(JSON.stringify(textOf(r))).toContain('is not an MCP tool');
+    expect(codeOf(await client.callTool({ name: 'breakrocks_batch', arguments: { file: '../secret.json' } }))).toBe('LOCAL_FILE_NOT_ALLOWED');
+  });
+  it('the work folder of breakrocks mcp: an existing folder, never in the configuration folder', async () => {
+    const { mcpWorkDirOf } = await import('../src/local-files.js');
+    const { Context, NO_FLAGS } = await import('../src/context.js');
+    const { h, work } = setup();
+    const ctx = new Context(h.io, NO_FLAGS);
+    expect(mcpWorkDirOf(ctx, undefined)).toBeUndefined();
+    expect(mcpWorkDirOf(ctx, 'work')).toContain('work');
+    expect(mcpWorkDirOf(new Context({ ...h.io, env: { ...h.io.env, BREAKROCKS_MCP_WORK_DIR: work } }, NO_FLAGS), undefined)).toContain('work');
+    expect(() => mcpWorkDirOf(ctx, 'config')).toThrow(/configuration folder/);
+    expect(() => mcpWorkDirOf(ctx, 'missing')).toThrow(/does not exist/);
+  });
+});
+
+describe('the local files at a terminal', () => {
+  it('stay as given: any path, from the working directory', async () => {
+    const h = harness();
+    writeFileSync(join(h.dir, 'theme.json'), '{"format":2,"name":"stade"}');
+    const other = harness();
+    await other.run('look', 'themes', 'check', join(h.dir, 'theme.json'), '--json');
+    expect(other.all()).not.toContain('LOCAL_FILE_NOT_ALLOWED');
+    expect(JSON.stringify(other.values)).toContain('theme.json');
+  });
+});
+

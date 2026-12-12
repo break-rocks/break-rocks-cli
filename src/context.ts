@@ -31,6 +31,11 @@ export type Io = {
   WebSocket?: typeof globalThis.WebSocket;
   /** --watch gives back the new items in its answer instead of writing them (the MCP server). */
   collectWatch?: boolean;
+  /**
+   * Set in the MCP server (an agent calls the tools): no --exec, the local files only inside [workDir] (src/local-files.ts),
+   * none without it; the cap of the wallet only lowered.
+   */
+  mcp?: { workDir?: string };
   /** The x402 payer (tests give a fake; by default the wallet of the profile signs with @x402/evm). */
   payer?: Payer;
   /** The system keychain (tests give a fake; by default the one of the system). */

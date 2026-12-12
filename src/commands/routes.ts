@@ -4,7 +4,6 @@
 // since v101.4.0); and the layers of the map of an area (map cells of resolution 6, 4 at most): the routes,
 // the placed posts (the placed channels left the map with D-469: mapChannels deprecated, map channels withdrawn), and the places with a recent post. The writes offer --dry-run.
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { apiCommand } from '../api/command.js';
 import { selection } from '../api/graphql.js';
 import { usageError } from '../errors.js';
@@ -13,6 +12,7 @@ import { bool, object, str } from '../schema.js';
 import { api } from '../session.js';
 import { routeFigures, routeMarkerLine, served, type RouteMarker as Marker } from './explore-map.js';
 import { cellsProperty, doneText, listText, pageText, pointOf, pointsOf } from './shared.js';
+import { localPath } from '../local-files.js';
 
 type MapRoute = { id: string; name: string; url?: string; universe?: string | null; visibility?: string; tags?: string[]; owner?: { handle?: string } | null; copiedFrom?: string | null; route?: { mode?: string; metres?: number | null; seconds?: number | null; estimatedSeconds?: number | null; ascent?: number | null; difficulty?: string | null; surfaces?: { surface: string; metres: number }[] | null; points?: unknown[]; snapped?: boolean; loop?: boolean; stages?: unknown[] | null } };
 const km = (m?: number | null) => (m == null ? '-' : `${(m / 1000).toFixed(1)} km`);
@@ -97,7 +97,7 @@ export const routesGpxExport: Command<{ id: string; out?: string; force?: boolea
   input: object({ id: str('The route'), out: str('The GPX file written (none: the text of the GPX)'), force: bool('Replace the file when it exists') }, ['id']),
   output: { anyOf: [{ type: 'string', description: 'The GPX' }, object({ out: str('The file written'), bytes: { type: 'integer', description: 'Its size' } })] }, args: { positionals: ['id'] },
   run: async (ctx, { id, out, force }) => {
-    const path = out ? resolve(ctx.io.cwd, out) : undefined;
+    const path = out ? localPath(ctx, out) : undefined;
     if (path && !force && existsSync(path)) throw usageError('FILE_EXISTS', `${out} exists (--force replaces it)`, { path: out });
     const gpx = (await api<{ mapRouteGpx: string | null }>(ctx, 'query($id: ID!) { mapRouteGpx(id: $id) }', { id })).mapRouteGpx;
     if (gpx == null || !path) return gpx;
@@ -113,7 +113,7 @@ export const routesGpxImport = apiCommand({
   extra: { file: str('The GPX file (2 MB at most)') }, require: ['file'], descriptions: { name: routeFields.name, mode: routeFields.mode },
   prepare: (i, ctx) => {
     const { file, ...rest } = i;
-    const path = resolve(ctx.io.cwd, String(file));
+    const path = localPath(ctx, String(file));
     if (!existsSync(path) || !statSync(path).isFile()) throw usageError('FILE_NOT_FOUND', `No file ${String(file)}`, { path: file });
     if (statSync(path).size > MAX_GPX_BYTES) throw usageError('ROUTE_GPX_INVALID', `${String(file)}: 2 MB at most`, { path: file });
     return { ...rest, gpx: readFileSync(path, 'utf8') };

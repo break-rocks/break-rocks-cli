@@ -5,6 +5,16 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+### Changed (breaking, MCP)
+
+- The MCP tools never run a local program: `exec` (the program of `--watch`) is no longer in their input schemas and a
+  call that gives it is refused `EXEC_NOT_ALLOWED`. `--exec` is unchanged at a terminal.
+- The MCP tools read and write local files (a text given as `@path`, `--file`, `--out`, images, videos, keys, folders)
+  only inside the work folder given to the server, `breakrocks mcp --work-dir <folder>` or `BREAKROCKS_MCP_WORK_DIR`,
+  never in the configuration folder of the CLI, links resolved before the check; without a work folder they use no
+  local file (`LOCAL_FILE_NOT_ALLOWED`). Before, a tool could read or write any file of the user, the session tokens
+  included. A `batch` through MCP no longer runs the commands kept for the terminal. Nothing changes at a terminal.
+
 ### Fixed
 
 - `gems send`, `gems topup` and `gems limit` no longer draw a new idempotency key at each run: a run again after a

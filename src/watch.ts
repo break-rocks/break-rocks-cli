@@ -3,7 +3,7 @@
 // program run without a shell, the item as JSON on its stdin and in BREAKROCKS_ITEM). Bounded by
 // --duration; stopped cleanly by Ctrl-C. A refusal of the usage limits (RATE_LIMITED,
 // QUOTA_EXCEEDED, PAYMENT_REQUIRED) stops it with its code: never worked around; three network
-// failures in a row likewise.
+// failures in a row likewise. Never --exec in the MCP server (an agent never runs a local program).
 import { spawn } from 'node:child_process';
 import type { Context } from './context.js';
 import { CliError, usageError } from './errors.js';
@@ -78,6 +78,8 @@ export async function watchItems<T>(ctx: Context, input: WatchInput, read: () =>
   let stop = false, ended = false;
   const collected: unknown[] = [];
   const collect = !!ctx.io.collectWatch;
+  // An agent calling the tools never runs a local program.
+  if (input.exec && ctx.io.mcp) throw usageError('EXEC_NOT_ALLOWED', 'An MCP tool runs no local program: --exec is for a terminal only');
   if (collect && !input.duration) throw usageError('INVALID_INPUT', 'Here --watch needs --duration (at most 300 seconds)');
   if (collect && input.duration! > 300) throw usageError('INVALID_INPUT', 'Here --duration is at most 300 seconds');
   const onSignal = () => { stop = true; stoppedBy = 'signal'; };

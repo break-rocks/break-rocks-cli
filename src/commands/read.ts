@@ -4,7 +4,7 @@
 // app's (PRIVATE_UNIVERSE_NOT_FOUND, AGENT_OPERATOR_NO_SOCIAL_INTERACTIONS…). No search: the API has none.
 import { discussionLine, type DiscussionView } from './discussions.js';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname } from 'node:path';
 import { apiCommand } from '../api/command.js';
 import { outputSchema, selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
@@ -17,6 +17,7 @@ import { uuidv7 } from '../ids.js';
 import { api } from '../session.js';
 import { describeTerritory } from './geo.js';
 import { WATCH_PROPERTIES, watchItems, type LiveSource, type WatchInput } from '../watch.js';
+import { localPath } from '../local-files.js';
 
 /** The Event API channels of a reading, from watch (its lease: 10 minutes, renewed by --watch): an address, or a channel of a private universe. */
 export const liveOf = (ctx: Context, target: { address?: string | null; channel?: string }, types: string[], match: (e: Record<string, unknown>) => boolean = () => true): LiveSource => ({
@@ -378,7 +379,7 @@ export const exportPosts: Command<{ universe: string; out: string; max?: number;
   output: openObject({ out: str('The file'), posts: int('Posts written'), pages: int('Pages read'), next: { type: ['string', 'null'], description: 'The cursor where it stopped (more beyond --max)' } }),
   args: { positionals: ['universe'] },
   run: async (ctx, { universe, out, max = 1000, force }) => {
-    const target = resolve(ctx.io.cwd, out);
+    const target = localPath(ctx, out);
     const { existsSync } = await import('node:fs');
     if (existsSync(target) && !force) throw usageError('FILE_EXISTS', `${out} exists: --force to replace it`);
     const lines: string[] = [];

@@ -2,12 +2,13 @@
 // profile, kept in the configuration folder (0600) or read from BREAKROCKS_WALLET_KEY; its address,
 // its USDC balance on the network of the environment, the cap of the day.
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { writePrivate } from '../config.js';
 import { cliRefusal, usageError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { bool, list, num, object, openObject, str } from '../schema.js';
 import { DEFAULT_MAX_USD_PER_DAY, FAUCETS, addressOf, formatUsdc, networkOf, spentToday, usdcBalance, walletKey, walletKeyFrom } from '../x402.js';
+import { localPath } from '../local-files.js';
 
 const walletSchema = openObject({ profile: str('The profile'), address: str('The address of the wallet'), source: str('file or env'), network: str('CAIP-2 network of the environment'), networkName: str('Its name'), maxUsdPerDay: num('Cap per UTC day, in US dollars'), extraUsage: bool('A delegated agent pays its extra usage without asking'), spentToday: str('Signed today, in USDC') });
 type WalletView = { profile: string; address: string; source: 'file' | 'env'; network: string; networkName: string; maxUsdPerDay: number; extraUsage?: boolean; spentToday: string; file?: string };
@@ -23,7 +24,7 @@ export const walletSet: Command<{ key?: string; fromEnv?: boolean; maxUsdPerDay?
     if (key && fromEnv) throw usageError('INVALID_INPUT', '--key and --env are exclusive');
     let wallet = profile.wallet;
     if (key) {
-      const path = resolve(ctx.io.cwd, key);
+      const path = localPath(ctx, key);
       if (!existsSync(path)) throw usageError('FILE_NOT_FOUND', `No file ${key}`, { path: key });
       const hex = walletKeyFrom(readFileSync(path, 'utf8'), key);
       const file = join(ctx.store.keysDir(ctx.profileName), 'wallet.key');
