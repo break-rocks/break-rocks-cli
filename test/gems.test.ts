@@ -127,6 +127,64 @@ describe('gems offer, balance, sent, statement, limit', () => {
   });
 });
 
+describe('the idempotency key of a payment', () => {
+  // The answer of [field]: no answer (a network failure) while [down.on] is true, else [value].
+  const flaky = (value: unknown, down: { on: boolean }) => () => { if (down.on) throw new Error('connection reset'); return value; };
+  it('a run again after no answer sends the same key: the platform pays once', async () => {
+    const down = { on: true };
+    const { h, calls } = scripted({ gemOffer: offer(), sendGem: flaky(gem, down) });
+    expect(await h.run('--yes', 'gems', 'send', POST, 'amber')).toBe(3);
+    down.on = false;
+    h.clock.now += 3600_000;
+    expect(await h.run('--yes', 'gems', 'send', POST, 'amber')).toBe(0);
+    const sent = calls.filter((c) => c.field === 'sendGem').map((c) => c.variables.requestId);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toMatch(UUID_V7);
+    expect(sent[1]).toBe(sent[0]);
+    expect(h.errors.join('\n')).toContain('the same as the unfinished attempt');
+  });
+  it('once the platform answered, the same command is a new payment with a new key', async () => {
+    const { h, calls } = scripted({ gemOffer: offer(), sendGem: gem });
+    expect(await h.run('--yes', 'gems', 'send', POST, 'amber')).toBe(0);
+    expect(await h.run('--yes', 'gems', 'send', POST, 'amber')).toBe(0);
+    const sent = calls.filter((c) => c.field === 'sendGem').map((c) => c.variables.requestId);
+    expect(sent[1]).not.toBe(sent[0]);
+  });
+  it('another gem, or a run again after 24 hours, has its own key', async () => {
+    const down = { on: true };
+    const { h, calls } = scripted({ gemOffer: offer(), sendGem: flaky(gem, down) });
+    expect(await h.run('--yes', 'gems', 'send', POST, 'amber')).toBe(3);
+    expect(await h.run('--yes', 'gems', 'send', POST, 'pebble')).toBe(3);
+    h.clock.now += 25 * 3600_000;
+    expect(await h.run('--yes', 'gems', 'send', POST, 'amber')).toBe(3);
+    const sent = calls.filter((c) => c.field === 'sendGem').map((c) => c.variables.requestId);
+    expect(new Set(sent).size).toBe(3);
+  });
+  it('--idempotency-key gives the key, for gems send, gems topup and gems limit', async () => {
+    const key = '01a166cb-bfff-7237-81a6-fb564222fe97';
+    const { h, calls } = scripted({ gemOffer: offer(), sendGem: gem, startGemPayment: checkout(), setGemSpendingLimit: balance() });
+    expect(await h.run('--yes', 'gems', 'send', POST, 'amber', '--idempotency-key', key)).toBe(0);
+    expect(await h.run('--yes', 'gems', 'topup', '1000', '--idempotency-key', key)).toBe(0);
+    expect(await h.run('gems', 'limit', '5000', '--idempotency-key', key)).toBe(0);
+    expect(calls.filter((c) => c.field !== 'gemOffer').map((c) => c.variables.requestId)).toEqual([key, key, key]);
+    expect(await h.run('--yes', 'gems', 'send', POST, 'amber', '--idempotency-key', 'not-a-uuid')).toBe(2);
+  });
+  it('a top-up and a spending limit run again after no answer keep their key too', async () => {
+    const down = { on: true };
+    const { h, calls } = scripted({ gemOffer: offer(), startGemPayment: flaky(checkout(), down), setGemSpendingLimit: flaky(balance(), down) });
+    expect(await h.run('--yes', 'gems', 'topup', '1000')).toBe(3);
+    expect(await h.run('gems', 'limit', '5000')).toBe(3);
+    down.on = false;
+    expect(await h.run('--yes', 'gems', 'topup', '1000')).toBe(0);
+    expect(await h.run('gems', 'limit', '5000')).toBe(0);
+    const topups = calls.filter((c) => c.field === 'startGemPayment').map((c) => c.variables.requestId);
+    const limits = calls.filter((c) => c.field === 'setGemSpendingLimit').map((c) => c.variables.requestId);
+    expect(topups[1]).toBe(topups[0]);
+    expect(limits[1]).toBe(limits[0]);
+    expect(limits[0]).not.toBe(topups[0]);
+  });
+});
+
 describe('the gem refusals and amounts', () => {
   it('are told in clear sentences', () => {
     expect(refusalText('GEM_BALANCE_TOO_LOW', undefined, { balance: 100, missing: 100, topUp: 500 })).toContain('breakrocks gems topup 500');

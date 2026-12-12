@@ -9,7 +9,7 @@
 import { apiCommand } from '../api/command.js';
 import type { Context } from '../context.js';
 import { usageError } from '../errors.js';
-import { uuidv7 } from '../ids.js';
+import { IDEMPOTENCY_KEY_HELP, IDEMPOTENCY_KEY_PATTERN, withIdempotencyKey } from '../idempotency.js';
 import type { Command } from '../registry.js';
 import { bool, int, object, str } from '../schema.js';
 import { api } from '../session.js';
@@ -90,7 +90,7 @@ export const readOffer = async (ctx: Context): Promise<GemOffer> => {
   return gemOffer;
 };
 
-type SendInput = { postId: string; kind: string; message?: string; emotion?: string; hideName?: boolean; onePayment?: boolean; returnPath?: string; dryRun?: boolean };
+type SendInput = { postId: string; kind: string; message?: string; emotion?: string; hideName?: boolean; onePayment?: boolean; returnPath?: string; dryRun?: boolean; idempotencyKey?: string };
 
 /** The gem to send, priced from the current gem ladder; the message checked as the platform checks it. */
 export function gemToSend(offer: GemOffer, i: Omit<SendInput, 'onePayment' | 'returnPath' | 'dryRun'>, confirmed: boolean): Record<string, unknown> {
@@ -116,7 +116,7 @@ const sendProperties = {
 
 export const gemsSend: Command<SendInput, unknown> = {
   name: 'gems send', summary: 'Send a gem on a live video, from my gem balance',
-  description: 'sendGem: the price of the gem read from the gem offer of the account (gemOffer), in the currency of its gem balance, then the gem sent from the gem balance once confirmed (every gem is a payment: --yes). A large gem (above confirmAbove, 50 in euros) may be paid in one payment instead (--one-payment: startGemPayment, a payment page opened in a browser). Refusals: GEMS_NOT_OPEN, GEMS_HUMANS_ONLY, GEM_TO_SELF, GEMS_NOT_ACCEPTED, GEMS_UNAVAILABLE, GEMS_PAUSED, GEM_PRICE_INVALID, GEM_MESSAGE_INVALID, GEM_SPENDING_LIMIT, GEM_BALANCE_TOO_LOW (top up and send: gems topup), LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT, GEMS_CAPACITY.',
+  description: 'sendGem: the price of the gem read from the gem offer of the account (gemOffer), in the currency of its gem balance, then the gem sent from the gem balance once confirmed (every gem is a payment: --yes). A large gem (above confirmAbove, 50 in euros) may be paid in one payment instead (--one-payment: startGemPayment, a payment page opened in a browser). Refusals: GEMS_NOT_OPEN, GEMS_HUMANS_ONLY, GEM_TO_SELF, GEMS_NOT_ACCEPTED, GEMS_UNAVAILABLE, GEMS_PAUSED, GEM_PRICE_INVALID, GEM_MESSAGE_INVALID, GEM_SPENDING_LIMIT, GEM_BALANCE_TOO_LOW (top up and send: gems topup), LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT, GEMS_CAPACITY. A run again after no answer (a network failure) pays once: the same command within 24 hours sends the same idempotency key (told on stderr; --idempotency-key gives one).',
   api: 'sendGem', interactive: true,
   examples: ['breakrocks gems send 01a166cb-bfff-7237-81a6-fb564222fe97 amber --message "Great show" --yes', 'breakrocks gems send 01a166cb-bfff-7237-81a6-fb564222fe97 diamond --one-payment --yes', 'breakrocks gems send 01a166cb-bfff-7237-81a6-fb564222fe97 pebble --dry-run'],
   input: object({
@@ -124,6 +124,7 @@ export const gemsSend: Command<SendInput, unknown> = {
     onePayment: bool('A large gem paid in one payment (a payment page), outside the gem balance'),
     returnPath: str('With --one-payment: where the payment page comes back (a path of the web app)'),
     dryRun: bool('Tell the gem and its price, without sending anything'),
+    idempotencyKey: str(IDEMPOTENCY_KEY_HELP, { pattern: IDEMPOTENCY_KEY_PATTERN }),
   }, ['postId', 'kind']),
   output: { description: 'The gem sent (sendGem), or the payment started (startGemPayment) with --one-payment' },
   args: { positionals: ['postId', 'kind'] },
@@ -136,11 +137,12 @@ export const gemsSend: Command<SendInput, unknown> = {
     if (i.dryRun) return { dryRun: true, operation: i.onePayment ? 'startGemPayment' : 'sendGem', variables: i.onePayment ? { input: { topUp: null, send, ...(i.returnPath ? { returnPath: i.returnPath } : {}) } } : { input: send } };
     if (i.onePayment) {
       await ctx.confirm(`Pay ${price} in one payment for the live video ${i.postId}? A payment page opens in a browser.`, { kind: send.kind, amount: send.amount, currency: offer.currency });
-      return (await api<{ startGemPayment: Checkout }>(ctx, `mutation($input: GemPaymentInput!, $requestId: ID!) { startGemPayment(input: $input, requestId: $requestId) ${CHECKOUT} }`, { input: { topUp: null, send, ...(i.returnPath ? { returnPath: i.returnPath } : {}) }, requestId: uuidv7(ctx.now()) })).startGemPayment;
+      const input = { topUp: null, send, ...(i.returnPath ? { returnPath: i.returnPath } : {}) };
+      return withIdempotencyKey(ctx, 'gems send --one-payment', input, i.idempotencyKey, async (requestId) => (await api<{ startGemPayment: Checkout }>(ctx, `mutation($input: GemPaymentInput!, $requestId: ID!) { startGemPayment(input: $input, requestId: $requestId) ${CHECKOUT} }`, { input, requestId })).startGemPayment);
     }
     // TO-CONFIRM(D-898): every gem sent from the CLI is confirmed (a payment), not only above confirmAbove as in the apps.
     await ctx.confirm(`Send ${price} on the live video ${i.postId} from your gem balance (${gemMoney(offer.balance.amount, offer.currency)})?`, { kind: send.kind, amount: send.amount, currency: offer.currency });
-    return (await api<{ sendGem: Gem }>(ctx, `mutation($input: SendGemInput!, $requestId: ID!) { sendGem(input: $input, requestId: $requestId) ${GEM} }`, { input: send, requestId: uuidv7(ctx.now()) })).sendGem;
+    return withIdempotencyKey(ctx, 'gems send', send, i.idempotencyKey, async (requestId) => (await api<{ sendGem: Gem }>(ctx, `mutation($input: SendGemInput!, $requestId: ID!) { sendGem(input: $input, requestId: $requestId) ${GEM} }`, { input: send, requestId })).sendGem);
   },
   text: (r) => {
     const x = r as Record<string, unknown> | null;
@@ -151,11 +153,11 @@ export const gemsSend: Command<SendInput, unknown> = {
   quiet: (r) => ((r as { id?: string } | null)?.id ?? undefined),
 };
 
-type TopUpInput = { credit: number; postId?: string; kind?: string; message?: string; emotion?: string; hideName?: boolean; returnPath?: string; dryRun?: boolean };
+type TopUpInput = { credit: number; postId?: string; kind?: string; message?: string; emotion?: string; hideName?: boolean; returnPath?: string; dryRun?: boolean; idempotencyKey?: string };
 
 export const gemsTopup: Command<TopUpInput, unknown> = {
   name: 'gems topup', summary: 'Top up my gem balance on the web, and send a gem once paid',
-  description: 'startGemPayment: a gem top-up of the currency of the gem balance (5, 10, 20, 50 or 100 in euros: breakrocks gems offer), in the minor unit (1000 = 10.00); the address of the payment page, paid in a browser, never from the CLI; the gem balance grows once the payment provider confirms. With --post-id and --kind, the gem is sent once it is paid (top up and send). The stores\' top-ups are the apps\'. Refusals: GEMS_NOT_OPEN, PROVIDER_NOT_AVAILABLE, GEM_TOP_UP_INVALID, and those of gems send for a gem.',
+  description: 'startGemPayment: a gem top-up of the currency of the gem balance (5, 10, 20, 50 or 100 in euros: breakrocks gems offer), in the minor unit (1000 = 10.00); the address of the payment page, paid in a browser, never from the CLI; the gem balance grows once the payment provider confirms. With --post-id and --kind, the gem is sent once it is paid (top up and send). The stores\' top-ups are the apps\'. Refusals: GEMS_NOT_OPEN, PROVIDER_NOT_AVAILABLE, GEM_TOP_UP_INVALID, and those of gems send for a gem. A run again after no answer (a network failure) pays once: the same command within 24 hours sends the same idempotency key (told on stderr; --idempotency-key gives one).',
   api: 'startGemPayment', interactive: true,
   examples: ['breakrocks gems topup 1000 --yes', 'breakrocks gems topup 2000 --post-id 01a166cb-bfff-7237-81a6-fb564222fe97 --kind amber --yes'],
   input: object({
@@ -164,6 +166,7 @@ export const gemsTopup: Command<TopUpInput, unknown> = {
     kind: sendProperties.kind, message: sendProperties.message, emotion: sendProperties.emotion, hideName: sendProperties.hideName,
     returnPath: str('Where the payment page comes back (a path of the web app)'),
     dryRun: bool('Tell what would be sent, without sending anything'),
+    idempotencyKey: str(IDEMPOTENCY_KEY_HELP, { pattern: IDEMPOTENCY_KEY_PATTERN }),
   }, ['credit']),
   output: { description: 'The payment started (startGemPayment): its state, the page of the payment provider, the gem balance' },
   args: { positionals: ['credit'] },
@@ -175,7 +178,7 @@ export const gemsTopup: Command<TopUpInput, unknown> = {
     const input = { topUp: i.credit, ...(send ? { send } : {}), ...(i.returnPath ? { returnPath: i.returnPath } : {}) };
     if (i.dryRun) return { dryRun: true, operation: 'startGemPayment', variables: { input } };
     await ctx.confirm(`Top up ${gemMoney(i.credit, offer.currency)}${send ? ` and send ${String(send.kind)} (${gemMoney(send.amount as number, offer.currency)}) on the live video ${i.postId}` : ''}? A payment page opens in a browser.`, { credit: i.credit, currency: offer.currency });
-    return (await api<{ startGemPayment: Checkout }>(ctx, `mutation($input: GemPaymentInput!, $requestId: ID!) { startGemPayment(input: $input, requestId: $requestId) ${CHECKOUT} }`, { input, requestId: uuidv7(ctx.now()) })).startGemPayment;
+    return withIdempotencyKey(ctx, 'gems topup', input, i.idempotencyKey, async (requestId) => (await api<{ startGemPayment: Checkout }>(ctx, `mutation($input: GemPaymentInput!, $requestId: ID!) { startGemPayment(input: $input, requestId: $requestId) ${CHECKOUT} }`, { input, requestId })).startGemPayment);
   },
   text: (r) => { const x = r as Record<string, unknown> | null; return x?.dryRun ? [`${String(x.operation)} (dry run: nothing sent)`, JSON.stringify(x.variables)].join('\n') : checkoutText(x); },
   quiet: (r) => ((r as { page?: { url?: string } | null } | null)?.page?.url ?? undefined),
@@ -222,13 +225,13 @@ export const gemsStatement = apiCommand({
   text: statementText, examples: ['breakrocks gems statement 2026-11', 'breakrocks gems statement 2026-11 --json'],
 });
 
-type LimitInput = { amount?: string; dryRun?: boolean };
+type LimitInput = { amount?: string; dryRun?: boolean; idempotencyKey?: string };
 export const gemsLimit: Command<LimitInput, unknown> = {
   name: 'gems limit', summary: 'Read or set my monthly gem spending limit',
-  description: 'Without an amount: the gem spending limit (myGemBalance). With one (in the minor unit of the currency of the gem balance, 5000 = 50.00) or "none": setGemSpendingLimit; a lower limit applies at once, a higher one or none 24 hours later (spendingLimitNext). GEM_SPENDING_LIMIT_INVALID: 0 or less, or above the most of the currency.',
+  description: 'Without an amount: the gem spending limit (myGemBalance). With one (in the minor unit of the currency of the gem balance, 5000 = 50.00) or "none": setGemSpendingLimit; a lower limit applies at once, a higher one or none 24 hours later (spendingLimitNext). GEM_SPENDING_LIMIT_INVALID: 0 or less, or above the most of the currency. A run again after no answer (a network failure) pays once: the same command within 24 hours sends the same idempotency key (told on stderr; --idempotency-key gives one).',
   api: 'setGemSpendingLimit',
   examples: ['breakrocks gems limit', 'breakrocks gems limit 5000', 'breakrocks gems limit none'],
-  input: object({ amount: str('The limit a month, in the minor unit of the currency (5000 = 50.00), or "none"'), dryRun: bool('Tell what would be sent, without sending anything') }),
+  input: object({ amount: str('The limit a month, in the minor unit of the currency (5000 = 50.00), or "none"'), dryRun: bool('Tell what would be sent, without sending anything'), idempotencyKey: str(IDEMPOTENCY_KEY_HELP, { pattern: IDEMPOTENCY_KEY_PATTERN }) }),
   output: { description: 'The gem balance (its spending limit, and the change waiting 24 hours)' },
   args: { positionals: ['amount'] },
   run: async (ctx, i) => {
@@ -238,7 +241,7 @@ export const gemsLimit: Command<LimitInput, unknown> = {
     const amount = given === 'none' ? null : Number(given);
     if (amount !== null && amount <= 0) throw usageError('GEM_SPENDING_LIMIT_INVALID', 'A gem spending limit is above 0 (or "none")');
     if (i.dryRun) return { dryRun: true, operation: 'setGemSpendingLimit', variables: { amount } };
-    return (await api<{ setGemSpendingLimit: Balance }>(ctx, `mutation($amount: Int, $requestId: ID!) { setGemSpendingLimit(amount: $amount, requestId: $requestId) ${BALANCE} }`, { amount, requestId: uuidv7(ctx.now()) })).setGemSpendingLimit;
+    return withIdempotencyKey(ctx, 'gems limit', { amount }, i.idempotencyKey, async (requestId) => (await api<{ setGemSpendingLimit: Balance }>(ctx, `mutation($amount: Int, $requestId: ID!) { setGemSpendingLimit(amount: $amount, requestId: $requestId) ${BALANCE} }`, { amount, requestId })).setGemSpendingLimit);
   },
   text: (r) => { const x = r as Record<string, unknown> | null; return x?.dryRun ? [`${String(x.operation)} (dry run: nothing sent)`, JSON.stringify(x.variables)].join('\n') : balanceText(x); },
 };

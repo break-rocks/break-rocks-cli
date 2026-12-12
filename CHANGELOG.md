@@ -5,6 +5,13 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+### Fixed
+
+- `gems send`, `gems topup` and `gems limit` no longer draw a new idempotency key at each run: a run again after a
+  network failure could pay twice. `--idempotency-key <uuid>` gives the key; by default it is derived from the command,
+  its arguments and the account, and kept locally for 24 hours while the payment has no answer (README § Idempotent gem
+  payments).
+
 ## [0.64.0] - 2026-12-12
 
 `specs/common` pinned on v192.15.0 and the API v2 contract resynced (`LongVideo.audioUrl`, `listening.graphql`, the AI

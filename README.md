@@ -2110,6 +2110,15 @@ confirmation (`--yes`), the log `payments/<profile>.json` (a payment counts from
 unless the platform refuses). An unknown asset or network is never signed
 (`PAYMENT_ASSET_UNKNOWN`).
 
+### Idempotent gem payments
+
+`gems send`, `gems topup` and `gems limit` send an idempotency key with the payment: the platform makes it once per key.
+`--idempotency-key <uuid>` gives it; by default the CLI derives one from the intention (the command, its arguments, the
+profile and the account) and keeps it in `cache/idempotency.json` of the configuration folder while the payment has no
+answer, 24 hours at most: the same command run again after a network failure (exit 3) sends the same key, so it never
+pays twice. Once the platform answered (done or refused), the key is forgotten and the same command is a new payment.
+The key is told on stderr.
+
 ### Sessions
 
 A person's session: § The backend, native-sulfur (the browser, a device code or an e-mail code; renewed on its own). An
