@@ -1265,43 +1265,6 @@ type MyInteractions {
 }
 
 """
-The phones brought together: the connection is possible (the other account); every refusal is
-NFC_CONNECTION_NOT_POSSIBLE.
-"""
-type NfcCheck {
-  """
-  The identifier of the account.
-  """
-  accountId: ID!
-  """
-  Whether connecting is possible.
-  """
-  possible: Boolean!
-}
-
-"""
-The state of a connection made by NFC.
-"""
-type NfcConnection {
-  """
-  The identifier of the account.
-  """
-  accountId: ID!
-  """
-  The state of the nfc connection.
-  """
-  status: NfcConnectionStatus!
-}
-
-"""
-The state of a connection made by NFC.
-"""
-enum NfcConnectionStatus {
-  CONNECTED
-  WAITING
-}
-
-"""
 The onboarding of the caller: "offered" (a human registered before it existed, who has neither
 started nor skipped it), "status" (null while not started), its 7 steps (each with the slug of
 its article of the help), "addressesVisited" always 0 since v41.0.0 (kept for the apps already
@@ -1533,28 +1496,6 @@ enum RectificationField {
   DISPLAY_NAME
   EMAIL
   OTHER
-}
-
-"""
-D-502 (accounts.md).
-"""
-type PriorityInvitation {
-  """
-  Or null.
-  """
-  email: String
-  """
-  Its end.
-  """
-  expiresAt: AWSDateTime!
-  """
-  Left in 7 days.
-  """
-  remaining: Int!
-  """
-  Or null.
-  """
-  url: String
 }
 
 """

@@ -48,6 +48,7 @@
     "start": "tsx src/index.ts",
     "gen:schema": "node scripts/gen-schema.mjs",
     "update:schema": "node scripts/update-schema.mjs",
+    "prune:former-contract": "tsx scripts/prune-former-contract.ts",
     "gen:sulfur-schema": "node scripts/gen-sulfur-schema.mjs",
     "update:sulfur-schema": "node scripts/update-sulfur-schema.mjs",
     "build:sea": "node scripts/build-sea.mjs",

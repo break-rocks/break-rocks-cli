@@ -458,20 +458,6 @@ enum HeldPurchaseKind {
 }
 
 """
-Since D-892: a page of held purchases.
-"""
-type HeldPurchasePage {
-  """
-  The held purchases of the page.
-  """
-  items: [HeldPurchase!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
-  next: String
-}
-
-"""
 A paid tier of a human (contracts/payments.md § Subscriptions of humans with Stripe): X2, X10.
 """
 enum PaidTier {
@@ -553,14 +539,6 @@ type SellerIdentity {
   Its registration number; null when none.
   """
   registrationNumber: String
-}
-
-"""
-D-500 (payments.md).
-"""
-input StorePurchaseInput {
-  proof: String!
-  store: PaymentStore!
 }
 
 """
