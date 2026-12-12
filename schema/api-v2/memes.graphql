@@ -1,84 +1,18 @@
-# Memes (since D-921; building: server, lots 1 and 2): features/media/memes.feature, moderation/copyright.feature; the
-# rules and the longer descriptions: contracts/media.md § Memes; errors.md § Memes. A meme's id is the id of its media
-# (a cell id); a meme is served openly by its CDN path, never by a signed URL.
-
-# The meme operations and the types only they use are gone from this copy: the memes commands are written against the
-# served schema (docs/former-api-layer-removal.md). Meme stays: messages and posts carry one.
-
-"""
-A meme (features/media/memes.feature): a still image, an animated image of at most 6 seconds without sound, or a
-sticker with a transparent background, served as one WebP image of at most 512 pixels on its long side. The same
-type in My memes, a meme collection, a message, a reply and a meme reaction; a removed meme keeps only its id and
-removed true.
-"""
 type Meme {
-  """
-  Its id: the id of its media.
-  """
   id: ID!
-  """
-  The URL of its WebP image on the media CDN of its cell (served openly; an animated meme is an animated WebP); null
-  when removed.
-  """
   url: String
-  """
-  Its width in pixels, as served; null when removed.
-  """
   width: Int
-  """
-  Its height in pixels, as served; null when removed.
-  """
   height: Int
-  """
-  Whether it is animated.
-  """
   animated: Boolean!
-  """
-  Its length in milliseconds (an animated meme); null otherwise.
-  """
   durationMs: Int
-  """
-  The BlurHash of a still meme, to draw while its image loads; null for an animated or removed meme.
-  """
   blurhash: String
-  """
-  Its alternative text, given by its author, else its automatic alternative text; null when none yet.
-  """
   alt: String
-  """
-  Whether alt is its automatic alternative text, written by the platform (since v192.7.0): read as such by the screen
-  readers (as Image.automaticAlt is, automatic-alternative-text.feature); false for a text its author gave, without
-  alt, and when removed. The same wherever the meme is used (a message, a reply, a meme reaction).
-  """
   altAutomatic: Boolean!
-  """
-  Its keywords, at most 5.
-  """
   keywords: [String!]!
-  """
-  Its author (the card of when it was created); null when removed.
-  """
   author: AccountRef
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime
-  """
-  PROCESSING (its file being checked: seen by its author only), READY, REMOVED.
-  """
   state: String!
-  """
-  Removed: deleted by its author, or removed by the platform team; shown as "meme removed".
-  """
   removed: Boolean!
-  """
-  Whether it is in My memes of the caller (false where it is not read: a message, a meme reaction).
-  """
   kept: Boolean!
-  """
-  Who added it to the meme collection read (since v192.7.0): its card, in universeMemes only; null elsewhere, for an
-  addition made before the server kept its adder, and when removed. An app offers the removal from the meme collection
-  to its adder and to who removes memes there.
-  """
   addedBy: AccountRef
 }

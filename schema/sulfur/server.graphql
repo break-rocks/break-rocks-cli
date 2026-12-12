@@ -6,209 +6,71 @@ type Query {
   handleAvailable(handle: String!): HandleAvailability!
   handleSuggestions(prefix: String!): [HandleSuggestion!]!
   mySessions(after: String, limit: Int): SessionPage!
-
-  """
-  The signed-in account's own current e-mail address (Me › Account), opened by the e-mail sender for this session's token only; null when none is kept. A human's own session (not an agent, not a delegated agent).
-  """
   myEmail: String
   relations(ids: [ID!]!): [Relation!]!
   followers(accountId: ID!, after: String, limit: Int): AccountPage!
   following(accountId: ID!, after: String, limit: Int): FollowingPage!
   hiddenAccounts(after: String, limit: Int): HiddenAccountPage!
-
-  """
-  An account by a typed handle (a former handle leads to its holder through its 7 days set aside); null when nobody holds it.
-  """
   accountByHandle(handle: String!): Account
-
-  """
-  ≤ 100 accounts in the order asked (one read of their cards); null where no account holds an id; a closing account as a tombstone.
-  """
   accounts(ids: [ID!]!): [Account]!
   handleAvailability(handle: String!): HandleAvailability!
   onboarding: Onboarding!
   myTermsAcceptance: TermsAcceptance!
   myPlatformFeats: [PlatformFeat!]!
-
-  """
-  A universe by its address (talc: %paris/sport, the % optional) or its id; null when it does not exist (talc: exists false).
-  """
   universe(name: String!): Universe
-
-  """
-  Cards of ≤ 50 universes, in the order asked (null: none, or not shown to me); a card's pins are null (open the universe).
-  """
   universes(ids: [ID!]!): [Universe]!
   resolveUniverse(address: String!): Universe
-
-  """
-  The sub-universes of a universe: most recently posted first, or by name (order name, startsWith); posts orders as recent (D-536).
-  """
   subUniverses(name: String!, order: SubUniverseOrder, startsWith: String, after: String, limit: Int): SubUniversePage!
-
-  """
-  talc (D-300): the levels where a channel proposal may open a channel — a public first level, then its sub-universes by recent activity (≤ 49; D-673 (decided 2026-11-26)); [] for a private universe.
-  """
   channelProposalLevels(universe: String!): [String!]
-
-  """The 20 most recently posted public universes (first levels excluded)."""
   recentUniverses: [SubUniverse!]!
   universeSuggestions(typed: String!): [UniverseSuggestion!]!
   universeMembers(universe: String!, after: String, limit: Int): UniverseMemberPage!
-
-  """
-  A private universe's owner and admins; a public universe's moderators (the shell's role rows).
-  """
   universeModerators(universe: String!, after: String, limit: Int): AccountPage!
   universeRoles(universeId: ID!, after: String, limit: Int): UniverseRoleEntryPage!
-
-  """
-  My invitations (talc); with universe, that universe's invitations for its owner and admins.
-  """
   universeInvitations(universe: String, after: String, limit: Int): UniverseInvitationPage!
   joinRequests(universe: String!, after: String, limit: Int): JoinRequestPage!
-
-  """
-  My universes, the most recently joined first (D-598); invitations: my invitations instead.
-  """
   myUniverses(invitations: Boolean, after: String, limit: Int): MyUniversePage!
   myMembership(universeId: ID!): Membership
-
-  """The accounts banned from a private universe (its owner and admins)."""
   universeBans(universe: String!, after: String, limit: Int): AccountPage!
-
-  """
-  A version of a private universe's conditions (the current one by default): for anyone asked to accept them.
-  """
   universeConditions(universe: String!, version: Int): UniverseText
-
-  """
-  A version of a universe's manifesto (the current one by default): a private universe's for its members.
-  """
   universeManifesto(universe: String!, version: Int): UniverseText
   universeManifestoVersions(universe: String!, after: String, limit: Int): UniverseTextPage!
-
-  """My own domains waiting for their DNS proof (≤ 10, 7 days each)."""
   pendingDomains: [DnsProof!]!
-
-  """
-  My own posts in a private universe, newest first (to keep them before its deletion).
-  """
   exportUniversePosts(universe: String!, after: String, limit: Int): PostPage!
-
-  """
-  What a universe's live line turns among (the CORE's part: its activity and announcement; features extend it).
-  """
   liveLine(universe: String!): LiveLine
-
-  """
-  The news of a universe since my last visit (the CORE's counters; features extend it); null for a private universe I am not a member of.
-  """
   universeNews(universe: String!): UniverseNews
   myMedia(ids: [ID!]!): [MyMedia]!
   post(id: ID!): Post
-
-  """Posts by id, in order (null: gone or not readable)."""
   postsByIds(ids: [ID!]!): [Post]!
-
-  """
-  The posts of an address — a universe, an account, a tag, or a universe with an account or tags — newest first. The feed
-  filters LEADERSHIP, SUB_UNIVERSES, PROJECTS (newest first) and DISCUSSED (the last 7 days, the most replied first) take a
-  public universe alone. CLIPS and IMAGES (newest first, D-868) take a universe (a private one to its members), with tags or
-  not, and an address with an account (the profile tabs "Clips" and "Photos": "@bob" its public posts and quotes,
-  "%paris@bob" its posts and quotes in that universe); an address of tags only is refused (POSTS_FILTER_NOT_OFFERED).
-  """
   posts(address: String!, filter: PostsFilter, after: String, limit: Int, since: AWSDateTime): PostPage!
-
-  """An account's replies, newest first (its profile)."""
   replies(accountId: ID!, after: String, limit: Int): PostPage!
-
-  """The posts I liked, or my reposts, the newest posts first."""
   myPosts(kind: MyPostsKind!, after: String, limit: Int): PostPage!
-
-  """
-  An author's posts (public), replies, or all of my own (with those being processed).
-  """
   authorPosts(accountId: ID!, list: String, after: String, limit: Int): PostPage!
-
-  """
-  A thread: its root and its replies, oldest first (the hidden ones apart: hidden: true).
-  """
   thread(postId: ID!, after: String, hidden: Boolean, limit: Int): Thread!
-
-  """The reposts and quotes of an original, newest first."""
   reposts(postId: ID!, after: String, limit: Int): PostPage!
-
-  """
-  The waiting repost requests of a private universe (its owner and admins), newest first.
-  """
   repostRequests(universe: String!, after: String, limit: Int): RepostRequestPage!
-
-  """The preview of a link, for the sender before posting (null: none)."""
   linkPreview(url: String!): LinkPreview
-
-  """
-  My home timeline, newest first: "all" (the default), "clips" or "long".
-  """
   homeTimeline(variant: String, after: String, limit: Int): PostPage!
-
-  """talc's personal timeline: homeTimeline's "all"."""
   timeline(after: String, limit: Int): PostPage!
-
-  """
-  How many posts are new since a post or a time (≤ 100) in my timeline or at an address, and the authors of the 3 newest.
-  """
   newPosts(address: String, excluding: [ID!], since: AWSDateTime, sincePostId: ID): NewPosts!
-
-  """
-  My notifications, newest first (talc NotificationPage: unread beside the page, ≤ 100).
-  """
   notifications(after: String, limit: Int): NotificationPage!
   notificationState: NotificationState!
-
-  """
-  Which of these subjects I reported and what became of each (the port's myReports).
-  """
   myReportStatuses(subjects: [ReportSubjectInput!]!): [MyReport!]!
   myModerationMeasure(subject: ReportSubjectInput!): ModerationStatement
   myPlatformMeasures(after: String, limit: Int): PlatformMeasurePage!
-
-  """
-  talc's myReports: my reports (kept 90 days), a page in the order of their subjects (newest first within the page), each with what became of it.
-  """
   myReports(after: String, limit: Int): ReportPage!
-
-  """D-870 (19): a platform team question addressed to me, or null."""
   platformTeamQuestion(questionId: ID!): PlatformTeamQuestion
-
-  """
-  Conversations and group chats (no kind), or one kind; requests: the connection requests waiting (≤ 100), unread: the conversations with an unread message (≤ 100).
-  """
   inbox(after: String, kind: InboxItemKind, limit: Int): InboxPage!
   messages(discussion: DiscussionRefInput!, after: String, limit: Int, order: MessageOrder): MessagePage!
   messageChanges(discussion: DiscussionRefInput!, since: AWSDateTime!, after: String, limit: Int): MessagePage!
   connectionRequests(after: String, limit: Int, sent: Boolean): ConnectionRequestPage!
   myConnections(after: String, limit: Int): AccountRefPage!
-
-  """
-  Specs v192.6.0 (D-890): the accounts hidden in the live chat of the live video of the post postId, 1 to 100 a page (50 by default), to its broadcaster and the moderators of its universe (LIVE_CHAT_MODERATORS_ONLY); empty 28 hours after its start.
-  """
   liveChatHiddenAccounts(postId: ID!, after: String, limit: Int): AccountRefPage
-
-  """
-  Specs v192.6.0 (D-890): the messages its broadcaster hid in the live chat of the live video of the post postId, the newest first, 1 to 100 a page (50 by default), with their text while its hide is their last change (hiddenBy BROADCASTER), to its broadcaster and the moderators of its universe.
-  """
   liveChatHiddenMessages(postId: ID!, after: String, limit: Int): MessagePage
-
-  """
-  Where I stand with several accounts (talc; at most 16: TOO_MANY_IDS), in the order asked; one BatchGetItem in my partition.
-  """
   connectionStates(accountIds: [ID!]!): [ConnectionState!]
   groupChat(id: ID!): GroupChat
   groupChatInvitations(after: String, limit: Int, sent: Boolean): GroupInvitationPage!
   groupChatMembers(groupChatId: ID!): [GroupMember!]!
-
-  """By its address (talc), or by its id (port)."""
   universeDiscussion(address: String, id: ID): UniverseDiscussion
   universeDiscussions(universe: String!, allLevels: Boolean): UniverseDiscussionList!
   myUniverseDiscussions(universe: String!): [UniverseDiscussion!]!
@@ -216,34 +78,16 @@ type Query {
   myDiscussionsInMessages(after: String, limit: Int): UniverseDiscussionPage!
   myDiscussionMentions(after: String, limit: Int): DiscussionMentionPage!
   pinnedMessages(discussion: DiscussionRefInput!): [Message!]!
-
-  """
-  A thread's replies, the oldest first (port: discussionId is required, a message is keyed by its discussion).
-  """
   threadMessages(messageId: ID!, discussionId: ID!, after: String, limit: Int): MessagePage!
   universeDiscussionModerators(id: ID!): [AccountRef!]!
   universeDiscussionWritingBans(id: ID!): [ChannelWritingBan!]!
   universeDiscussionActiveMembers(id: ID!): [AccountRef!]!
   universeDiscussionPresent(id: ID!): [PresentAccount!]!
   universeDiscussionLimits(universe: String!): UniverseDiscussionLimits!
-
-  """
-  Port (no talc field): the messaging part of talc's Settings (Settings.messaging), for the settings' adapter.
-  """
   messagingSettings: MessagingSettings!
-
-  """
-  How a discussion is followed live: pushed on its channel, or polled on its tail (a large private universe's: a signed path, re-asked at each (re)subscribe).
-  """
   liveMode(discussionId: ID!): LiveMode!
-
-  """
-  My account channel's path (/m/a/<me>/<generation>), where my DMs arrive live: asked at each (re)connect and after a gen notice.
-  """
   accountChannel: String!
   unreadCount: Int!
-
-  """My choices of direct messages (defaults filled)."""
   dmSettings: DmSettings!
   governance(universeId: ID!): Governance!
   myResidence(universeId: ID!): ResidenceState
@@ -258,21 +102,9 @@ type Query {
   governanceHistory(universeId: ID!, after: String, limit: Int): GovRecordPage!
   governanceTexts(universeId: ID!, kind: String!, after: String, limit: Int): GovTextPage!
   openAppeals(universeId: ID!, after: String, limit: Int): OpenAppealPage!
-
-  """
-  talc's time column of a universe page: its open votes, polls and projects in progress (≤ 20 each, the counts of those listed), its second round and level goal; the debates and events are messaging's and the events' fields (SHELL_PAGE_SDL).
-  """
   timeColumn(universe: String!): TimeColumn
   universeGovernance(universe: String!): UniverseGovernance
-
-  """
-  talc: the questions to the leadership of a public universe (its first level's): the open ones by likes, then the answered ones newest first; archived: those archived (90 days after, or when the leadership ends), newest first.
-  """
   leadershipQuestions(universe: String!, archived: Boolean, after: String, limit: Int): LeadershipQuestionPage!
-
-  """
-  My standing in a universe (residence, vote, listing); talc's universe page reads it with the universe.
-  """
   myStandingIn(universe: String!): UniverseStanding
   myPresences(after: String, limit: Int): ResidencePage!
   proposal(id: ID!): Proposal
@@ -295,42 +127,20 @@ type Query {
   myJuryDuties(universe: String, after: String, limit: Int): JuryDutyPage!
   reportedContent(queue: ReportQueue!, universe: String, channel: String, after: String, limit: Int): ReportedContentPage!
   universeAgenda(universeId: ID!, from: Float!, to: Float!, after: String): EventCardPage!
-
-  """
-  A page of a universe's upcoming cards by start (its relayed-in ones with relayed), ongoing ones included.
-  """
   universeUpcoming(universeId: ID!, relayed: Boolean, after: String): EventCardPage!
   event(id: ID!): EventSheet
   eventPlace(id: ID!): HiddenPlace
   eventAttendees(id: ID!, via: ID, after: String): AccountPage!
   myEvents(after: String): EventPresencePage!
   eventRelays(id: ID!, after: String): IdPage!
-
-  """
-  A universe's events in a period (default: 7 days back, 90 ahead): its own, those it relays, its proposals waiting for support.
-  """
   universeEvents(universe: String!, families: [String!], from: AWSDateTime, to: AWSDateTime): [UniverseEvent!]
-
-  """
-  Port (review 3d H-3): universeEvents with truncated, true when a list of the period stopped at 100 (ask a narrower period).
-  """
   universeEventsWindow(universe: String!, families: [String!], from: AWSDateTime, to: AWSDateTime): UniverseEventWindow!
-
-  """
-  Port: one universe event in the talc shape (a card, a notification, a search result open it).
-  """
   universeEvent(id: ID!): UniverseEvent
-
-  """Port: via, the relaying universe the reader is a resident of."""
   universeEventAttendees(eventId: ID!, after: String, limit: Int, via: String): AccountRefPage
   eventCatalog(language: String!): EventCatalog
   eventRelayProposals(universe: String!, after: String, limit: Int): EventRelayPage
   look(universeId: ID!, ifNot: String): Look
   appearance(universeId: ID!): Appearance!
-
-  """
-  A theme: by its id, or as talc names it (universe, name: a platform theme's name in %root, or an account theme's id). Resolved by themes-talc.ts.
-  """
   theme(id: ID, universe: String, name: String, appliedIn: String): Theme
   myThemes: [ThemeSummary!]!
   universePage(universeId: ID!, pageId: ID!, version: Int): UniversePage
@@ -347,10 +157,6 @@ type Query {
   appearanceLooks(collection: UniverseField): [AppearanceLook!]
   themeCatalog(universe: String, order: ThemeCatalogOrder, query: String, collection: UniverseField, group: ThemeCatalogGroup, withImage: Boolean, creator: ID, highContrast: Boolean, use: ThemeUse, variant: ThemeVariant, limit: Int, after: String): ThemeCatalogPage
   universeAppearanceHistory(universe: String!): [UniverseAppearanceHistoryEntry!]
-
-  """
-  D-759: the theme versions of a universe (read as the appearance history: its members, its residents).
-  """
   universeThemeVersions(universe: String!): UniverseThemeVersions
   buildUniverseAppearance(universe: String!, input: UniverseAppearanceInput!): UniverseAppearanceBuild
   pageOfUniverse(universe: String!, name: String!): PageOfUniverse
@@ -359,685 +165,175 @@ type Query {
   studioDrafts: [StudioDraft!]
   studioDraft(id: ID!): StudioDraft
   shortLink(code: String!): ShortLink
-
-  """
-  The search bar while typing (talc): with a sign its names (@ accounts, % universes, %u& discussions, # tags), without one universes, accounts, discussions and tags (≤ 8).
-  """
   suggestions(text: String!): [Suggestion!]
-
-  """
-  A submitted search: the names lists (first page) and the posts and replies of the last 7 days.
-  """
   search(query: String!, order: SearchOrder, hiddenReplies: Boolean, after: String, limit: Int): SearchResults
-
-  """
-  The explore filter with words (talc): everywhere, the search's results with their reasons; in the area, the map's (not served yet).
-  """
   exploreSearch(filter: ExploreFilterInput!, after: String, limit: Int): ExploreSearchResults
-
-  """
-  A public universe's tag conventions, then its free tags most used over 30 days (≤ 20).
-  """
   universeTagSuggestions(universe: String!): [String!]
-
-  """
-  The universe's objects carrying a tag (its events today), the newest created first.
-  """
   universeTagView(universe: String!, tag: String!, after: String, limit: Int): UniverseTagObjectPage
-
-  """
-  For You (talc): without after a new candidate set (≤ 200) and its first page; with after, the next page of that set (the cursor carries the rest of the set). explorationTokens (D-868 (14)): the app reports Recommendation.explorationToken with its clip plays (x); only such an app is served the exploration stages' tail.
-  """
   recommendations(kind: RecommendationKind!, language: String!, after: String, limit: Int, affinityMode: Boolean, explorationTokens: Boolean): RecommendationPage!
-
-  """
-  Talc's suggested posts: For You's posts (language: the reader's, else und).
-  """
   suggestedPosts(after: String, favoritesFirst: Boolean, limit: Int, affinityMode: Boolean, language: String): PostPage!
-
-  """Talc's clip feed: For You's clips, stage RECOMMENDED."""
   clipFeedSequence(address: String, affinityMode: Boolean, after: String, language: String, limit: Int, explorationTokens: Boolean): ClipFeedSequencePage!
-
-  """
-  The popular clips of a language (of a viewer country when given), hourly.
-  """
   popularClips(language: String!, after: String, limit: Int, affinityMode: Boolean, country: String): PostPage!
-
-  """
-  The platform clips of a language by quality (smoothed completion), hourly.
-  """
   platformClips(language: String!, after: String, limit: Int, affinityMode: Boolean): ClipFeedItemPage!
-
-  """Why a post was recommended: the sources of my set that hold it."""
   whyRecommended(postId: ID!, language: String): RecommendationExplanation
-
-  """
-  A list of Explore (talc G-7). Without language, ACTIVE reads every language's activity. AREA (D-809): after, the cursor of the page before (ExploreUniversePage.next); the other lists are one page.
-  """
   exploreUniverses(by: ExploreBy!, field: UniverseField, language: String, mapCells: [String!], affinityMode: Boolean, after: String): ExploreUniversePage
-
-  """
-  The tags used by the most accounts in 24 hours (of a language; without, of every language).
-  """
   trendingTags(affinityMode: Boolean, language: String): TrendingTagPage
-
-  """
-  The accounts with the most net followers gained in 7 days, filtered for me.
-  """
   accountsToFollow(affinityMode: Boolean): AccountToFollowPage
-
-  """
-  A public universe's pulse (within 5 minutes); null for a private universe and the root.
-  """
   universePulse(universe: String!): UniversePulse
-
-  """
-  The direct sub-universes posted to in 24 hours (50 most recent), each with its posts; null for a private universe.
-  """
   subUniverseMap(universe: String!): SubUniverseMap
   favoriteUniverses: FavoriteUniverses
   myInterestProfile: InterestProfile
   myEngagedTags: [String!]
-
-  """
-  The universes I muted from discovery (500 at most), the most recent first.
-  """
   myMutedUniverses: [MutedUniverse!]!
   myNotInterested: [NotInterested!]!
-
-  """Explore's lists of a language, filtered for me (native-sulfur)."""
   explore(language: String!): ExploreLists!
-
-  """
-  The onboarding's suggestions (D-745): popular universes (my country's first, its first preselected) and tags of a language and country (defaults: the app's language, the connection's country).
-  """
   onboardingSuggestions(language: String, country: String): OnboardingSuggestions!
-
-  """
-  Where the accounts I follow post (the latest 200 entries of my timeline), cached 1 hour.
-  """
   whereFollowedPost: [UniverseActivity!]!
   interestProfile: [Interest!]!
   recommendationSettings: RecommendationSettings!
   notInterestedList(after: String, limit: Int): NotInterestedEntryPage!
   mutedFromDiscovery(after: String, limit: Int): MutedUniversePage!
-
-  """
-  D-922 (TO-CONFIRM(D-922)): my discovery reach — normal, promoted or reduced — with its figures, thresholds and my last appeal (contracts/recommendations.md § Discovery on the new backend).
-  """
   myDiscoveryReach: DiscoveryReach!
-
-  """The 1–2 most recent unfinished long videos (the Continue card)."""
   continueWatching(limit: Int): [ContinueItem!]!
   watchHistory(after: String, limit: Int): WatchHistoryPage!
-
-  """
-  My recent universes (talc RecentUniverse, ≤ 50), newest first; since: the device's last refresh (epoch ms). Paused: readingSettings.visitsPaused.
-  """
   universeHistory(limit: Int, since: Float): [RecentUniverse!]
   playlistChecks(playlistId: ID!): [ID!]!
   readingSettings: ReadingSettings!
   myDrafts(after: String, limit: Int): DraftPage!
   myScheduledPosts(after: String, limit: Int): DraftPage!
   draft(id: ID!): Draft
-
-  """
-  What a published draft became (7 days): its post id once published, pending while it goes, null otherwise.
-  """
   draftPublication(id: ID!): DraftPublication
-
-  """
-  talc: my drafts, most recently changed first, or (scheduled) my scheduled posts in publication order.
-  """
   postDrafts(after: String, limit: Int, scheduled: Boolean): PostDraftPage!
   postDraft(id: ID!): PostDraft
-
-  """
-  A playlist by its address (@erin>journey, %paris/sport>best) or its id (Watch later: its id from playlistsHub).
-  """
   playlist(address: String!): Playlist
-
-  """
-  Since v91.1.0 (playlists.feature, continuous play): the timeline of a playlist computed for the caller — its videos (a passage of a montage, else the whole video) it may read, as if the playlist held nothing else; null as playlist(address).
-  """
   playlistTimeline(address: String!): PlaylistTimeline
-
-  """Watch later, my followed playlists and my own (the first 20 of each)."""
   playlistsHub: PlaylistsHub
   followedPlaylists(after: String, limit: Int): PlaylistPage
-
-  """
-  Long videos: of an address (a universe, an account), else of my timeline (tab FOLLOWING), or the newest of my favorite universes (tab FOR_YOU, one page). query: the long videos the search finds (the posts window), with the filter.
-  """
   longVideos(address: String, query: String, after: String, limit: Int, tab: LongVideosTab, filter: LongVideoSearchFilter): PostPage
-
-  """
-  My video quota: the minutes of long videos I may still post today (0 without a subscription, D-454).
-  """
   myVideoQuota: VideoQuota
-
-  """
-  The chapters proposed from a long video's subtitles (its author only): none until the automatic subtitles exist.
-  """
   proposedChapters(postId: ID!): [Chapter!]
-
-  """The long videos I watched 30 s or more, newest first (500 at most)."""
   videoHistory(after: String, limit: Int, unfinished: Boolean): HistoryPage
-
-  """
-  D-894 lot 3 (LV-10, video-mode.feature): the addresses of the public universes among my 50 most recent residences that have a public long video, the most recent residence first, 10 at most; empty when none. A delegated agent: DELEGATED_AGENT_NOT_ALLOWED.
-  """
   videoUniverseChips: [String!]
-
-  """
-  D-890: a playback token of 10 minutes for the live video of the post (POST_NOT_READABLE, PRIVATE_UNIVERSE_MEMBERS_ONLY, LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT). D-905: accessKinds, the accesses the app plays (absent: TOKEN only); a live played SIGNED answers UNAVAILABLE to an app that does not list SIGNED.
-  """
   liveToken(postId: ID!, accessKinds: [LivePlaybackAccess!]): LivePlayback
-
-  """
-  D-890: the live videos in progress of the universe, the most recently started first (1 to 20 a page).
-  """
   livesNow(universe: String!, after: String, limit: Int): PostPage
-
-  """
-  D-890: the live videos in progress of the accounts I follow and of my favorite universes, 10 at most (the row of Home).
-  """
   myLivesNow: [Post!]
-
-  """
-  D-897: my time of live video (my human's for its delegated agent), before going live and at a refusal; null for a delegated agent of an agent operator.
-  """
   myLiveAllowance: LiveAllowance
-
-  """
-  D-897: a download link of the replay of the post, valid 15 minutes and asked again each time, to its broadcaster only (LIVE_BROADCASTER_ONLY; a delegated agent: LIVE_REPLAY_DOWNLOAD_HUMAN_ONLY); LIVE_NOT_FOUND once it is gone, cut, removed or held.
-  """
   liveReplayDownload(postId: ID!): LiveReplayDownload
-
-  """
-  My personal invitation link (made the first time it is asked); a human's only.
-  """
   personalInvitationLink: PersonalInvitationLink
-
-  """
-  Whether a personal invitation link works, and its inviter (to offer an ordinary connection request).
-  """
   publicInvitationLink(code: String!): PublicInvitationLink
-
-  """
-  The Nearby requests I received that wait for my answer, and those I sent until 2 minutes after they expired; newest first.
-  """
   nearbyRequests: [NearbyRequest!]
-
-  """
-  The other phone's NFC token checked before asking my confirmation; every refusal is NFC_CONNECTION_NOT_POSSIBLE.
-  """
   checkNfcConnection(token: String!): NfcCheck
-
-  """My nearby label (null: my handle). talc: mySettings.nearbyLabel."""
   myNearbyLabel: String
-
-  """My map presence in progress (null: none)."""
   myMapPresence: MyMapPresence
-
-  """
-  The map presences I see in the map cells of resolution 6 of the area shown (1 to 4).
-  """
   mapPresences(parentMapCells: [String!]!): [MapPresence!]
-
-  """
-  The groups of map presence (3 people at least per map cell of resolution 8): a universe's, or my universes' (largest count).
-  """
   mapPresenceGroups(parentMapCells: [String!]!, universe: String): [MapPresenceGroup!]
-
-  """
-  The last position of each live share given (20 at most) that I may see.
-  """
   livePositions(shareIds: [ID!]!): [LivePosition!]
-
-  """
-  The live shares in progress of a conversation or a group chat that I may see.
-  """
   liveShares(discussion: DiscussionRefInput!): [LiveShare!]
-
-  """My live shares in progress."""
   myLiveShares: [LiveShare!]
-
-  """
-  The locatable residents of a universe in the area shown: my connections one by one (and me).
-  """
   locatableResidents(parentMapCells: [String!]!, universe: String!): [Locatable!]
-
-  """Where I am locatable."""
   myLocatable: [Locatable!]
-
-  """
-  A content translated into the language asked (one of the 20 of the apps); null when it has nothing to translate or is already in that language.
-  """
   translation(container: String, id: ID!, kind: TranslatableKind!, language: String!): Translation
-
-  """
-  The alternative text suggested for an image I uploaded for a post and have not posted yet (null: none written).
-  """
   suggestedAlt(imageId: ID!, language: String!): String
-
-  """
-  The camera filters the app camera offers, named in the language given, for the app's platform and version.
-  """
   cameraFilters(appVersion: String, language: String, platform: CameraFilterPlatform!, universe: String): [CameraFilter!]
-
-  """
-  D-869 lot 3 (masks-after-posting.feature): my mask requests — received (sent false or absent: those waiting for my answer, newest first, 20 a page) or sent (sent true: mine with their status, kept 30 days past their end).
-  """
   myMaskRequests(sent: Boolean, after: String, limit: Int): MaskRequestPage
-
-  """
-  D-869 lot 3: a mask request of mine, as its author or its requester (MASK_REQUESTED and MASK_REQUEST_CLOSED name it); null otherwise.
-  """
   maskRequest(id: ID!): MaskRequest
-
-  """
-  The caller's data requests, the most recent first (20 by default, 50 at most).
-  """
   myDataRequests(after: String, limit: Int): DataRequestPage
-
-  """
-  The link to a part of a ready data copy, valid 5 minutes, after a sign-in of less than 10 minutes.
-  """
   dataCopyDownload(dataRequestId: ID!, part: Int!): DataCopyDownload
-
-  """The numbers of every section of what the account did (counters)."""
   myInteractions: MyInteractions
-
-  """
-  My subscription in force and the paid period that follows it; null without one.
-  """
   mySubscription: PaidSubscription
-
-  """
-  The paid tiers' prices in a currency (the first of the catalog by default) and the providers of my country.
-  """
   subscriptionOffer(currency: String): SubscriptionOffer
-
-  """What choosing a billing day would cost."""
   billingDayOffer(input: BillingDayChoiceInput!, subscription: SubscriptionRefInput!): BillingDayOffer
-
-  """The gift codes' prices in a currency."""
   giftCodeOffer(currency: String): [GiftCodePrice!]
-
-  """
-  The gift codes I bought, the newest first: a page of `limit` (100 at most), older than `before` (a purchasedAt) when given.
-  """
   myGiftCodes(before: AWSDateTime, limit: Int): [GiftCode!]
-
-  """
-  D-892 lot B3 (contracts/payments.md § Billing on the new backend): my held purchases, the newest first — a human or an agent operator, its own only. limit 1 to 50 (20 by default; LIMIT_INVALID otherwise); after: the next of the page before.
-  """
   myHeldPurchases(after: String, limit: Int): HeldPurchasePage
-
-  """
-  D-898 lot G1: the gem offer of the caller, in the currency of its gem balance (its billing country before its first top-up). GEMS_NOT_OPEN, PROVIDER_NOT_AVAILABLE, COUNTRY_NOT_SERVED, CURRENCY_NOT_SUPPORTED.
-  """
   gemOffer(store: PaymentStore): GemOffer
-
-  """D-898 lot G1: the gem balance of the caller."""
   myGemBalance: GemBalance
-
-  """
-  D-898 lot G1: the gem statement of the caller for month (YYYY-MM, UTC), ready on the 1st of the next month; null before.
-  """
   myGemStatement(month: String!): GemStatement
-
-  """
-  D-898 lot G1: the gem payments of the caller with their receipts, the newest first, 1 to 50 a page (20 by default).
-  """
   myGemPayments(after: String, limit: Int): GemPaymentPage
-
-  """
-  D-898 lot G2: the gems the caller sent, the newest first, 1 to 50 a page (20 by default).
-  """
   myGemsSent(after: String, limit: Int): GemPage
-
-  """
-  D-898 lot G2: the gem recipient state of the caller: its gems on or off, each condition, its agreement, its verification.
-  """
   myGemRecipient: GemRecipient
-
-  """
-  D-898 lot G2: the gem earnings of the caller for the current UTC month so far, and its amounts pending, available, withheld and owed. GEMS_RECIPIENTS_ONLY.
-  """
   myGemEarnings: GemEarnings
-
-  """
-  D-898 lot G2: the closed months of the gem earnings of the caller, the newest first, 1 to 24 a page (12 by default).
-  """
   myGemEarningMonths(after: String, limit: Int): GemEarningMonthPage
-
-  """
-  D-898 lot G3: the gem payouts of the caller, the newest first, 1 to 50 a page (20 by default).
-  """
   myGemPayouts(after: String, limit: Int): GemPayoutPage
-
-  """
-  D-898 lot G2: the gems of the live video of the post postId, to its broadcaster only (LIVE_BROADCASTER_ONLY), every name, the newest first, 1 to 50 a page. LIVE_NOT_FOUND.
-  """
   liveGems(postId: ID!, after: String, limit: Int): GemPage
-
-  """
-  A route by its id, as the caller reads it (ROUTE_NOT_FOUND; WRONG_CELL { cell } for a route of another cell).
-  """
   mapRoute(id: ID!): MapRoute
-
-  """
-  A route by its URL (/a/<handle>/w/<name>, /u/<path>/w/<name>); null when none the caller reads.
-  """
   mapRouteByUrl(url: String!): MapRoute
-
-  """
-  A route as a GPX 1.1 file (what its author's privacy zones hide left out).
-  """
   mapRouteGpx(id: ID!): String
-
-  """
-  The routes on the map crossing 1 to 4 map cells of resolution 6 (or a public universe's universe routes), 100 at most.
-  """
   mapRouteMarkers(parentMapCells: [String!]!, universe: String): [MapRouteMarker!]
-
-  """
-  A route's versions, the latest first: its owner (a universe route's leadership) only.
-  """
   mapRouteVersions(id: ID!): [MapRouteVersion!]
-
-  """My routes, the newest first (1 to 50, 20 by default)."""
   myMapRoutes(after: String, limit: Int): MapRoutePage
-
-  """My route log, the latest route guidance first."""
   myRouteLog(after: String, limit: Int): RouteLogPage
   myRoutePrivacyZones: [RoutePrivacyZone!]
-
-  """
-  The routes on the map starting within 5 km of this route's start, the nearest first (5 at most).
-  """
   nearbyRoutes(routeId: ID!): [MapRouteMarker!]
   routeGroupSession(id: ID!): RouteGroupSession
   routeGroupSessions(discussion: DiscussionRefInput, eventId: ID): [RouteGroupSession!]
-
-  """
-  The deduced tags of my route (family, dog, pram in the language given), then the tags of the routes around it (8 at most).
-  """
   routeTagSuggestions(access: [RouteAccess!], language: String!, routeId: ID!): [String!]
-
-  """
-  The postal address of a universe event's point (read when it is shared; never kept); null for a zone, a hidden place, a route, or none known.
-  """
   universeEventPostalAddress(eventId: ID!): String
-
-  """
-  One of my campaigns with its measurement (90 days, per universe and day, the 1,000 most recent rows).
-  """
   adCampaign(campaignId: ID!): AdCampaign
-
-  """
-  The ad repository (DSA art. 39): the ads served in the last 12 months, all, an advertiser's (its account id) or a universe's.
-  """
   adRepository(advertiser: ID, after: String, limit: Int, universe: String): AdRepositoryPage
-
-  """The universe group of a seed universe; null when it has none."""
   adUniverseGroup(universe: String!): AdUniverseGroup
-
-  """
-  At most 20 public universes for an offer, the best first (20 asked a day).
-  """
   adUniverseSuggestions(input: AdUniverseSuggestionsInput!): [AdUniverseSuggestion!]
-
-  """
-  Why this ad (DSA art. 26): the advertiser, the payer, the parameters matched; never a profile.
-  """
   adWhy(token: ID!): AdWhy
-
-  """
-  My campaigns, the most recent first (each without its stats: read them with adCampaign).
-  """
   myAdCampaigns(after: String, limit: Int): AdCampaignPage
   myAdInterests: AdInterestSettings
-
-  """
-  The saved items of My places, the latest saved first (a tag, the map cells of the area shown, In common with playlists).
-  """
   myPlaces(after: String, inCommonPlaylistIds: [ID!], limit: Int, mapCells: [String!], tagId: ID): SavedItemPage
-
-  """
-  The playlist of the form MAP that shares the whole of My places; null when none.
-  """
   myPlacesPlaylist: Playlist
   myPlacesTags: [MyPlacesTag!]
-
-  """The saved item of a thing, or null."""
   mySavedItem(kind: SavedItemKind!, targetId: String!): SavedItem
-
-  """
-  The parts of the avatar catalog approved, a layer or all, in the order drawn (1 to 200, 50 by default).
-  """
   avatarParts(after: String, language: String, layer: AvatarLayer, limit: Int): AvatarPartPage
   myMapAvatar: MapAvatar
-
-  """
-  The placed posts of 1 to 4 map cells of resolution 6, of one universe or every public universe, the newest first (≤ 200); videosOnly: the layer Videos (a private universe: its videos, its members only).
-  """
   mapPosts(parentMapCells: [String!]!, universe: String, videosOnly: Boolean): [MapPost!]
-
-  """
-  The other placed videos of the same moment and place (within 2 km, recordings overlapping by 10 s), the nearest first (≤ 20).
-  """
   pointsOfView(postId: ID!): [PointOfView!]
-
-  """
-  Whether my next placed video here brings the warning that it may be near a home (3 videos or more in its cell within 30 days).
-  """
   videoPlaceNearHome(place: PostPlaceInput!): Boolean
-
-  """
-  The places of the area with a placed post of less than an hour, the most recent first (≤ 200).
-  """
   mapRecentPlaces(parentMapCells: [String!]!, universe: String): [MapRecentPlace!]
-
-  """
-  The nearest thing on the map of the kinds chosen (POSTS, VIDEOS, EVENTS); linked with a universe: that universe exactly. Null when none within reach.
-  """
   nearestActivity(center: PointInput!, kinds: [MapKind!]!, linked: Boolean, universe: String): NearestActivity
-
-  """
-  A point of interest the places search served: its name, point, postal address and its placed posts and events (≤ 20).
-  """
   placeCard(placeId: String!): PlaceCard
-
-  """
-  What touched map cells gather per map kind: its count and its first 20 contents.
-  """
   mapGathering(kinds: [MapKind!]!, mapCells: [String!]!, universe: String): [MapGatheringKind!]
-
-  """
-  A highlight of a very lively map cell of the area, drawn at random (never exceptId).
-  """
   randomHighlight(exceptId: ID, filter: ExploreFilterInput!): RandomHighlight
-
-  """
-  The highlight of the day of a country (ISO 3166-1 alpha-2): its most liked placed post or video of the last 24 hours.
-  """
   highlightOfTheDay(country: String!): HighlightOfTheDay
-
-  """The parts of the area summary of the area shown (a signed-in reader)."""
   areaSummary(filter: ExploreFilterInput!): AreaSummary
-
-  """
-  The universe chosen (filter.mapFilter) with the bounds of its linked places, and my favorite public universes (≤ 20).
-  """
   universeFilterChoices(filter: ExploreFilterInput!): UniverseFilterChoices
-
-  """
-  The postal address, the street and the district at a point chosen on the map (never the device's position).
-  """
   pointAddress(point: PointInput!): PointAddress
-
-  """
-  The places and addresses matching the words within the area shown (≤ 10).
-  """
   places(bounds: BoundsInput!, language: String!, limit: Int, query: String!): [PlaceMatch!]
-
-  """
-  A route through 2 to 100 points on foot or by bicycle, snapped to the ways on request.
-  """
   route(mode: RouteMode!, points: [PointInput!]!, snap: Boolean): Route
-
-  """
-  My delegated agents (never their keys); a deactivated one is deleted 7 days after its deactivation.
-  """
   delegatedAgents: [DelegatedAgent!]
-
-  """
-  My allowance of delegated agents, the agents I operate, those created in the last 24 hours.
-  """
   delegatedAgentAllowance: DelegatedAgentAllowance
-
-  """
-  What one of my delegated agents did (its last 200 acts of 30 days), the newest first; `after`: the `next` of the page before.
-  """
   delegatedAgentActivity(after: String, agentId: ID!, limit: Int): DelegatedAgentActivity
-
-  """
-  My accounts blocked, muted, connected, or the exceptions of who can invite me to group chats; ordered by account id.
-  """
   myAccounts(after: String, limit: Int, list: MyAccountList!): AccountPage
-
-  """My plan paid by card (an agent operator); null without one."""
   myOperatorPlan: OperatorPlan
-
-  """
-  The plans' prices (10, 100, 1,000 delegated agents; beyond, by blocks of 1,000) and the card providers.
-  """
   operatorPlanOffer(currency: String, interval: BillingInterval): OperatorPlanOffer
-
-  """
-  The place feats of a point of interest (its place card), the most done first, a withdrawn one left out.
-  """
   placeFeats(placeId: String!): [PlaceFeat!]
   placeFeat(id: ID!): PlaceFeat
-
-  """
-  The published experience feats of a place feat, NEWEST or MOST_REACTED, 20 a page; accountId: one account's; universe: a private universe's (its members).
-  """
   featGallery(accountId: ID, after: String, limit: Int, order: FeatGalleryOrder, placeFeatId: ID!, universe: String): PublishedFeatPage
   experienceInstance(id: ID!): ExperienceInstance
-
-  """
-  My experience instances, those in progress first, then the most recently ended first.
-  """
   myFeats(after: String, limit: Int): ExperienceInstancePage
-
-  """
-  The points of interest with a place feat in the map cells of resolution 6 of the area shown (LAYER_NOT_SERVED while off).
-  """
   mapPlaceFeats(parentMapCells: [String!]!, universe: String): [MapPlaceFeats!]
   experience(id: ID!): Experience
-
-  """
-  The experiences of an owner (@handle, %universe, %root): its owner reads them all; anyone else the PUBLIC ones and those its universe adopted.
-  """
   experiences(after: String, limit: Int, owner: String!): ExperiencePage
-
-  """
-  Every problem of an experience template (breakrocks.experience/4), as createExperience or updateExperience would refuse it.
-  """
   checkExperience(document: AWSJSON!, experienceId: ID): [DocumentProblem!]
   experienceRun(id: ID!): ExperienceRun
   myExperienceRuns(after: String, limit: Int): ExperienceRunPage
   experienceRunRanking(runId: ID!): [ExperienceRankingEntry!]
   contestEntries(after: String, category: String, limit: Int, runId: ID!): ContestEntryPage
   contestVoteSignals(after: String, limit: Int, runId: ID!): ContestVoteSignalPage
-
-  """
-  Backlog 5 (the menu of the editions, contracts/layouts.md): the tournament or contest editions of an experience, newest first (1 to 20, 10), each as its edition visibility allows. EXPERIENCES_NOT_OPEN, SIGN_IN_REQUIRED, EXPERIENCE_RATE_LIMITED.
-  """
   experienceEditions(after: String, experienceId: ID!, limit: Int): ExperienceEditionPage
-
-  """
-  The experiences of the map in the map cells of resolution 6 of the area shown.
-  """
   mapExperiences(inProgress: Boolean, parentMapCells: [String!]!, universe: String): [MapExperience!]
-
-  """
-  Among the place feats given, those of which the caller holds an experience feat.
-  """
   myPlaceFeatsDone(placeFeatIds: [ID!]!): [ID!]
   exploreResume: ExploreResume
-
-  """The experience kinds of the registry (D-301)."""
   experienceKinds: [ExperienceKind!]
-
-  """
-  Since D-473: the catalogue of the creation templates served (creation-templates.schema.json). EXPERIENCES_NOT_OPEN, SIGN_IN_REQUIRED.
-  """
   creationTemplates: AWSJSON
-
-  """
-  Since D-451 (D-870 lot 5): the visit experiences of other owners, UNLISTED or PUBLIC, that link a route of the caller, the detached ones included, the most recently linked first (1 to 50, 20). ROUTE_NOT_FOUND, DELEGATED_AGENT_NOT_ALLOWED, EXPERIENCES_NOT_OPEN.
-  """
   routeLinks(after: String, limit: Int, routeId: ID!): RouteLinkPage
-
-  """
-  An address resolved: its parameters, its canonical address and URL, the object it names (talc's ResolvedAddress).
-  """
   resolveAddress(address: String!): ResolvedAddress
-
-  """
-  My affinities (D-476), the most recent first, whatever the switches. limit: 1 to 100 (50 by default).
-  """
   myAffinities(after: String, limit: Int, kind: AffinityTargetKind, direction: AffinityDirection): AffinityPage
-
-  """
-  My expressed affinities with these targets (≤ 50); the others left out. AFFINITY_NOT_OPEN.
-  """
   myAffinitiesOf(targets: [AffinityTargetInput!]!): [Affinity!]
-
-  """My affinity settings (D-476), whatever the switches."""
   affinitySettings: AffinitySettings
-
-  """
-  The personal reminders of the caller waiting, the earliest first; 50 at most. REMINDERS_NOT_OPEN, REMINDERS_HUMANS_ONLY.
-  """
   myPersonalReminders: [PersonalReminder!]
-
-  """
-  D-928: a page of a generated listening queue for the caller, from exactly one listening queue source, 1 to 50 items (50 by default). LISTENING_NOT_OPEN, LISTENING_SOURCE_INVALID, LISTENING_SOURCE_OFF (errorInfo { reason }), UNIVERSE_NOT_FOUND, ACCOUNT_NOT_FOUND, SIGN_IN_REQUIRED.
-  """
   listeningQueue(source: ListeningQueueInput!, after: String, limit: Int): ListeningQueuePage
-
-  """
-  D-921: My memes of the caller, the most recently kept or created first (1 to 100 a page, 30 by default); created: the memes it created, the newest first, kept even once forgotten. Weight 2.
-  """
   myMemes(after: String, limit: Int, created: Boolean): MemePage
-
-  """
-  D-921: a meme by its id; null when unknown, refused, or processing and not the caller's; removed: removed true. Weight 1.
-  """
   meme(id: ID!): Meme
-
-  """
-  D-921: the meme picker of a universe (its first level's): featured, most used recently, newest; rebuilt within 5 minutes. Weight 1.
-  """
   memePicker(universe: String!): MemePicker
-
-  """
-  D-921: the meme collection of a universe (its first level's), the most recently added first (1 to 100 a page, 30 by default). Weight 2.
-  """
   universeMemes(universe: String!, after: String, limit: Int): MemePage
-
-  """D-921: the platform memes, at most 100. Weight 1."""
   platformMemes: [Meme!]
-
-  """
-  D-921 lot 2: who adds memes to the meme collection of a private universe (its members only: UNIVERSE_NOT_FOUND otherwise); null for a public universe, whose residents add. Weight 1.
-  """
   memeCollectionAdders(universe: String!): MemeCollectionAdders
 }
 
@@ -1046,10 +342,6 @@ type Health {
   cell: String!
 }
 
-"""
-Talc's shape (port line 5c, B5): my usage against each limit, its hour split by usage category; the day buckets kept (`days`).
-`quota` is null: the limits are a minute and an hour (D-640), no 24-hour quota; `extraCredit` null (no extra usage sold).
-"""
 type Usage {
   minute: UsageWindow!
   hour: UsageWindow!
@@ -1109,9 +401,6 @@ type UsageDayPage {
   next: String
 }
 
-"""
-D-892 lot B4: a subscription tier offered (billing's offerSubscriptionTier, and the creation of a private universe joined by subscription).
-"""
 input SubscriptionTierOfferInput {
   currency: String!
   monthlyAmount: Int
@@ -1127,12 +416,8 @@ enum TierPerk {
   TIER_BADGE
 }
 
-"""An ISO-8601 date and time (talc's AWSDateTime): a string on the wire."""
 scalar AWSDateTime
 
-"""
-A JSON value (talc's AWSJSON): a JSON text on the wire, as AppSync serves it.
-"""
 scalar AWSJSON
 
 enum AccountKind {
@@ -1141,9 +426,6 @@ enum AccountKind {
   system
 }
 
-"""
-An account as a content shows it: the card copied into the content (the identifier decides, the copy displays).
-"""
 type AccountRef {
   id: ID!
   handle: String!
@@ -1152,22 +434,12 @@ type AccountRef {
   deleted: Boolean!
   disappearsAt: AWSDateTime
   kind: AccountKind!
-
-  """
-  The display name, else the handle (native-sulfur's first name of displayName, kept for its CLI and app).
-  """
   name: String!
-
-  """Written by an AI agent (native-sulfur's mark; talc: Post.ai)."""
   agent: Boolean!
 }
 
 type Image {
   id: ID!
-
-  """
-  The CDN path of the image's rendition (relative to the cell's media domain); empty for a private one (signed URLs).
-  """
   url: String!
   width: Int!
   height: Int!
@@ -1180,25 +452,12 @@ type Image {
   aiGenerated: Boolean!
   animated: Boolean!
   maskedAfterPosting: Boolean!
-
-  """
-  D-869 lot 3 (review of #118): its author's alternative text was written before an area hidden after posting: to check (true until written again).
-  """
   altToReview: Boolean!
-
-  """
-  D-869 (1): its camera filter mark (what its upload declared, in the order applied), served to the image's author only: empty for every other reader, when taken without one, and for an image that is not a post's. Never shown as a mark; kept in the media's data (report evidence, personal data copy).
-  """
   filters: [AppliedFilter!]!
 }
 
-"""
-A camera filter of a media's camera filter mark (talc AppliedFilter; Image.filters, Clip.filters).
-"""
 type AppliedFilter {
   id: ID!
-
-  """talc's CameraFilterFamily, as a string."""
   family: String!
   intensity: Int
   name: String!
@@ -1261,9 +520,6 @@ type PostVia {
   agentName: String!
 }
 
-"""
-A page of a universe (talc PageOfUniverse): the themes line's menu and pages, search's page results.
-"""
 enum PageOfUniverseKind {
   ABOUT
   AGENDA
@@ -1285,15 +541,10 @@ type PageOfUniverse {
   version: Int
   modifiedAt: AWSDateTime
   url: String!
-
-  """A custom page's id (its document: universePage)."""
   pageId: ID
   document: AWSJSON
 }
 
-"""
-A point and a place (talc Point, Place): search's results, the events (line 3d), the meet-ups (DM2).
-"""
 type Point {
   lat: Float!
   lon: Float!
@@ -1309,9 +560,6 @@ input PointInput {
   lon: Float!
 }
 
-"""
-Port line 6d: where a post is placed on the map (createPost, setPostPlace, videoPlaceNearHome).
-"""
 enum PlacePrecision {
   CITY
   EXACT
@@ -1336,7 +584,6 @@ input ImageAttachmentInput {
   alt: String
 }
 
-"""A page of account references (talc AccountRefPage)."""
 type AccountRefPage {
   items: [AccountRef!]!
   next: String
@@ -1353,9 +600,6 @@ enum PostAuthorRole {
   MODERATOR
 }
 
-"""
-Where two accounts stand (talc ConnectionState): the caller's rows about the other, in its own partition.
-"""
 type ConnectionState {
   accountId: ID!
   blockedByMe: Boolean!
@@ -1374,16 +618,8 @@ type Mutation {
   endSession(id: ID!): Boolean!
   endAllSessions: Boolean!
   untrustSession(id: ID!): Boolean!
-
-  """
-  requestId: accepted for the talc clients, unused (the change is idempotent).
-  """
   changeHandle(handle: String!, requestId: ID): Card!
   updateProfile(input: ProfileInput!): Card!
-
-  """
-  locale, requestId: accepted for the talc clients, unused (no e-mail token: a fresh sign-in, D-558).
-  """
   requestAccountDeletion(handle: String!, successors: [AccountDeletionSuccessorInput!], locale: String, requestId: ID): AccountDeletion!
   cancelAccountDeletion: Boolean!
   follow(address: String!): Following!
@@ -1396,8 +632,6 @@ type Mutation {
   startOnboarding(requestId: ID): Onboarding!
   skipOnboarding(requestId: ID): Onboarding!
   recordOnboardingActivity(kind: OnboardingActivity!, address: String, requestId: ID): Onboarding!
-
-  """Every session of the account ended (talc's name for endAllSessions)."""
   signOutEverywhere(requestId: ID, resetAgentPowers: Boolean): Boolean!
   createPrivateUniverse(input: PrivateUniverseInput!, requestId: ID): PrivateUniverseCreation!
   joinUniverse(universe: String!, requestId: ID): UniverseJoined!
@@ -1423,15 +657,7 @@ type Mutation {
   setUniverseConditions(universe: String!, text: String!, requestId: ID): UniverseText!
   acceptUniverseConditions(universe: String!, conditionsVersion: Int!, requestId: ID): Universe
   checkDnsProof(domain: String!, requestId: ID): PrivateUniverseCreation!
-
-  """
-  D-864: the owner declares its private universe as an association or an open-source project (free up to 1,000 members).
-  """
   declareUniverse(universe: String!, kind: UniverseDeclarationKind!, reference: String!, requestId: ID): Universe
-
-  """
-  D-864: after a declaration found false, the owner of a hosted name chooses the free member tier of a team (10 members; read-only beyond).
-  """
   chooseTeamMemberTier(universe: String!, requestId: ID): Universe
   setPinnedPost(universe: String!, postId: ID!, pinned: Boolean!, requestId: ID): Universe
   movePinnedPost(universe: String!, postId: ID!, before: ID, requestId: ID): Universe
@@ -1448,30 +674,12 @@ type Mutation {
   requestUpload(input: UploadInput!): UploadGrant!
   resumeUpload(uploadId: ID!, partSha256: [String!]): UploadGrant!
   completeUpload(uploadId: ID!, parts: [UploadedPart!]!): ID!
-
-  """
-  native-sulfur's publication (its CLI and app): the client's UUIDv7 as id.
-  """
   publish(input: PublishInput!): Published!
-
-  """
-  clip, longVideo (port line 2c): a processed media id (requestUpload kind clip or video); a long video is a subscriber's (D-454). place (port line 6d): placed on the map. document (talc D-269): a document uploaded for the post (requestUpload kind document), alone beside the text. announcement: an announcement of the leadership (a public universe of the first level; governance's, server backlog 6).
-  """
   createPost(requestId: ID!, text: String!, universe: String, images: [ImageAttachmentInput!], link: String, replyPolicy: ReplyPolicy, sources: [PostSourceInput!], clip: ID, longVideo: ID, place: PostPlaceInput, document: PostDocumentInput, announcement: Boolean): Post
-
-  """
-  meme (D-921 lot 2, memes.graphql): a meme (its id) alone or with the text (text may then be empty), never with images nor a clip (MEME_SHAPE); MEME_NOT_FOUND, MEME_REMOVED.
-  """
   replyTo(postId: ID!, requestId: ID!, text: String!, images: [ImageAttachmentInput!], link: String, sources: [PostSourceInput!], clip: ID, meme: ID): Post
-
-  """
-  document (talc D-269, server branch 4): a document uploaded for the quote (requestUpload kind document, destination quote), alone beside the text.
-  """
   quote(postId: ID!, requestId: ID!, text: String!, universe: String, images: [ImageAttachmentInput!], link: String, replyPolicy: ReplyPolicy, sources: [PostSourceInput!], clip: ID, document: PostDocumentInput): Post
   repost(postId: ID!, requestId: ID!, universe: String): Post
   changePost(postId: ID!, requestId: ID, text: String!, images: [ImageAttachmentInput!], sources: [PostSourceInput!]): Post
-
-  """Deletes a post, a reply, a quote or a repost (its author)."""
   deletePost(postId: ID!, requestId: ID): Post
   keepPost(id: ID!, keep: Boolean!): Float
   setReplyPolicy(postId: ID!, policy: ReplyPolicy!, requestId: ID): Post
@@ -1483,54 +691,20 @@ type Mutation {
   markNotificationsRead(upTo: ID!): NotificationState!
   registerPushDevice(deviceId: ID!, token: String!, platform: String!, timeZone: String!, environment: String): Boolean!
   removePushDevice(deviceId: ID!): Boolean!
-
-  """
-  talc: a push token registered (or not) for the session's device: IOS (APNs), ANDROID (FCM), WEB (the browser's push subscription, JSON); the device id derived from the token (a subscription's endpoint).
-  """
   setPushDevice(token: String!, registered: Boolean!, platform: String, appVersion: String, locale: String, environment: String, timeZone: String, requestId: ID): Boolean
   fileModerationAppeal(id: ID!, measureId: ID!, text: String!): Boolean!
   appealPlatformMeasure(groundOnly: Boolean, measureId: ID!, requestId: ID!, text: String): PlatformMeasure
-
-  """
-  D-921 lot 2 (copyright.feature): the counter-notice of a removal for a copyright infringement, its platform appeal: once, within 6 months, goodFaith true, a text of at most 2,000 characters.
-  """
   fileCounterNotice(measureId: ID!, text: String, goodFaith: Boolean!, requestId: ID!): PlatformMeasure
-
-  """
-  talc's report: what is reported (target), the reason; illegal content, the platform rules and an account need goodFaith. Reporting again answers the first report. D-869 lot 3: SHOWS_ME (I am in this image) names a post's image (target POST with postId and imageId) and the area (mask, required): a mask request sent to the author (sentTo AUTHOR, maskRequestId).
-  """
   report(target: ReportTargetInput!, reason: ReportReason!, article: Int, details: String, goodFaith: Boolean, mask: MediaMaskInput, requestId: ID): Report
-
-  """
-  The port's report of a subject by its kind and id (a message: <discussionId>:<messageId>).
-  """
   reportSubject(subject: ReportSubjectInput!, reason: String!, details: String, goodFaith: Boolean): Boolean!
-
-  """
-  D-463 (8): the reporter's platform appeal against a decision NO_ACTION of the platform team on its report (reportId), once, within 6 months, a text of 2,000 characters at most; 20 in any rolling 30 days. Answers the report with its appeal.
-  """
   appealReportDecision(reportId: ID!, text: String, requestId: ID!): Report
-
-  """
-  D-870 (19): the answer to a platform team question, once, 1 to 2,000 characters, until its date.
-  """
   answerPlatformTeamQuestion(questionId: ID!, text: String!, requestId: ID!): PlatformTeamQuestion
   requestConnection(accountId: ID!, requestId: ID!, text: String!, unblock: Boolean): ConnectionState!
   answerConnectionRequest(accountId: ID!, accept: Boolean!, openly: Boolean, reason: String, requestId: ID): ConnectionState!
   removeConnection(accountId: ID!, requestId: ID): ConnectionState!
-
-  """requestId is the message's id (a UUIDv7)."""
   sendMessage(input: SendMessageInput!, requestId: ID!): Message!
-
-  """
-  Port: threadRoot names a thread reply's root (a reply lives in its thread).
-  """
   changeMessage(discussion: DiscussionRefInput!, messageId: ID!, threadRoot: ID, text: String!, authorship: AgentAuthorship, requestId: ID): Message!
   deleteMessage(discussion: DiscussionRefInput!, messageId: ID!, threadRoot: ID, forMe: Boolean, requestId: ID): Message!
-
-  """
-  A discussion read (talc markRead's discussion target; the notifications' targets are markNotificationsRead's).
-  """
   markRead(target: ReadTargetInput!, requestId: ID): ReadState!
   deleteConversation(accountId: ID!, requestId: ID): Boolean!
   setConversationEphemeral(accountId: ID!, duration: EphemeralDuration!, requestId: ID): Boolean!
@@ -1545,10 +719,6 @@ type Mutation {
   stepDownAsGroupChatAdmin(groupChatId: ID!, requestId: ID): GroupChat!
   setGroupChatMuted(groupChatId: ID!, muted: Boolean!, mentions: Boolean, requestId: ID): GroupChat!
   setGroupChatEphemeral(groupChatId: ID!, duration: EphemeralDuration!, requestId: ID): GroupChat!
-
-  """
-  A PERMANENT one of a private universe (a channel); a public universe's are opened by its governance (the shell).
-  """
   openUniverseDiscussion(universe: String!, name: String!, lifetime: UniverseDiscussionLifetime!, subject: String, hours: Int, messageTtlSeconds: Int, requestId: ID): UniverseDiscussion!
   joinUniverseDiscussion(id: ID!, requestId: ID): UniverseDiscussion!
   leaveUniverseDiscussion(id: ID!, requestId: ID): UniverseDiscussion!
@@ -1558,10 +728,6 @@ type Mutation {
   setUniverseDiscussionModerator(id: ID!, accountId: ID!, moderator: Boolean!, requestId: ID): UniverseDiscussion!
   setUniverseDiscussionWritingBan(id: ID!, accountId: ID!, banned: Boolean!, hours: Int, article: Int, requestId: ID): ChannelWritingBan
   setUniverseDiscussionMuted(id: ID!, muted: Boolean!, mentions: Boolean, requestId: ID): UniverseDiscussion!
-
-  """
-  D-865, D-550: the channel push subscription of a permanent universe discussion joined and not muted; unsubscribing checks neither.
-  """
   setUniverseDiscussionSubscribed(id: ID!, subscribed: Boolean!, requestId: ID!): UniverseDiscussion
   setUniverseDiscussionPinnedByMe(id: ID!, pinned: Boolean!, requestId: ID): UniverseDiscussion!
   setUniverseDiscussionWriters(id: ID!, writers: ChannelWriters!, requestId: ID): UniverseDiscussion!
@@ -1572,54 +738,18 @@ type Mutation {
   ignoreDiscussionMention(id: ID!, requestId: ID): Boolean!
   setUniverseBlockedInMessages(universe: String!, blocked: Boolean!, requestId: ID): MessagingSettings!
   setPresenceVisibility(universe: String, visibility: PresenceVisibility!, requestId: ID): PresenceVisibility!
-
-  """
-  talc: I am typing in this discussion — published to its live readers where its messages go: a DM, a group, a private channel of at most 20 members (never a public channel nor a debate, nor a polled discussion); at most once every 3 s per discussion, 30 a minute per account (false when dropped).
-  """
   typing(discussion: DiscussionRefInput!): Boolean
   setPinnedMessage(discussion: DiscussionRefInput!, messageId: ID!, pinned: Boolean!, requestId: ID): [Message!]!
-
-  """Port: discussionId is required (a message is keyed by its discussion)."""
   reactToMessage(messageId: ID!, discussionId: ID!, threadRoot: ID, reaction: String!, requestId: ID): Message!
   unreactToMessage(messageId: ID!, discussionId: ID!, threadRoot: ID, reaction: String!, requestId: ID): Message!
-
-  """
-  Port: discussionId is required; requestId is the reply's id (a UUIDv7).
-  """
   replyInThread(messageId: ID!, discussionId: ID!, threadRoot: ID, text: String!, requestId: ID!): Message!
-
-  """
-  Port line 3d (DM2): a participant accepts or declines a meet-up, until its time.
-  """
   answerMeetUp(answer: MeetUpAnswerKind!, discussion: DiscussionRefInput!, messageId: ID!, requestId: ID): MeetUp
-
-  """
-  Its author, or a group chat's admin: the place, the time and the title (the whole of them).
-  """
   changeMeetUp(discussion: DiscussionRefInput!, meetUp: MeetUpInput!, messageId: ID!, requestId: ID): MeetUp
   cancelMeetUp(discussion: DiscussionRefInput!, messageId: ID!, requestId: ID): MeetUp
-
-  """
-  A member's meeting point of a group chat, kept 24 hours; null removes it.
-  """
   setMeetingPoint(groupChatId: ID!, place: PlaceInput, requestId: ID): GroupChat
-
-  """A channel's retention: 7 or 30 days (no talc field)."""
   setChannelRetention(discussionId: ID!, days: Int!): Boolean!
-
-  """
-  Changes some of my choices of direct messages; the others stay. requests: everyone, follows, followers, nobody; agents: answer, auto, silent; groups: connected, nobody, except.
-  """
   setDmSettings(requests: String, auto: Boolean, silent: Boolean, agents: String, groups: String): DmSettings!
-
-  """
-  talc: an account listed (excepted) or not among those who may not invite me to group chats under the invite policy except (myAccounts(list: INVITE_EXCEPTIONS)); ≤ 1,000 (INVITE_EXCEPTIONS_LIMIT). Answers the account.
-  """
   setInviteException(accountId: ID!, excepted: Boolean!, requestId: ID!): AccountRef
-
-  """
-  The whole list of pinned channels (≤ 5, in order, by id; [] unpins every one): a private universe's owner and admins, a public universe's leadership. Answers the universe.
-  """
   setPinnedUniverseDiscussions(ids: [ID!]!, universe: String!, requestId: ID!): Universe
   lendVote(universeId: ID!, to: ID!): Boolean!
   withdrawVote(universeId: ID!): Boolean!
@@ -1637,36 +767,12 @@ type Mutation {
   decideAppeal(universeId: ID!, sanctionId: ID!, decision: String!, reasons: String!, days: Int): Boolean!
   announce(universeId: ID!, text: String!): ID!
   setShowcase(universeId: ID!, postIds: [ID!]!): Boolean!
-
-  """
-  talc (D-232): agents forbidden (true) or allowed (false) for posts in a universe's tree: a public universe's first level by its leadership (UNIVERSE_GOVERNED otherwise), a private universe by its owner or an admin.
-  """
   setUniverseAgentPosts(universe: String!, forbidden: Boolean!, requestId: ID!): Universe
-
-  """
-  talc: a question to the leadership of a governed universe (a resident; ≤ 3 open; its request id a UUIDv7, the same on a repeat).
-  """
   askLeadership(universe: String!, text: String!, requestId: ID!): LeadershipQuestion!
-
-  """
-  talc: the leadership's answer (≤ 2,000 characters), changed during 1 hour after it was given.
-  """
   answerLeadershipQuestion(questionId: ID!, text: String!, requestId: ID!): LeadershipQuestion!
-
-  """
-  talc: a resident's like of an open question, or its withdrawal; the count follows within seconds.
-  """
   setLeadershipQuestionLike(questionId: ID!, liked: Boolean!, requestId: ID!): LeadershipQuestion!
   fileProposal(input: FileProposalInput!, requestId: ID!): Proposal!
-
-  """
-  talc: a public universe's field, set by its leadership (without leadership, a proposal of kind FIELD).
-  """
   setUniverseField(universe: String!, field: UniverseField!, requestId: ID): Universe
-
-  """
-  talc: a public universe's display case (the same name, another case), set by its leadership.
-  """
   setUniverseDisplay(universe: String!, display: String!, requestId: ID): Boolean
   withdrawProposal(proposalId: ID!, requestId: ID): Proposal!
   changeProposal(proposalId: ID!, text: String, requestId: ID): Proposal!
@@ -1707,25 +813,11 @@ type Mutation {
   closeUniverseDiscussion(id: ID!, requestId: ID): UniverseDiscussion!
   turnUniverseDiscussionIntoChannel(id: ID!, requestId: ID): UniverseDiscussion!
   answerUniverseDiscussionSummary(id: ID!, approve: Boolean!, requestId: ID): Post
-
-  """
-  Port: the discussion by its id (talc: a DiscussionRefInput, line 1c's).
-  """
   sendQuickPoll(discussionId: ID!, question: String!, choices: [String!]!, requestId: ID!): Message!
   pickQuickPollChoice(messageId: ID!, choice: Int!, discussionId: ID, requestId: ID!): Message!
-
-  """Port: the message's discussion is named (talc: the message id alone)."""
   voteOnContribution(messageId: ID!, discussionId: ID!, vote: ContributionVote!, requestId: ID): Message!
   withdrawContributionVote(messageId: ID!, discussionId: ID!, requestId: ID): Message!
-
-  """
-  talc's answer (server branch 4, events-talc withTalcSupportAnswers): the proposal as a UniverseEvent, WAITING_SUPPORT with its supports, SCHEDULED once adopted.
-  """
   supportUniverseEvent(eventId: ID!, requestId: ID!): UniverseEvent
-
-  """
-  talc's answer (server branch 4): the relay proposal as an EventRelay, PROPOSED with its supports, ACTIVE once adopted.
-  """
   supportEventRelay(relayId: ID!, requestId: ID!): EventRelay
   createEvent(universeId: ID!, input: EventInput!): EventSheet!
   updateEvent(id: ID!, ver: Int!, input: EventChange!, state: String): EventSheet!
@@ -1739,24 +831,12 @@ type Mutation {
   createUniverseEvent(input: UniverseEventInput!, requestId: ID): UniverseEvent
   changeUniverseEvent(input: UniverseEventChangeInput!, requestId: ID): UniverseEvent
   deleteUniverseEvent(eventId: ID!, requestId: ID): Boolean
-
-  """
-  Port: via, the relaying universe the reader attends through (a resident of it, not of the event's universe).
-  """
   attendUniverseEvent(eventId: ID!, attending: Boolean!, via: String, requestId: ID): UniverseEvent
   setUniverseEventInterest(eventId: ID!, interested: Boolean!, requestId: ID): UniverseEvent
   setUniverseEventShown(eventId: ID!, shown: Boolean!, requestId: ID): UniverseEvent
   relayUniverseEvent(eventId: ID!, universe: String!, requestId: ID): EventRelay
   removeEventRelay(relayId: ID!, requestId: ID): Boolean
-
-  """
-  The leadership sets, changes or removes a public channel's place: a point or a zone with its name (1 to 100 characters); neither removes it.
-  """
   setUniverseDiscussionPlace(id: ID!, name: String, point: PointInput, zone: ZoneInput, requestId: ID!): UniverseDiscussion
-
-  """
-  Server backlog 7 (talc): the leadership moves a public universe's permanent channel before another of the same universe (before), or last; &general stays first.
-  """
   moveUniverseDiscussion(before: ID, id: ID!, requestId: ID!): UniverseDiscussion
   checkTheme(document: String!): String!
   applyAppearance(universeId: ID!, draft: AppearanceInput!): Look!
@@ -1779,20 +859,8 @@ type Mutation {
   setPersonalTheme(input: PersonalThemeInput!, requestId: ID): PersonalTheme
   setSettings(input: SettingsInput!, clear: [SettingsPart!], requestId: ID): Settings
   applyUniverseAppearance(universe: String!, input: UniverseAppearanceInput!, propose: Boolean, title: String, text: String, requestId: ID): UniverseAppearanceUse
-
-  """
-  D-850 (since specs v177.1.0): title, the title of the proposal it files (1 to 140 visible characters, PROPOSAL_TITLE_INVALID), read only with propose; absent, the server writes one in the proposer's language naming the day restored.
-  """
   restoreUniverseAppearance(universe: String!, entryId: ID!, propose: Boolean, title: String, text: String, requestId: ID): UniverseAppearanceUse
-
-  """
-  D-759: a theme version (number ≥ 2) or the base theme (1) put in force by who applies at once; with propose (a resident, or the leadership), a proposal of the kind APPEARANCE, titled title (D-850, optional, as restoreUniverseAppearance's; absent, one naming the theme version or the base theme). THEME_VERSION_NOT_FOUND.
-  """
   useUniverseThemeVersion(universe: String!, number: Int!, propose: Boolean, title: String, text: String, requestId: ID): UniverseAppearanceUse
-
-  """
-  D-759: a theme version not in force deleted by who applies at once; with propose, a proposal of the kind APPEARANCE, titled title (D-850, optional, as restoreUniverseAppearance's; absent, one naming the theme version). THEME_VERSION_NOT_FOUND, THEME_VERSION_IN_USE.
-  """
   deleteUniverseThemeVersion(universe: String!, number: Int!, propose: Boolean, title: String, text: String, requestId: ID): UniverseAppearanceUse
   setUniversePageHidden(universe: String!, name: String!, hidden: Boolean!, requestId: ID): PageOfUniverse
   moveUniversePage(universe: String!, name: String!, before: String, requestId: ID): [PageOfUniverse!]
@@ -1805,35 +873,13 @@ type Mutation {
   endUniverseThemeTrial(universe: String!, requestId: ID): Universe
   startDraftPreview(draftId: ID!, requestId: ID): DraftPreview
   endDraftPreview(universe: String!, requestId: ID): Universe
-
-  """
-  The talc form (universe, editor) or the provisional one (universeId, on); answers the universe with its pageEditors.
-  """
   setPageEditor(universe: String, universeId: ID, accountId: ID!, editor: Boolean, on: Boolean, requestId: ID): Universe
-
-  """
-  talc C-12: a layout published in a universe where the caller can post, or the next version of the caller's layout of that name.
-  """
   publishLayout(universe: String!, document: AWSJSON!, requestId: ID): Layout
-
-  """
-  talc: a copy of a layout of the catalog under a new name, published in targetUniverse, or kept as a studio draft.
-  """
   copyLayout(as: String!, name: String!, targetUniverse: String, universe: String!, requestId: ID): LayoutCopy
-
-  """
-  talc: a layout deleted by its creator: out of the catalog, still applied where it is (deleted).
-  """
   deleteLayout(name: String!, universe: String!, requestId: ID): Layout
   sendPriorityInvitation(email: String!, requestId: ID!): Boolean!
   createShortLink(url: String!, requestId: ID!): ShortLink!
-
-  """
-  A universe's search words (≤ 10): a public universe's leadership, a private universe's owner and admins.
-  """
   setUniverseSearchWords(requestId: ID!, universe: String!, words: [String!]!): Universe
-
-  """A public universe's tag conventions (≤ 10, in order): its leadership."""
   setUniverseTagConventions(requestId: ID!, tags: [String!]!, universe: String!): Universe
   addFavoriteUniverse(universe: String!, requestId: ID): FavoriteUniverses!
   moveFavoriteUniverse(universe: String!, before: String, requestId: ID): FavoriteUniverses!
@@ -1851,70 +897,34 @@ type Mutation {
   undoNotInterested(scope: String!, id: ID!): Boolean!
   removeInterest(target: String!): Boolean!
   setRecommendations(on: Boolean!): Boolean!
-
-  """
-  D-922: a discovery reach appeal (a reduced discovery reach only; 1 to 2,000 characters; one open at a time; again 30 days after a refused one).
-  """
   appealDiscoveryReach(text: String!, requestId: ID): DiscoveryReach!
   removeFromHistory(postId: ID!): Boolean!
   clearHistory: Int!
-
-  """talc: by its address (universe); the port's universeId also accepted."""
   removeRecentUniverse(universeId: ID, universe: String, requestId: ID): Boolean!
   clearRecentUniverses(requestId: ID): Int!
-
-  """
-  talc (D-620: recorded when the reader leaves the universe): my visit of a universe, by its address; false while paused.
-  """
   recordUniverseVisit(universe: String!, requestId: ID): Boolean
   setReadingPaused(kind: String!, paused: Boolean!): Boolean!
   resetPlaylistChecks(playlistId: ID!): Int!
   setTourState(patch: TourPatch!): Boolean!
-
-  """
-  Hidden at once, deleted after 24 hours unless cancelled; kinds: history, visits, resume, checks, tour.
-  """
   eraseReadingMemory(kinds: [String!]!): Float!
   cancelReadingErasure: Boolean!
   saveDraft(input: DraftInput!): Float!
   deleteDraft(id: ID!): Boolean!
-
-  """
-  The post id the publication takes; it may change once (a clock skew): draftPublication answers the final one.
-  """
   publishDraft(id: ID!): ID!
   scheduleDraft(id: ID!, at: Float!): Float!
   cancelSchedule(id: ID!): Boolean!
-
-  """
-  talc: a draft created (draftId absent: a new id) or changed; the fields not given are cleared, as talc's form saves them all.
-  """
   savePostDraft(draft: PostDraftInput!, draftId: ID, requestId: ID): PostDraft
   deletePostDraft(draftId: ID!, requestId: ID): PostDraft
-
-  """
-  The post published (its head once the publisher's queue wrote it, ≤ 2.4 s); null while still queued (draftPublication answers its id).
-  """
   publishPostDraft(draftId: ID!, requestId: ID, authorship: AgentAuthorship): Post
-
-  """publishAt null: the schedule cancelled."""
   schedulePostDraft(draftId: ID!, publishAt: AWSDateTime, requestId: ID, authorship: AgentAuthorship): PostDraft
   createPlaylist(input: PlaylistInput!, requestId: ID): Playlist
   updatePlaylist(playlistId: ID!, input: PlaylistChangeInput!, requestId: ID): Playlist
   deletePlaylist(playlistId: ID!, requestId: ID): Boolean
-
-  """
-  A post already there is moved. stageIndex (the form ROUTE): the stage as the caller is shown the route's stages; the item takes its stage's place.
-  """
   addToPlaylist(playlistId: ID!, postId: ID!, requestId: ID, position: Int, sectionId: ID, revealMembership: Boolean, passageStartMs: Int, passageEndMs: Int, stageIndex: Int): Playlist
   removeFromPlaylist(playlistId: ID!, postId: ID!, requestId: ID): Boolean
   movePlaylistItem(playlistId: ID!, postId: ID!, position: Int!, sectionId: ID, requestId: ID): Playlist
   setPlaylistFollow(address: String!, following: Boolean!, requestId: ID): Playlist
   pinPlaylist(playlistId: ID!, pinned: Boolean!, requestId: ID): Playlist
-
-  """
-  Where I am in a video (every 30 s and at a stop); prefer the facts channel's pos fact (same effect, no request).
-  """
   recordPlayback(postId: ID!, playlistId: ID, seconds: Int!, playedSeconds: Int, watched: Boolean, requestId: ID): Boolean
   setPlaylistItemTags(playlistId: ID!, postId: ID!, tags: [String!]!, requestId: ID): Playlist
   setPlaylistTracks(playlistId: ID!, tracks: [PlaylistTrackInput!]!, requestId: ID): Playlist
@@ -1923,184 +933,52 @@ type Mutation {
   resetPlaylistProgress(playlistId: ID!, requestId: ID): Boolean
   setPlaylistCheckmarks(playlistId: ID!, shown: Boolean!, requestId: ID): Playlist
   addLinkToPlaylist(playlistId: ID!, input: PlaylistLinkInput!, requestId: ID): Playlist
-
-  """
-  uploadId: the media id of requestUpload(kind: document, destination: playlist, scope: the playlist id).
-  """
   addDocumentToPlaylist(playlistId: ID!, input: PlaylistDocumentInput!, requestId: ID): Playlist
   updatePlaylistCourseItem(playlistId: ID!, itemId: ID!, input: PlaylistCourseItemChangeInput!, requestId: ID): Playlist
   removePlaylistCourseItem(playlistId: ID!, itemId: ID!, requestId: ID): Boolean
   checkPlaylistCourseItem(playlistId: ID!, itemId: ID!, requestId: ID): Boolean
   reportPlaylist(id: ID!, reason: String!, details: String, goodFaith: Boolean): Boolean!
   setChapters(postId: ID!, chapters: [ChapterInput!]!, requestId: ID): LongVideo
-
-  """
-  D-462: the author asks the higher qualities of its long video (3 a month free, 10 on a subscription, unlimited for an operator).
-  """
   forceHigherQualities(postId: ID!, requestId: ID): LongVideo
-
-  """
-  D-894 lot 4 (long-video-replies.feature): the author of a post with a long video pins a reply (postId) that answers it directly, or unpins it (pinned false; the reply's author unpins it too). Returns the post answered.
-  """
   setReplyPinned(postId: ID!, pinned: Boolean!, requestId: ID!): Post
-
-  """One post out of my history; none: the whole history cleared."""
   removeFromVideoHistory(postId: ID, requestId: ID): Boolean
-
-  """
-  D-890: starts a live video in universe with the title text; published at its first image (STARTING until then). D-905: ingestKinds, the ingests the client sends (absent: RTMPS only); SEGMENTS only when listed and offered by the server, RTMPS otherwise.
-  """
   startLive(universe: String!, text: String!, encoder: Boolean, ingestKinds: [LiveIngestKind!], requestId: ID!): LiveStart
-
-  """
-  D-890: ends the live video of the post, by its broadcaster or its delegated agent; an ended one answered unchanged.
-  """
   endLive(postId: ID!, requestId: ID!): Post
-
-  """
-  D-890: keeps or not the replay of the live video of the post (kept by default).
-  """
   setLiveReplayKept(postId: ID!, kept: Boolean!, requestId: ID!): Post
-
-  """
-  D-890, D-904: sends count live hearts and the other live reactions (20 at most in all, 1 at least; one request every 2 seconds); answers the live heart count, approximate. hammerTaps and gemId are the gems' (lot G2): ignored until then.
-  """
   reactToLive(postId: ID!, count: Int!, reactions: [LiveReactionCountInput!], hammerTaps: Int, gemId: ID, requestId: ID!): Int
-
-  """
-  D-890 (lot B1b): the live chat turned off or on and its slow mode (0 automatic, 5, 15), by its broadcaster.
-  """
   setLiveChat(postId: ID!, open: Boolean!, slowSeconds: Int!, requestId: ID!): LiveVideo
-
-  """
-  D-890 (lot B1b): a message of the live chat hidden for everyone, or shown again, by its broadcaster.
-  """
   hideLiveChatMessage(postId: ID!, messageId: ID!, hidden: Boolean!, requestId: ID!): Boolean
-
-  """
-  D-890 (lot B1b): an account hidden in the live chat until the live video ends (its messages shown to it alone), or shown again, by its broadcaster.
-  """
   hideInLiveChat(postId: ID!, accountId: ID!, hidden: Boolean!, requestId: ID!): Boolean
-
-  """
-  G-14, D-890 (lot B1b): the Event API channels of a reading, leased until until. Served here for livePostId (the live chat of a live video: its renewals count its live viewer count); address, threadId and channel: LIVE_TARGET_INVALID until their own lot.
-  """
   watch(address: String, threadId: ID, channel: String, livePostId: ID): LiveWatch
-
-  """
-  D-905: more segment upload grants for my live video in progress, from segment from (its broadcaster's encoder only; LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT, UNAVAILABLE when its ingest is not segments).
-  """
   renewLiveIngest(postId: ID!, from: Int!, requestId: ID!): LiveIngest
-
-  """
-  D-904: my one live punch to the live video of the post (LIVE_PUNCH_USED, LIVE_PUNCH_TO_SELF, LIVE_PUNCHES_OFF, LIVE_ENDED, LIVE_CUT).
-  """
   punchLive(postId: ID!, requestId: ID!): Boolean
-
-  """
-  D-904: the broadcaster's thanks to a gem (gemId) or to the live punch of an account (punchAccountId), exactly one; a second thanks shows nothing more.
-  """
   thankOnLive(postId: ID!, gemId: ID, punchAccountId: ID, requestId: ID!): Boolean
-
-  """
-  D-904: the live moment 'make some noise' for 10 seconds, by the broadcaster, once every 5 minutes at most (LIVE_MOMENT_TOO_SOON, errorInfo { retryAt }).
-  """
   makeSomeNoise(postId: ID!, requestId: ID!): LiveVideo
-
-  """
-  D-904, D-907: the live reactions, the live punches, the gem hammer and the gem scenes on or off for everyone, by the broadcaster; a field not given is unchanged.
-  """
   setLiveEffects(postId: ID!, input: LiveEffectsInput!, requestId: ID!): LiveVideo
-
-  """
-  Renews my personal invitation link: a new code; the former one still lets people register, without credit.
-  """
   renewPersonalInvitationLink(requestId: ID!): PersonalInvitationLink
-
-  """A nearby token for this phone (2 minutes)."""
   createNearbyToken(requestId: ID!): ConnectionToken
-
-  """
-  What this phone saw (every 5 seconds while Nearby is open): the people in mutual discovery, 20 at most.
-  """
   recordNearbySightings(requestId: ID!, sightings: [NearbySightingInput!]!): [NearbyPerson!]
   requestNearbyConnection(requestId: ID!, token: String!): NearbyRequest
   answerNearbyConnection(accept: Boolean!, nearbyRequestId: ID!, requestId: ID!): NearbyRequest
-
-  """Nearby closed: my tokens and what my phone saw are forgotten at once."""
   leaveNearby(requestId: ID!): Boolean
-
-  """
-  My nearby label (null or empty: back to my handle); answers the label shown. talc: setSettings(input: {nearbyLabel}).
-  """
   setNearbyLabel(label: String, requestId: ID): String
-
-  """A token for this phone to pass by NFC (2 minutes)."""
   createNfcToken(requestId: ID!): ConnectionToken
   confirmNfcConnection(requestId: ID!, token: String!): NfcConnection
   startMapPresence(audience: MapPresenceAudienceInput!, duration: MapPresenceDuration!, point: PointInput!, requestId: ID!): MyMapPresence
-
-  """The point follows, every 5 minutes at most."""
   updateMapPresence(point: PointInput!, requestId: ID!): MyMapPresence
   stopMapPresence(requestId: ID!): Boolean
-
-  """A new audience, 30 times in 24 hours at most."""
   setMapPresenceAudience(audience: MapPresenceAudienceInput!, requestId: ID!): MyMapPresence
-
-  """Hides my map presence at once, the audience not told."""
   setGhostMode(ghost: Boolean!, requestId: ID!): MyMapPresence
-
-  """
-  sharing true starts a live share in the discussion; false stops shareId (null).
-  """
   setLiveShare(discussion: DiscussionRefInput, minutes: Int, requestId: ID!, shareId: ID, sharing: Boolean!, untilEventId: ID, untilMeetUpId: ID): LiveShare
-
-  """1 to 3 positions, every 15 seconds; false: dropped (too soon, older)."""
   sendLivePositions(points: [PositionInput!]!, shareId: ID!): Boolean
-
-  """
-  locatable true for an activity, from a point, for some minutes; false stops (null).
-  """
   setLocatable(activity: String, locatable: Boolean!, minutes: Int, point: PointInput, requestId: ID!, universe: String!): Locatable
-
-  """
-  The map cell follows the point, every 15 minutes at most; null: not locatable there.
-  """
   updateLocatableCell(point: PointInput!, requestId: ID!, universe: String!): Locatable
-
-  """
-  The author writes the alternative text of an image of its post in place of its automatic one (once).
-  """
   setImageAlt(alt: String!, imageId: ID!, postId: ID!, requestId: ID!): Post
-
-  """
-  D-869 lot 3 (TO-CONFIRM(D-876)): after an area mask, the author keeps the alternative text of its image as it is (Image.altToReview false); setImageAlt writes another one.
-  """
   keepImageAlt(imageId: ID!, postId: ID!, requestId: ID!): Post
-
-  """
-  The author turns the automatic subtitles of the clip of its post off, or back on.
-  """
   setAutomaticSubtitles(automaticSubtitles: Boolean!, postId: ID!, requestId: ID!): Post
-
-  """
-  D-869 (10): a clip's automatic subtitles asked for on demand (media.subtitlesOnDemand): WRITTEN, PENDING (re-read in ~30 s) or NONE.
-  """
   requestAutomaticSubtitles(postId: ID!, requestId: ID!): AutomaticSubtitlesRequest
-
-  """
-  The author corrects the subtitles of the clip of its post (every cue, in the order of the clip).
-  """
   correctSubtitles(cues: [SubtitleCueInput!]!, postId: ID!, requestId: ID!): Post
-
-  """
-  masks-after-posting.feature (D-284, D-869 lot 3): its author — or a moderator of its universe with the article of the charter (a sanction MEDIA_MASK) — hides areas of an image of a posted post (imageId): the masked version replaces the original (made in seconds by the media processor; readers keep the original until it is served); masks are only added, 20 areas at most on an image (MASK_LIMIT). A clip (imageId null, D-869 lot 4): masks on time ranges (startMs, endMs), each area still or tracked on the device (keyframes), made by the media masker in minutes (maskPending until it is; the original served until then), 400 keyframes a request, 6 masks on clips an hour for an author (THROTTLED); NOT_IMPLEMENTED where the masker is not deployed. A long video: NOT_IMPLEMENTED (D-541). Returns the post.
-  """
   maskPostMedia(postId: ID!, imageId: ID, masks: [MediaMaskInput!]!, article: Int, requestId: ID!): Post
-
-  """
-  masks-after-posting.feature: the author answers a mask request — accept: its area hidden for everyone (a blur by default, or kind; masks: the area adjusted), or decline. MASK_REQUEST_NOT_FOUND. Returns the request.
-  """
   answerMaskRequest(id: ID!, accept: Boolean!, kind: MediaMaskKind, masks: [MediaMaskInput!], requestId: ID!): MaskRequest
   requestDataCopy(locale: String, requestId: ID): DataRequest
   requestBulkErasure(requestId: ID, scope: BulkErasureScope!): DataRequest
@@ -2121,96 +999,28 @@ type Mutation {
   redeemGiftCode(code: String!, requestId: ID!): PaidSubscription
   refundGiftCode(code: String!, requestId: ID!): GiftCode
   submitStorePurchase(input: StorePurchaseInput!, requestId: ID!): PaidSubscription
-
-  """
-  D-892 lot B2 (D-459, D-462): the free trial of Plus — 7 days of X2, provider trial, no payment method, no renewal, once per account (behind billing.trial).
-  """
   startPlusTrial(requestId: ID!): PaidSubscription
-
-  """
-  D-892 lot B2 (D-459): show or hide my subscriber sign on my profile (hidden by default; behind billing.subscriberSign).
-  """
   setSubscriberSignShown(requestId: ID!, shown: Boolean!): Boolean
-
-  """
-  D-898 lot G1: starts a gem top-up on the web (topUp: 5, 10, 20, 50 or 100 in the currency). GEM_TOP_UP_INVALID, GEMS_NOT_OPEN, GEMS_HUMANS_ONLY, CURRENCY_NOT_SUPPORTED.
-  """
   startGemPayment(input: GemPaymentInput!, requestId: ID!): GemCheckout
-
-  """
-  D-898 lots G1, G2: links a consumable purchase of a store (a gem top-up, with or without its gem): STORE_PURCHASE_INVALID, STORE_PURCHASE_OTHER_ACCOUNT, COUNTRY_NOT_SERVED; the same proof answers the same top-up.
-  """
   submitGemTopUp(input: StorePurchaseInput!, send: SendGemInput, requestId: ID!): GemCheckout
-
-  """
-  D-898 lot G2: sends a gem from the gem balance of the caller. GEMS_NOT_OPEN, GEMS_HUMANS_ONLY, GEM_TO_SELF, GEMS_NOT_ACCEPTED, GEMS_UNAVAILABLE, GEMS_PAUSED, GEM_PRICE_INVALID, GEM_MESSAGE_INVALID, GEM_CONFIRMATION_REQUIRED, GEM_SPENDING_LIMIT, GEM_BALANCE_TOO_LOW, LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT, GEMS_CAPACITY.
-  """
   sendGem(input: SendGemInput!, requestId: ID!): Gem
-
-  """
-  D-898 lot G2: links a consumable purchase of a store of a large gem paid in one payment and sends that gem: GEM_ONE_PAYMENT_INVALID and the refusals of sendGem (the purchase then not acknowledged); the same proof answers the same gem.
-  """
   submitGemStorePayment(input: StorePurchaseInput!, send: SendGemInput!, requestId: ID!): GemCheckout
-
-  """
-  D-898 lot G2: accepts a version of the gem recipient agreement, the current one or the one announced. GEM_AGREEMENT_VERSION.
-  """
   acceptGemRecipientAgreement(version: Int!, requestId: ID!): GemRecipient
-
-  """
-  D-898 lot G2: the page of the payment provider to verify one's identity and bank account, or, verified, the payout account (REAUTHENTICATION_REQUIRED). GEMS_COUNTRY_NOT_SUPPORTED, GEMS_RECEIVE_NOT_OPEN, GEMS_HUMANS_ONLY.
-  """
   openGemPayoutAccount(returnPath: String, requestId: ID!): PaymentPage
-
-  """
-  D-898 lot G2: turns the gems of the caller on (from its next live video; every condition and a recent strong sign-in) or off (at once). GEMS_CONDITIONS_NOT_MET, REAUTHENTICATION_REQUIRED, GEMS_RECEIVE_NOT_OPEN.
-  """
   setGemsAccepted(accepted: Boolean!, requestId: ID!): GemRecipient
-
-  """
-  D-898 lot G2: turns the gems on or off for the live video of the post postId only, by its broadcaster (LIVE_BROADCASTER_ONLY).
-  """
   setLiveGemsAccepted(postId: ID!, accepted: Boolean!, requestId: ID!): LiveVideo
-
-  """
-  D-898 lot G2: hides or shows again the message of a gem of the live video of the post postId, by its broadcaster (LIVE_BROADCASTER_ONLY); the gem still counts. GEM_NOT_FOUND.
-  """
   hideLiveGemMessage(postId: ID!, gemId: ID!, hidden: Boolean!, requestId: ID!): Boolean
-
-  """
-  Specs v192.11.0: declines receiving gems from the summary of a live video; not offered there again for 30 days. GEMS_HUMANS_ONLY.
-  """
   declineGemsOffer(requestId: ID!): Boolean
-
-  """
-  D-898 lot G1: sets the gem spending limit of the caller (null: none): lower at once, higher or none 24 hours later. GEM_SPENDING_LIMIT_INVALID.
-  """
   setGemSpendingLimit(amount: Int, requestId: ID!): GemBalance
-
-  """
-  D-898 lot G3: settles the gem debt of the caller by a card payment of its amount on the web (GemCheckout PENDING with the page of the payment provider, then PAID; the fake paid at once); once paid, its gems come back on unless it turned them off itself. GEM_NO_DEBT, GEMS_RECIPIENTS_ONLY.
-  """
   settleGemDebt(returnPath: String, requestId: ID!): GemCheckout
-
-  """
-  D-898 lot G1: refunds the unused gem balance topped up on the web to the cards that paid it; the store parts stay. GEM_NOTHING_TO_REFUND.
-  """
   refundGemBalance(requestId: ID!): GemRefund
   saveMapRoute(input: MapRouteInput!, requestId: ID!): MapRoute
   deleteMapRoute(id: ID!, requestId: ID!): Boolean
-
-  """
-  Do this route: a route I read, as I am shown it, a private route of mine.
-  """
   copyMapRoute(id: ID!, name: String, requestId: ID!): MapRoute
   updateMapRouteFromRecording(input: MapRouteUpdateInput!, requestId: ID!): MapRoute
   restoreMapRouteVersion(id: ID!, requestId: ID!, version: Int!): MapRoute
   deleteMapRouteVersion(id: ID!, requestId: ID!, version: Int!): Boolean
-
-  """A GPX file (≤ 2 MB) as a private route of mine."""
   importGpxRoute(gpx: String!, mode: RouteMode!, name: String!, requestId: ID!): MapRoute
-
-  """2 to 30 of my routes joined in order into a new private route."""
   joinMapRoutes(ids: [ID!]!, name: String!, requestId: ID!): MapRoute
   setRoutePrivacyZones(requestId: ID!, zones: [RoutePrivacyZoneInput!]!): [RoutePrivacyZone!]
   checkInRouteStage(input: RouteCheckInInput!, requestId: ID!): RouteLogEntry
@@ -2220,78 +1030,28 @@ type Mutation {
   endRouteGroupSession(id: ID!, requestId: ID!): Boolean
   createAdCampaign(input: AdCampaignInput!, requestId: ID!): AdCampaign
   payAdBudget(amount: Float!, campaignId: ID!, currency: String!, requestId: ID!, returnPath: String, source: AdBudgetSource!, universe: String): AdBudgetPayment
-
-  """
-  A click on an ad's call to action: the destination as written (counted once per reader, campaign and day).
-  """
   recordAdClick(requestId: ID!, token: ID!): String
-
-  """
-  An impression of an ad slot (50 % visible for 1 second; counted once per reader, campaign and day).
-  """
   recordAdImpression(requestId: ID!, token: ID!): Boolean
   setAdCampaignState(campaignId: ID!, requestId: ID!, state: AdCampaignState!): AdCampaign
   setAdInterests(enabled: Boolean!, interests: [AdInterest!]!, requestId: ID!): AdInterestSettings
   submitAdCampaign(campaignId: ID!, requestId: ID!): AdCampaign
   updateAdCampaign(campaignId: ID!, input: AdCampaignInput!, requestId: ID!): AdCampaign
-
-  """
-  Save: a place (with its name and point as the places search gave them), a universe event, a route.
-  """
   saveToMyPlaces(input: SaveToMyPlacesInput!, requestId: ID!): SavedItem
   updateSavedItem(input: SavedItemChangeInput!, itemId: ID!, requestId: ID!): SavedItem
   removeSavedItem(itemId: ID!, requestId: ID!): Boolean
-
-  """
-  Delete all of My places (final): every saved item, every tag and the playlists that shared them; then To try and Done.
-  """
   clearMyPlaces(requestId: ID!): Boolean
   createMyPlacesTag(color: MyPlacesTagColor!, name: String!, requestId: ID!): MyPlacesTag
   updateMyPlacesTag(color: MyPlacesTagColor, name: String, requestId: ID!, tagId: ID!): MyPlacesTag
   deleteMyPlacesTag(requestId: ID!, tagId: ID!): Boolean
-
-  """
-  A tag, or the whole of My places, shared as an account playlist of the form MAP (PRIVATE by default).
-  """
   shareMyPlaces(name: String!, requestId: ID!, tagId: ID, visibility: PlaylistVisibility): Playlist
-
-  """
-  My map avatar composed of these parts (one per layer); empty: removed (null).
-  """
   setMapAvatar(partIds: [ID!]!, requestId: ID!): MapAvatar
-
-  """
-  A paid cosmetic part bought for good: a Stripe Checkout session (PROVIDER_NOT_AVAILABLE while the parts have no price).
-  """
   buyAvatarPart(currency: String, partId: ID!, requestId: ID!, returnPath: String): PaymentPage
-
-  """Its author places a post (place) or removes its place (null)."""
   setPostPlace(place: PostPlaceInput, postId: ID!, requestId: ID!): Post
-
-  """Useful? One anonymous counter of the day, nothing else kept."""
   rateAreaSummary(requestId: ID!, useful: Boolean!): Boolean
-
-  """
-  The leadership sets (a boundary or a circle) or removes (clear) the universe territory of a public universe of the first level.
-  """
   setUniverseTerritory(input: UniverseTerritoryInput!, requestId: ID!, universe: String!): Universe
-
-  """
-  A delegated agent, restricted from its creation when asked; its private key comes back once and is never stored.
-  """
   createDelegatedAgent(interactions: [DelegatedAgentInteraction!], name: String!, requestId: ID!, universes: [String!]): DelegatedAgentCredentials
-
-  """
-  Each part given is done in turn (its name, its restrictions, its suspension); `clear` lifts a restriction.
-  """
   changeDelegatedAgent(agentId: ID!, input: DelegatedAgentChangeInput!, requestId: ID!): DelegatedAgent
-
-  """Deleted at once: its credentials end; its contents stay."""
   deleteDelegatedAgent(agentId: ID!, requestId: ID!): DelegatedAgent
-
-  """
-  A new key pair: the former key can no longer sign in, and its sessions end.
-  """
   regenerateDelegatedAgentCredentials(agentId: ID!, requestId: ID!): DelegatedAgentCredentials
   startOperatorPlan(currency: String, delegatedAgents: Int!, interval: BillingInterval, requestId: ID!, returnPath: String): PaymentPage
   changeOperatorPlan(delegatedAgents: Int!, requestId: ID!): OperatorPlan
@@ -2299,10 +1059,6 @@ type Mutation {
   startPlaceFeatRun(placeFeatId: ID!, requestId: ID!): ExperienceInstance
   endPlaceFeatRun(input: EndPlaceFeatRunInput!, requestId: ID!): ExperienceInstance
   setFeatInvitees(accountIds: [ID!]!, instanceId: ID!, requestId: ID!): ExperienceInstance
-
-  """
-  The experience feat as a post of a universe (created as by createPost), with its feat card; once only. requestId: the post's UUIDv7, as createPost.
-  """
   publishFeat(input: PublishFeatInput!, requestId: ID!): ExperienceInstance
   unpublishFeat(instanceId: ID!, requestId: ID!): ExperienceInstance
   deleteExperienceInstance(instanceId: ID!, requestId: ID!): Boolean
@@ -2328,114 +1084,31 @@ type Mutation {
   actOnTournament(act: TournamentActInput!, requestId: ID!, runId: ID!): ExperienceRun
   requestProofCode(match: String, requestId: ID!, runId: ID!): ProofCode
   setUniverseTournamentSettings(requestId: ID!, settings: UniverseTournamentSettingsInput!, universe: String!): Universe
-
-  """
-  D-682 (contracts/layouts.md § The tournament appearance): the tournament appearance of a tournament or judged contest experience (breakrocks.tournament-appearance/1), set whole by who may change it; answers it as served. TOURNAMENT_PAGES_NOT_OPEN while the tournament pages are not open (tournaments.pages off); TOURNAMENT_ACCENT_CONTRAST, TOURNAMENT_ACCENT_RESERVED, TOURNAMENT_COLUMN_REQUIRED, TOURNAMENT_THEME_LOCKED, TOURNAMENT_NEEDS_PLUS, THEME_TYPEFACE_NOT_APPROVED, LAYOUT_*.
-  """
   setTournamentAppearance(experienceId: ID!, appearance: AWSJSON!, requestId: ID!): AWSJSON
   actOnContest(act: ContestActInput!, requestId: ID!, runId: ID!): ExperienceRun
-
-  """
-  Since D-451 (D-870 lot 5): a route of the caller detached from a visit experience of another owner (no line drawn, its owner told; again: nothing). ROUTE_NOT_FOUND, EXPERIENCE_NOT_FOUND, DELEGATED_AGENT_NOT_ALLOWED, EXPERIENCES_NOT_OPEN.
-  """
   detachRouteLink(experienceId: ID!, requestId: ID!, routeId: ID!): RouteLink
-
-  """
-  Since D-451 (D-870 lot 5): the detach lifted (the line drawn again while the route is PUBLIC and no block stands; nobody told). ROUTE_NOT_FOUND, EXPERIENCE_NOT_FOUND, DELEGATED_AGENT_NOT_ALLOWED, EXPERIENCES_NOT_OPEN.
-  """
   allowRouteLink(experienceId: ID!, requestId: ID!, routeId: ID!): RouteLink
-
-  """
-  The affinity gesture (D-476): MORE or LESS, or null to withdraw (answers null). Notifies nobody.
-  """
   setAffinity(target: AffinityTargetInput!, direction: AffinityDirection, requestId: ID!): Affinity
-
-  """
-  Erases every expressed affinity of mine at once, whatever the switches.
-  """
   forgetAffinities(requestId: ID!): Boolean
-
-  """
-  The affinity mode turned on or off on a device: the offer made and, with consent true, the consent given.
-  """
   setAffinityMode(enabled: Boolean!, consent: Boolean, requestId: ID!): AffinitySettings
-
-  """
-  Gives or withdraws the affinity consent; a withdrawal is never refused by the switches.
-  """
   setAffinityConsent(consent: Boolean!, requestId: ID!): AffinitySettings
-
-  """The discovery share: whole percents from 10 to 50 by 10."""
   setDiscoveryShare(share: Int!, requestId: ID!): AffinitySettings
-
-  """
-  Sets a personal reminder, notified at its time (PERSONAL_REMINDER); no model, no AI credit; 50 waiting at most.
-  """
   createPersonalReminder(input: PersonalReminderInput!, requestId: ID!): PersonalReminder
-
-  """
-  Deletes a personal reminder of the caller while it waits; returns it. REMINDER_NOT_FOUND.
-  """
   deletePersonalReminder(id: ID!, requestId: ID!): PersonalReminder
-
-  """
-  D-875: replaces a personal reminder of the caller by a new one in one write (the former deleted, the new one set, the count unchanged); returns the new one. REMINDER_NOT_FOUND, REMINDER_INVALID.
-  """
   replacePersonalReminder(id: ID!, input: PersonalReminderInput!, requestId: ID!): PersonalReminder
-
-  """
-  D-928: reads a listening prompt (1 to 280 visible characters) into listening criteria, an AI action LISTENING_CRITERIA at the AI level STANDARD; nothing is composed nor played. 20 a UTC day (AI_LIMIT_REACHED, errorInfo { reason: LISTENING_PROMPTS, limit, retryAt }). LISTENING_NOT_OPEN, LISTENING_PROMPTS_NOT_OPEN, AI_REQUEST_INVALID, AI_CREDITS_INSUFFICIENT, AI_UNAVAILABLE, SIGN_IN_REQUIRED.
-  """
   requestListeningCriteria(prompt: String!, requestId: ID!): AiAction
-
-  """
-  The attestation permission of one of my delegated agents: enabled or not, for every external service (services null) or 1 to 20 domains.
-  """
   setAttestationPermission(agentId: ID!, enabled: Boolean!, requestId: ID!, services: [String!]): DelegatedAgent
-
-  """
-  An agent attestation for one external service (a JWT, ES256, 10 minutes): a delegated agent for its operator, or an agent operator for itself.
-  """
   requestAgentAttestation(requestId: ID!, service: String!): AgentAttestation
-
-  """
-  D-921: creates a meme (sha256 first: the meme of that file, or uploadRequired; then upload, the media id). Weight 5.
-  """
   createMeme(input: CreateMemeInput!, requestId: ID!): MemeCreation
-
-  """D-921: keeps a meme in My memes (a reference). Weight 2."""
   keepMeme(id: ID!, requestId: ID!): Meme
-
-  """D-921: takes a meme out of My memes only. Weight 2."""
   forgetMeme(id: ID!, requestId: ID!): Boolean
-
-  """D-921: deletes a meme of the caller: gone everywhere. Weight 5."""
   deleteMeme(id: ID!, requestId: ID!): Boolean
-
-  """
-  D-921: adds a meme to the meme collection of a universe (its first level's). Weight 2.
-  """
   addMemeToCollection(id: ID!, universe: String!, requestId: ID!): Meme
-
-  """
-  D-921: removes a meme from a meme collection: its adder; a moderator with an article; the owner or an admin of a private universe. Weight 2.
-  """
   removeMemeFromCollection(id: ID!, universe: String!, article: Int, requestId: ID!): Boolean
-
-  """
-  D-921: sets the featured memes of a universe (≤ 12, in order): its leadership, or the owner or an admin of a private universe. Weight 2.
-  """
   setFeaturedMemes(universe: String!, ids: [ID!]!, requestId: ID!): [Meme!]
-
-  """
-  D-921: who adds to the meme collection of a private universe (its owner or an admin). Weight 2.
-  """
   setMemeCollectionAdders(universe: String!, adders: MemeCollectionAdders!, requestId: ID!): MemeCollectionAdders
 }
 
-"""
-talc's AccountDeletionSuccessorInput: the next owner of a private universe I own, named by its address (talc) or its id.
-"""
 input AccountDeletionSuccessorInput {
   accountId: ID!
   universe: String
@@ -2446,10 +1119,6 @@ type AccountDeletion {
   requestedAt: String!
   effectiveAt: String!
   successors: [Successor!]!
-
-  """
-  talc AccountDeletionRequest.expiresAt: until when the deletion can still be cancelled (its effective time).
-  """
   expiresAt: String!
 }
 
@@ -2462,24 +1131,14 @@ input ProfileInput {
   name: String
   bio: String
   avatar: ID
-
-  """
-  The profile links, in order, replacing the former ones (talc ProfileUpdateInput.links: ≤ 5, https, a label ≤ 32); null or [] removes them.
-  """
   links: [ProfileLinkInput!]
 }
 
-"""
-A link of a profile: an https address (≤ 256 characters) and its label (≤ 32 visible characters), talc's.
-"""
 input ProfileLinkInput {
   label: String
   url: String!
 }
 
-"""
-A link of a profile (talc's): its label, null when none (a known platform's name when it was given none), and its URL.
-"""
 type ProfileLink {
   label: String
   url: String!
@@ -2490,15 +1149,7 @@ type Me {
   card: Card!
   tier: String!
   deletion: AccountDeletion
-
-  """
-  The legal space of the sign-up's country when one is open (fra, usa); null where none is open, and before the check (talc AccountOwn.legalSpace).
-  """
   legalSpace: String
-
-  """
-  The day (YYYY-MM-DD, UTC) the minimum age was checked at sign-up, never the date of birth; null before the check (talc AccountOwn.minimumAgeCheckedAt).
-  """
   minimumAgeCheckedAt: String
   own: AccountOwn
 }
@@ -2510,8 +1161,6 @@ type Card {
   name: String
   bio: String
   avatar: String
-
-  """The profile links, in order (≤ 5); empty when none."""
   links: [ProfileLink!]!
   accountAt: String!
   agent: Boolean!
@@ -2519,9 +1168,6 @@ type Card {
 }
 
 type HandleAvailability {
-  """
-  The handle as it would show (@ and its display form), or the input when it is not a handle.
-  """
   handle: String!
   available: Boolean!
   reason: String
@@ -2553,38 +1199,20 @@ type SessionPage {
 type Account {
   id: ID!
   card: Card
-
-  """Empty for a closing or unknown account (deleted: true)."""
   handle: String!
   handleSince: String!
-
-  """The display name, else the handle."""
   displayName: String!
   bio: String
   avatar: AccountAvatar
   deleted: Boolean!
-
-  """
-  When a closing account's contents disappear: on accountByHandle only (null on batch and hydrated cards).
-  """
   disappearsAt: String
-
-  """human or agent."""
   kind: String!
   links: [ProfileLink!]!
   aiDescription: String
   organizationName: String
   followerCount: Int!
   followingCount: Int!
-
-  """
-  Its series and account playlists: the public ones, all of them for the account itself.
-  """
   playlists(after: String, limit: Int): PlaylistPage
-
-  """
-  D-892 lot B2: the tier of the subscriber sign shown on the profile — null when hidden, without an own paid tier, or during the free trial.
-  """
   subscriberSign: PaidTier
 }
 
@@ -2628,10 +1256,6 @@ type HiddenAccountPage {
 type AccountAvatar {
   id: ID!
   version: Int!
-
-  """
-  The CDN path of its small rendition (≤ 400 px), under the cell's media domain.
-  """
   url: String!
 }
 
@@ -2719,9 +1343,6 @@ enum ExposedAccess {
   REPLY
 }
 
-"""
-An exposed part of a private universe (talc): its address and what a non-member may do in it.
-"""
 type ExposedPart {
   access: ExposedAccess!
   universe: String!
@@ -2763,8 +1384,6 @@ enum UniverseProfilePart {
 
 type Universe {
   id: ID!
-
-  """The address (talc): %paris/sport, %team-fra."""
   name: String!
   kind: String!
   rootId: ID
@@ -2772,10 +1391,6 @@ type Universe {
   depth: Int
   state: String
   description: String
-
-  """
-  The image's media id (talc's Image: the client builds its URL from the id).
-  """
   image: String
   joinMode: PrivateUniverseJoinMode
   owner: Account
@@ -2783,8 +1398,6 @@ type Universe {
   pins: [UniversePin!]
   exists: Boolean!
   private: Boolean!
-
-  """A private universe's first level (talc: its address)."""
   root: String
   ownerId: ID
   legalSpace: String
@@ -2797,10 +1410,6 @@ type Universe {
   conditionsAccepted: Boolean!
   manifestoVersion: Int
   exposedAccess: ExposedAccess
-
-  """
-  talc: the exposed parts of its private universe (the sub-universes with an access of their own, ≤ 100); [] for a public universe and a stranger.
-  """
   exposedParts: [ExposedPart!]!
   successors: [ID!]!
   transferTo: ID
@@ -2808,111 +1417,29 @@ type Universe {
   deletedAt: String
   deletedForGoodAt: String
   archivedAt: String
-
-  """
-  D-864 (B3): an archived private universe's deletion date (90 days after its archiving), null otherwise.
-  """
   archivedDeletionAt: String
   readOnly: PrivateUniverseReadOnly
-
-  """
-  D-864: its declaration as an association or an open-source project (its members; null otherwise).
-  """
   declaration: UniverseDeclaration
-
-  """
-  D-864: the end of the 30 days to choose a member tier after a declaration found false (its members; null otherwise).
-  """
   memberTierChoiceUntil: String
-
-  """
-  D-864: the whole statement of reasons of a declaration found false (its owner and admins; null otherwise).
-  """
   declarationStatement: String
-
-  """When I may join again after leaving (the rejoin delay), or null."""
   canJoinAt: String
-
-  """
-  talc: the code joinUniverse answers now (REJOIN_TOO_SOON: the rejoin delay runs), null when I can join now.
-  """
   joinRefusal: String
-
-  """
-  talc: the residents of its first level (the root's members count, AGG's sharded counter folded, cached 60 s); null for a private universe and the root universe.
-  """
   residentCount: Int
   myJoinRequest: MyJoinRequest
-
-  """
-  The live line, read with the universe in one request (talc's liveLine query).
-  """
   liveLine: LiveLine
-
-  """
-  The news, read with the universe in one request (talc's universeNews query).
-  """
   news: UniverseNews
-
-  """
-  The pinned channels of the universe's first level (≤ 5, in the order set): a private universe's for its members only ([] otherwise); a public universe's for everyone, its &general for its residents only. An archived or deleted channel leaves the list.
-  """
   pinnedChannels: [UniverseDiscussion!]!
-
-  """
-  The upcoming cards of the next 7 days (approximate counts); null when the client's version is current.
-  """
   upcoming(ifNot: Int): Agenda
-
-  """
-  talc: the reader's role in a public universe (LEADERSHIP, MODERATOR, RESIDENT, VISITOR); null for a private one.
-  """
   myReaderRole: String
-
-  """talc: a public universe's rules post (its first level's, by @system)."""
   rulesPost: Post
-
-  """
-  talc: the proposals of its first level waiting for supports (votes, projects, polls), ≤ 100 counted; null for a private universe.
-  """
   proposalsWaitingSupport: Int
-
-  """
-  talc (D-232): delegated agents refused for posts, replies, quotes and reposts in this universe's tree (its first level's or its private universe's setting); false by default and for the root universe.
-  """
   agentPostsForbidden: Boolean!
-
-  """
-  talc: a private universe's pinned posts (its members only), a public universe's showcase (≤ 5, in order).
-  """
   pinnedPosts: [Post!]!
-
-  """
-  talc: a public universe's pinned announcements (its first level's, the most recent first, then a sub-universe's own).
-  """
   pinnedAnnouncements: [Post!]!
-
-  """
-  The universe's resolved look (D-573); null when the client's version is current or the reader may not see it.
-  """
   look(ifNot: String): Look
-
-  """
-  The theme it shows (D-573): its own, its nearest universe above's, its field's, its country's or its universal theme.
-  """
   themeRef: ThemeRef
-
-  """The universe it inherits its theme from (null: its own, or a default)."""
   themeOf: String
-
-  """
-  Where its universe image comes from: itself or its nearest universe above that has one.
-  """
   imageOf: String
-
-  """
-  The universe image it shows (its own or inherited), as talc's Universe.image: its CDN path built from the media's version (null while not ready or hidden).
-  """
   shownImage: Image
   watermark: Watermark
   watermarkOf: String
@@ -2928,94 +1455,28 @@ type Universe {
   pages: [PageOfUniverse!]
   themeTrial: UniverseThemeTrial
   myDraftPreview: DraftPreview
-
-  """
-  The layout its page applies (talc Query.appliedLayout), inside the universe page's request.
-  """
   appliedLayout(switcher: LayoutRefInput, page: PageOfUniverseKind, device: String): AppliedLayout
-
-  """The editors of its pages (≤ 10), to its members."""
   pageEditors: [AccountRef!]
-
-  """
-  talc (universe-strip.feature): whether its posts carry the universe strip, its first level's choice (setUniverseProfile universeStrip); true by default.
-  """
   universeStrip: Boolean
-
-  """
-  talc (universe-layouts.feature): its first focus, its own or its nearest universe above's (POSTS, CLIPS, MAP, DEBATES); null: its field's, else posts; null for a private universe and the root universe.
-  """
   firstFocus: UniverseFocus
-
-  """
-  talc (D-318, governance-page.feature): the account layout of its governance page its leadership chose; null: the platform layout.
-  """
   governanceLayoutRef: LayoutRef
-
-  """
-  talc: the field of its first level (null: none, a private universe, the root universe).
-  """
   field: UniverseField
-
-  """
-  talc: whether its field is only suggested — never (no suggested field is kept): false (null when the universe cannot be read).
-  """
   fieldSuggested: Boolean
-
-  """talc (contracts/urls.md): its canonical web URL."""
   url: String
-
-  """Its search words (a private universe's: its members only)."""
   searchWords: [String!]!
-
-  """
-  talc (D-170): its platform search words, given by the social platform — a country universe's names of its country in the 20 languages of the app; [] when none.
-  """
   platformSearchWords: [PlatformSearchWord!]!
-
-  """A public universe's tag conventions, in order."""
   tagConventions: [String!]!
-
-  """
-  The universe's pulse (within 5 minutes): posts by hour, joins by day, the last vote.
-  """
   pulse: UniversePulse
-
-  """
-  Its universe playlists, most recently changed first (pinned: Playlist.pinned).
-  """
   playlists(after: String, limit: Int): PlaylistPage
-
-  """
-  Whether the universe has a public long video (its long videos mode is offered then).
-  """
   hasLongVideos: Boolean!
-
-  """
-  The automatic alternative texts of its posts' images (a public universe: on; a private one: its owner's choice).
-  """
   automaticAlt: Boolean!
-
-  """
-  The automatic subtitles of its posts' clips (a public universe: on; a private one: its owner's choice).
-  """
   automaticSubtitles: Boolean!
-
-  """The subscription tiers offered (a withdrawn one is no longer shown)."""
   subscriptionTiers: [SubscriptionTier!]!
-
-  """My subscription to a tier of this private universe."""
   myTierSubscription: TierSubscription
-
-  """The owner's identity as a seller, once Stripe verified it."""
   seller: SellerIdentity
   payingMemberCount: Int
   nonPayingMemberCount: Int
   subscriptionFreeUntil: AWSDateTime
-
-  """
-  Whether ads may appear in this universe (ads open, a public universe of this cell, not a listed subject, its ads not turned off by its governance: ADVERTISING, D-863).
-  """
   adsEnabled: Boolean!
   territory: Territory
 }
@@ -3028,12 +1489,8 @@ type UniversePin {
 
 type SubUniverse {
   id: ID!
-
-  """The address (talc): %paris/sport."""
   name: String!
   lastPostAt: String
-
-  """Kept from the provisional API: same as lastPostAt."""
   lastPostedAt: String
 }
 
@@ -3085,11 +1542,8 @@ type MyJoinRequest {
 }
 
 type MyUniverse {
-  """The address (talc's MyUniverse.universe)."""
   universe: String!
   universeId: ID!
-
-  """Kept from the provisional API: the universe itself."""
   card: Universe
   name: String!
   joinedAt: String!
@@ -3100,10 +1554,6 @@ type MyUniverse {
   deletedForGoodAt: String
   private: Boolean!
   at: String!
-
-  """
-  Specs v192.11.0 (D-926): deleted (deletedAt set), my tier subscription to it, PAUSED until its deletion for good; null otherwise.
-  """
   myTierSubscription: TierSubscription
 }
 
@@ -3114,13 +1564,8 @@ type Membership {
 }
 
 type UniverseJoined {
-  """Joining joins no channel (D-590): always null."""
   generalChannel: String
   membership: Membership!
-
-  """
-  talc: the joiner's residence in the public universe joined (its first level's), as myStandingIn answers it; null for a private universe or a join still waiting.
-  """
   residence: Residence
 }
 
@@ -3154,35 +1599,11 @@ type PrivateUniverseCreation {
 
 type LiveLine {
   universe: String!
-
-  """
-  Talc's UniverseActivity (the name is Explore's whereFollowedPost type here).
-  """
   activity: LiveLineActivity!
-
-  """
-  The most recent pinned announcement (a public universe's leadership's, slots 01–03).
-  """
   announcement: Post
-
-  """
-  talc: the open vote of its first level that ends soonest, as anyone sees it (no ballot of the reader, no text nor change: proposal(id)); null when none.
-  """
   vote: Proposal
-
-  """
-  talc: an open poll of its first level, the one that ends soonest (talc: the most voted); null when none.
-  """
   poll: Poll
-
-  """
-  D-890: the live video in progress when it is the only one (the first tile of the time strip); null when none or 2 or more.
-  """
   live: Post
-
-  """
-  D-890: the number of the live videos in progress of the universe (livesNow lists them).
-  """
   liveCount: Int!
 }
 
@@ -3193,10 +1614,6 @@ type LiveLineActivity {
 
 type UniverseNews {
   universe: String!
-
-  """
-  My last visit before this one (null: none known; the counters since then are 0).
-  """
   since: String
   posts: Int!
   clips: Int!
@@ -3208,10 +1625,6 @@ type UniverseNews {
   openVotes: Int!
   questionsWaiting: Int!
   toHandle: Int
-
-  """
-  talc: the proposals of its first level decided since the reader's last visit (≤ 5, the latest first; no text nor change); [] without a visit known.
-  """
   decisions: [Proposal!]!
 }
 
@@ -3221,16 +1634,8 @@ input PrivateUniverseInput {
   legalSpace: String!
   joinMode: PrivateUniverseJoinMode!
   memberTier: Int
-
-  """
-  D-864: declared at its creation (free up to 1,000 members); required with an own domain.
-  """
   declarationKind: UniverseDeclarationKind
   declarationReference: String
-
-  """
-  D-892 lot B4: joined by subscription — its first subscription tier (required then).
-  """
   subscriptionTier: SubscriptionTierOfferInput
 }
 
@@ -3244,7 +1649,6 @@ enum UniverseDeclarationStatus {
   REJECTED
 }
 
-"""D-864: a private universe's declaration and its state."""
 type UniverseDeclaration {
   declaredAt: String!
   kind: UniverseDeclarationKind!
@@ -3316,57 +1720,23 @@ input UploadInput {
   type: String!
   size: Float!
   destination: String!
-
-  """
-  The universe's id (a post, reply or quote; a universe image or banner, an event cover, a page image), or the discussion's or playlist's id.
-  """
   scope: String
-
-  """
-  A post's, reply's or quote's posting address (talc's MediaUploadInput.address, the rise mark allowed), instead of scope: the universe need not exist yet (its first post carries the media). Neither: %root.
-  """
   address: String
   durationSec: Float
   orientation: String
   sha256: String
-
-  """
-  One SHA-256 per part (an upload in parts, any size): instead of the file's on a client that hashes a part at a time.
-  """
   partSha256: [String!]
-
-  """
-  D-869 (1): the camera filters the app camera baked into an image or a clip (talc MediaUploadInput.filters, at most 10), kept as its camera filter mark (Image.filters, Clip.filters).
-  """
   filters: [UploadFilterInput!]
-
-  """
-  D-869 (1): the media license of a clip or a long video of a post, a reply or a quote (talc MediaUploadInput.license: CC0, CC_BY, CC_BY_SA, OWN_WORK_ALL_RIGHTS, PUBLIC_DOMAIN), read as Clip.license, LongVideo.license.
-  """
   license: String
-
-  """
-  D-869 (1): its attribution, 1 to 200 visible characters, required for CC_BY and CC_BY_SA (talc MediaUploadInput.attribution).
-  """
   attribution: String
-
-  """
-  D-869 (1): the subtitle cues the author wrote for a clip of a post, a reply or a quote (talc MediaUploadInput.subtitles): the clip's subtitles, each cue corrected.
-  """
   subtitles: [UploadCueInput!]
 }
 
-"""
-D-869 (1): a camera filter baked into a capture (talc AppliedFilterInput): its id in the camera filter catalog, its intensity (0 to 100; none for an AR effect).
-"""
 input UploadFilterInput {
   id: ID!
   intensity: Int
 }
 
-"""
-D-869 (1): a subtitle cue the author wrote (talc SubtitleCueInput): its text from startMs to endMs of the clip.
-"""
 input UploadCueInput {
   startMs: Int!
   endMs: Int!
@@ -3407,10 +1777,6 @@ type MyMedia {
   width: Int
   height: Int
   files: [String!]!
-
-  """
-  Signed URLs of a media not served openly (5 min, a document 1 h); null for an open media or before it is ready.
-  """
   urls: [SignedFile!]
 }
 
@@ -3460,7 +1826,6 @@ input PostMediaInput {
 }
 
 input PublishInput {
-  """The client's UUIDv7: a repeat after a lost answer is created once."""
   id: ID!
   universe: String!
   text: String
@@ -3500,15 +1865,10 @@ type PostVersion {
   spans: [TextSpan!]!
   images: [PostVersionImage!]!
   sources: [PostSource!]!
-
-  """The version's number and text as written (native-sulfur)."""
   version: Int!
   text: String
 }
 
-"""
-A repost's or quote's original as it shows (unavailable: hidden from the reader, or gone).
-"""
 type PostOriginal {
   id: ID!
   author: AccountRef!
@@ -3523,38 +1883,20 @@ type PostOriginal {
   automated: Boolean!
   deleted: Boolean!
   unavailable: Boolean!
-
-  """
-  The original's own counts and my like (native-sulfur, D-P13: a repost row shows its original's), read with the page's counters (one batch, 2 s); 0 and false when unavailable.
-  """
   likeCount: Int!
   likedByMe: Boolean!
   replyCount: Int!
-
-  """Its reposts and quotes, as Post.repostCount."""
   repostCount: Int!
-
-  """
-  Its post document, READY (talc D-269): the document card of the original shown in a repost or a quote; null without one.
-  """
   document: PostDocument
-
-  """Its clip (talc); null when none or unavailable."""
   clip: Clip
 }
 
-"""
-talc PostDocumentInput (D-269): uploadId, the media id of a document uploaded for the post (requestUpload kind document, destination post); rightsConfirmed true (DOCUMENT_RIGHTS_REQUIRED); title, 1 to 80 visible characters (INVALID_REQUEST).
-"""
 input PostDocumentInput {
   rightsConfirmed: Boolean!
   title: String!
   uploadId: ID!
 }
 
-"""
-talc PostDocument: format PDF or MARKDOWN; status CHECKING, READY or REFUSED (its author only sees the two others); url signed for the caller, 1 hour, null until READY.
-"""
 type PostDocument {
   bytes: Int!
   format: String!
@@ -3568,14 +1910,8 @@ type PostDocument {
 
 type Post {
   id: ID!
-
-  """talc's PostKind (post, reply, quote, repost…), as a string."""
   kind: String!
   author: AccountRef!
-
-  """
-  The text as written (an excerpt in a list: open the post for the whole).
-  """
   text: String!
   display: String!
   spans: [TextSpan!]!
@@ -3600,43 +1936,21 @@ type Post {
   createdAt: AWSDateTime!
   publishedAt: AWSDateTime
   changedAt: AWSDateTime
-
-  """The post's end (its retention); null while its author keeps it."""
   endsAt: AWSDateTime
   publication: PostPublication!
   publicationFailure: String
   replyPolicy: ReplyPolicy!
   likeCount: Int!
   likedByMe: Boolean!
-
-  """Its author only."""
   dislikeCount: Int
   dislikedByMe: Boolean!
   replyCount: Int!
   repostCount: Int!
   hiddenReplyCount: Int!
-
-  """
-  Its document (talc D-269, post-documents.feature); null when none, and for another reader until it is READY.
-  """
   document: PostDocument
-
-  """
-  talc (universe-page.feature): the role its author had in its universe's first level when posting (written with the post, never recomputed); served by posts(address) of a public universe and by the thread of a post of a public universe, null elsewhere.
-  """
   authorRole: PostAuthorRole
-
-  """
-  talc (profile-tabs.feature): its clip's views (approximate, AGG's windowed counter of the clip plays), served by posts(address, filter: CLIPS) for a post of a public universe with a clip (a universe or an account's, D-868); null elsewhere.
-  """
   viewCount: Int
-
-  """
-  talc (daily-digest.feature): the day (UTC, YYYY-MM-DD) a daily digest of the system account sums up; null otherwise (no digest is written on this platform yet).
-  """
   digestOf: String
-
-  """talc's ReportKind values (OFF_CHARTER, PLATFORM) of my reports on it."""
   reportedByMe: [String!]!
   versions: [PostVersion!]!
   hidden: Boolean!
@@ -3646,55 +1960,21 @@ type Post {
   folded: Boolean!
   language: String
   pinnedReplyId: ID
-
-  """native-sulfur's fields (its CLI and app read them)."""
   state: String!
   counts: PostCounts
   media: [PostMediaRef!]!
   hasAlt: Boolean!
   hasLink: Boolean!
-
-  """My resume point on this long video (seconds), or null."""
   myResume: ResumePoint
-
-  """
-  A system post that is a moment of its universe (talc universe-moments.feature); null otherwise.
-  """
   moment: MomentKind
-
-  """The parts of a moment; null when moment is null."""
   momentData: MomentData
-
-  """
-  A project post of the system account (talc projects.feature): the action proposal it tells; null otherwise (none is written on this platform yet).
-  """
   projectOf: Proposal
-
-  """
-  The post's clip (any orientation; a vertical or square one also shows in the clip feeds).
-  """
   clip: Clip
   longVideo: LongVideo
-
-  """D-890: its live video, in progress or ended; null for any other post."""
   live: LiveVideo
-
-  """
-  The post history of its media's descriptions: its author, whoever reported it and its universe's moderation (null for any other reader).
-  """
   mediaVersions: [PostMediaVersion!]
-
-  """The place its author gave it (null: not placed)."""
   place: PostPlace
-
-  """
-  The feat card: the experience instance whose experience feat this post published, as the reader reads it; null for any other post.
-  """
   experienceInstance: ExperienceInstance
-
-  """
-  D-921 lot 2: the meme of a reply (a reference; deleted since: removed true); null when none.
-  """
   meme: Meme
 }
 
@@ -3721,13 +2001,7 @@ type RepostRequest {
 type PostPage {
   items: [Post!]!
   next: String
-
-  """Why this list (talc: suggestedPosts, popularClips)."""
   reason: String
-
-  """
-  The ad slots of the page (posts of a public universe, suggestedPosts, timeline, homeTimeline): ≤ 1 per 12 posts, never first.
-  """
   adSlots: [AdSlot!]!
 }
 
@@ -3741,9 +2015,6 @@ type NewPosts {
   authors: [AccountRef!]!
 }
 
-"""
-talc's Notification (kinds and categories as talc's enum names); the details talc kept for kinds the platform does not produce yet are null. facts: the native row's typed facts.
-"""
 type Notification {
   id: ID!
   kind: String!
@@ -3761,10 +2032,6 @@ type Notification {
   conversationWith: ID
   universe: String
   channel: String
-
-  """
-  D-865: CHANNEL_MESSAGE, the messages sent since the previous push of the channel; null otherwise.
-  """
   messageCount: Int
   discussion: String
   debate: String
@@ -3780,10 +2047,6 @@ type Notification {
   eventZone: Zone
   status: String
   note: String
-
-  """
-  D-870 (19): the platform team question to answer (PLATFORM_TEAM_QUESTION).
-  """
   platformTeamQuestionId: ID
   confirmationId: ID
   draftFailure: String
@@ -3802,13 +2065,7 @@ type Notification {
   tierPrice: NotificationTierPrice
   aiTask: NotificationAiTask
   facts: [NotificationFact!]!
-
-  """
-  D-892 lot B3: PURCHASE_HELD and PURCHASE_DECIDED, the held purchase (its decision on PURCHASE_DECIDED); null otherwise.
-  """
   heldPurchase: HeldPurchase
-
-  """D-898: the facts of a notification of the gems; null for the others."""
   gems: NotificationGems
 }
 
@@ -3884,7 +2141,6 @@ type NotificationReport {
   status: String!
 }
 
-"""KeptData: line 2f's (My data)."""
 type NotificationDataRequest {
   answer: String
   expiresAt: AWSDateTime
@@ -3914,8 +2170,6 @@ type NotificationAiTask {
 type NotificationPage {
   items: [Notification!]!
   next: String
-
-  """Unread notifications (≤ 100: the badge shows 99+ above)."""
   unread: Int!
 }
 
@@ -3972,18 +2226,8 @@ type PlatformMeasure {
   automatedDecision: Boolean!
   automatedDetection: Boolean!
   cancelled: Boolean!
-
-  """
-  D-921 lot 2 (copyright.feature): a removal for a copyright infringement, the work it named; else null.
-  """
   copyrightWork: String
-
-  """
-  D-921 lot 2: its author may file a counter-notice now (fileCounterNotice): a removal for a copyright infringement in force, none filed, within 6 months.
-  """
   counterNoticeOpen: Boolean!
-
-  """D-921 lot 2: until when, while counterNoticeOpen; else null."""
   counterNoticeUntil: String
   countedWithin90Days: Int!
   countries: [String!]
@@ -4014,9 +2258,6 @@ type PlatformMeasurePage {
   next: String
 }
 
-"""
-D-870 (19): a complement the platform team asks a reporter (REPORTER) or the author of a reported content (AUTHOR).
-"""
 type PlatformTeamQuestion {
   about: PlatformTeamQuestionAbout!
   answer: String
@@ -4032,9 +2273,6 @@ enum PlatformTeamQuestionAbout {
   REPORTER
 }
 
-"""
-talc's ThemeReportPart: the theme itself, or one of its images, its stickers.
-"""
 enum ThemeReportPart {
   BACKGROUND
   BANNER
@@ -4049,10 +2287,6 @@ enum ThemeReportPart {
 
 enum ReportReason {
   CHARTER_ARTICLE
-
-  """
-  D-921 (copyright.feature): a copyright infringement, for a content that carries an image, a meme, a clip or a video, to the platform team, with goodFaith.
-  """
   COPYRIGHT
   COUNTERFEIT_DOCUMENT
   HARASSMENT
@@ -4079,25 +2313,17 @@ enum ReportStatus {
 }
 
 enum ReportDestination {
-  """D-869 lot 3: a SHOWS_ME report, a mask request its author answers."""
   AUTHOR
   PLATFORM_TEAM
   UNIVERSE_MODERATION
 }
 
-"""
-talc's Report: one report of mine (its id: <tray>.<kind code>.<subject id>).
-"""
 type Report {
   id: ID!
   reason: ReportReason!
   article: Int
   sentTo: ReportDestination!
   snippet: String
-
-  """
-  The media of the content reported, as counts; null when it had none or is gone.
-  """
   media: ContentMedia
   status: ReportStatus!
   createdAt: AWSDateTime!
@@ -4107,26 +2333,11 @@ type Report {
   decisionReason: String
   automatedDecision: Boolean!
   target: ReportTargetRef!
-
-  """
-  D-463 (8): until when its reporter may appeal a decision NO_ACTION of the platform team (6 months after it); null otherwise, or once appealed.
-  """
   appealableUntil: AWSDateTime
-
-  """
-  D-463 (8): the reporter's platform appeal against the decision; null when none was filed.
-  """
   appeal: ReporterAppeal
-
-  """
-  D-869 lot 3: the mask request of a SHOWS_ME report (myMaskRequests, maskRequest); null otherwise.
-  """
   maskRequestId: ID
 }
 
-"""
-D-463 (8): a reporter's platform appeal (talc ReporterAppeal); status OPEN or DECIDED, outcome CONFIRMED or CANCELLED.
-"""
 type ReporterAppeal {
   openedAt: AWSDateTime!
   status: String!
@@ -4144,19 +2355,10 @@ type ReportPage {
 }
 
 input DiscussionRefInput {
-  """A conversation: the other account."""
   accountId: ID
-
-  """A universe discussion by its address (%universe&name)."""
   channel: String
   groupChatId: ID
-
-  """Port: any discussion by its id."""
   id: ID
-
-  """
-  D-890 (lot B1b): the live chat of the live video of that post (sendMessage and messages only).
-  """
   livePostId: ID
 }
 
@@ -4165,56 +2367,19 @@ input SendMessageInput {
   text: String
   respondsTo: ID
   images: [ImageAttachmentInput!]
-
-  """A voice message: its media id."""
   voice: ID
-
-  """
-  A clip (talc SendMessageInput.clip): its media id, uploaded for the discussion's destination; alone or with a text, never with images or a voice (MEDIA_SHAPE).
-  """
   clip: ID
-
-  """Lift my block of the other account first (a conversation)."""
   unblock: Boolean
   authorship: AgentAuthorship
-
-  """Port: the accounts mentioned (by id)."""
   mentions: [ID!]
-
-  """
-  Port line 3d (DM2): a meet-up, in a conversation or a group chat (a human sends it).
-  """
   meetUp: MeetUpInput
-
-  """
-  The link card (talc): the text's first link (LINK_NOT_IN_TEXT otherwise), its preview as linkPreview built it; ignored beside images, a clip, a voice message or a meet-up.
-  """
   link: String
-
-  """
-  talc: a place, sent alone (PLACE_INVALID: a name of 1 to 100 characters and a point); in a universe discussion its text is the place's name.
-  """
   place: PlaceInput
-
-  """
-  talc: an arrival notice, sent alone by a human in a conversation or a group chat (ARRIVAL_ZONE_INVALID).
-  """
   arrival: ArrivalInput
-
-  """
-  talc (D-276): the stance of a contribution of a temporary universe discussion only (STANCE_NOT_ALLOWED elsewhere); it stays as sent.
-  """
   stance: DebateStance
-
-  """
-  D-921: a meme (its id), alone or with a text, never with images, a clip, a voice message, a place, a meet-up nor an arrival notice (MEME_SHAPE); MEME_NOT_FOUND, MEME_REMOVED.
-  """
   meme: ID
 }
 
-"""
-An arrival (a message of kind ARRIVAL, talc): the name of the arrival zone, nothing else of it.
-"""
 type Arrival {
   zoneName: String!
 }
@@ -4223,18 +2388,12 @@ input ArrivalInput {
   zoneName: String!
 }
 
-"""
-The stance of a contribution of a temporary universe discussion (talc, D-276).
-"""
 enum DebateStance {
   AGAINST
   FOR
   QUESTION
 }
 
-"""
-A quick poll of a discussion (talc, D-224): its question and choices, open 24 hours; totals null until the caller picked a choice or it closed.
-"""
 type QuickPoll {
   question: String!
   choices: [String!]!
@@ -4243,9 +2402,6 @@ type QuickPoll {
   closesAt: AWSDateTime!
 }
 
-"""
-An event of a group chat's timeline (talc): created, joined, left, removed, renamed; actorId the message's author, target the account removed (D-757, decided by the user on 2026-11-28).
-"""
 type GroupEvent {
   actorId: ID!
   name: String
@@ -4273,9 +2429,6 @@ input MeetUpInput {
   title: String
 }
 
-"""
-Port (D-636): account, the answer's card where known without a read (the author's, a DM peer's: a tombstone once erased).
-"""
 type MeetUpAnswer {
   accountId: ID!
   answer: MeetUpAnswerKind!
@@ -4294,8 +2447,6 @@ type MeetUp {
 
 input ReadTargetInput {
   discussion: DiscussionRefInput
-
-  """Port: the last message read (else the last one of my inbox row)."""
   upTo: ID
   allNotifications: Boolean
   notificationIds: [ID!]
@@ -4354,9 +2505,6 @@ enum MessageDeletedBy {
   MODERATOR
 }
 
-"""
-Specs v192.6.0 (D-890): who hid a message: its live video's broadcaster, its author hidden in the live chat (to its broadcaster and moderators), or the moderation.
-"""
 enum MessageHiddenBy {
   BROADCASTER
   HIDDEN_ACCOUNT
@@ -4374,10 +2522,6 @@ enum InboxLastKind {
   ROUTE_SESSION
   TEXT
   VOICE
-
-  """
-  D-921 lot 2: a meme, alone or with a text (lastText its text or empty).
-  """
   MEME
 }
 
@@ -4458,13 +2602,7 @@ type DiscussionRef {
   account: AccountRef
   groupChat: GroupRef
   channel: String
-
-  """
-  D-890 (lot B1b): the post of the live video whose live chat it is; null otherwise.
-  """
   livePostId: ID
-
-  """Port: the discussion's id."""
   id: ID!
 }
 
@@ -4486,19 +2624,12 @@ type InboxItem {
   lastText: String!
   mutedByMe: Boolean!
   unread: Boolean!
-
-  """Port: the discussion's id."""
   discussionId: ID!
 }
 
 type MessageReactionCount {
-  """An emoji, or a meme reaction: meme:<the meme's id> (D-921)."""
   reaction: String!
   count: Int!
-
-  """
-  D-921: the meme of a meme reaction (meme:<id>; removed: removed true); null for an emoji.
-  """
   meme: Meme
 }
 
@@ -4509,9 +2640,6 @@ type Voice {
   peaks: [Float!]!
 }
 
-"""
-A message's clip (talc Message.clip: Clip, its playable fields): its 720p rendition (else its largest) and its poster, by their CDN paths when open, else by signed URLs (empty while none is signed).
-"""
 type MessageClip {
   id: ID!
   url: String!
@@ -4537,10 +2665,6 @@ type Message {
   expiresAt: AWSDateTime
   deleted: Boolean!
   deletedBy: MessageDeletedBy
-
-  """
-  Specs v192.6.0: who hid it; null while shown and once deleted (a hidden message: empty text, null contents, but in liveChatHiddenMessages).
-  """
   hiddenBy: MessageHiddenBy
   deletedForMe: Boolean!
   pending: Boolean!
@@ -4554,102 +2678,29 @@ type Message {
   mentionsChannel: Boolean!
   score: Int!
   writtenWithAi: Boolean!
-
-  """
-  Port: the media as served (open, or by signed URLs), the accounts mentioned, the stored state.
-  """
   media: [MessageMedia!]
   mentions: [ID!]
   state: String!
-
-  """Port line 3d (DM2): the meet-up this message is."""
   meetUp: MeetUp
-
-  """
-  Port line 6a: the live share this message marks (talc LiveShareMarker).
-  """
   liveShare: LiveShareMarker
-
-  """
-  The link card (talc): the preview of the text's first link, kept while the text keeps that link.
-  """
   link: LinkPreview
-
-  """
-  talc: the zones of display (links, addresses, formatting) over display; target and targetId null (the accounts mentioned are mentions).
-  """
   spans: [TextSpan!]!
-
-  """
-  talc: its language (ISO 639-1) as the platform detects it from its text at read; null when unsure, and once deleted.
-  """
   language: String
-
-  """
-  talc: the delegated agent that wrote it for its operator (its name at the time); null otherwise.
-  """
   via: PostVia
-
-  """
-  talc: a place sent (no text in a conversation or a group chat; a universe discussion's text is its name); null once deleted.
-  """
   place: Place
-
-  """talc: an arrival notice; null once deleted."""
   arrival: Arrival
-
-  """
-  talc: the stance of a contribution of a temporary universe discussion; null otherwise and once deleted.
-  """
   stance: DebateStance
-
-  """talc: the quick poll it carries (sendQuickPoll); null otherwise."""
   quickPoll: QuickPoll
-
-  """
-  talc: the universe discussion of the first discussion address or URL of its text, as any reader sees it (D-711, decided by the user on 2026-11-28); null when none, unreadable, gone, with images or a clip.
-  """
   discussionCard: UniverseDiscussion
-
-  """
-  talc: the event of a group chat's timeline, for kind event (never unread, never a preview, never notified: D-757 (decided by the user on 2026-11-28)); null otherwise.
-  """
   event: GroupEvent
-
-  """
-  talc: the caller's contribution vote (a temporary universe discussion); null otherwise.
-  """
   myVote: ContributionVote
-
-  """
-  talc: the vote card the system account posts in &general; null otherwise.
-  """
   voteCard: VoteCard
-
-  """
-  talc: the universe event the system account tells in the universe discussion it was proposed from; null otherwise.
-  """
   eventCard: UniverseEvent
-
-  """
-  talc: the playlist card of the first playlist address or URL of its text, built for the caller; null when none, with images or a clip.
-  """
   playlistCard: PlaylistCard
-
-  """
-  talc: the route of the first route URL of its text as the caller may read it; null when none, unreadable, with images or a clip.
-  """
   routeCard: MapRoute
-
-  """
-  D-921: its meme (a reference; deleted since: removed true); null when none.
-  """
   meme: Meme
 }
 
-"""
-A live share's marker in its discussion (talc): ended when stopped early or past its end.
-"""
 type LiveShareMarker {
   ended: Boolean!
   endsAt: AWSDateTime!
@@ -4660,10 +2711,6 @@ type LiveShareMarker {
 type MessageMedia {
   id: ID!
   kind: String!
-
-  """
-  Served openly (its CDN path from its files) or by the signed URLs below.
-  """
   open: Boolean!
   version: Int!
   files: [String!]!
@@ -4718,8 +2765,6 @@ type GroupChat {
   id: ID!
   name: String!
   description: String
-
-  """Port: the group's image (a media id)."""
   image: String
   announcement: Boolean!
   membersCanInvite: Boolean!
@@ -4730,10 +2775,6 @@ type GroupChat {
   muted: Boolean!
   mentionsMuted: Boolean!
   myRole: GroupRole
-
-  """
-  Port line 3d (DM2): a member's meeting point (24 hours), else the soonest meet-up's from 24 hours before its time.
-  """
   meetingPoint: Place
   meetingPointUntil: AWSDateTime
 }
@@ -4759,10 +2800,6 @@ type UniverseDiscussion {
   address: String!
   name: String!
   universe: String!
-
-  """
-  Port: the universe's id and the discussion's kind (channel, public, debate).
-  """
   universeId: ID
   kind: String!
   subject: String
@@ -4777,10 +2814,6 @@ type UniverseDiscussion {
   messageCount: Int!
   opensAt: AWSDateTime
   endsAt: AWSDateTime
-
-  """
-  Port: the last message's time (talc's lastMessage is not served: read the page).
-  """
   lastAt: AWSDateTime
   extended: Boolean!
   closesWhenEmpty: Boolean!
@@ -4789,20 +2822,12 @@ type UniverseDiscussion {
   mentionsMuted: Boolean!
   mentionedMe: Boolean!
   pinnedByMe: Boolean!
-
-  """
-  D-865: whether the caller subscribed to its pushes (setUniverseDiscussionSubscribed).
-  """
   subscribedByMe: Boolean!
   unread: Int!
   moderates: Boolean!
   moderator: Boolean!
   presentCount: Int!
   supportedByMe: Boolean!
-
-  """
-  A public channel's place (its name, a point or a zone); null without one.
-  """
   place: UniverseDiscussionPlace
 }
 
@@ -4866,41 +2891,16 @@ type MessagingSettings {
 
 type LiveMode {
   mode: String!
-
-  """
-  In push mode, the channel path to subscribe to (/m/d/<id>, /m/g/<id>/<ep>, /m/g/<id>/<ep>/<uep>); null for a DM (its messages arrive on accountChannel) and in poll mode.
-  """
   channel: String
-
-  """
-  The tail's path (/t/<id>, or a signed /p/<id>?…): the client prefixes the cell's tail domain.
-  """
   tail: String
   expiresAt: Int
 }
 
 type DmSettings {
-  """
-  Who can send me connection requests: everyone, follows, followers or nobody.
-  """
   requests: String!
-
-  """Accept automatically the connection requests my choice allows."""
   auto: Boolean!
-
-  """
-  Decline silently, rather than refuse, a connection request my choice refuses.
-  """
   silent: Boolean!
-
-  """
-  The connection requests sent for agent operators: answer, auto or silent.
-  """
   agents: String!
-
-  """
-  Who can invite me to group chats: connected, nobody, or except (the connected accounts but my exceptions).
-  """
   groups: String!
 }
 
@@ -5058,8 +3058,6 @@ type LeadershipQuestion {
   answeredBy: Account
   author: Account!
   createdAt: AWSDateTime!
-
-  """When it is (or will be) archived: 90 days after it was asked."""
   archivedAt: AWSDateTime!
 }
 
@@ -5143,7 +3141,6 @@ enum SanctionKind {
   WRITING_BAN
 }
 
-"""Talc's appeal outcomes (the back office's schema has its own copy)."""
 enum AppealOutcome {
   CANCELLED
   CONFIRMED
@@ -5263,15 +3260,6 @@ input FileProposalInput {
   change: ProposalChangeInput
 }
 
-"""
-Talc's ProposalChangeInput, the parts governance and the CORE apply (port talc governance): the showcase (description, search
-words, tag conventions, the universe image — clear LOGO), the display case, the field, the daily digest, the conversation
-starters, the voting method, a charter's most moderators, a sub-universe's governance withdrawn, the pinned channels. The
-playlist (PLAYLIST, D-865: playlistAction, PLAYLISTS_SDL's extension) is the publishing tools'; the channel action (CHANNEL, D-865) is applied by governance through the CORE; the territory (TERRITORY, D-810: a boundary or a circle, or
-clear TERRITORY), the watermark, and since D-863 the theme (THEME), the appearance (APPEARANCE), a custom page (PAGE) and the
-default layout (LAYOUT) are applied by the map and the themes once adopted; the folding coefficient and the ads switch
-(ADVERTISING, no field: the other way from now) by governance.
-"""
 input ProposalChangeInput {
   accountId: ID
   proposalSummaries: Boolean
@@ -5288,60 +3276,19 @@ input ProposalChangeInput {
   searchWords: [String!]
   tagConventions: [String!]
   pinnedChannels: [String!]
-
-  """
-  SHOWCASE (D-718, D-759): the watermark it sets (clear WATERMARK removes it); adopted, the themes make a theme version of the theme in force carrying it.
-  """
   watermark: WatermarkSettingInput
-
-  """
-  TERRITORY (map.md § The universe territory): a boundary or a circle; clear TERRITORY for none (PROPOSAL_TERRITORY_REQUIRED without either).
-  """
   territory: TerritoryChoiceInput
-
-  """
-  THEME (D-863): a theme of the catalog the universe can use (THEME_NOT_IN_CATALOG otherwise).
-  """
   theme: ThemeRefInput
-
-  """
-  APPEARANCE (D-863): the appearance editor's gestures, built when filed (PROPOSAL_APPEARANCE_REQUIRED without).
-  """
   appearance: UniverseAppearanceInput
-
-  """
-  PAGE (D-863): the proposer's studio draft of a page of this universe (PROPOSAL_PAGE_REQUIRED otherwise).
-  """
   studioDraftId: ID
-
-  """
-  LAYOUT (D-863): a platform layout Customize offers as the default (UNIVERSE_LAYOUT_NOT_OFFERED otherwise).
-  """
   layoutRef: LayoutRefInput
-
-  """
-  LAYOUT: a version of the layout history (not kept here: LAYOUT_NOT_RESTORABLE).
-  """
   restoreLayoutVersion: Int
-
-  """
-  FOLDING_COEFFICIENT (D-863): the coefficient of the folding threshold, within UniverseFolding's bounds (FOLDING_COEFFICIENT_OUT_OF_BOUNDS).
-  """
   foldingCoefficient: Float
-
-  """
-  CHANNEL (D-865): its action on a permanent public channel of the tree, from the village (CHANNEL_LEVEL_TOO_LOW); PROPOSAL_CHANNEL_REQUIRED without it.
-  """
   channelAction: ChannelActionInput
   clear: [UniverseIdentityPart!]
-
-  """
-  PLAYLIST (D-865): the universe playlist it creates, changes, fills or deletes.
-  """
   playlistAction: PlaylistActionInput
 }
 
-"""What a channel proposal does to a permanent public channel (D-865)."""
 enum ChannelProposalAction {
   ARCHIVE
   DELETE
@@ -5350,11 +3297,6 @@ enum ChannelProposalAction {
   UNARCHIVE
 }
 
-"""
-A channel proposal's action (D-865, contracts/living-universes.md § The channel and playlist proposals on the new backend):
-the universe of the proposal or one of its public sub-universes, the channel's name; PLACE gives a point or a zone with
-placeName, or neither to remove its place.
-"""
 input ChannelActionInput {
   action: ChannelProposalAction!
   universe: String!
@@ -5364,11 +3306,8 @@ input ChannelActionInput {
   placeName: String
 }
 
-"""A channel proposal's action as filed (D-865)."""
 type ChannelAction {
   action: ChannelProposalAction!
-
-  """The address of its level, as filed (%paris, %paris/velo)."""
   universe: String!
   name: String!
   point: Point
@@ -5380,67 +3319,25 @@ input ReportTargetInput {
   kind: String!
   postId: ID
   messageId: ID
-
-  """Port: a channel message's discussion by its id."""
   discussionId: ID
   universe: String
   accountId: ID
-
-  """
-  talc: a message's or a group chat's discussion (id, groupChatId, or accountId for a conversation).
-  """
   discussion: DiscussionRefInput
-
-  """A thread reply's root message (port 1c: a reply lives in its thread)."""
   threadRoot: ID
   playlistId: ID
-
-  """
-  Server branch 5: PLATFORM_AGENT_TEXT, which text (AUTOMATIC_ALT with postId and imageId; PROPOSAL_SUMMARY, VOTE_MINUTES: none is written here, D-634).
-  """
   agentText: PlatformAgentText
   proposalId: ID
   imageId: ID
-
-  """
-  THEME: the theme's id; LAYOUT: the layout's name; UNIVERSE_PAGE: the custom page's name (or id).
-  """
   name: String
-
-  """THEME: its part (THEME by default)."""
   themePart: ThemeReportPart
-
-  """
-  UNIVERSE_PAGE: one of its free blocks by its id; none for the whole page.
-  """
   block: String
-
-  """
-  PLATFORM_SEARCH_WORD: the word as shown (its text, or its language: en-US, fr…), with universe.
-  """
   word: String
-
-  """
-  PLAYLIST_ITEM: a course link or a course document (with playlistId); with postId instead, the post itself.
-  """
   itemId: ID
   routeId: ID
   experienceId: ID
-
-  """
-  EXPERIENCE: the version the reporter read (D-432); absent, the current one.
-  """
   experienceVersion: String
-
-  """
-  EXPERIENCE_RESULT (with accountId), CONTEST_ENTRY (with entryId): the experience instance.
-  """
   runId: ID
   entryId: ID
-
-  """
-  D-921 (copyright.feature): MEME, the meme reported (ILLEGAL, PLATFORM_RULES, COPYRIGHT, to the platform team).
-  """
   memeId: ID
 }
 
@@ -5490,14 +3387,8 @@ type TimeColumn {
   projects: [Proposal!]!
   projectsInProgress: Int!
   levelGoal: LevelGoal
-
-  """
-  The universe's debates open (talc Debate: a universe discussion of kind debate), ≤ 20.
-  """
   debates: [UniverseDiscussion!]
   openDebates: Int
-
-  """Its upcoming events (the shared agenda of the next days), ≤ 20."""
   events: [UniverseEvent!]
   upcomingEvents: Int
 }
@@ -5617,10 +3508,6 @@ type Proposal {
   participation: VoteParticipation
   result: ProposalResult
   project: Project
-
-  """
-  An action proposal's project post (projects.feature), once its check passed: open it with post(id) or thread(id); null otherwise.
-  """
   projectPost: PostRef
   refusal: ProposalRefusal
   reviewPending: Boolean!
@@ -5628,15 +3515,7 @@ type Proposal {
   candidateVotes: [Int!]
   winner: Account
   fromDiscussion: String
-
-  """
-  Why an adopted proposal's change (or a part of it) was not applied: talc's code; null otherwise.
-  """
   notApplied: String
-
-  """
-  Its proposal discussion (opened with its support or its vote); null before, or for a proposal that has none.
-  """
   discussion: UniverseDiscussion
 }
 
@@ -5649,49 +3528,21 @@ type ProposalChange {
   field: UniverseField
   dailyDigest: Boolean
   conversationStarters: Boolean
-
-  """The sub-universe whose governance is withdrawn (its address)."""
   subUniverse: String
-
-  """The display case it sets (%Paris for %paris)."""
   display: String
   description: String
   logo: Image
   searchWords: [String!]
   tagConventions: [String!]
-
-  """The pinned channels it sets, in their order (addresses)."""
   pinnedChannels: [String!]
-
-  """
-  The watermark it sets (SHOWCASE); null with clear WATERMARK, or when it sets none.
-  """
   watermark: Watermark
-
-  """The universe territory it sets (TERRITORY); null with clear TERRITORY."""
   territory: Territory
-
-  """
-  The theme it sets (THEME; APPEARANCE: the theme its appearance built, D-863).
-  """
   theme: ThemeRef
-
-  """The name of the custom page it publishes (PAGE, D-863)."""
   pageName: String
-
-  """The default layout it sets (LAYOUT, D-863)."""
   layoutRef: LayoutRef
-
-  """
-  The coefficient of the folding threshold it sets (FOLDING_COEFFICIENT, D-863).
-  """
   foldingCoefficient: Float
-
-  """Its action on a permanent public channel (CHANNEL, D-865)."""
   channelAction: ChannelAction
   clear: [UniverseIdentityPart!]!
-
-  """Its change of a universe playlist (PLAYLIST, D-865), as filed."""
   playlistAction: PlaylistAction
 }
 
@@ -5700,10 +3551,6 @@ type ProposalSupport {
   needed: Int!
   supporters: Int!
   votes: Int!
-
-  """
-  When it stops waiting for its support (D-758, since specs v177.1.0): its filing plus its level's support length then (1, 2, 3, 5 or 7 days; 7 days filed before D-758).
-  """
   endsAt: AWSDateTime!
 }
 
@@ -5900,8 +3747,6 @@ type ReportTargetRef {
   universe: String
   accountId: ID
   playlistId: ID
-
-  """A message's or a group chat's discussion, as the reporter sees it."""
   discussion: DiscussionRef
   agentText: PlatformAgentText
   proposalId: ID
@@ -6159,10 +4004,6 @@ input EventInput {
   tz: String!
   durationMin: Int!
   typeId: String!
-
-  """
-  The event facts as a JSON object of scalars (≤ 2 KB), for information only.
-  """
   facts: String
   conditions: String
   modes: [String!]
@@ -6319,8 +4160,6 @@ type EventType {
   key: String!
   name: String!
   onExploreMap: Boolean!
-
-  """D-868: retired, no longer offered; its universe events keep its name."""
   retired: Boolean!
   sensitive: Boolean!
   suggestedFacts: [UniverseEventFactKind!]!
@@ -6386,28 +4225,14 @@ type UniverseEventParticipation {
 
 type UniverseEvent {
   attendeeCount: Int!
-
-  """
-  Not filled (talc: the first page to residents): read universeEventAttendees.
-  """
   attendees: AccountRefPage
-
-  """
-  Filled on a single event's read (≤ 3 attendees the reader may see); null in lists.
-  """
   attendeesPreview: [AccountRef!]
   attending: Boolean!
   byLeadership: Boolean!
   cover: UniverseEventCover!
   createdAt: AWSDateTime!
   createdBy: AccountRef!
-
-  """Not served (messaging's view): read universeDiscussion(discussionId)."""
   discussion: UniverseDiscussion
-
-  """
-  Port: the event discussion's id, once opened (48 hours before the start).
-  """
   discussionId: ID
   discussionOff: Boolean!
   eventFamily: String
@@ -6427,10 +4252,6 @@ type UniverseEvent {
   place: String
   point: Point
   relay: EventRelay
-
-  """
-  Filled on a single event's read (≤ 21); empty in lists (read eventRelays).
-  """
   relayedIn: [String!]!
   routeId: ID
   shownByMe: Boolean!
@@ -6442,14 +4263,8 @@ type UniverseEvent {
   tags: [String!]!
   title: String!
   universe: String!
-
-  """Port: the event's universe id."""
   universeId: ID!
   zone: Zone
-
-  """
-  The route the event is made from, as any of its readers reads it now (it follows the route's changes); null when gone or private. Read on the event's page (one read per event).
-  """
   route: Route
 }
 
@@ -6501,10 +4316,6 @@ input UniverseEventInput {
   title: String!
   universe: String!
   zone: ZoneInput
-
-  """
-  talc (server branch 4): a route drawn for the event, saved as its creator's own route (UNLISTED), its id the event's routeId; never with routeId, a point or a zone (INVALID_REQUEST).
-  """
   route: RouteInput
 }
 
@@ -6528,10 +4339,6 @@ input UniverseEventChangeInput {
   tags: [String!]
   title: String
   zone: ZoneInput
-
-  """
-  talc (server branch 4): a route drawn anew for the event, replacing its place (as route on the creation).
-  """
   route: RouteInput
 }
 
@@ -6559,8 +4366,6 @@ type LookPage {
   icon: String
   order: Int!
   version: Int!
-
-  """null for a private universe's page: read it through universePage"""
   path: String
 }
 
@@ -6600,10 +4405,6 @@ type Theme {
   version: Int!
   path: String!
   universeId: ID
-
-  """
-  Its name as shown (never null): a country theme's primary universe name as written (France, Belgique), another platform theme's title in the app's language (Accept-Language, else English: Cosmos, Stade for universel-cosmos, sport-stade), another theme's name.
-  """
   title: String
   universe: String
   description: String
@@ -6617,10 +4418,6 @@ type Theme {
   pageScreenshots: Screenshots
   copiedFrom: ThemeRef
   creator: AccountRef
-
-  """
-  The document (format break-rocks-theme/2), JSON; a platform theme's from the global catalog (null until it is published there).
-  """
   document: AWSJSON
   format: String!
   contrastLevel: String!
@@ -6648,11 +4445,7 @@ type UniversePage {
   pageId: ID!
   name: String!
   version: Int!
-
-  """a public universe's page on the CDN"""
   path: String
-
-  """a private universe's page document (JSON), never on the CDN"""
   document: String
   publishedAt: Float
   replacedAt: Float
@@ -6695,23 +4488,15 @@ input AppearanceInput {
   sky: String
 }
 
-"""
-A theme as a universe or an account refers to it: a platform theme by its name in %root; an account's theme by its id (name and id).
-"""
 type ThemeRef {
   universe: String
   name: String!
-
-  """
-  Its name as shown (never null): a country theme's primary universe name as written (France, Belgique), another platform theme's title in the app's language (Accept-Language, else English: Cosmos, Stade for universel-cosmos, sport-stade), another theme's name.
-  """
   title: String
   version: Int
   deleted: Boolean!
   id: ID
 }
 
-"""A layout as a universe refers to it (the platform layouts of %root)."""
 type LayoutRef {
   universe: String!
   name: String!
@@ -6807,10 +4592,6 @@ type Layout {
   version: Int!
   platform: Boolean!
   registryVersion: Int!
-
-  """
-  Its document as served (an account layout's read only when asked; null only if its version is gone meanwhile).
-  """
   document: AWSJSON
   deleted: Boolean!
   starred: Boolean!
@@ -6961,15 +4742,8 @@ input PersonalThemeInput {
   theme: ThemeRefInput
 }
 
-"""
-What an account keeps of its own (talc AccountOwn): the fields of each line.
-"""
 type AccountOwn {
   personalTheme: PersonalTheme
-
-  """
-  talc AccountOwn.identityVerified: whether the account's identity as a seller was verified by the payment provider (its Stripe connected account; a private universe joined by subscription, J-29).
-  """
   identityVerified: Boolean!
 }
 
@@ -7014,69 +4788,22 @@ input UniverseFrameSettingsInput {
   pagesBar: Boolean
 }
 
-"""
-The caller's settings (talc Settings): each domain a field of its line.
-"""
 type Settings {
   universeFrame: UniverseFrameSettings!
-
-  """
-  talc: autoplay (on by default; the apps never apply it for a minor nor at night).
-  """
   autoplay: Boolean!
-
-  """talc: the app camera's defaults."""
   camera: CameraSettings!
-
-  """talc Me › Navigation: the view the center button opens."""
   navigation: NavigationSettings!
-
-  """
-  talc: the private analysis consent — not offered on this platform yet: always false (true refused PRIVATE_ANALYSIS_NOT_OFFERED).
-  """
   privateAnalysisConsent: Boolean!
-
-  """talc: share my activity with my close ones (off by default)."""
   shareActivityWithCloseOnes: Boolean!
-
-  """
-  talc: my presence visibility everywhere in the discussions (messaging's setPresenceVisibility without a universe); null while never chosen.
-  """
   presenceVisibility: String
-
-  """
-  talc (D-224): the language of the slash commands, a language code; null: the language of the app.
-  """
   commandLanguage: String
-
-  """
-  The settings of direct messages, group chats and the universe discussions in Messages (talc Settings.messaging).
-  """
   messaging: MessagingSettings!
   notifications: NotificationSettings!
-
-  """
-  The gesture tips already shown to the account (talc; reading memory's tour state).
-  """
   tips: TipSettings!
-
-  """
-  The app tour (talc D-514; reading memory's tour state, as readingSettings.tour).
-  """
   tour: TourSettings!
-
-  """My map display settings (talc Settings.map)."""
   map: MapSettings!
   translation: TranslationSettings!
-
-  """
-  The subtitles shown by default (the reader's choice; talc Settings.subtitles).
-  """
   subtitles: Boolean!
-
-  """
-  D-892 lot B2: whether I chose to show my subscriber sign on my profile (false by default).
-  """
   subscriberSignShown: Boolean!
 }
 
@@ -7094,26 +4821,12 @@ input SettingsInput {
   navigation: NavigationSettingsInput
   privateAnalysisConsent: Boolean
   shareActivityWithCloseOnes: Boolean
-
-  """
-  talc (D-224): the language of the slash commands (a language code); clear COMMAND_LANGUAGE goes back to the app's.
-  """
   commandLanguage: String
   messaging: MessagingSettingsInput
   notifications: NotificationSettingsInput
-
-  """talc: the parts cleared, inside the input (also accepted beside it)."""
   clear: [SettingsPart!]
-
-  """The gesture tips shown: only true is written; a tip shown stays shown."""
   tips: TipSettingsInput
-
-  """The app tour: a field not given stays."""
   tour: TourSettingsInput
-
-  """
-  My map display settings (talc setSettings(input: {map})): a field not given stays.
-  """
   map: MapSettingsInput
   translation: TranslationSettingsInput
   subtitles: Boolean
@@ -7140,9 +4853,6 @@ type CameraSettings {
   myFilter: CameraRetouchValues!
 }
 
-"""
-D-874: the personal retouch preset, My filter: one value per slider of the camera retouches (0 to 100, face slimming 0 to 15); its starting values until changed.
-"""
 type CameraRetouchValues {
   skinSmoothing: Int!
   blemishRemoval: Int!
@@ -7152,9 +4862,6 @@ type CameraRetouchValues {
   faceSlimming: Int!
 }
 
-"""
-D-874: the sliders of the personal retouch preset to change; a field not given stays.
-"""
 input CameraRetouchValuesInput {
   skinSmoothing: Int
   blemishRemoval: Int
@@ -7184,22 +4891,14 @@ input MessagingSettingsInput {
   autoAccept: Boolean
   agentRequests: AgentRequests
   silentDecline: Boolean
-
-  """
-  connections, nobody, or except (the connected accounts but those of setInviteException).
-  """
   invitePolicy: InvitePolicy
   readReceipts: Boolean
   universeDiscussions: UniverseDiscussionsInMessages
-
-  """The universes kept with SOME, replacing them (≤ 50, by address)."""
   universesInMessages: [String!]
 }
 
 type NotificationCategorySetting {
   category: String!
-
-  """ON, PUSH_OFF or OFF."""
   setting: String!
 }
 
@@ -7325,9 +5024,6 @@ type UniverseAppearanceBuild {
   nameSide: AppearanceNameSide!
 }
 
-"""
-A proposal filed for an appearance or a page (the SHELL's decision): its id and state, read in full with the governance fields.
-"""
 type ProposalRef {
   id: ID!
   universe: String!
@@ -7346,15 +5042,7 @@ type AppearanceLook {
   character: AppearanceCharacter!
   collection: String!
   layout: String!
-
-  """
-  Its name in English (talc's, the test keys'); its title is the one shown.
-  """
   name: String!
-
-  """
-  Its name as shown, its theme's title in the app's language (Accept-Language, else English; never null).
-  """
   title: String
   screenshots: Screenshots!
   theme: ThemeRef!
@@ -7377,32 +5065,18 @@ type UniverseAppearanceHistoryEntry {
   theme: ThemeRef!
 }
 
-"""
-D-759: a theme version of a universe (number ≥ 2: a frozen copy of the theme a proposal adopted), or its base theme (number 1).
-"""
 type UniverseThemeVersion {
   number: Int!
-
-  """
-  The theme's name for the base theme; <theme>-v<number> for a theme version.
-  """
   name: String!
   base: Boolean!
   live: Boolean!
   adoptedAt: AWSDateTime
   proposalId: ID
-
-  """
-  The theme it shows: a theme version's frozen version, the base theme's current one.
-  """
   theme: ThemeRef!
   accent: String!
   accentName: String!
 }
 
-"""
-D-759: the theme versions of a universe, the most recent first, then its base theme (number 1); at most max (20) theme versions.
-"""
 type UniverseThemeVersions {
   items: [UniverseThemeVersion!]!
   max: Int!
@@ -7424,7 +5098,6 @@ enum ThemeCatalogGroup {
   UNIVERSAL
 }
 
-"""talc's argument type (accepted, unused: every theme serves both uses)."""
 enum ThemeUse {
   PERSONAL
   UNIVERSE
@@ -7484,10 +5157,6 @@ type StudioDraft {
   id: ID!
   kind: StudioDraftKind!
   universe: String
-
-  """
-  The document; null in the list (studioDrafts): read one with studioDraft(id).
-  """
   document: AWSJSON
   savedAt: AWSDateTime!
   account: AccountRef!
@@ -7501,9 +5170,6 @@ type StudioDraftUse {
   proposal: ProposalRef
 }
 
-"""
-talc's focus of a universe page: since D-217 only POSTS, CLIPS, MAP and DEBATES are focus (the others refused as a first focus).
-"""
 enum UniverseFocus {
   AGENDA
   CLIPS
@@ -7515,9 +5181,6 @@ enum UniverseFocus {
   SUB_UNIVERSES
 }
 
-"""
-talc copyLayout: the layout published in the target universe, or the studio draft made.
-"""
 type LayoutCopy {
   layout: Layout
   draft: StudioDraft
@@ -7528,9 +5191,6 @@ type ShortLink {
   url: String!
 }
 
-"""
-A platform search word (D-170): a name given by the social platform and its language (the 20 languages of the app as the apps name them: en-US, zh-Hans…).
-"""
 type PlatformSearchWord {
   language: String!
   text: String!
@@ -7590,10 +5250,6 @@ type SearchResults {
   playlists: [Playlist!]!
   posts: [Post!]!
   next: String
-
-  """
-  READY, or UNAVAILABLE while the posts domain does not answer (a Region failover). STARTING is never sent (Serverless does not sleep).
-  """
   postsStatus: SearchPostsStatus!
   retryAfterSeconds: Int
 }
@@ -7721,26 +5377,10 @@ type ExploreResult {
   tag: String
   universe: ExploreUniverse
   reasons: [ExploreResultReason!]!
-
-  """
-  A route on the map (kind ROUTE), its start marker as the reader sees it (port line 6b).
-  """
   route: MapRouteMarker
-
-  """A placed post or placed video (kind POST or VIDEO from the map)."""
   mapPost: MapPost
-
-  """A universe event (kind EVENT), as any reader sees it."""
   event: UniverseEvent
-
-  """
-  Backlog 5: PLACE, the place with a place experience as mapPlaceFeats answers it; null otherwise.
-  """
   place: MapPlaceFeats
-
-  """
-  Backlog 5: EXPERIENCE or EXPERIENCE_RUN, the experience in its light form as mapExperiences answers it (run for EXPERIENCE_RUN); null otherwise.
-  """
   experience: MapExperience
 }
 
@@ -7763,8 +5403,6 @@ type ExploreSearchResults {
 
 type UniverseTagObject {
   createdAt: AWSDateTime!
-
-  """The event as event(id) serves it."""
   universeEvent: EventSheet
 }
 
@@ -7826,21 +5464,15 @@ enum DiscoveryReachAppealState {
   REFUSED
 }
 
-"""D-922: the last discovery reach appeal of an account."""
 type DiscoveryReachAppeal {
   state: DiscoveryReachAppealState!
   text: String!
   askedAt: AWSDateTime!
   decidedAt: AWSDateTime
-
-  """The member's written reason, once decided."""
   reason: String
   liftedUntil: AWSDateTime
 }
 
-"""
-D-922: an account's discovery reach (D-859): its status and multiplier in force (a lift counted), what its figures give, the figures and the thresholds.
-"""
 type DiscoveryReach {
   status: DiscoveryReachStatus!
   multiplier: Float!
@@ -7899,38 +5531,15 @@ type Recommendation {
   reason: RecommendationReason!
   tag: String
   universe: String
-
-  """
-  Where the post came from (D-744): followed, universe, tag, interest, trending, country, platform, popular-in:<address>, exploration.
-  """
   source: String!
-
-  """
-  The country of a country trending post (source country): TERRITORY's ISO code.
-  """
   country: String
-
-  """
-  D-868 (14): a clip of the exploration stages, served to an app that asked explorationTokens: the token its plays report (the clip fact's x), bound to the reader, the clip and the set.
-  """
   explorationToken: String
-
-  """
-  D-922: the affinities of the recommendation as its set ranked it, the strongest first (Why this post without a call while the set lasts).
-  """
   affinities: [RecommendationAffinity!]!
-
-  """D-922: a promoted discovery reach of its author weighed on its rank."""
   appreciatedAuthor: Boolean!
 }
 
 type OnboardingSuggestions {
-  """
-  Popular universes: the country's universes first (the first preselected), then the language's most active.
-  """
   universes: [OnboardingUniverse!]!
-
-  """Tags used by the most accounts in 24 hours (of the language)."""
   tags: [ExploreTag!]!
   language: String!
   country: String
@@ -7941,10 +5550,6 @@ type OnboardingUniverse {
   universeId: ID!
   description: String
   image: Image
-
-  """
-  country (a universe of the country), active (the most active of the language), language (in the language).
-  """
   reason: String!
   preselected: Boolean!
 }
@@ -7988,10 +5593,6 @@ type ExploreUniversePage {
   items: [ExploreUniverse!]!
   reason: String!
   updatedAt: AWSDateTime
-
-  """
-  AREA (D-809): the cursor of the next page (each asked cell read further), null at the end; null for the other lists.
-  """
   next: String
 }
 
@@ -8006,18 +5607,10 @@ type ExploreUniverse {
   fieldSuggested: Boolean!
   image: Image
   lastPostAt: AWSDateTime
-
-  """
-  The governance level (talc GovernanceLevel's values); null until the shell publishes the residents counter.
-  """
   nextLevel: String
   nextLevelThreshold: Int
   postCount: Int
   residentCount: Int
-
-  """
-  D-922: why the list puts it first for me (field:<FIELD>, interest:field:<FIELD>, interest:universe), or null.
-  """
   affinityReason: String
   territory: Territory
 }
@@ -8035,10 +5628,6 @@ type TrendingTag {
   tag: String!
   topPost: Post
   universe: String
-
-  """
-  D-922: why the list puts it first for me (tag: a tag I engaged with, interest:tag), or null.
-  """
   affinityReason: String
 }
 
@@ -8152,8 +5741,6 @@ type Interest {
 
 type RecommendationSettings {
   on: Boolean!
-
-  """Talc's name of on."""
   enabled: Boolean!
   fields: [String!]!
 }
@@ -8165,8 +5752,6 @@ type NotInterestedEntry {
 
 type MutedUniverse {
   universeId: ID!
-
-  """The universe's address (talc), copied at the mute."""
   universe: String!
   since: AWSDateTime!
 }
@@ -8177,10 +5762,6 @@ type UniversePulse {
   joins7d: Int!
   joinsByDay: [Int!]!
   lastVote: PulseVote
-
-  """
-  Talc's shape: the address, the posts of 24 hours, the joins of 7 days, the last vote's participation (cast ÷ electorate).
-  """
   universe: String!
   posts: Int!
   newResidents: Int!
@@ -8243,8 +5824,6 @@ type WatchHistoryPage {
 
 type RecentUniverse {
   universe: String!
-
-  """The universe above (null for a root)."""
   parent: String
   private: Boolean!
   visitedAt: AWSDateTime!
@@ -8326,8 +5905,6 @@ type TourGestureOutcome {
 
 type TourSettings {
   state: AppTourState!
-
-  """1 to 8 while IN_PROGRESS; else null."""
   step: Int
   gestures: [TourGestureOutcome!]!
   mode: TourMode
@@ -8371,26 +5948,16 @@ enum MomentKind {
   VOTE_OPENED
 }
 
-"""
-The parts of a moment (talc), rendered by the apps in the reader's language; each kind fills its own.
-"""
 type MomentData {
-  """A vote closed: whether it was adopted."""
   adopted: Boolean
-
-  """An annulment's reason; null otherwise."""
   explanation: String
   level: GovernanceLevel
-
-  """The moderator designated (MODERATOR_DESIGNATED)."""
   moderator: AccountRef
   no: Int
   note: String
   proposalId: ID
   proposalTitle: String
   residents: Int
-
-  """A second round's vote; null otherwise."""
   secondRound: Boolean
   winner: AccountRef
   yes: Int
@@ -8402,7 +5969,6 @@ input DraftMediaInput {
 }
 
 input DraftInput {
-  """The client's UUIDv7: a repeated save is the same draft."""
   id: ID!
   target: String!
   text: String
@@ -8411,8 +5977,6 @@ input DraftInput {
   sources: [String!]
   place: String
   replyPolicy: String
-
-  """Ignored: a delegated agent's draft names its agent from its token."""
   actingAgentId: ID
 }
 
@@ -8486,10 +6050,6 @@ type PostDraft {
   sources: [PostSource!]!
   place: PostDraftPlace
   failure: PostDraftFailure
-
-  """
-  A draft's document: not kept yet (always null; PostDocument is the posts schema's).
-  """
   document: PostDocument
 }
 
@@ -8595,15 +6155,7 @@ type Playlist {
   ownerUniverse: Universe
   items(after: String, limit: Int): PlaylistItemPage
   entries(after: String, limit: Int, track: String): PlaylistEntryPage
-
-  """
-  The form ROUTE's route, as the reader reads it (null: another form, or a route it no longer reads).
-  """
   route: MapRoute
-
-  """
-  The form MAP: its saved items as the reader reads them, by the name kept at the save; total is an upper bound (null for another form).
-  """
   mapItems(after: String, inCommon: Boolean, limit: Int, mapCells: [String!]): MapPlaylistItemPage
 }
 
@@ -8644,17 +6196,11 @@ type PlaylistResume {
   seconds: Int!
 }
 
-"""
-Since v91.1.0: a playlist in continuous play, its segments in their order and its total duration (ms).
-"""
 type PlaylistTimeline {
   segments: [PlaylistSegment!]!
   durationMs: Int!
 }
 
-"""
-Since v91.1.0: one item of a playlist timeline, or one passage of a MONTAGE: a chapter named after its item, its source post.
-"""
 type PlaylistSegment {
   position: Int!
   title: String!
@@ -8667,8 +6213,6 @@ type PlaylistSegment {
 type PlaylistItem {
   addedAt: AWSDateTime!
   checked: Boolean!
-
-  """Deprecated in talc (checked)."""
   watched: Boolean!
   kind: PlaylistItemKind!
   passageStartMs: Int
@@ -8750,18 +6294,12 @@ input PlaylistInput {
   name: String!
   description: String
   visibility: PlaylistVisibility
-
-  """A universe playlist's universe: its address or its id."""
   universe: String
   form: PlaylistForm
   sections: [PlaylistSectionInput!]
   orderedPlayback: Boolean
   reserved: Boolean
-
-  """Deprecated in talc: the form CHAPTERS."""
   course: CourseInput
-
-  """The form ROUTE: a route the caller reads (ROUTE_NOT_FOUND)."""
   routeId: ID
 }
 
@@ -8862,10 +6400,6 @@ type ClipSubtitles {
 
 type Clip {
   id: ID!
-
-  """
-  The CDN path of its 720p rendition (else its largest), under the cell's media domain; empty for a private universe's (signed URLs).
-  """
   url: String!
   posterUrl: String!
   durationMs: Int!
@@ -8875,10 +6409,6 @@ type Clip {
   automaticSubtitles: Boolean!
   attribution: String
   license: MediaLicense
-
-  """
-  D-869 (1): its camera filter mark (what its upload declared, in the order applied), served to the clip's author only: empty for every other reader. Never shown as a mark; kept in the media's data (report evidence, personal data copy).
-  """
   filters: [AppliedFilter!]!
   maskPending: Boolean!
   maskedAfterPosting: Boolean!
@@ -8897,30 +6427,14 @@ input ChapterInput {
 
 type LongVideo {
   id: ID!
-
-  """
-  D-894 lot 2: its HLS master — the CDN path (under the cell's media domain), or for a private universe's the API path /media/long-videos/<postId>/master.m3u8 (read with the session token; reread it after a 403).
-  """
   url: String!
   posterUrl: String!
-
-  """
-  D-928 (contracts/media.md § Background listening): its audio rendition, its sound alone, as an HLS media playlist (one fragmented MP4 audio file read by byte ranges), also listed in the master — the CDN path, or for a private universe's the API path /media/long-videos/<postId>/audio.m3u8 (read with the session token, its file signed for the length of the video plus 1 hour). Null while it is being made and for a long video without a sound track.
-  """
   audioUrl: String
   durationMs: Int!
   width: Int!
   height: Int!
   chapters: [Chapter!]!
-
-  """
-  D-894: every quality its source allows is served (its master lists them); false while a higher one can still come (its third distinct viewer, or forced).
-  """
   higherQualities: Boolean!
-
-  """
-  Before D-894 lot 2 only: the 1080p MP4's CDN path. Null for an HLS long video (its url is the master, D-894 Q2).
-  """
   higherUrl: String
   myPositionSeconds: Int
   viewCount: Int
@@ -8938,25 +6452,9 @@ type VideoQuota {
   refusedBeyond: Boolean!
   forcedThisMonth: Int!
   forcedLimit: Int
-
-  """
-  D-895 (TO-CONFIRM(D-895)): my audience level (1 to 4, multiplying my video threshold by 1, 2, 5 or 10), computed from the distinct viewers of the 59 UTC days before today; null for a delegated agent.
-  """
   audienceLevel: Int
-
-  """
-  D-895: the distinct viewers my long videos (and my delegated agents') gained in the 30 UTC days before its computation; null for a delegated agent.
-  """
   audienceViewers: Int
-
-  """
-  D-895: the distinct viewers missing to the next audience level; null at the level 4 and for a delegated agent.
-  """
   audienceViewersToNextLevel: Int
-
-  """
-  D-895: the last UTC day my audience level is kept (yyyy-mm-dd: the contract's AWSDate, a scalar this schema does not declare everywhere); null at the level 1 and for a delegated agent.
-  """
   audienceLevelKeptUntil: String
 }
 
@@ -8972,28 +6470,13 @@ type HistoryPage {
   paused: Boolean!
 }
 
-"""
-D-890: the live video of a post (lot B1a: its chat fields come with the live chat, lot B1b).
-"""
 type LiveVideo {
   state: LiveState!
-
-  """
-  Lot B1b: its live chat (kind LIVE_CHAT): sendMessage (to.livePostId), messages, watch(livePostId).
-  """
   chat: DiscussionRef!
   chatMessageCount: Int
   chatOpen: Boolean!
   slowSeconds: Int!
-
-  """
-  Specs v192.6.0: the slow mode its broadcaster set (0 automatic, 5, 15), to every reader; slowSeconds is the one that applies.
-  """
   broadcasterSlowSeconds: Int!
-
-  """
-  D-904: the counts of its live reactions by kind, the heart included, to its broadcaster only; empty to another reader.
-  """
   reactionCounts: [LiveReactionCount!]!
   startedAt: AWSDateTime!
   endedAt: AWSDateTime
@@ -9002,52 +6485,16 @@ type LiveVideo {
   peakViewerCount: Int
   heartCount: Int!
   replayKept: Boolean!
-
-  """
-  D-904: its live punches received, to its broadcaster only; null to another reader.
-  """
   punchCount: Int
-
-  """D-904: whether the reader gave its live punch to it."""
   myPunch: Boolean!
-
-  """D-904, D-907: what its broadcaster turned on."""
   effects: LiveEffects!
-
-  """
-  D-897: the instant its replay goes, to its broadcaster only; null while it goes on, kept without limit, frozen, not kept or gone.
-  """
   replayKeptUntil: AWSDateTime
-
-  """
-  D-897: to its broadcaster only, true while a report to the platform team or an appeal freezes the end of its replay.
-  """
   replayFrozen: Boolean!
-
-  """D-897: true once its replay is no longer played."""
   replayGone: Boolean!
-
-  """D-898 lot G2: whether a gem may be sent on it now; never why not."""
   gemsAccepted: Boolean!
-
-  """
-  D-898 lot G3: whether its gems are paused (urgent review in the lives tray); never why.
-  """
   gemsPaused: Boolean!
-
-  """
-  Specs v192.11.0: to its broadcaster only, whether its preparation or its summary offers receiving gems; false to another reader.
-  """
   gemsOffered: Boolean!
-
-  """
-  D-898 lot G2: the number of its gems, to its broadcaster only; null to another reader.
-  """
   gemCount: Int
-
-  """
-  D-898 lot G2: the sum of its gems by currency, as sent, to its broadcaster only; empty to another reader.
-  """
   gemTotals: [GemAmount!]!
 }
 
@@ -9099,33 +6546,18 @@ type LiveStart {
 }
 
 type LiveIngest {
-  """
-  D-905: RTMPS: the encoder's server; SEGMENTS: the upload host (each grant carries its own URL).
-  """
   serverUrl: String!
-
-  """D-905: the RTMPS broadcast key; empty for SEGMENTS."""
   broadcastKey: String!
   expiresAt: AWSDateTime!
-
-  """D-905: how the encoder sends (null from servers before D-905: RTMPS)."""
   kind: LiveIngestKind
-
-  """D-905: the segment uploads (SEGMENTS only)."""
   segments: LiveSegmentsIngest
 }
 
-"""
-D-905: an encoder's ingest: an RTMPS server and key, or CMAF segments uploaded one by one.
-"""
 enum LiveIngestKind {
   RTMPS
   SEGMENTS
 }
 
-"""
-D-905: CMAF segments of segmentSeconds: init.m4s once (initUpload, while the init is not received), then each segment n with its grant's URL (HTTP PUT, the headers sent as given); more from renewLiveIngest after renewAfter.
-"""
 type LiveSegmentsIngest {
   segmentSeconds: Int!
   maxSegmentBytes: Int!
@@ -9138,13 +6570,11 @@ type LiveSegmentsIngest {
   expiresAt: AWSDateTime!
 }
 
-"""D-905: one segment's upload: its number and its presigned URL."""
 type LiveUploadGrant {
   number: Int!
   url: String!
 }
 
-"""D-905: a header or a cookie."""
 type LivePair {
   name: String!
   value: String!
@@ -9152,28 +6582,18 @@ type LivePair {
 
 type LivePlayback {
   url: String!
-
-  """D-905: the playback token (TOKEN); empty for SIGNED."""
   token: String!
   expiresAt: AWSDateTime!
-
-  """
-  D-905: TOKEN (append ?token=) or SIGNED (send cookies on every request, or append signedQuery); null from servers before D-905: TOKEN.
-  """
   access: LivePlaybackAccess
   cookies: [LivePair!]
   signedQuery: String
 }
 
-"""D-905: how a player is let in."""
 enum LivePlaybackAccess {
   TOKEN
   SIGNED
 }
 
-"""
-D-897: the time of live video of an account (counted over the current clock hour and the 24 before it) and what makes it grow.
-"""
 type LiveAllowance {
   minutesLeft: Int!
   dailyMinutes: Int!
@@ -9189,9 +6609,6 @@ type LiveAllowance {
   replayDays: Int!
 }
 
-"""
-D-904, D-907: the switches of the live effects of a live video; all true by default.
-"""
 type LiveEffects {
   reactions: Boolean!
   punches: Boolean!
@@ -9199,9 +6616,6 @@ type LiveEffects {
   gemScenes: Boolean!
 }
 
-"""
-D-904, D-907: the switches setLiveEffects sets; a field not given is unchanged.
-"""
 input LiveEffectsInput {
   reactions: Boolean
   punches: Boolean
@@ -9209,7 +6623,6 @@ input LiveEffectsInput {
   gemScenes: Boolean
 }
 
-"""D-897: a download link of a replay, to its broadcaster only."""
 type LiveReplayDownload {
   url: String!
   expiresAt: AWSDateTime!
@@ -9220,8 +6633,6 @@ type PersonalInvitationLink {
   createdAt: AWSDateTime!
   credited24h: Int!
   creditedTotal: Int!
-
-  """talc AWSURL: a string on the wire."""
   url: String!
 }
 
@@ -9353,7 +6764,6 @@ enum MapThumbnails {
   WITH_PHOTO
 }
 
-"""A part of a map avatar (talc AvatarPart; line 6e)."""
 type AvatarPart {
   currency: String
   free: Boolean!
@@ -9365,7 +6775,6 @@ type AvatarPart {
   priceMinor: Int
 }
 
-"""A map avatar (talc MapAvatar; line 6e): its parts in the order drawn."""
 type MapAvatar {
   parts: [AvatarPart!]!
   updatedAt: AWSDateTime!
@@ -9408,10 +6817,6 @@ type MapPresence {
   precision: MapPresencePrecision!
   state: MapAvatarState!
   updatedAt: AWSDateTime!
-
-  """
-  Port: the sharer's live channel at my precision (Event API, namespace mp): its moves; an epoch event means read again.
-  """
   channel: String!
 }
 
@@ -9521,7 +6926,6 @@ input TranslationSettingsInput {
   privateByPlatform: Boolean
 }
 
-"""D-869 (10): the answer to requestAutomaticSubtitles."""
 type AutomaticSubtitlesRequest {
   status: AutomaticSubtitlesStatus
 }
@@ -9532,9 +6936,6 @@ enum AutomaticSubtitlesStatus {
   WRITTEN
 }
 
-"""
-talc (v92.0.0): a mask of a media — how it hides (kind), its area (a rectangle, or a free area's points), and for a video its time range and keyframes.
-"""
 input MediaMaskInput {
   kind: MediaMaskKind!
   rectangle: MaskRectangleInput
@@ -9544,14 +6945,12 @@ input MediaMaskInput {
   keyframes: [MaskKeyframeInput!]
 }
 
-"""talc: how a mask hides its area (the media editor's image masks)."""
 enum MediaMaskKind {
   BLUR
   PIXELATION
   SOLID_FILL
 }
 
-"""talc: a rectangle of a mask, in fractions of the media."""
 input MaskRectangleInput {
   x: Float!
   y: Float!
@@ -9559,15 +6958,11 @@ input MaskRectangleInput {
   height: Float!
 }
 
-"""talc: a point of a free area of a mask, in fractions of the media."""
 input PointFractionInput {
   x: Float!
   y: Float!
 }
 
-"""
-talc: a keyframe of a mask on a video (its time and its area at that time).
-"""
 input MaskKeyframeInput {
   atMs: Int!
   rectangle: MaskRectangleInput
@@ -9580,7 +6975,6 @@ enum CameraFilterFamily {
   RETOUCH
 }
 
-"""D-869 (22): the category of a camera retouch."""
 enum CameraFilterCategory {
   BEAUTY
   BLEMISH
@@ -9593,19 +6987,12 @@ enum CameraFilterPlatform {
 }
 
 type CameraFilter {
-  """D-869 (22): BEAUTY or BLEMISH for a camera retouch, null otherwise."""
   category: CameraFilterCategory
-
-  """
-  D-869 (22): the effect of the apps it is made with (<effect>@<version>); null for one the apps know by its id.
-  """
   effect: String
   family: CameraFilterFamily!
   id: ID!
   minAppVersion: String!
   name: String!
-
-  """The preview image's path under the cell's media domain."""
   previewUrl: String!
   universe: String
 }
@@ -9629,35 +7016,19 @@ type PostMediaVersion {
   kind: PostMediaVersionKind!
 }
 
-"""
-A mask request (D-284; D-869 lot 3): a person shown in an image asks its author to hide an area (report reason SHOWS_ME).
-"""
 type MaskRequest {
   id: ID!
   postId: ID!
-
-  """The image of the post."""
   imageId: ID
   status: MaskRequestStatus!
-
-  """The area asked (a free area is kept as its rectangle, D-824)."""
   mask: MediaMask!
-
-  """
-  The person asking (its card as it was when it asked; null for the requester's own list).
-  """
   requester: AccountRef
-
-  """What the person asking added (≤ 1,000 characters)."""
   note: String
   createdAt: AWSDateTime!
-
-  """The end of the 90 days it waits for an answer."""
   expiresAt: AWSDateTime!
   answeredAt: AWSDateTime
 }
 
-"""A mask as asked or applied: how it hides, and its area."""
 type MediaMask {
   kind: MediaMaskKind!
   rectangle: MaskRectangle
@@ -9670,9 +7041,6 @@ type MaskRectangle {
   height: Float!
 }
 
-"""
-WAITING (90 days at most), ACCEPTED, DECLINED, or EXPIRED (no answer after 90 days).
-"""
 enum MaskRequestStatus {
   ACCEPTED
   DECLINED
@@ -9723,7 +7091,6 @@ type DataRequestPage {
 }
 
 type DataRequestRectification {
-  """The platform team's answer, once the request is answered (DONE)."""
   answer: String
   comment: String
   field: RectificationField!
@@ -9799,9 +7166,6 @@ input RectificationInput {
   value: String
 }
 
-"""
-D-892 lot B3: a purchase of a new payer beyond its safety limit: paid, applied once the platform team confirms it (within 1 business day), refunded in full when refused. amount in the minor unit.
-"""
 type HeldPurchase {
   id: ID!
   kind: HeldPurchaseKind!
@@ -9809,18 +7173,8 @@ type HeldPurchase {
   currency: String!
   at: AWSDateTime!
   decidedAt: AWSDateTime
-
-  """
-  CONFIRMED: what it buys applies; REFUSED: its subscription cancelled and what was paid refunded; null while it waits.
-  """
   decision: HeldPurchaseDecision
-
-  """
-  Review of #149: what the decision did, once applied — REFUNDED, NOTHING_PAID (cancelled, nothing was charged), DISPUTED, REFUNDED_BEFORE, APPLIED; null before.
-  """
   outcome: HeldPurchaseOutcome
-
-  """Refunded (minor unit), once applied."""
   refunded: Int
 }
 
@@ -10034,10 +7388,6 @@ type TierSubscription {
   paidUntil: AWSDateTime!
   price: TierPrice!
   status: SubscriptionStatus!
-
-  """
-  Specs v192.11.0 (D-926): PAUSED, until when (its universe's deletion for good); null otherwise.
-  """
   pausedUntil: AWSDateTime
   tier: SubscriptionTier!
   withdrawalWaivedAt: AWSDateTime
@@ -10129,9 +7479,6 @@ type GemSpendingLimitChange {
   at: AWSDateTime!
 }
 
-"""
-D-898 lots G1, G2: a gem top-up on the web (topUp), with send a gem sent once it is paid; or topUp null and send a large gem paid in one payment.
-"""
 input GemPaymentInput {
   topUp: Int
   send: SendGemInput
@@ -10143,12 +7490,9 @@ type GemCheckout {
   status: GemPaymentStatus!
   page: PaymentPage
   balance: GemBalance!
-
-  """D-898 lot G2: the gem it sends; null without one or before it is paid."""
   gem: Gem
 }
 
-"""D-898 lot G2: a gem to send, at the price its giver was shown."""
 input SendGemInput {
   postId: ID!
   kind: GemKind!
@@ -10160,7 +7504,6 @@ input SendGemInput {
   confirmed: Boolean!
 }
 
-"""D-898 lot G2: a gem, as its giver or its broadcaster reads it."""
 type Gem {
   id: ID!
   kind: GemKind!
@@ -10170,10 +7513,6 @@ type Gem {
   to: AccountRef
   nameHidden: Boolean!
   message: String
-
-  """
-  Specs v192.6.0: whether its broadcaster hid its message (to its broadcaster in liveGems, which then reads the message); false to another reader.
-  """
   messageHidden: Boolean!
   emotion: LiveReaction
   postId: ID!
@@ -10207,21 +7546,10 @@ type GemRecipient {
   verification: GemVerification!
   verificationDueBy: AWSDateTime
   bankAccountLast4: String
-
-  """
-  Specs v192.11.0: its country (its payout account's once verified, its billing country's before); null when none is known.
-  """
   country: String
-
-  """
-  Specs v192.11.0: the terms of receiving gems in its payout currency, readable before it becomes a gem recipient (the settings).
-  """
   terms: GemRecipientTerms!
 }
 
-"""
-Specs v192.11.0: the terms of receiving gems (payments.md § Gems, the settings).
-"""
 type GemRecipientTerms {
   currency: String!
   payoutMinimum: Int!
@@ -10240,9 +7568,6 @@ type GemShareTierRule {
   untilCostTimes: Int
 }
 
-"""
-Specs v192.11.0: one share tier of a month, in amounts brought in (until null: the last).
-"""
 type GemShareTier {
   rate: Int!
   from: Int!
@@ -10296,22 +7621,10 @@ type GemEarningMonth {
   tierRate: Int!
   toNextTier: Int
   closed: Boolean!
-
-  """
-  Specs v192.11.0: what its gems brought in (net) and the commission of its paid memberships; null for a month closed before.
-  """
   broughtInGems: Int
   broughtInMemberships: Int
-
-  """
-  Specs v192.11.0: the minutes broadcast and watched that make its cost; null when not known.
-  """
   minutesBroadcast: Int
   minutesWatched: Int
-
-  """
-  Specs v192.11.0: its share tiers in amounts brought in (one, the flat share, while its cost is not known).
-  """
   tiers: [GemShareTier!]!
 }
 
@@ -10327,9 +7640,6 @@ enum GemPaymentStatus {
   REFUNDED
 }
 
-"""
-D-898 lot G3: a gem payout to the bank account of a gem recipient: its amount, its fees deducted.
-"""
 type GemPayout {
   id: ID!
   amount: Int!
@@ -10395,41 +7705,20 @@ type GemPaymentPage {
 
 type GemRefund {
   refunded: Int!
-
-  """
-  D-898 lot G1 (review of #157, I4; TO-CONFIRM(D-909), not in the contract yet): what the provider failed to refund, retried daily.
-  """
   pending: Int!
   leftInStores: Int!
   balance: GemBalance!
 }
 
-"""
-D-898 lot G1: the facts of a notification of the gems (GEM_STATEMENT_READY in lot G1).
-"""
 type NotificationGems {
   count: Int!
   amount: Int
   currency: String
-
-  """GEMS_CONDITIONS_CHANGED (lot G3): its condition; null for the others."""
   condition: GemConditionKind
   accepted: Boolean!
   month: String
-
-  """
-  GEM_AGREEMENT_ANNOUNCED: the version announced (not sent yet); null for the others.
-  """
   agreementVersion: Int
-
-  """
-  GEM_EARNINGS_WITHHELD: when the earnings withheld are expected to become available; null for the others.
-  """
   at: AWSDateTime
-
-  """
-  Specs v192.11.0: GEM_PAYOUT, sent (PAID) or failed (FAILED); null for the others.
-  """
   payoutStatus: GemPayoutStatus
 }
 
@@ -10469,7 +7758,6 @@ enum CrossedPlaceKind {
   WATER
 }
 
-"""A route's URL fields are Strings (talc AWSURL)."""
 type MapRoute {
   access: [RouteAccess!]!
   after: String
@@ -10612,7 +7900,6 @@ type RouteContext {
 }
 
 type RouteLogEntry {
-  """A date (talc AWSDate: YYYY-MM-DD)."""
   day: String!
   done: Boolean!
   id: ID!
@@ -10810,9 +8097,6 @@ enum AdInterest {
   VIDEO_GAMES
 }
 
-"""
-An ad: its creative and why it is shown. mediaUrl: the CDN path of its image (relative to the cell's media domain, as Image.url).
-"""
 type Ad {
   callToAction: AdCallToAction!
   campaignId: ID!
@@ -10868,8 +8152,6 @@ type AdCorrectionRequest {
 type AdDailyStat {
   clicks: Int!
   costPerClick: Float
-
-  """A UTC day (talc AWSDate: a string on the wire)."""
   day: String!
   impressions: Int!
   spent: Float!
@@ -10955,10 +8237,6 @@ input AdCreativeInput {
   destinationUrl: String!
   format: AdFormat!
   headline: String!
-
-  """
-  An image uploaded for an ad (requestUpload with the destination adCreative), processed.
-  """
   mediaId: ID!
   text: String!
 }
@@ -11043,13 +8321,7 @@ input SaveToMyPlacesInput {
   note: String
   tagIds: [ID!]
   targetId: String!
-
-  """
-  A place (kind PLACE): its name as the places search gave it (deviation 6c-1).
-  """
   name: String
-
-  """A place (kind PLACE): its point as the places search gave it."""
   point: PointInput
 }
 
@@ -11124,14 +8396,10 @@ type MapPost {
   createdAt: AWSDateTime!
   durationMs: Int
   foldedPlaceId: String
-
-  """A String (talc AWSURL)."""
   photoUrl: String
   place: PostPlace!
   placeFeatId: ID
   postId: ID!
-
-  """A String (talc AWSURL)."""
   posterUrl: String
   universe: String!
   video: Boolean!
@@ -11274,18 +8542,8 @@ type DelegatedAgent {
   status: DelegatedAgentStatus!
   suspendedAt: AWSDateTime
   universes: [String!]
-
-  """
-  Whether it obtains agent attestations (false until its operator gives it).
-  """
   attestationPermission: Boolean!
-
-  """The external services it obtains them for; null: every one."""
   attestationServices: [String!]
-
-  """
-  The agent attestations it obtained in the last 30 days, newest first, 20 a page.
-  """
   attestations(after: String, limit: Int): AgentAttestationPage!
 }
 
@@ -11336,9 +8594,6 @@ type DelegatedAgentAllowance {
   operated: Int!
 }
 
-"""
-The private key (PKCS #8, PEM) once; `signInUrl` the cell's token endpoint (RFC 7523 JWT bearer, the key's fingerprint as `kid`).
-"""
 type DelegatedAgentCredentials {
   agent: DelegatedAgent!
   agentId: ID!
@@ -11481,10 +8736,6 @@ type PlaceFeat {
   mediaKinds: [MediaKind!]!
   myInstanceInProgress: ExperienceInstance
   name: String!
-
-  """
-  D-870 (5): its experience opinions, served by placeFeat and resolveAddress only, while experiences.open is on; null otherwise.
-  """
   opinions: ExperienceOpinions
   photoRules: [String!]!
   place: PlaceFeatPlace!
@@ -11731,14 +8982,7 @@ enum TournamentSideState {
 }
 
 type ContestState {
-  """
-  D-682 (contracts/layouts.md § The tournament appearance, the page contest): the appearance of the judged contest (breakrocks.tournament-appearance/1), shared by its editions, as ExperienceRun.tournament.appearance: absent while the tournament pages are not open (tournaments.pages off), null when it cannot be read, seen within 15 seconds of a change.
-  """
   appearance: AWSJSON
-
-  """
-  Backlog 5: the block contest of the experience template the edition started with (definition.schema.json $defs/contest): its forms, categories, entries, winners, jury and criteria, public vote, juryWeight, entriesShown, datedProof, hours — to every reader of the edition.
-  """
   setup: AWSJSON
   categories: [ContestCategoryState!]!
   followed: Boolean!
@@ -12072,9 +9316,6 @@ type ExperiencePage {
   next: String
 }
 
-"""
-Since D-451: a visit experience of another owner that links a route of the caller, as the author of the route reads it.
-"""
 type RouteLink {
   detachedAt: AWSDateTime
   experience: Experience!
@@ -12098,13 +9339,7 @@ type ExperienceRunPage {
   next: String
 }
 
-"""
-Backlog 5: one edition of an experience in the menu of the editions (its instance by experienceRun(id) or its address).
-"""
 type ExperienceEdition {
-  """
-  Server backlog 6: an ended edition's winner, as its card was when it ended (null without one, or for an edition ended before it was kept).
-  """
   winner: AccountRef
   address: String!
   edition: String!
@@ -12434,26 +9669,17 @@ type ExperienceReuse {
   values: [ExperienceParameterValue!]!
 }
 
-"""
-When a vote card is posted (talc): its support opens, its vote opens, 24 hours before its vote ends.
-"""
 enum VoteCardMoment {
   SUPPORT_OPENED
   VOTE_ENDS_SOON
   VOTE_OPENED
 }
 
-"""
-A vote card (talc, D-300): the proposal as the caller reads it, and the moment it was posted.
-"""
 type VoteCard {
   proposal: Proposal!
   moment: VoteCardMoment!
 }
 
-"""
-The playlist card of a message (talc): the first playlist address or URL of its text; playlist null, not available.
-"""
 type PlaylistCard {
   address: String!
   parameters: [AddressParameter!]!
@@ -12526,12 +9752,6 @@ type AffinityTargetRef {
   title: String
 }
 
-"""
-D-865 (PL-1, PL-2): a change of a universe playlist by a PLAYLIST proposal (governance.graphql): exactly one of create (a
-PlaylistInput of kind UNIVERSE, its universe the proposal's), or playlistId with change, postIds (the videos in order, 500
-at most, replacing its videos; its course items kept after them) or delete true (INVALID_REQUEST otherwise). Checked when
-filed as createPlaylist and updatePlaylist check, frozen, checked again and applied once adopted, or notApplied.
-"""
 input PlaylistActionInput {
   create: PlaylistInput
   playlistId: ID
@@ -12540,21 +9760,11 @@ input PlaylistActionInput {
   delete: Boolean
 }
 
-"""A PLAYLIST proposal's change as filed (D-865)."""
 type PlaylistAction {
-  """The playlist it changes, fills or deletes; null for create."""
   playlistId: ID
-
-  """The PlaylistInput it creates; null otherwise."""
   create: AWSJSON
-
-  """The PlaylistChangeInput it applies; null otherwise."""
   change: AWSJSON
-
-  """The videos it sets, in order; null otherwise."""
   postIds: [ID!]
-
-  """Whether it deletes the playlist."""
   delete: Boolean!
 }
 
@@ -12585,25 +9795,9 @@ type PersonalReminder {
   beforeMinutes: Int
   text: String!
   createdAt: AWSDateTime!
-
-  """
-  D-875: the title of its universe event, of its proposal, or the start of its post, copied when set (≤ 120 B); null for TIME.
-  """
   anchorTitle: String
-
-  """
-  D-875: the id of its anchor's universe, copied when set; null for TIME.
-  """
   universeId: ID
-
-  """
-  D-875: the address of its anchor's universe, with its sign (%paris), copied when set; null for TIME.
-  """
   universe: String
-
-  """
-  D-875: its post's author, the card copied when set; null for another anchor.
-  """
   anchorAuthor: AccountRef
 }
 
@@ -12670,9 +9864,6 @@ type ListeningQueuePage {
   totalSeconds: Int!
 }
 
-"""
-D-460 (contracts/api-v2/ai.graphql), the part this backend serves since D-928 lot S2: the listening prompt's AI action.
-"""
 enum AiLevel {
   STANDARD
   ADVANCED
@@ -12728,9 +9919,6 @@ type AiResult {
   availableUntil: AWSDateTime!
 }
 
-"""
-An agent attestation given: the token (compact JWT), its id, its external service (normalized), its end.
-"""
 type AgentAttestation {
   expiresAt: AWSDateTime!
   jti: ID!
@@ -12750,15 +9938,8 @@ type AgentAttestationPage {
   next: String
 }
 
-"""
-D-921: a meme (a still image, an animated image of ≤ 6 s, a sticker), served as one WebP of ≤ 512 px; removed: its id and removed only.
-"""
 type Meme {
   id: ID!
-
-  """
-  The CDN path of its WebP (the client prefixes the cell's media domain); null when removed.
-  """
   url: String
   width: Int
   height: Int
@@ -12766,27 +9947,13 @@ type Meme {
   durationMs: Int
   blurhash: String
   alt: String
-
-  """
-  D-921 lot 2 (v192.7.0): alt is its automatic alternative text, written by the platform (read as such by the screen readers); false for its author's text, without alt, and when removed.
-  """
   altAutomatic: Boolean!
   keywords: [String!]!
   author: AccountRef
   createdAt: AWSDateTime
-
-  """PROCESSING (its author's only), READY, REMOVED."""
   state: String!
   removed: Boolean!
-
-  """
-  In My memes of the caller (false where not read: a message, a meme reaction).
-  """
   kept: Boolean!
-
-  """
-  D-921 lot 2: who added it to the meme collection read (universeMemes only; null elsewhere, and for an addition made before it was kept).
-  """
   addedBy: AccountRef
 }
 

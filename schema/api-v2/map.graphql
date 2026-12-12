@@ -1,6 +1,3 @@
-"""
-The bounds of the area of the map shown (WGS 84).
-"""
 input BoundsInput {
   east: Float!
   north: Float!
@@ -8,224 +5,69 @@ input BoundsInput {
   west: Float!
 }
 
-"""
-The last position of a live share.
-"""
 type LivePosition {
-  """
-  Since v84.0.0 (D-248): its map avatar; null without one (the profile picture is shown).
-  """
   mapAvatar: MapAvatar
-  """
-  Since v84.0.0 (D-248): the state of its map avatar.
-  """
   state: MapAvatarState
-  """
-  The identifier of the account.
-  """
   accountId: ID!
-  """
-  When the position was taken.
-  """
   at: AWSDateTime!
-  """
-  The point (WGS 84); since v94.0.0 (D-288), for a minor sharer, the center of its map cell (mapCell), never the
-  point sent.
-  """
   point: Point!
-  """
-  Since v94.0.0 (D-288): the map cell of resolution 8 (about 1 kilometre) the position lies in, for a minor sharer,
-  turned by the backend before any recipient reads it; null for an adult sharer.
-  """
   mapCell: String
-  """
-  The time to arrival at the meeting point, in seconds; null when unknown.
-  """
   secondsToMeetingPoint: Int
-  """
-  The time to arrival at the place of the message meet-up the live share is for, in seconds (0 to 86,400), computed by the sharer's app; null when unknown, when the live share is not for a message meet-up, since D-348 when the estimate is above 86,400 seconds, and for a minor sharer. Kept with the last position only.
-  """
   secondsToMeetUp: Int
-  """
-  How the sharer travels to the message meet-up (FOOT or BICYCLE); null with secondsToMeetUp.
-  """
   meetUpMode: RouteMode
-  """
-  Since D-348: true when secondsToMeetUp is estimated on the sharer's device while the directions cannot be computed (shown "about N minutes"); false when secondsToMeetUp is the time of the directions or is null, and when the live share is not for a message meet-up. Always present.
-  """
   meetUpEstimated: Boolean!
-  """
-  The live share.
-  """
   shareId: ID!
 }
 
-"""
-A live share in progress: its sharer (accountId), its discussion (a conversation or a group chat), its
-start and end, the event or the message meet-up it lasts until, the meeting point of its group chat (or of the
-route of its event).
-"""
 type LiveShare {
-  """
-  The identifier of the live share.
-  """
   id: ID!
-  """
-  The identifier of the account.
-  """
   accountId: ID!
-  """
-  The discussion of the live share: a conversation or a group chat.
-  """
   discussion: DiscussionRef!
-  """
-  When it started.
-  """
   startedAt: AWSDateTime!
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime!
-  """
-  The universe event it lasts until; null otherwise.
-  """
   eventId: ID
-  """
-  The message of the message meet-up it lasts until 15 minutes after; null otherwise.
-  """
   meetUpId: ID
-  """
-  The meeting point; null when none.
-  """
   meetingPoint: Place
 }
 
-"""
-A locatable resident: its map cell (H3, resolution 8, about 1 kilometre across; never its position), its
-activity, its end; "account" its display copy.
-"""
 type Locatable {
-  """
-  Since v84.0.0 (D-248): its map avatar; null without one (the profile picture is shown).
-  """
   mapAvatar: MapAvatar
-  """
-  Since v84.0.0 (D-248): the state of its map avatar.
-  """
   state: MapAvatarState
-  """
-  The account, as shown.
-  """
   account: AccountRef
-  """
-  The identifier of the account.
-  """
   accountId: ID!
-  """
-  The activity it is locatable for.
-  """
   activity: String!
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime!
-  """
-  Its map cell (H3, resolution 8, about 1 kilometre across), never its position.
-  """
   mapCell: String!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  When it was last updated.
-  """
   updatedAt: AWSDateTime!
 }
 
-"""
-How close the phone estimates a person: IMMEDIATE under about 10 cm, NEAR to about 2 m, FAR beyond.
-"""
 enum NearbyCloseness {
   FAR
   IMMEDIATE
   NEAR
 }
 
-"""
-A person in mutual discovery with the caller; "label": their nearby label (the handle with its
-"@", or the text they chose); "lastSeenAt": the last time the caller's phone saw them.
-"""
 type NearbyPerson {
-  """
-  The account, as shown.
-  """
   account: AccountRef!
-  """
-  How close the person is.
-  """
   closeness: NearbyCloseness!
-  """
-  Whether the caller and the person are connected.
-  """
   connected: Boolean!
-  """
-  Its nearby label: the text it chose, or its handle.
-  """
   label: String!
-  """
-  When the person was last seen around.
-  """
   lastSeenAt: AWSDateTime!
-  """
-  The nearby token seen.
-  """
   token: String!
 }
 
-"""
-A request to connect through Nearby, with the status the caller sees; it expires 2 minutes
-after it was sent. "fromLabel", "toLabel": the nearby labels of the two people when it was sent.
-"""
 type NearbyRequest {
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  When it expires.
-  """
   expiresAt: AWSDateTime!
-  """
-  The sender, as shown.
-  """
   from: AccountRef!
-  """
-  The nearby label of the sender.
-  """
   fromLabel: String!
-  """
-  The identifier of the nearby request.
-  """
   id: ID!
-  """
-  The state of the nearby request.
-  """
   status: NearbyRequestStatus!
-  """
-  The recipient, as shown.
-  """
   to: AccountRef!
-  """
-  The nearby label of the recipient.
-  """
   toLabel: String!
 }
 
-"""
-WAITING (both; the sender also while refused), CONNECTED (both), REFUSED (the recipient only), NO_ANSWER (the
-sender, once expired).
-"""
 enum NearbyRequestStatus {
   CONNECTED
   NO_ANSWER
@@ -233,246 +75,78 @@ enum NearbyRequestStatus {
   WAITING
 }
 
-"""
-A nearby token seen around, and its closeness.
-"""
 input NearbySightingInput {
   closeness: NearbyCloseness!
-  """
-  The token.
-  """
   token: String!
 }
 
-"""
-A place: its name and its point (WGS 84). G-8: lat and lon were the same as point.
-"""
 type Place {
-  """
-  The name of the place.
-  """
   name: String!
-  """
-  The point (WGS 84).
-  """
   point: Point!
 }
 
-"""
-A place as an argument: its name (1 to 100 visible characters) and its point (PLACE_INVALID).
-"""
 input PlaceInput {
   name: String!
   point: PointInput!
 }
 
-"""
-A place found by the cartography (places): "id" its open data id (the "boundaryId" of a
-universe territory), "kind" its kind (a city, a station…), "universes" the public universes
-whose universe territory holds it, of any field (a circle by its distance to the center, a
-boundary when the place is the boundary).
-"""
 type PlaceMatch {
-  """
-  Its postal address, when the cartography gives one; null otherwise.
-  """
   address: String
-  """
-  The identifier of the place match.
-  """
   id: String
-  """
-  The kind of the place match.
-  """
   kind: String
-  """
-  Its local name (since v63.2.0, D-170: contracts/map.md): the name of the place in its own language, beside
-  "name" in the language asked; null when the same, or not given by the cartography yet.
-  """
   localName: String
-  """
-  The name of the place match.
-  """
   name: String!
-  """
-  The point (WGS 84).
-  """
   point: Point!
-  """
-  The addresses of the universes, with their sign: the public universes whose universe territory holds the place. Since
-  D-470 (map/map.feature), the apps show none of them: the search of a place offers places only; kept served until a
-  later contract.
-  """
   universes: [String!]!
 }
 
-"""
-A point of the map (as an argument: PointInput): a latitude of -90 to 90, a longitude of -180 to 180.
-"""
 type Point {
-  """
-  Its latitude.
-  """
   lat: Float!
-  """
-  Its longitude.
-  """
   lon: Float!
 }
 
-"""
-A point (WGS 84).
-"""
 input PointInput {
   lat: Float!
   lon: Float!
 }
 
-"""
-A position of a live share: when, where, and the seconds to the meeting point.
-"""
 input PositionInput {
-  """
-  When.
-  """
   at: AWSDateTime!
   lat: Float!
   lon: Float!
   secondsToMeetingPoint: Int
-  """
-  The time to arrival at the place of the message meet-up, in seconds, 0 to 86,400; only for the live share of a message meet-up. Out of range, or without meetUpMode, POSITIONS_INVALID. Since D-348, the app sends null for an estimate above 86,400 seconds (no time to arrival is shown), and the app of a minor always sends null.
-  """
   secondsToMeetUp: Int
-  """
-  How the sharer travels to the message meet-up: FOOT or BICYCLE only. Any other value, POSITIONS_INVALID.
-  """
   meetUpMode: RouteMode
-  """
-  Since D-348: true when secondsToMeetUp is estimated on the device while the directions cannot be computed, false or null when it is the time of the directions. True with secondsToMeetUp null, POSITIONS_INVALID.
-  """
   meetUpEstimated: Boolean
 }
 
-"""
-The route of a universe event: its 2 to 100 points as drawn (since v131.0.0, D-413, 2 to 2,000 points and at most
-1,000 kilometres), its mode, whether it is snapped to
-the streets and paths ("snapped"; its "line" then the line through them, 2,000 points at most;
-null: the points drawn are the line), its stages, its meeting point (null: its start), its length
-(metres), duration (seconds) and elevation. As an argument (RouteInput): "points", "mode",
-"snap", "stages", "meetingPoint" (the others ignored).
-"""
 type Route {
-  """
-  Its ascent, in metres; null when unknown.
-  """
   ascent: Int
-  """
-  Its descent, in metres; null when unknown. Since v131.0.0 (D-413), the elevation loss of the route.
-  """
   descent: Int
-  """
-  Its line, point by point; null when drawn by hand.
-  """
   line: [Point!]
-  """
-  The meeting point; null when none.
-  """
   meetingPoint: Place
-  """
-  Its length, in metres; null when unknown.
-  """
   metres: Int
-  """
-  How it is travelled. Since v131.0.0 (D-413, routes.feature): its main travel mode, the travel mode of the longest
-  share of its length, its water crossings left out (of its longest segment for a route on water only).
-  """
   mode: RouteMode!
-  """
-  Since v131.0.0 (D-413, routes.feature): its route segments, 1 to 100, in the order of its points, the first from the
-  point 0; a route saved before v131.0.0 answers one segment, in its mode.
-  """
   segments: [RouteSegment!]!
-  """
-  Since v131.0.0 (D-413): its elevation profile, at most 200 samples evenly spaced along the whole route, its start
-  and its end included; from the routing for a route that follows the ways, from the elevation of the ground for a free
-  line (contracts/map.md § Route recordings); empty when unknown. For another caller than its author, the samples within
-  the parts its privacy zones hide are left out, as they are of its line (metres stays the distance from the start of the
-  whole route).
-  """
   profile: [ElevationSample!]!
-  """
-  Since v131.0.0 (D-413, route-recording.feature): the posts attached to its line at the save of its route recording, a
-  photo or a clip taken during it, each at its index in points, 60 at most; served under the visibility of the route,
-  except a post the caller may not read (deleted, removed, of an account blocked either way); for another caller than its
-  author, none at a point that a privacy zone of its author hides; never the time a photo or a clip was taken. The one
-  exception to the rounding of a placed post (placed-posts.feature): everywhere else the post stays rounded. Empty when
-  none.
-  """
   posts: [RoutePost!]!
-  """
-  Its points as placed.
-  """
   points: [Point!]!
-  """
-  Its time, in seconds; null when unknown. Since v101.2.0 (routes.feature): when the route does not follow the ways
-  (snapped false) and seconds is null, the apps show an estimated duration, its metres at 5 km/h on foot and 15 km/h
-  by bicycle, told "estimated".
-  """
   seconds: Int
-  """
-  Whether it was asked to follow the ways.
-  """
   snap: Boolean!
-  """
-  Whether it follows the ways (false when the routing was starting: kept as drawn).
-  """
   snapped: Boolean!
-  """
-  Its stages; null when none.
-  """
   stages: [Stage!]
-  """
-  Whether it is a loop, its end joined to its start (since v92.1.0); false otherwise.
-  """
   loop: Boolean!
-  """
-  Since v128.0.0 (D-408, routes.feature): its route difficulty, from its duration for its mode (seconds, else
-  estimatedSeconds) and its ascent, the harder of both, by the thresholds map.routeDifficulty of the platform (on foot
-  EASY up to 2 hours and 300 metres, MODERATE up to 5 hours and 900 metres; by bicycle 2 hours and 400 metres, 5 hours
-  and 1,200 metres; DIFFICULT beyond); from its duration alone when ascent is null; null when its length is unknown.
-  Since v131.0.0 (D-413): by the thresholds of its main travel mode (mode), from the duration of its segments
-  together, its water crossings left out (RouteSegment.waterCrossing, each with its own difficulty).
-  """
   difficulty: RouteDifficulty
-  """
-  Since v128.0.0 (D-408): its estimated duration, in seconds, when it does not follow the streets and paths (snapped
-  false): its metres at 5 km/h on foot and 15 km/h by bicycle, told "estimated"; null when it follows them (seconds) or
-  when its length is unknown. One name per concept: seconds is the duration measured along the ways. Since v131.0.0
-  (D-413): the sum of the estimatedSeconds of its segments, its water crossings left out (the speeds map.routeSpeeds,
-  contracts/map.md § Route recordings).
-  """
   estimatedSeconds: Int
-  """
-  Since v128.0.0 (D-408): its route surfaces along the streets and paths it follows (snapped true), each with its
-  metres, the longest first, from the routing (contracts/map.md § The explore filter); empty when it does not follow
-  them.
-  """
   surfaces: [RouteSurfaceShare!]!
 }
 
-"""
-Since v128.0.0 (D-408, routes.feature): the route difficulty of a route.
-"""
 enum RouteDifficulty {
   DIFFICULT
   EASY
   MODERATE
 }
 
-"""
-Since v128.0.0 (D-408, routes.feature): a route surface: PAVED (asphalt, concrete, paving), COBBLESTONES (cobblestones,
-setts, rough paving), GRAVEL (gravel, compacted), UNPAVED (earth, grass, a path).
-"""
 enum RouteSurface {
   COBBLESTONES
   GRAVEL
@@ -480,33 +154,15 @@ enum RouteSurface {
   UNPAVED
 }
 
-"""
-Since v128.0.0 (D-408): a route surface and its share of the length of a route.
-"""
 type RouteSurfaceShare {
-  """
-  The route surface.
-  """
   surface: RouteSurface!
-  """
-  The metres of the route along it.
-  """
   metres: Int!
 }
 
-"""
-A route as drawn or snapped (route), to keep with a universe event. Since v131.0.0 (D-413): "segments" gives its route
-segments (null: one segment in "mode"); "recorded" tells a line recorded on a phone (route-recording.feature),
-simplified by the app as a line drawn by hand; "ascent" and "descent" sent by the app (the barometer of the phone) are
-kept only where the elevation of the ground is not known (contracts/map.md § Route recordings).
-"""
 input RouteInput {
   ascent: Int
   descent: Int
   line: [PointInput!]
-  """
-  The meeting point; null when none.
-  """
   meetingPoint: PlaceInput
   metres: Int
   mode: RouteMode!
@@ -515,156 +171,52 @@ input RouteInput {
   snap: Boolean
   snapped: Boolean
   stages: [StageInput!]
-  """
-  Since v92.1.0: a loop (false when not given). A line drawn by hand is simplified by the app, keeping its shape (5
-  metres by default, a setting of the platform team), to at most 1,000 points before it is sent, with handDrawn
-  true (ROUTE_INVALID beyond; 100 points placed point by point). Since v131.0.0 (D-413): at most 2,000 points, drawn
-  by hand, recorded or placed point by point, and 1,000 kilometres.
-  """
   loop: Boolean
-  """
-  Since v92.1.0: a line drawn by hand or imported, up to 1,000 points (false when not given: 2 to 100 points). Since
-  v131.0.0 (D-413): up to 2,000 points either way.
-  """
   handDrawn: Boolean
-  """
-  Since v131.0.0 (D-413): the route segments, 1 to 100, the first from the point 0, each "from" after the one before
-  (ROUTE_INVALID otherwise); null: one segment in mode. snap true with a segment that is not on foot nor by bicycle:
-  ROUTE_SNAP_NOT_OFFERED, on saveMapRoute and on the route of a universe event (createUniverseEvent,
-  changeUniverseEvent) alike; a snapping that cannot be followed for a mode that offers it keeps the line as drawn
-  (snapped false), as before.
-  """
   segments: [RouteSegmentInput!]
-  """
-  Since v131.0.0 (D-413): a line recorded on a phone (route-recording.feature), a free line (false when not given).
-  """
   recorded: Boolean
-  """
-  Since v131.0.0 (D-413, route-recording.feature): the posts of the owner attached to the line, 0 to 60, each at an
-  index within points (ROUTE_INVALID otherwise; POST_NOT_FOUND for a post that is not the owner's); given only with the
-  first save of a route recording (recorded true and no id: ROUTE_INVALID otherwise), the one moment a photo or a clip
-  is attached; null: kept as they are when a route is changed, none for a new one.
-  """
   posts: [RoutePostInput!]
 }
 
-"""
-Since v131.0.0 (D-413, route-recording.feature): a post placed on the line of a route: the index, in Route.points, of
-the point where its photo or its clip was taken, and the post. The post keeps its own place, rounded as any placed post
-(placed-posts.feature); only the route knows that point, which its line already shows. As an argument:
-RoutePostInput.
-"""
 type RoutePost {
-  """
-  The index of its point in Route.points.
-  """
   index: Int!
-  """
-  The post.
-  """
   postId: ID!
 }
 
-"""
-Since v131.0.0 (D-413): a post placed on the line of a route, to save.
-"""
 input RoutePostInput {
   index: Int!
   postId: ID!
 }
 
-"""
-Since v131.0.0 (D-413, routes.feature): a route segment, from its point "from" (an index in Route.points) up to the
-next segment, in its travel mode; its length, its estimated duration (its metres at the speed of its travel mode, the
-setting map.routeSpeeds; null when it follows the ways, its duration then in Route.seconds) and its route difficulty
-by the thresholds of its travel mode; waterCrossing true for a segment on water (PADDLE, BOAT, SWIM) in a route that has
-a segment on land, counted apart: Route.estimatedSeconds and Route.difficulty leave it out, and the apps show it apart.
-"""
 type RouteSegment {
-  """
-  The index, in Route.points, of its first point.
-  """
   from: Int!
-  """
-  Its travel mode.
-  """
   mode: RouteMode!
-  """
-  Its length, in metres; null when unknown.
-  """
   metres: Int
-  """
-  Its estimated duration, in seconds; null when it follows the ways or when its length is unknown.
-  """
   estimatedSeconds: Int
-  """
-  Its route difficulty for its travel mode; null when its length is unknown.
-  """
   difficulty: RouteDifficulty
-  """
-  Whether it is a water crossing, counted apart.
-  """
   waterCrossing: Boolean!
 }
 
-"""
-Since v131.0.0 (D-413): a route segment to save: "from", the index in RouteInput.points of its first point, and its
-travel mode "mode".
-"""
 input RouteSegmentInput {
   from: Int!
   mode: RouteMode!
 }
 
-"""
-Since v131.0.0 (D-413): a sample of an elevation profile: its distance from the start of the route, in metres, and the
-elevation there, in metres above the sea.
-"""
 type ElevationSample {
-  """
-  Its distance from the start, in metres.
-  """
   metres: Int!
-  """
-  The elevation there, in metres above the sea.
-  """
   elevation: Int!
 }
 
-"""
-Since v131.0.0 (D-413, route-recording.feature): the figures of the route recording a route was saved from: its moving
-time (its pauses left out) and its total time, in seconds; never when it started, which the platform does not keep.
-Served to the owner of the route only.
-"""
 type RouteRecordingFigures {
-  """
-  Its moving time, in seconds.
-  """
   movingSeconds: Int!
-  """
-  Its total time, in seconds, its pauses included (86,400 at most).
-  """
   totalSeconds: Int!
 }
 
-"""
-Since v131.0.0 (D-413): the figures of a route recording, sent with the route saved from it (MapRouteInput.recording):
-movingSeconds 0 to totalSeconds, totalSeconds 1 to 86,400 (ROUTE_INVALID otherwise).
-"""
 input RouteRecordingFiguresInput {
   movingSeconds: Int!
   totalSeconds: Int!
 }
 
-"""
-How a route is travelled: on foot or by bicycle. Since v131.0.0 (D-413, routes.feature), its travel mode: on foot
-(FOOT without more, WALK, RUN, HIKE), by bicycle (BICYCLE without more, ROAD_BICYCLE, MOUNTAIN_BICYCLE, GRAVEL_BICYCLE),
-HORSE (on horseback), WHEELCHAIR (in a wheelchair), on snow (ALPINE_SKI, CROSS_COUNTRY_SKI, SKI_TOURING, SNOWSHOES), on
-water (PADDLE "kayak or paddle", BOAT "sail or boat", SWIM "open-water swim"); only the modes on foot and by bicycle
-follow the streets and paths (snap). A client shows a value it does not know as FOOT. The live share of a message meet-up
-(meetUpMode) takes FOOT and BICYCLE only, as before (POSITIONS_INVALID); route(snap: true) takes the modes on foot and
-by bicycle only (ROUTE_SNAP_NOT_OFFERED).
-"""
 enum RouteMode {
   ALPINE_SKI
   BICYCLE
@@ -685,94 +237,34 @@ enum RouteMode {
   WHEELCHAIR
 }
 
-"""
-A stage of a route (as an argument: StageInput): at its point "index", named 1 to 60 visible characters.
-"""
 type Stage {
-  """
-  Its index among the points of the route.
-  """
   index: Int!
-  """
-  The name of the stage.
-  """
   name: String!
-  """
-  The post it holds (since v92.1.0: a video, an image or a text, that the caller reads); null when none.
-  """
   postId: ID
 }
 
-"""
-A stage of a route.
-"""
 input StageInput {
   index: Int!
-  """
-  The name of the stage input.
-  """
   name: String!
-  """
-  Since v92.1.0: the post it holds (POST_NOT_FOUND).
-  """
   postId: ID
 }
 
-"""
-The universe territory of a public universe of the first level (contracts/map.md § The universe
-territory): an open administrative boundary of the cartography ("id" the id of its PlaceMatch,
-"kind" its kind such as "boundary:administrative") or a circle ("id" null, "kind" "circle",
-"center" and "radius"; "name" the name of the place at its center).
-"""
 type Territory {
-  """
-  Its center.
-  """
   center: Point
-  """
-  The identifier of the territory.
-  """
   id: String
-  """
-  The kind of the territory.
-  """
   kind: String!
-  """
-  The name of the territory.
-  """
   name: String!
-  """
-  Its radius.
-  """
   radius: TerritoryRadius
 }
 
-"""
-A universe territory chosen: a boundary (boundaryId, the id of its place) or a circle (center and radius).
-"""
 input TerritoryChoiceInput {
   boundaryId: String
-  """
-  Its center.
-  """
   center: PlaceInput
-  """
-  The kind of the territory choice input.
-  """
   kind: String
-  """
-  The name of the territory choice input.
-  """
   name: String
-  """
-  Its radius.
-  """
   radius: TerritoryRadius
 }
 
-"""
-The eight radii of a circle as a universe territory (since v49.8.0): 150 m to 25 km.
-"""
 enum TerritoryRadius {
   KM1
   KM10
@@ -784,67 +276,24 @@ enum TerritoryRadius {
   M500
 }
 
-"""
-The zone of a universe event: a circle around "center" of one of five radii, shown instead of the
-point of its place until the place is revealed: at "revealAt" (before the start; at the start
-when the start moved before it; without it, at the start), or at once to the attendees only
-("revealToAttendees"). As an argument (ZoneInput): with the hidden "place" (its name) and its
-"point" (within the circle), required there; served, "place" and "point" are always null.
-"""
 type Zone {
-  """
-  Its center.
-  """
   center: Point!
-  """
-  The place.
-  """
   place: String
-  """
-  The point (WGS 84).
-  """
   point: Point
-  """
-  Its radius.
-  """
   radius: ZoneRadius!
-  """
-  When its point is revealed; null when never or already.
-  """
   revealAt: AWSDateTime
-  """
-  Whether its point is revealed to the attendees only.
-  """
   revealToAttendees: Boolean!
 }
 
-"""
-The zone of a universe event: its center, radius, place, and when its point is revealed.
-"""
 input ZoneInput {
-  """
-  Its center.
-  """
   center: PointInput!
-  """
-  The place.
-  """
   place: String
-  """
-  The point (WGS 84).
-  """
   point: PointInput
-  """
-  Its radius.
-  """
   radius: ZoneRadius!
   revealAt: AWSDateTime
   revealToAttendees: Boolean
 }
 
-"""
-The radius of the zone of a universe event.
-"""
 enum ZoneRadius {
   KM1
   KM2_5
@@ -853,9 +302,6 @@ enum ZoneRadius {
   M500
 }
 
-"""
-Since v84.0.0 (D-248): a layer of a map avatar, one part per layer at most.
-"""
 enum AvatarLayer {
   ACCESSORY
   BODY
@@ -864,86 +310,34 @@ enum AvatarLayer {
   HAIR
 }
 
-"""
-Since v84.0.0 (D-248): a part of the avatar catalog, a layered 2D image made by the platform or under the
-CC0 licence, approved by the platform team.
-"""
 type AvatarPart {
-  """
-  The identifier of the part.
-  """
   id: ID!
-  """
-  The layer it is drawn in.
-  """
   layer: AvatarLayer!
-  """
-  Its name, in the language asked.
-  """
   name: String!
-  """
-  The URL of its image (SVG) on the CDN.
-  """
   imageUrl: AWSURL!
-  """
-  True for a free part, false for a paid cosmetic part.
-  """
   free: Boolean!
-  """
-  True once the caller may wear it: a free part, or a paid cosmetic part bought.
-  """
   owned: Boolean!
-  """
-  The price of a paid cosmetic part in the currency of the caller, in minor units; null for a free part. Since
-  v101.15.0: computed from the cost estimate of the part by the selling price rule (D-316, subscriptions.feature);
-  since D-457, a consumer offer: its market price (payments.md § Consumer offers and professional offers).
-  """
   priceMinor: Int
-  """
-  The currency of priceMinor (ISO 4217); null for a free part.
-  """
   currency: String
 }
 
-"""
-Since v84.0.0 (D-248): a map avatar, its parts by layer.
-"""
 type MapAvatar {
-  """
-  Its parts, one per layer at most.
-  """
   parts: [AvatarPart!]!
-  """
-  When it was last changed.
-  """
   updatedAt: AWSDateTime!
 }
 
-"""
-Since v84.0.0 (D-248): the state of a map avatar on the map, computed by the platform from the map presence,
-the live share or the locatable resident: MOVING beyond 100 metres in the last 10 minutes, AT_EVENT within the
-place or the zone of a universe event in progress its owner attends, IDLE otherwise.
-"""
 enum MapAvatarState {
   AT_EVENT
   IDLE
   MOVING
 }
 
-"""
-Since v84.0.0 (D-248): the precision a connected account sees a map presence at: NEIGHBOURHOOD (H3
-resolution 8, about 1 kilometre, the default), CITY (H3 resolution 6, about 36 square kilometres), EXACT (the
-point).
-"""
 enum MapPresencePrecision {
   CITY
   EXACT
   NEIGHBOURHOOD
 }
 
-"""
-Since v84.0.0 (D-248): how long a map presence lasts.
-"""
 enum MapPresenceDuration {
   EIGHT_HOURS
   ONE_DAY
@@ -951,36 +345,16 @@ enum MapPresenceDuration {
   SEVEN_DAYS
 }
 
-"""
-Since v84.0.0 (D-248): a connected account of the audience of a map presence and its precision.
-"""
 type MapPresenceViewer {
-  """
-  The identifier of the connected account.
-  """
   accountId: ID!
-  """
-  The precision it sees.
-  """
   precision: MapPresencePrecision!
 }
 
-"""
-Since v84.0.0 (D-248): a connected account of the audience, as an argument; precision by default the
-precision of the audience.
-"""
 input MapPresenceViewerInput {
   accountId: ID!
   precision: MapPresencePrecision
 }
 
-"""
-Since v84.0.0 (D-248): the audience of a map presence, as an argument: all the connected accounts
-(allConnections) or those listed (viewers), at "precision" (NEIGHBOURHOOD by default), and the residents of
-at most 3 public universes the caller is a resident of (universes, seeing groups only). A minor: universes
-empty, else MAP_PRESENCE_CONNECTIONS_ONLY; since v94.0.0 (D-288), a minor never EXACT (precision nor a viewer),
-else MAP_PRESENCE_PRECISION_NOT_ALLOWED; 4 universes or more: MAP_PRESENCE_UNIVERSE_LIMIT.
-"""
 input MapPresenceAudienceInput {
   allConnections: Boolean!
   precision: MapPresencePrecision
@@ -988,156 +362,49 @@ input MapPresenceAudienceInput {
   universes: [String!]!
 }
 
-"""
-Since v84.0.0 (D-248): the map presence of the caller.
-"""
 type MyMapPresence {
-  """
-  True for all the connected accounts.
-  """
   allConnections: Boolean!
-  """
-  The precision of the connected accounts not listed in viewers.
-  """
   precision: MapPresencePrecision!
-  """
-  The connected accounts listed, with their precision.
-  """
   viewers: [MapPresenceViewer!]!
-  """
-  The addresses of the universes whose residents see groups ("%paris").
-  """
   universes: [String!]!
-  """
-  True in the ghost mode: nobody sees it.
-  """
   ghost: Boolean!
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime!
-  """
-  When its map cell or point was last updated.
-  """
   updatedAt: AWSDateTime!
 }
 
-"""
-Since v84.0.0 (D-248): the map presence of a connected account, as the caller may see it: its map cell at
-its precision, or its point (EXACT only).
-"""
 type MapPresence {
-  """
-  The account, as shown.
-  """
   account: AccountRef
-  """
-  The identifier of the account.
-  """
   accountId: ID!
-  """
-  The precision the caller sees.
-  """
   precision: MapPresencePrecision!
-  """
-  The map cell (H3, resolution 8 or 6); null with EXACT.
-  """
   mapCell: String
-  """
-  The point (WGS 84), EXACT only; null otherwise.
-  """
   point: Point
-  """
-  Its map avatar; null without one (the profile picture is shown).
-  """
   mapAvatar: MapAvatar
-  """
-  The state of its map avatar.
-  """
   state: MapAvatarState!
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime!
-  """
-  When it was last updated.
-  """
   updatedAt: AWSDateTime!
 }
 
-"""
-Since v84.0.0 (D-248): a group of map presence of the residents of a universe in a map cell (H3, resolution
-8), from 3 residents; never a name, an avatar nor a point.
-"""
 type MapPresenceGroup {
-  """
-  The map cell (H3, resolution 8).
-  """
   mapCell: String!
-  """
-  The number of people, 3 or more, each counted once (a map presence and a locatable resident of the same
-  person count one).
-  """
   count: Int!
 }
 
-"""
-Since v84.0.0 (D-248): the place of a placed post: a point of interest of the cartography at its point
-(pointOfInterest true, point set), or a map cell of about 1 kilometre (H3, resolution 8), point null.
-"""
 type PostPlace {
-  """
-  The name shown: the name of the point of interest, else the name of the district of the map cell.
-  """
   name: String!
-  """
-  True for a point of interest.
-  """
   pointOfInterest: Boolean!
-  """
-  The point of a point of interest; null otherwise.
-  """
   point: Point
-  """
-  The map cell (H3, resolution 8) of the place, always set.
-  """
   mapCell: String!
-  """
-  Since v86.3.0: the identifier of the point of interest (the placeId of PostPlaceInput); null otherwise.
-  """
   placeId: String
-  """
-  Since v92.0.0 (D-285, placed-videos.feature): the precision of a placed video, EXACT (a point of interest, point set), NEIGHBOURHOOD
-  or CITY (point null, mapCell the cell of resolution 8 at the center of the city); NEIGHBOURHOOD for a post
-  without a video.
-  """
   precision: PlacePrecision!
-  """
-  Since v92.0.0: the moment of the video its pin opens at, in milliseconds; null for its start.
-  """
   atMs: Int
 }
 
-"""
-The precision of the place of a placed video (since v92.0.0, D-285): the exact point (of a point of interest only), the
-neighbourhood (the map cell of about 1 kilometre) or the city. A minor: CITY at most.
-"""
 enum PlacePrecision {
   CITY
   EXACT
   NEIGHBOURHOOD
 }
 
-"""
-Since v84.0.0 (D-248): the place an author chooses for a post: a point of interest (placeId, from places)
-kept at its point, or any point, rounded to its map cell by the platform before anything is kept.
-POST_PLACE_NOT_ALLOWED in a private universe, a reply, a repost or a quote; since v92.0.0 (D-285), a post with a
-clip or a long video is placed in a private universe too, seen by its members only. Since v92.0.0: precision (a
-post with a video only, NEIGHBOURHOOD when not given; POST_PLACE_PRECISION_NOT_ALLOWED for a post without a video, and for EXACT without a point of interest (placeId);
-EXACT and NEIGHBOURHOOD read as CITY for a minor); atMs (the moment its pin opens at, within the video);
-recordingStartedAt (the start of the recording, read on the device and shown to the author, for the points of
-view; never kept otherwise).
-"""
 input PostPlaceInput {
   placeId: String
   point: PointInput
@@ -1146,315 +413,71 @@ input PostPlaceInput {
   recordingStartedAt: AWSDateTime
 }
 
-"""
-Since v84.0.0 (D-248): a placed post on the map: the post and its place.
-"""
 type MapPost {
-  """
-  The identifier of the post.
-  """
   postId: ID!
-  """
-  The full path of its universe, a sub-universe included ("%paris/velo" for a post of "%paris/velo"), never its
-  universe of the first level only (D-359).
-  """
   universe: String!
-  """
-  Its place.
-  """
   place: PostPlace!
-  """
-  When it was published (the pulse ring under 1 hour).
-  """
   createdAt: AWSDateTime!
-  """
-  Since v92.0.0 (D-285): whether it carries a clip or a long video (the layer "Videos").
-  """
   video: Boolean!
-  """
-  Since v101.21.0 (D-285): the poster of its clip or long video (the pin of the layer "Videos"), on the media CDN;
-  null for a post without a video.
-  """
   posterUrl: AWSURL
-  """
-  Since v101.21.0 (D-285): the duration of its clip or long video, in milliseconds; null without a video.
-  """
   durationMs: Int
-  """
-  Since v114.2.0 (map-markers.feature, D-349, D-350; contracts/map.md § "Since v114.2.0"): the photo of a placed post
-  with a photo, drawn in its portrait on the map: its first image (Post.images, the first), on the media CDN, as the
-  URL of one variant of that image that exists (<url>/<width>.webp, a width among its Image.widths): the smallest
-  width served of at least 192 pixels (twice the 96 pixels of a map marker), else, for an image narrower than that,
-  the largest width served. The client reads this URL as given and never builds a URL nor asks a width of its own.
-  The same image the post shows (an area hidden after posting stays hidden), under the same visibility rules as the
-  post. Null for a post without an image and for a post with a clip or a long video (posterUrl).
-  """
   photoUrl: AWSURL
-  """
-  Since D-368 (gathering-sheet.feature; contracts/map.md § The gathering sheet): its author, as shown (the avatar of a
-  gathering thumbnail). Asked by the gathering sheet (mapGathering, placeCard) only: the reads that draw the map
-  (mapPosts) do not ask it and keep their cost; the files of the map highlights keep the id of the author only. A
-  deleted account as AccountRef shows it.
-  """
   author: AccountRef!
-  """
-  Since D-365 (decided on 2026-11-15; contracts/map.md § "Since D-365"): the id of its author, answered by every read
-  of the placed posts (mapPosts, mapGathering, placeCard), so that a signed-in app leaves out on the device the placed
-  posts of an account of hiddenAccounts (D-360), as it does for the files of the map highlights.
-  """
   authorId: ID!
-  """
-  Since D-368 (gathering-sheet.feature): for the post of a published experience feat, the id of its place experience
-  (placeFeat(id), startPlaceFeatRun: its feat card and "Do it too"); null for another post. Since D-393 (decided on
-  2026-11-16; contracts/map.md § One map marker per place): such a post, placed at the point of interest of its place
-  feat, is answered by mapGathering under FEATS only, never by mapPosts nor in the posts or videos entries of the files
-  of the map highlights; since D-395, the post of a minor's published experience feat placed at the city keeps the rule
-  of a minor and is answered by mapPosts, at the city, as before.
-  """
   placeFeatId: ID
-  """
-  Since D-393 (decided on 2026-11-16; map-markers.feature, contracts/map.md § One map marker per place): the placeId of
-  the place with a place experience in whose round this placed post or placed video is drawn, a place-folded post: its point
-  of interest (PostPlace.placeId) carries a place experience shown on the map read (with universe, a place experience that universe
-  hosts or adopted); computed by the server. Null for a post at a point of interest without a place experience, for a post
-  rounded to its map cell (pointOfInterest false), for the post of a published experience feat (placeFeatId) and, since
-  D-395, for a post of a private universe (never a place-folded post). With FEATS among the map kinds chosen, the apps
-  never draw a post with foldedPlaceId set on its own: the round of its place counts it (MapPlaceFeats.foldedCount);
-  since D-395, whenever FEATS is not among the map kinds chosen, they draw it on its own, as any placed post or placed
-  video.
-  """
   foldedPlaceId: String
 }
 
-"""
-Since v84.1.0 (D-248, the pulse ring): a place with a placed post of less than 1 hour (mapRecentPlaces).
-"""
 type MapRecentPlace {
-  """
-  The map cell (H3, resolution 8) of the place, always set.
-  """
   mapCell: String!
-  """
-  True for a point of interest.
-  """
   pointOfInterest: Boolean!
-  """
-  The point of a point of interest; null otherwise.
-  """
   point: Point
-  """
-  When its last placed post the caller may read was published, less than 1 hour ago.
-  """
   lastPostAt: AWSDateTime!
 }
 
-"""
-A route as an object of its own (since v92.1.0, routes.feature): made by an account or the leadership of a universe,
-its URL ("/a/<handle>/w/<name>", "/u/<path>/w/<name>"), its line (route), its visibility (that of a playlist,
-PRIVATE when created; a universe route the visibility of its universe), and the original it was copied from. The
-parts within the privacy zones of its author are left out of route for every caller but its author. Since v101.2.0
-(D-288): its author receives the whole line and its app computes the part hidden to the others with
-myRoutePrivacyZones, by the rule of contracts/map.md § Routes; no field carries it.
-"""
 type MapRoute {
-  """
-  The identifier of the route.
-  """
   id: ID!
-  """
-  Its name, by the rules of a channel name, unique per owner.
-  """
   name: String!
-  """
-  Its canonical URL.
-  """
   url: AWSURL!
-  """
-  Its author, for the route of an account; null for a universe route.
-  """
   owner: AccountRef
-  """
-  Its universe ("%paris"), for a universe route; null otherwise.
-  """
   universe: String
-  """
-  Its visibility: PUBLIC, UNLISTED or PRIVATE (an account route); that of its universe for a universe route.
-  """
   visibility: PlaylistVisibility!
-  """
-  Its line, its stages, its mode, its length and its elevation.
-  """
   route: Route!
-  """
-  The URL of the route it was copied from ("Do this route"); null when it is an original, or once the original is
-  no longer readable.
-  """
   copiedFrom: AWSURL
-  """
-  The author of the original it was copied from; null otherwise.
-  """
   copiedFromAuthor: AccountRef
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  Its free tags, 0 to 5 (since v101.0.0, D-300), in their canonical form, without "#".
-  """
   tags: [String!]!
-  """
-  Its line as kept (since v101.0.0, contracts/map.md § Routes): the simplified line, at most 1,000 points (since
-  v131.0.0, D-413, 2,000 points), as an encoded polyline of precision 5, the parts its privacy zones hide left out for
-  another reader than its author.
-  """
   encodedLine: String!
-  """
-  Since v131.0.0 (D-413, route-recording.feature): the figures of the route recording it was saved from (its moving
-  time and its total time, never when it started), for its owner only; null for any other caller, and for a route that was not
-  recorded. A route joined from routes (joinMapRoutes) has none.
-  """
   recording: RouteRecordingFigures
-  """
-  Since D-415 (map/route-findability.feature): its route description, 0 to 500 visible characters of plain text, line
-  breaks kept, without formatting (its addresses and links stay text); null when none. Served to whoever may read the
-  route.
-  """
   description: String
-  """
-  Since D-415: the delegated agent that wrote its route description last, for the Automated mark ("via scribe ·
-  Automated"), with the name it had then; null when written by the owner or the leadership itself, or when there is no
-  route description.
-  """
   descriptionAgent: String
-  """
-  Since D-415: its route accessibility, the route accessibility boxes its owner (the leadership for a universe route)
-  ticked, in the order of RouteAccess; empty when none. Never ticked by the platform; the apps tell them "declared by
-  the author".
-  """
   access: [RouteAccess!]!
-  """
-  Since D-415: its route context, computed by the platform from its line as another reader than its author sees it
-  (contracts/map.md § The route context), the same for every caller who may read the route, its author included (but
-  computedAt, its owner only); null
-  while it is not computed yet, or while it is computed again after a change of the privacy zones of its author.
-  """
   context: RouteContext
-  """
-  Since D-415 (map/route-findability.feature), for its owner only (the leadership for a universe route): when its name
-  is a prefilled name its owner never changed and names a crossed place or a route start area that the privacy zones of
-  its author now hide, the prefilled name of its route context computed again, which the apps offer as a rename in one
-  gesture (saveMapRoute with its id and that name); the name never changes by itself. Null otherwise, and for any other
-  caller. Since D-418, offered in the same gesture as titleSuggestion when both are set.
-  """
   renameSuggestion: String
-  """
-  Since D-418 (map/route-findability.feature): its route title, 0 to 80 visible characters of plain text on one line,
-  without formatting (its addresses and links stay text), distinct from its name, which stays the identifier of its
-  URL; not unique. Served as written, never translated, to whoever may read the route; the apps show it in place of the
-  name wherever the route is named (contracts/map.md § The route title), and the name when it is null. Null when
-  none: a route saved with a name typed, a copy, an import, a join, or a route title emptied.
-  """
   title: String
-  """
-  Since D-418: the delegated agent that wrote its route title last, for the Automated mark ("via scribe · Automated"),
-  with the name it had then; null when written by the owner or the leadership itself, prefilled by the platform, or
-  when there is no route title.
-  """
   titleAgent: String
-  """
-  Since D-418, for its owner only (the leadership for a universe route): when its route title is a prefilled route title
-  its owner never changed and names a crossed place or a route start area that the privacy zones of its author now
-  hide, the prefilled route title of its route context computed again, which the apps offer in the same gesture as
-  renameSuggestion (saveMapRoute with its id and that title); the route title never changes by itself. Null otherwise,
-  and for any other caller.
-  """
   titleSuggestion: String
-  """
-  Since D-420 (map/route-versions.feature), for its owner only (the leadership for a universe route): the number of its
-  latest route version, from 1 (a route made before D-420 is at 1); null for any other caller, who never learns that a
-  route has route versions. An update from a follow and record (updateMapRouteFromRecording), a restore
-  (restoreMapRouteVersion) and, since D-421, a change of its line by saveMapRoute make a route version; the other
-  changes of saveMapRoute change the latest one in place.
-  """
   version: Int
-  """
-  Since D-420 (map/follow-and-record.feature): the URL of the route it was saved "after", from a follow and record of
-  that route; served only while that route is readable through its own visibility, PUBLIC (or a universe route of a
-  public universe): null when none, when its owner removed it (MapRouteInput.removeAfter), and while that route is
-  UNLISTED, PRIVATE, of a private universe, deleted or removed, whatever the caller may read through a route group
-  session or a universe event. The author of that route is never told.
-  """
   after: AWSURL
-  """
-  Since D-420: the author of the route of after, for a route of an account; null otherwise (a universe route: its URL
-  names its universe), and whenever after is null.
-  """
   afterAuthor: AccountRef
 }
 
-"""
-Since D-415 (map/route-findability.feature; contracts/map.md § The route context): what the platform computes by itself
-about a route, with nothing asked of its owner, from its line without the parts the privacy zones of its author hide.
-"""
 type RouteContext {
-  """
-  Its crossed places, 20 at most, in their order along the line: each a named place whose part outside every privacy
-  zone of the author lies within 50 metres of the line served to another reader; empty when none.
-  """
   places: [CrossedPlace!]!
-  """
-  Its route start area, at the point where its route start marker stands for another reader than its author; null
-  when the reverse geocoding finds no city.
-  """
   startArea: RouteStartArea
-  """
-  Its route environments, each covering at least 20 % of the length of the line served to another reader (the parts
-  hidden by the privacy zones of the author left out), in the order of RouteEnvironment; empty when none.
-  """
   environments: [RouteEnvironment!]!
-  """
-  The public universes of the first level whose universe territory its line crosses ("%cergy"), 10 at most, the
-  longest share of its line first; empty when none.
-  """
   universes: [String!]!
-  """
-  When it was computed, for the owner of the route (the leadership for a universe route) only; null for any other
-  caller.
-  """
   computedAt: AWSDateTime
 }
 
-"""
-Since D-415: a crossed place of a route.
-"""
 type CrossedPlace {
-  """
-  Its kind.
-  """
   kind: CrossedPlaceKind!
-  """
-  Its name in the language of the caller when the map knows it, else its local name.
-  """
   name: String!
-  """
-  Its local name, the name of the place in its own language; null when the same as name.
-  """
   localName: String
-  """
-  The identifier of its point of interest in the cartography, as PlaceMatch.id; null when none.
-  """
   placeId: String
-  """
-  For a place with a place experience (PLACE_FEAT), the address of its place experience ("%paris*arc-photo"); null otherwise.
-  """
   placeFeat: String
 }
 
-"""
-Since D-415: the kind of a crossed place: WATER (a lake, a pond, a reservoir), PARK (a park, a garden, a nature reserve),
-MONUMENT (a monument, a memorial, a castle, a historic site), PLACE_FEAT (a place with a place experience, whatever its kind
-in the cartography).
-"""
 enum CrossedPlaceKind {
   MONUMENT
   PARK
@@ -1462,26 +485,11 @@ enum CrossedPlaceKind {
   WATER
 }
 
-"""
-Since D-415: the route start area of a route: its city and its neighbourhood, each named in the language of the caller
-when the map knows it, else by its local name.
-"""
 type RouteStartArea {
-  """
-  The city (the municipality).
-  """
   city: String!
-  """
-  The neighbourhood; null when the reverse geocoding gives none.
-  """
   neighbourhood: String
 }
 
-"""
-Since D-415: a route environment: TOWN (built-up land), FOREST (woods), WATERSIDE (within 50 metres of the water of a
-lake, a river or the sea), MOUNTAIN (ground above 1,000 metres of elevation); the apps name it in the language of the
-reader.
-"""
 enum RouteEnvironment {
   FOREST
   MOUNTAIN
@@ -1489,10 +497,6 @@ enum RouteEnvironment {
   WATERSIDE
 }
 
-"""
-Since D-415: a route accessibility box: PRAM (pram), WHEELCHAIR (wheelchair), DOG (dog), CHILD_BIKE (child's bike), SHADE
-(shaded), WATER_POINT (water point).
-"""
 enum RouteAccess {
   CHILD_BIKE
   DOG
@@ -1502,172 +506,53 @@ enum RouteAccess {
   WHEELCHAIR
 }
 
-"""
-A route in its light form, for the map (since D-374, routes.feature, mapRouteMarkers): what its route start marker,
-its route end marker and its route marker card need, never its line nor its stages. Its points depend on the reader
-(since D-375): for another reader than its author, where a privacy zone of its author hides its start or its end, the
-point where its line leaves or enters that privacy zone; for its author, its start and its end.
-"""
 type MapRouteMarker {
-  """
-  The identifier of the route (mapRoute(id) reads its line).
-  """
   id: ID!
-  """
-  Its name.
-  """
   name: String!
-  """
-  Since D-418 (map/route-findability.feature): its route title (MapRoute.title), shown on its route marker card, its
-  result card and the nearby routes in place of its name; null when none, the name then shown.
-  """
   title: String
-  """
-  How it is travelled: on foot or by bicycle (the icon of its route start marker). Since v131.0.0 (D-413): its main
-  travel mode (Route.mode).
-  """
   mode: RouteMode!
-  """
-  Its length, in metres, of the whole route, the parts its privacy zones hide included, as the route shows it (since
-  D-375, the length of its route marker card); null when unknown.
-  """
   metres: Int
-  """
-  The point of its route start marker: for another reader than its author, its first point that no privacy zone of its
-  author hides; for its author, its first point (since D-375).
-  """
   start: Point!
-  """
-  The point of its route end marker: for another reader than its author, its last point that no privacy zone of its
-  author hides; for its author, its last point (since D-375); null for a loop, which has its route start marker only.
-  """
   end: Point
-  """
-  Its free tags, 0 to 5, in their canonical form, without "#" (since D-375, contracts/map.md § Routes): the map filter
-  counts them.
-  """
   tags: [String!]!
-  """
-  Since v128.0.0 (D-408, routes.feature): its duration for its mode, in seconds, of the whole route, measured along the
-  streets and paths it follows (Route.seconds); null when it does not follow them (estimatedSeconds).
-  """
   seconds: Int
-  """
-  Since v128.0.0 (D-408): its estimated duration, in seconds, of the whole route, when it does not follow the streets
-  and paths (Route.estimatedSeconds): the route marker card tells it "estimated"; null otherwise.
-  """
   estimatedSeconds: Int
-  """
-  Since v128.0.0 (D-408): its elevation gain, in metres, of the whole route (Route.ascent); null when unknown.
-  """
   ascent: Int
-  """
-  Since v128.0.0 (D-408): its route difficulty (Route.difficulty); null when its length is unknown.
-  """
   difficulty: RouteDifficulty
-  """
-  Since v128.0.0 (D-408): its 2 route surfaces with the longest share of its length (Route.surfaces), the longest
-  first; empty when it does not follow the streets and paths.
-  """
   surfaces: [RouteSurfaceShare!]!
-  """
-  Since D-415 (map/route-findability.feature): its route accessibility (MapRoute.access), for the route accessibility
-  filter computed on the device without words; empty when none.
-  """
   access: [RouteAccess!]!
 }
 
-"""
-A page of routes, the most recent first (since v92.1.0).
-"""
 type MapRoutePage {
-  """
-  The routes of the page.
-  """
   items: [MapRoute!]!
-  """
-  The cursor of the next page; null on the last.
-  """
   next: String
 }
 
-"""
-A route to save (since v92.1.0, saveMapRoute): id to change one, none to create one; universe for a universe route,
-by its leadership; visibility for an account route only (PRIVATE when not given). name: required until D-415; since
-D-415 (map/route-findability.feature), a new route without a name takes its prefilled name (contracts/map.md § The route
-context), and a route changed without a name keeps its own; a new name moves its URL. description: since D-415, its
-route description, 0 to 500 visible characters (ROUTE_DESCRIPTION_TOO_LONG), "" to remove it, not given: kept. access:
-since D-415, its route accessibility, replacing it, each box once (ROUTE_INVALID for a box sent twice), not given:
-kept. title: since D-418 (map/route-findability.feature), its route title, 0 to 80 visible characters
-(ROUTE_TITLE_TOO_LONG), a line break turned into a space and the spaces at both ends removed, "" to remove it, not
-given: kept; a new route without a name and without a title takes its prefilled route title beside its prefilled name
-(contracts/map.md § The route title); a new route with a name and without a title has none.
-"""
 input MapRouteInput {
   id: ID
   name: String
   universe: String
   visibility: PlaylistVisibility
   route: RouteInput!
-  """
-  Since v101.0.0 (D-300): its free tags, 0 to 5, replacing them (FREE_TAGS_TOO_MANY, TAG_INVALID); not given: kept.
-  """
   tags: [String!]
-  """
-  Since v131.0.0 (D-413, route-recording.feature): the figures of the route recording the route is saved from, with
-  route.recorded true (ROUTE_INVALID otherwise); kept when the route is changed and not given; ignored for a universe
-  route.
-  """
   recording: RouteRecordingFiguresInput
   description: String
   access: [RouteAccess!]
   title: String
-  """
-  Since D-420 (map/follow-and-record.feature): the route the new route is saved "after", from a follow and record of
-  it, a route the caller may read (ROUTE_NOT_FOUND otherwise) and readable through its own visibility, PUBLIC or a
-  universe route of a public universe (ROUTE_INVALID otherwise); given only with a new route (no id) and route.recorded
-  true (ROUTE_INVALID otherwise); not given: none. Since D-421, with universe too, a new universe route recorded by its
-  leadership after one of its universe routes, the backend then cutting out the parts of the line within the privacy
-  zones of the caller at its start and at its end, as for updateMapRouteFromRecording.
-  """
   after: ID
-  """
-  Since D-420: true removes after from a route of the caller (never added back afterwards); not given: kept.
-  """
   removeAfter: Boolean
 }
 
-"""
-A privacy zone of an account (since v92.1.0): a private place and its radius, 200, 500 or 1,000 metres.
-"""
 type RoutePrivacyZone {
-  """
-  The private place.
-  """
   point: Point!
-  """
-  Its radius, in metres.
-  """
   metres: Int!
 }
 
-"""
-A privacy zone to set (since v92.1.0).
-"""
 input RoutePrivacyZoneInput {
   point: PointInput!
   metres: Int!
 }
 
-"""
-A map kind, among the choices of what since D-410 (map.kinds, map-highlights.feature): POSTS "Posts and photos", VIDEOS "Videos", FEATS
-"Feats", EVENTS "Events", PEOPLE "People", UNIVERSES "Universes" (the map of Explore only), ROUTES "Routes". Since D-437
-(posts/explore-things-to-do.feature): EXPERIENCES "Experiences" (the map of Explore only, a signed-in caller, while the
-experiences are open: the public route experiences and the group experience instances of universe events, mapExperiences);
-the apps offer them in two what families, "To do" (EVENTS, EXPERIENCES, FEATS, ROUTES) and "To see" (POSTS, VIDEOS, PEOPLE,
-UNIVERSES). Since D-478 (map/map-universe-filter.feature, map-highlights.feature): UNIVERSES is offered on no map and the
-apps never send it; kept served (expand then contract) for the apps built before D-478.
-"""
 enum MapKind {
   EVENTS
   EXPERIENCES
@@ -1679,120 +564,33 @@ enum MapKind {
   VIDEOS
 }
 
-"""
-Since D-358 (placeCard): the place card of a place without a place experience.
-"""
 type PlaceCard {
-  """
-  The id of its point of interest.
-  """
   placeId: String!
-  """
-  The name of the place.
-  """
   name: String!
-  """
-  Its point.
-  """
   point: Point!
-  """
-  Since D-362: its postal address as one line ("172 Boulevard Saint-Germain, 75006 Paris"), read from the cartography at
-  the time of the read, never kept by the social platform; null when the cartography gives none or does not cover the
-  place.
-  """
   address: String
-  """
-  Its contents, 20 at most: the universe events to come first, then the placed posts and placed videos.
-  """
   contents: [PlaceContent!]!
-  """
-  Since D-395 (decided on 2026-11-16; map-markers.feature, contracts/map.md § One map marker per place): for a place with a
-  place experience, the section "Also here" of its place card: its place-folded posts (MapPost.foldedPlaceId, the placeId of
-  this place), the placed posts (kind POSTS) and the placed videos (kind VIDEOS), 20 at most, in the order of the map
-  highlights, with the exclusions of the map (never a content of an account blocked either way, applied by the read for
-  the caller; the app also leaves out the accounts of hiddenAccounts by MapPost.authorId); never a universe event. Empty
-  for a place without a place experience and for a place without a place-folded post.
-  """
   alsoHere: [PlaceContent!]!
 }
 
-"""
-Since D-358: a content of a place card: a universe event (kind EVENTS, event set) or a placed post (kind POSTS, post set) or a
-placed video, a vertical clip or a long video (kind VIDEOS, post set). Since D-368, a content of a gathering sheet too
-(mapGathering, MapGatheringKind.contents), with the kind FEATS: a place with a place experience (place set) or a published
-experience feat (post set, its post, MapPost.placeFeatId set); placeCard never answers FEATS. Since D-393 (contracts/map.md
-§ One map marker per place), the post of a published experience feat is never answered with the kind POSTS nor VIDEOS.
-"""
 type PlaceContent {
-  """
-  EVENTS, POSTS or VIDEOS; since D-368, FEATS (mapGathering only).
-  """
   kind: MapKind!
-  """
-  The universe event as the caller reads it; null for a placed post.
-  """
   event: UniverseEvent
-  """
-  The placed post or placed video (since D-368, or the post of a published experience feat, kind FEATS); null for a
-  universe event and for a place.
-  """
   post: MapPost
-  """
-  Since D-368 (mapGathering): a place with a place experience, kind FEATS, with its name (place.name), its place experience count
-  (publishedCount) and its photo (photoUrl), as mapPlaceFeats answers it; null otherwise.
-  """
   place: MapPlaceFeats
-  """
-  Since D-369 (mapGathering, gathering-sheet.feature, decided on 2026-11-15): for a published experience feat (kind
-  FEATS, post set, MapPost.placeFeatId set), its experience instance, as the feat gallery answers it
-  (PublishedFeat.instance); null otherwise.
-  """
   featInstance: ExperienceInstance
-  """
-  Since D-369 (mapGathering): for a published experience feat, the title of its place experience (PlaceFeat.title), in the
-  language of the caller, else in its first language; null otherwise.
-  """
   featTitle: String
 }
 
-"""
-Since v130.0.0 (D-412): the marker a route group session started from a group chat leaves in it (a message), its card
-for every member of the group chat: its route, its number of members, from when to when; "ended" once over, "endsAt"
-then when it ended. Never who reached which stage. Nothing else of the route group session stays.
-"""
 type RouteSessionMarker {
-  """
-  The identifier of the route group session (routeGroupSession(id) while it is in progress).
-  """
   id: ID!
-  """
-  The name of its route.
-  """
   name: String!
-  """
-  When it started.
-  """
   startedAt: AWSDateTime!
-  """
-  When it ends, or when it ended.
-  """
   endsAt: AWSDateTime!
-  """
-  Whether it ended.
-  """
   ended: Boolean!
-  """
-  Its number of members (a ruling of 2026-11-17): as it is when the message is read, the number at its end once ended.
-  """
   memberCount: Int!
 }
 
-"""
-The nature of a saved item of My places (since v129.1.0, D-411, map/my-places.feature; contracts/map.md § My places):
-PLACE, a point of interest of the cartography, with or without a place experience (targetId: its placeId); FEAT, a published
-experience feat (targetId: the id of its experience instance); EVENT, a universe event (targetId: its id); ROUTE, a
-route (targetId: its id). Never a post. A client shows an unknown nature as a PLACE.
-"""
 enum SavedItemKind {
   EVENT
   FEAT
@@ -1800,10 +598,6 @@ enum SavedItemKind {
   ROUTE
 }
 
-"""
-The color of a My places tag (since v129.1.0, D-411): one of the 8 ambiance colors of the social platform
-(customize-universe.feature), a color token of the design system. A client shows an unknown color as SLATE.
-"""
 enum MyPlacesTagColor {
   AUBERGINE
   BRICK
@@ -1815,180 +609,55 @@ enum MyPlacesTagColor {
   SLATE
 }
 
-"""
-A starting My places tag (since v129.1.0, D-411): TO_TRY ("To try") and DONE ("Done"), which every account has from
-the start; the apps show them in the language of the reader until they are renamed.
-"""
 enum MyPlacesStarterTag {
   DONE
   TO_TRY
 }
 
-"""
-A My places tag of the caller (since v129.1.0, D-411, map/my-places.feature): a label of My places that plays the
-role of a list; read by its owner only.
-"""
 type MyPlacesTag {
-  """
-  The identifier of the My places tag.
-  """
   id: ID!
-  """
-  Its name, in its canonical form, without "#" (the rules of a tag: TAG_INVALID); for a starting tag never renamed,
-  its English name ("to-try", "done"), shown translated (starter).
-  """
   name: String!
-  """
-  Its color, one of the 8 ambiance colors; AUBERGINE (magenta) for "To try" and FOREST (green) for "Done" at the
-  start.
-  """
   color: MyPlacesTagColor!
-  """
-  TO_TRY or DONE for a starting tag never renamed (the apps show it in the language of the reader); null for another
-  tag and once renamed.
-  """
   starter: MyPlacesStarterTag
-  """
-  The number of saved items that carry it ("To try · 14").
-  """
   itemCount: Int!
-  """
-  The playlist of the playlist form MAP that shares it (shareMyPlaces); null when it is not shared.
-  """
   playlist: Playlist
 }
 
-"""
-A saved item of My places of the caller (since v129.1.0, D-411, map/my-places.feature): what it saved from a card or
-a sheet of the map, read by its owner only.
-"""
 type SavedItem {
-  """
-  The identifier of the saved item.
-  """
   id: ID!
-  """
-  The nature of the thing saved.
-  """
   kind: SavedItemKind!
-  """
-  The identifier of the thing saved, by its nature (SavedItemKind).
-  """
   targetId: String!
-  """
-  Whether the thing still exists for the caller: false once deleted by its author, removed by the moderation or by
-  the platform team, or no longer readable by the caller; the apps then show "no longer exists", with its tags and
-  its note only, and draw it on no map.
-  """
   exists: Boolean!
-  """
-  The name of the thing (the name of a place or of a route, the title of a universe event, the place experience of an
-  experience feat), as the caller may read it when read; null when it no longer exists. Since D-418, for a route, its
-  route title, else its name (map/route-findability.feature).
-  """
   name: String
-  """
-  Its point on the map, read when read: the point of interest of a place, the place of an experience feat, the point of
-  a universe event (the center of its zone without one), the route start marker of a route as the caller sees it; null
-  when it no longer exists or has no point. The apps compute the distance from it on the device.
-  """
   point: Point
-  """
-  The H3 cell of resolution 9 of its point, as point; null with it.
-  """
   mapCell: String
-  """
-  For a universe event, its end, so that the proximity alert leaves it out once over; null otherwise.
-  """
   endsAt: AWSDateTime
-  """
-  When the starting tag DONE ("Done", renamed or not) was put on it: the row shows "done on <date>"; null when it
-  does not carry it.
-  """
   doneAt: AWSDateTime
-  """
-  Its My places tags, 0 to 5, in the order put.
-  """
   tags: [MyPlacesTag!]!
-  """
-  Its My places note, 0 to 500 visible characters; an empty string when none. Never shared.
-  """
   note: String!
-  """
-  When it was saved.
-  """
   savedAt: AWSDateTime!
 }
 
-"""
-A page of saved items (since v129.1.0, D-411).
-"""
 type SavedItemPage {
-  """
-  The saved items of the page.
-  """
   items: [SavedItem!]!
-  """
-  The cursor of the next page; null on the last.
-  """
   next: String
-  """
-  The number of saved items the read answers in all, every page together ("In the area · 4", "In common with @alice ·
-  3").
-  """
   total: Int!
 }
 
-"""
-A saved item of a playlist of the playlist form MAP, as its reader may read it (since v129.1.0, D-411): never its My
-places note nor its other My places tags.
-"""
 type MapPlaylistItem {
-  """
-  The nature of the thing saved.
-  """
   kind: SavedItemKind!
-  """
-  The identifier of the thing saved.
-  """
   targetId: String!
-  """
-  Its name, as the reader may read it.
-  """
   name: String!
-  """
-  Its point as the reader sees it, as SavedItem.point: for a route, its route start marker for that reader, at the
-  edge of the privacy zones of its author (routes.feature); null when it has none.
-  """
   point: Point
-  """
-  Whether the reader saved it too (In common), for a playlist the reader opened or follows; false otherwise.
-  """
   inCommon: Boolean!
 }
 
-"""
-A page of the saved items of a playlist of the playlist form MAP (since v129.1.0, D-411).
-"""
 type MapPlaylistItemPage {
-  """
-  The saved items of the page, the latest saved first.
-  """
   items: [MapPlaylistItem!]!
-  """
-  The cursor of the next page; null on the last.
-  """
   next: String
-  """
-  The number of saved items the read answers in all.
-  """
   total: Int!
 }
 
-"""
-What to save to My places (since v129.1.0, D-411, saveToMyPlaces): the nature and the identifier of the thing, its My
-places tags (0 to 5, by id; none by default) and its My places note (none by default).
-"""
 input SaveToMyPlacesInput {
   kind: SavedItemKind!
   targetId: String!
@@ -1996,11 +665,6 @@ input SaveToMyPlacesInput {
   note: String
 }
 
-"""
-The changes of a saved item (since v129.1.0, D-411, updateSavedItem): a field not given stays; tagIds replaces its My
-places tags, 0 to 5 (MY_PLACES_TAGS_TOO_MANY); note, 0 to 500 visible characters (MY_PLACES_NOTE_TOO_LONG), an empty
-string removes it.
-"""
 input SavedItemChangeInput {
   tagIds: [ID!]
   note: String

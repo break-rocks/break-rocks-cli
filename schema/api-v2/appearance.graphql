@@ -1,36 +1,11 @@
-"""
-The layout that applies (appliedLayout): its reference, the layout with its document as served ("retouched":
-with the reader retouches of the device on top).
-"""
 type AppliedLayout {
-  """
-  The layout.
-  """
   layout: Layout!
-  """
-  The universe the layout comes from, when inherited from a universe above; null otherwise.
-  """
   of: String
-  """
-  The layout that applies, as a reference.
-  """
   ref: LayoutRef!
-  """
-  Whether the reader retouches of the device change it.
-  """
   retouched: Boolean!
-  """
-  Where the layout comes from: the switcher, the universe, its field, the platform.
-  """
   source: AppliedLayoutSource!
 }
 
-"""
-Where the layout that applies comes from: the layout switcher of the device, the universe (its default layout,
-its own or of a universe above: "of"), its field ("of": the field), the platform ("feed first"), or, since
-v86.3.0, a gallery trial of the account on that universe (GALLERY_TRIAL). A client shows an unknown source as
-UNIVERSE.
-"""
 enum AppliedLayoutSource {
   FIELD
   GALLERY_TRIAL
@@ -39,23 +14,11 @@ enum AppliedLayoutSource {
   UNIVERSE
 }
 
-"""
-The display mode chosen on one device.
-"""
 type DeviceDisplayMode {
-  """
-  The device (its identifier, the header x-device-id).
-  """
   device: String!
-  """
-  The display mode.
-  """
   displayMode: DisplayMode!
 }
 
-"""
-The display mode: automatic, day, dim, night.
-"""
 enum DisplayMode {
   AUTOMATIC
   DAY
@@ -63,365 +26,116 @@ enum DisplayMode {
   NIGHT
 }
 
-"""
-A draft preview (since v54.0.0): the studio draft of a theme served to its author alone on "universe" for 24
-hours, as a trial.
-"""
 type DraftPreview {
-  """
-  The layout of the block "appearance" of the studio draft, applied for its author during the preview (since
-  v96.0.0, D-289); null when the draft carries none.
-  """
   layout: String
-  """
-  Its document (JSON), as published.
-  """
   document: AWSJSON!
-  """
-  The identifier of the studio draft.
-  """
   draftId: ID!
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  Its version, which grows at each publication.
-  """
   version: Int!
 }
 
-"""
-A layout of the layout catalog (contracts/layouts.md): its document (break-rocks-layout), its name in its
-universe, its version, its screenshots.
-"""
 type Layout {
-  """
-  The field collection it belongs to; null when none.
-  """
   collection: UniverseField
-  """
-  What it was copied from; null otherwise.
-  """
   copiedFrom: LayoutRef
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  Its creator, as shown.
-  """
   creator: AccountRef
-  """
-  Whether it is deleted.
-  """
   deleted: Boolean!
-  """
-  Its description; null when none.
-  """
   description: String
-  """
-  Its document (JSON), as published.
-  """
   document: AWSJSON!
-  """
-  The name of the layout.
-  """
   name: String!
-  """
-  Whether it is a platform layout.
-  """
   platform: Boolean!
-  """
-  The version of the widget registry it was checked against (contracts/layouts.md).
-  """
   registryVersion: Int!
-  """
-  Its screenshots.
-  """
   screenshots: Screenshots
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String
-  """
-  The number of universes that use it.
-  """
   universeCount: Int!
-  """
-  Since v85.7.0 (theme-gallery.feature): whether the caller starred it (starLayout).
-  """
   starred: Boolean!
-  """
-  When it was last updated.
-  """
   updatedAt: AWSDateTime!
-  """
-  Its version, which grows at each publication.
-  """
   version: Int!
 }
 
-"""
-A canvas of a layout, by breakpoint.
-"""
 enum LayoutCanvasKind {
   DESKTOP
   PHONE
   TABLET
 }
 
-"""
-A page of the layout catalog.
-"""
 type LayoutCatalogPage {
-  """
-  The layout catalog items of this page.
-  """
   items: [Layout!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-The result of checking a layout document before it is published: the document as it would be kept, and the
-refusals.
-"""
 type LayoutCheck {
-  """
-  Its document (JSON), as published.
-  """
   document: AWSJSON
-  """
-  What would be refused; empty when it can be published.
-  """
   refusals: [LayoutRefusal!]!
 }
 
-"""
-A copy of a layout: published in its target ("layout"), or kept as a studio draft ("draft").
-"""
 type LayoutCopy {
-  """
-  The studio draft made, for a copy as a draft; null otherwise.
-  """
   draft: StudioDraft
-  """
-  The layout.
-  """
   layout: Layout
 }
 
-"""
-The layouts (since v48.0.0, contracts/layouts.md): a layout document "break-rocks-layout/1" as
-served ("document": its three canvases, the derived ones with "derived", completed for
-"registryVersion", the version of the widget registry), its 3 screenshots (desktop, tablet,
-phone; drawn after the publication: null meanwhile), the universes that use it. "platform": a
-platform layout of %root (feed-first, village-square, studio, agora, feed-first-private,
-studio-private, and hud since v69.0.0). As an argument (LayoutRefInput): { universe, name }, "version" and
-"deleted" ignored.
-"""
 type LayoutRef {
-  """
-  Whether it is deleted.
-  """
   deleted: Boolean!
-  """
-  The name of the layout ref.
-  """
   name: String!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  Its version, which grows at each publication.
-  """
   version: Int
 }
 
-"""
-A layout by its universe and its name (and a version).
-"""
 input LayoutRefInput {
-  """
-  Whether it is deleted.
-  """
   deleted: Boolean
-  """
-  The name of the layout ref input.
-  """
   name: String!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  Its version, which grows at each publication.
-  """
   version: Int
 }
 
-"""
-A refusal of checkLayout: its code (LAYOUT_*), where ("canvases.phone.items[3]"; a derived canvas
-"canvases.phone(derived)"), the widget concerned.
-"""
 type LayoutRefusal {
-  """
-  The code of the refusal (contracts/errors.md § Theme surfaces and layouts).
-  """
   code: String!
-  """
-  The limit passed, for a refusal of a limit; null otherwise.
-  """
   limit: Int
-  """
-  Where in the document; null for the document as a whole.
-  """
   path: String
-  """
-  The widget refused; null otherwise.
-  """
   widget: String
 }
 
-"""
-A reader retouch (stage 4): a widget of the layout stowed or shown on a canvas, or another widget variant its
-place allows (as an argument: LayoutRetouchInput).
-"""
 type LayoutRetouch {
-  """
-  The canvas retouched.
-  """
   canvas: LayoutCanvasKind!
-  """
-  The widget shown or stowed; null for a change of variant only.
-  """
   state: LayoutRetouchState
-  """
-  The widget variant chosen; null when unchanged.
-  """
   variant: String
-  """
-  The widget.
-  """
   widget: String!
 }
 
-"""
-The reader retouches of the calling device for a layout of a universe.
-"""
 type LayoutRetouches {
-  """
-  The device (its identifier, the header x-device-id).
-  """
   device: String!
-  """
-  The layout.
-  """
   layout: LayoutRef!
-  """
-  The retouches.
-  """
   retouches: [LayoutRetouch!]!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A reader retouch: a widget of a canvas shown or stowed, or in another variant.
-"""
 input LayoutRetouchInput {
   canvas: LayoutCanvasKind!
   state: LayoutRetouchState
-  """
-  Its variant.
-  """
   variant: String
-  """
-  The widget.
-  """
   widget: String!
 }
 
-"""
-A widget shown or stowed by a reader retouch.
-"""
 enum LayoutRetouchState {
   SHOWN
   STOWED
 }
 
-"""
-A page of a universe (contracts/layouts.md § The pages of a universe): a base page or a custom page, its
-document, its place in the main menu.
-"""
 type PageOfUniverse {
-  """
-  Its document (JSON), as published.
-  """
   document: AWSJSON
-  """
-  Whether it is hidden.
-  """
   hidden: Boolean!
-  """
-  Its icon in the main menu; null for the default one.
-  """
   icon: String
-  """
-  The kind of the page of universe.
-  """
   kind: PageOfUniverseKind!
-  """
-  When it was last published; null for a base page never changed.
-  """
   modifiedAt: AWSDateTime
-  """
-  The name of the page of universe.
-  """
   name: String!
-  """
-  Its place among the custom pages; null for a base page.
-  """
   order: Int
-  """
-  Whether it was removed.
-  """
   removed: Boolean!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  Its URL.
-  """
   url: AWSURL!
-  """
-  Its version, which grows at each publication.
-  """
   version: Int
 }
 
-"""
-The pages of a universe (since v49.10.0, contracts/layouts.md § The pages of a universe): its base
-pages (HOME, the page of a universe; GOVERNANCE; AGENDA, MEMBERS and ABOUT) and its custom pages.
-"name": the keyword of a base page, or the name of a custom page; "url": /u/<path>, /u/<path>/p/<name>;
-"document" (a custom page read with pageOfUniverse): its entry of "pages[]" of the format
-"break-rocks-layout/3" as served, its three canvases with the derived ones, its blocks with their
-served fields; "removed": removed by a platform measure. Not UniversePage: the …Page types are pages of
-results.
-NOW (since v69.0.0, D-188): the now page, /u/<path>/p/now, never hidden; appliedLayout(page: NOW) answers
-LAYOUT_PAGE_INVALID until its layout is composed.
-"""
 enum PageOfUniverseKind {
   ABOUT
   AGENDA
@@ -432,100 +146,27 @@ enum PageOfUniverseKind {
   NOW
 }
 
-"""
-The personal theme of an account (display.feature): "theme" the one shown now (tried,
-chosen, or Socle; a removed theme: Socle); while a try lasts (until "tryEndsAt", 24 hours),
-"triedTheme" and "formerTheme" (the one that comes back); the display mode (night while never
-chosen), "deviceDisplayMode" the one of the calling device (the header "x-device-id" when read
-as Account.personalTheme; the argument "device" of setPersonalTheme), "deviceDisplayModes" all;
-the accent as chosen and raised to AA against the night and day backgrounds of its theme. Since v96.0.0
-(D-289, display.feature) the apps read only the display settings of Me › Display (displayMode, the device
-display modes, accent, textScale, density, motion, sounds, readableTypeface): no personal theme ("theme" is
-Socle), no try, no "my theme everywhere", no post transparency.
-"""
 type PersonalTheme {
-  """
-  The accent color.
-  """
   accent: String
-  """
-  The accent raised to AA against the day background of its theme.
-  """
   accentDay: String
-  """
-  The accent raised to AA against the night background of its theme.
-  """
   accentNight: String
-  """
-  The density.
-  """
   density: ThemeDensity!
-  """
-  The display mode of the calling device; null: the display mode of the account.
-  """
   deviceDisplayMode: DisplayMode
-  """
-  The display mode of each device that has one.
-  """
   deviceDisplayModes: [DeviceDisplayMode!]!
-  """
-  The display mode.
-  """
   displayMode: DisplayMode!
-  """
-  While a try lasts, the theme that comes back; null otherwise.
-  """
-  formerTheme: ThemeRef @deprecated(reason: "No personal theme since v96.0.0 (D-289).")
-  """
-  The motion.
-  """
+  formerTheme: ThemeRef @deprecated(reason: "No personal theme since v96.0.0.")
   motion: ThemeMotion!
-  """
-  Whether the personal theme replaces the universe themes everywhere.
-  """
-  myThemeEverywhere: Boolean! @deprecated(reason: "Withdrawn since v96.0.0 (D-289).")
-  """
-  The transparency of the posts.
-  """
-  postTransparency: PostTransparency! @deprecated(reason: "Withdrawn since v96.0.0 (D-289).")
-  """
-  Whether a readable typeface replaces the typefaces of the themes.
-  """
+  myThemeEverywhere: Boolean! @deprecated(reason: "Withdrawn since v96.0.0.")
+  postTransparency: PostTransparency! @deprecated(reason: "Withdrawn since v96.0.0.")
   readableTypeface: Boolean!
-  """
-  The number of personal themes saved.
-  """
-  savedCount: Int! @deprecated(reason: "No personal theme since v96.0.0 (D-289).")
-  """
-  Whether the sounds are on.
-  """
+  savedCount: Int! @deprecated(reason: "No personal theme since v96.0.0.")
   sounds: Boolean!
-  """
-  The scale of the text.
-  """
   textScale: Float!
-  """
-  The theme.
-  """
-  theme: ThemeRef! @deprecated(reason: "No personal theme since v96.0.0 (D-289): Socle with the accent.")
-  """
-  The theme tried; null when no try lasts.
-  """
-  triedTheme: ThemeRef @deprecated(reason: "No personal theme since v96.0.0 (D-289).")
-  """
-  When the try ends (24 hours); null when no try lasts.
-  """
-  tryEndsAt: AWSDateTime @deprecated(reason: "No personal theme since v96.0.0 (D-289).")
+  theme: ThemeRef! @deprecated(reason: "No personal theme since v96.0.0: Socle with the accent.")
+  triedTheme: ThemeRef @deprecated(reason: "No personal theme since v96.0.0.")
+  tryEndsAt: AWSDateTime @deprecated(reason: "No personal theme since v96.0.0.")
 }
 
-"""
-The personal theme to change (setPersonalTheme); a field not given stays. device: the device whose display
-mode is set (deviceDisplayMode). clear removes a part. Since v96.0.0 (D-289): accent is "#RRGGBB" (the apps
-send one of the colors of "My accent": Slate #3F4752, Forest #1F6B45, Lagoon #11707A, Aubergine #5A2E5E,
-Brick #A8432C) or "universe", the accent of the universe visited, the default of an account that never chose
-one; theme, myThemeEverywhere and
-postTransparency are no longer sent by the apps.
-"""
 input PersonalThemeInput {
   theme: ThemeRefInput
   displayMode: DisplayMode
@@ -542,19 +183,11 @@ input PersonalThemeInput {
   clear: [PersonalThemePart!]
 }
 
-"""
-A part of the personal theme to remove (setPersonalTheme clear): the accent, the display mode of the
-device.
-"""
 enum PersonalThemePart {
   ACCENT
   DEVICE_DISPLAY_MODE
 }
 
-"""
-The post transparency of a personal theme (since v54.0.0, display.feature): OPAQUE (100), THEME (the
-default), MORE (20 points less), LIQUID (40 points less).
-"""
 enum PostTransparency {
   LIQUID
   MORE
@@ -562,357 +195,100 @@ enum PostTransparency {
   THEME
 }
 
-"""
-A personal theme saved by the account (at most 50): the theme object, its corrected tokens, its original for a
-copy.
-"""
 type SavedTheme {
-  """
-  What it was copied from; null otherwise.
-  """
   copiedFrom: ThemeRef
-  """
-  The colors the platform raised to reach the contrast, as paths of the document.
-  """
   corrected: [String!]!
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  Its image slots (format 2).
-  """
   imageSlots: ThemeImageSlots
-  """
-  Its images, in order; empty when none.
-  """
   images: ThemeImages!
-  """
-  The name of the saved theme.
-  """
   name: String!
-  """
-  Its document (JSON), as published.
-  """
   document: AWSJSON!
-  """
-  When it was last updated.
-  """
   updatedAt: AWSDateTime!
 }
 
-"""
-A screenshot at a breakpoint: url the day variant, urlNight the night one; widths the widths served
-(url + "/<width>.webp"), empty for an SVG.
-"""
 type Screenshot {
-  """
-  Its URL.
-  """
   url: String!
-  """
-  The URL of its night variant.
-  """
   urlNight: String
-  """
-  The widths served, in pixels (url + "/<width>.webp").
-  """
   widths: [Int!]!
 }
 
-"""
-The screenshots of a theme or a layout at the three breakpoints (G-10).
-"""
 type Screenshots {
-  """
-  At the phone breakpoint; null when not made.
-  """
   phone: Screenshot
-  """
-  At the tablet breakpoint; null when not made.
-  """
   tablet: Screenshot
-  """
-  At the desktop breakpoint; null when not made.
-  """
   desktop: Screenshot
 }
 
-"""
-A studio draft (at most 50 per account, themes and layouts together): read by its account and, with a
-universe, by the governance of that universe.
-"""
 type StudioDraft {
-  """
-  The account, as shown.
-  """
   account: AccountRef!
-  """
-  Its document (JSON), as published.
-  """
   document: AWSJSON!
-  """
-  The identifier of the studio draft.
-  """
   id: ID!
-  """
-  The kind of the studio draft.
-  """
   kind: StudioDraftKind!
-  """
-  When it was last saved.
-  """
   savedAt: AWSDateTime!
-  """
-  After saveStudioDraft (since v54.0.0): what its universe theme trial and its draft preview serve; null
-  otherwise or when neither runs.
-  """
   served: StudioDraftServed
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String
 }
 
-"""
-PAGE since v49.10.0: a custom page of a universe being edited (an entry of "pages[]" of the format
-"break-rocks-layout/3"; its universe required).
-"""
 enum StudioDraftKind {
   LAYOUT
   PAGE
   THEME
 }
 
-"""
-What a theme draft on trial or in preview serves after a save (since v54.0.0; customize-universe.feature since v96.0.0):
-"version" the one served now; "kept" when the save was refused by the validation of a publication
-("refusal": its error code), the readers keeping the last valid version.
-"""
 type StudioDraftServed {
-  """
-  Whether the draft is kept after it was served.
-  """
   kept: Boolean!
-  """
-  Whether it is in a draft preview.
-  """
   preview: Boolean!
-  """
-  Why it could not be served (a code); null otherwise.
-  """
   refusal: String
-  """
-  Whether it is in a universe theme trial.
-  """
   trial: Boolean!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  Its version, which grows at each publication.
-  """
   version: Int!
 }
 
-"""
-What useStudioDraft made of a studio draft (G-11): the kind of the draft says what is made (a layout, a
-custom page, a theme), with the proposal filed when the universe has no leadership to set it at once (null
-when set at once).
-"""
 type StudioDraftUse {
-  """
-  The layout.
-  """
   layout: Layout
-  """
-  The page.
-  """
   page: PageOfUniverse
-  """
-  The theme.
-  """
   theme: Theme
-  """
-  The proposal.
-  """
   proposal: Proposal
 }
 
-"""
-A theme of the theme catalog: "theme" the theme object as published (contracts/themes.md § The
-theme object; its contrast raised to AA), "corrected" the tokens raised ("night.text"…);
-"collection" the field of a collection of the platform (in "%root"), "official" Socle and the
-official themes.
-"""
 type Theme {
-  """
-  The number of accounts that use it.
-  """
   accountCount: Int!
-  """
-  The field collection it belongs to; null when none.
-  """
   collection: UniverseField
-  """
-  A copy: its original ("deleted": deleted by its creator, removed or gone). "deleted": deleted by its creator
-  (out of the catalog, still applied where it is).
-  """
   copiedFrom: ThemeRef
-  """
-  The colors the platform raised to reach the contrast, as paths of the document.
-  """
   corrected: [String!]!
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  Its creator, as shown.
-  """
   creator: AccountRef!
-  """
-  Whether it is deleted.
-  """
   deleted: Boolean!
-  """
-  Its description; null when none.
-  """
   description: String
-  """
-  Since v48.0.0 (contracts/themes.md § Format 2): "document" the theme as stored and served, in the
-  format "break-rocks-theme/2" (the same as "theme", which serves it too), "format" its format, its
-  typefaces (title and accent), its image slots with the URLs of their variants ("removed": the
-  platform team removed that image, the slot is empty).
-  """
   document: AWSJSON!
-  """
-  The format of its document (1, or 2 since v48.0.0).
-  """
   format: String!
-  """
-  Its image slots (format 2).
-  """
   imageSlots: ThemeImageSlots!
-  """
-  Its images (banner, background image, wordmark, texture, pattern) with the URLs of their variants; since
-  v48.0.0 the banner, the background and the texture are the image slots pageHeader, page and cardTexture.
-  """
   images: ThemeImages!
-  """
-  The name of the theme.
-  """
   name: String!
-  """
-  Whether it is an official theme of the platform. Since v126.1.0, written as the contract: true for every theme of a
-  field collection of "%root" (the official themes of the fields, contracts/themes.md § Field collections); Socle and
-  the other themes keep their value.
-  """
   official: Boolean!
-  """
-  Since v48.3.0: the page of a universe at the three breakpoints (a desktop, a tablet, a phone), in
-  both variants, generated at publication too; null for a theme published before and not drawn again. Since
-  v126.2.0, drawn with the background image shown through at the lowest page opacity, whatever imageShows (as every
-  screenshot of a theme, contracts/themes.md § The theme object); a card of quick start shows the one of the
-  breakpoint of the reader.
-  """
   pageScreenshots: Screenshots
-  """
-  The 3 screenshots generated at publication (the page of a universe, a post, a conversation): night variant;
-  "screenshotsDay": day variant. Since v126.2.0, drawn with the background image shown through (as pageScreenshots).
-  """
   screenshots: [String!]!
-  """
-  Its screenshots in the day variant (format 1).
-  """
   screenshotsDay: [String!]!
-  """
-  Since v81.11.0 (D-244): its contrast level, AA for every published theme (raised at publication), AAA for a
-  high-contrast theme (7:1 for body text, 4.5:1 for large text and controls, in both variants).
-  """
   contrastLevel: ThemeContrastLevel!
-  """
-  Its typefaces.
-  """
   typography: ThemeTypography!
-  """
-  Its universe; null for a personal theme of the account (a copy saved by copyTheme).
-  """
   universe: String
-  """
-  The universes and the accounts that use it now, each counted once.
-  """
   universeCount: Int!
-  """
-  When it was last updated.
-  """
   updatedAt: AWSDateTime!
-  """
-  Its version, which grows at each publication.
-  """
   version: Int!
 }
 
-"""
-A theme of the catalog with the rule of its ranking ("reason": OFFICIAL, COLLECTION_<field>,
-MOST_USED, NEWEST, IN_YOUR_UNIVERSES; CREATOR, the themes of a creator, since v48.2.0; COUNTRY, a
-theme of the country collection in the catalog of "%root", since v101.9.0, and with the order COUNTRY, since
-v101.10.0; with the order QUICK_START, since v101.13.0, LOOK, COUNTRY, OFFICIAL, COLLECTION_<field> or UNIVERSAL),
-its counts, and its
-screenshots in "variant".
-"""
 type ThemeCatalogItem {
-  """
-  The number of accounts that use it.
-  """
   accountCount: Int!
-  """
-  Since v81.11.0 (D-244): the 6 colors of its palette in "variant", in this order: background, surface, text,
-  primary, accent, link (hex "#RRGGBB").
-  """
   palette: [String!]!
-  """
-  Why it is in the catalog at its place (official, used in the universes of the caller…).
-  """
   reason: String!
-  """
-  Since v81.11.0 (D-244): whether the caller starred it (starTheme).
-  """
   starred: Boolean!
-  """
-  Its screenshots.
-  """
   screenshots: [String!]!
-  """
-  The theme.
-  """
   theme: Theme!
-  """
-  The number of universes that use it.
-  """
   universeCount: Int!
-  """
-  The variant shown in the catalog (day or night).
-  """
   variant: ThemeVariant!
-  """
-  Since v101.13.0 (D-314, contracts/themes.md § Customize, Every theme of the platform in quick start): the look,
-  for an item of the reason LOOK (its appearance character, its layout, its accent); null otherwise.
-  """
   look: AppearanceLook
-  """
-  Since v101.13.0 (D-314): whether the theme has a background image (its slot page or pageHeader filled), the
-  filter "With image" or "Without image" of quick start.
-  """
   hasImage: Boolean!
 }
 
-"""
-A group of themes of quick start (since v101.13.0, D-314; contracts/themes.md § Customize, Every theme of the
-platform in quick start), the filter group of themeCatalog with the order QUICK_START: LOOK, the 30 looks;
-COUNTRY, the country collection; OFFICIAL, Socle and the official themes; UNIVERSAL, the universal collection.
-"""
 enum ThemeCatalogGroup {
   LOOK
   COUNTRY
@@ -920,539 +296,178 @@ enum ThemeCatalogGroup {
   UNIVERSAL
 }
 
-"""
-The order of the theme catalog and the layout catalog.
-"""
 enum ThemeCatalogOrder {
-  """
-  Since v81.11.0 (D-244, theme-gallery.feature): the theme gallery or the layout gallery of "universe" (required,
-  GALLERY_UNIVERSE_REQUIRED otherwise): its field collection (its field layout), then the universal collection
-  (the platform layouts), then the rest by the most used; reasons COLLECTION_<field>, UNIVERSAL, MOST_USED.
-  """
   GALLERY
   IN_YOUR_UNIVERSES
   MOST_USED
   NEWEST
-  """
-  Since v101.10.0 (D-310, customize-universe.feature; contracts/themes.md § Customize, The countries of quick
-  start): the themes of the country collection only (reason COUNTRY), for quick start of "universe" (required,
-  GALLERY_UNIVERSE_REQUIRED otherwise): the theme of the country of the universe first (the country of a country
-  universe, else the country its universe territory lies in, else the country of the legal space of a private
-  universe, else the country of the account of the caller), then the others by name in the language of the
-  caller; query finds them by name. layoutCatalog answers no item with this order.
-  """
   COUNTRY
-  """
-  Since v101.13.0 (D-314, customize-universe.feature; contracts/themes.md § Customize, Every theme of the platform
-  in quick start): every theme of "%root" offered by quick start of "universe" (required,
-  GALLERY_UNIVERSE_REQUIRED otherwise): the 30 looks (the field of the universe first) and the theme of the country
-  of the universe (as COUNTRY) first, then the others by collection (Socle and the official themes, the other
-  themes of the field collections, the universal collection, the country collection) then by name in the language
-  of the caller. query finds a theme by its keywords (its name, for a theme of the country collection the name of
-  each country universe of its country; its collection; "with image" or "without image"; the ambiance color
-  nearest to its primary; the appearance character of its title typeface; its field), in the language of the
-  caller or in English, regardless of case and accents. The filters: collection (a field: its field collection,
-  its looks first), group, withImage. layoutCatalog answers no item with this order.
-  """
   QUICK_START
 }
 
-"""
-A page of the theme catalog.
-"""
 type ThemeCatalogPage {
-  """
-  The theme catalog items of this page.
-  """
   items: [ThemeCatalogItem!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-The density of the personal theme.
-"""
 enum ThemeDensity {
   AIRY
   DENSE
   NORMAL
 }
 
-"""
-An image of a theme (G-10: one type for the images and the image slots): url + "/<width>.webp", a width
-among widths; urlNight and widthsNight the night variant (the same image without one); removed by the
-platform team (no URL, the slot empty).
-"""
 type ThemeImage {
-  """
-  Its URL.
-  """
   url: String
-  """
-  The URL of its night variant.
-  """
   urlNight: String
-  """
-  The widths served, in pixels (url + "/<width>.webp").
-  """
   widths: [Int!]!
-  """
-  The widths of its night variant.
-  """
   widthsNight: [Int!]!
-  """
-  Whether it was removed.
-  """
   removed: Boolean!
 }
 
-"""
-The images of a theme of format 1.
-"""
 type ThemeImages {
-  """
-  Its background.
-  """
   background: ThemeImage
-  """
-  Its banner.
-  """
   banner: ThemeImage
-  """
-  Its pattern.
-  """
   pattern: ThemeImage
-  """
-  Its texture.
-  """
-  texture: ThemeImage @deprecated(reason: "The card texture is withdrawn since v99.0.0 (D-293): a post has no card.")
-  """
-  Its wordmark.
-  """
+  texture: ThemeImage @deprecated(reason: "The card texture is withdrawn since v99.0.0: a post has no card.")
   wordmark: ThemeImage
 }
 
-"""
-The image slots of a theme of format 2 (since v48.0.0).
-"""
 type ThemeImageSlots {
-  """
-  The texture of the cards.
-  """
-  cardTexture: ThemeImage @deprecated(reason: "Withdrawn since v99.0.0 (D-293): a post has no card; ignored since v96.0.0.")
-  """
-  The header of the channels.
-  """
-  channelHeader: ThemeImage @deprecated(reason: "Withdrawn since v99.0.0 (D-293): the image slots are page and pageHeader; ignored since v96.0.0.")
-  """
-  The page.
-  """
+  cardTexture: ThemeImage @deprecated(reason: "Withdrawn since v99.0.0: a post has no card; ignored since v96.0.0.")
+  channelHeader: ThemeImage @deprecated(reason: "Withdrawn since v99.0.0: the image slots are page and pageHeader; ignored since v96.0.0.")
   page: ThemeImage
-  """
-  The header of the page.
-  """
   pageHeader: ThemeImage
-  """
-  The background of the time column.
-  """
-  timeColumn: ThemeImage @deprecated(reason: "Withdrawn since v99.0.0 (D-293): the image slots are page and pageHeader; ignored since v96.0.0.")
+  timeColumn: ThemeImage @deprecated(reason: "Withdrawn since v99.0.0: the image slots are page and pageHeader; ignored since v96.0.0.")
 }
 
-"""
-The motion of the personal theme.
-"""
 enum ThemeMotion {
   FULL
   NONE
   REDUCED
 }
 
-"""
-A theme as a universe or an account refers to it: { universe, name } ("universe" null: a personal
-theme of the account), its current version (a new version reaches its users), "deleted": deleted
-by its creator and still applied. A theme removed by the moderation is served as Socle. As an
-argument (ThemeRefInput): { universe, name }, "version" and "deleted" ignored.
-"""
 type ThemeRef {
-  """
-  Whether it is deleted.
-  """
   deleted: Boolean!
-  """
-  The name of the theme ref.
-  """
   name: String!
-  """
-  Since v178.1.0 (D-863): its name as shown, never null on the new backend (a country theme's primary universe name as
-  written, another platform theme's title in the app's language, an account theme's name); "name" stays its identifier
-  (an account theme's id on the new backend, D-632). Null from a backend that does not serve it: show "name".
-  """
   title: String
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String
-  """
-  Its version, which grows at each publication.
-  """
   version: Int
 }
 
-"""
-A theme by its universe and its name (and a version).
-"""
 input ThemeRefInput {
-  """
-  Whether it is deleted.
-  """
   deleted: Boolean
-  """
-  The name of the theme ref input.
-  """
   name: String!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String
-  """
-  Its version, which grows at each publication.
-  """
   version: Int
 }
 
-"""
-The typefaces of a theme: its title typeface and its accent typeface.
-"""
 type ThemeTypography {
-  """
-  The accent typeface.
-  """
-  accent: String @deprecated(reason: "Merged with the title typeface since v99.0.0 (D-293).")
-  """
-  Its title.
-  """
+  accent: String @deprecated(reason: "Merged with the title typeface since v99.0.0.")
   title: String!
 }
 
-"""
-What a theme of the catalog is used for: a personal theme or a universe theme.
-"""
 enum ThemeUse {
   PERSONAL
   UNIVERSE
 }
 
-"""
-The variant of a theme: day or night.
-"""
 enum ThemeVariant {
   DAY
   NIGHT
 }
 
-"""
-Themes (themes.feature; contracts/themes.md). A title typeface approved by the social platform
-(Google Fonts, free: OFL-1.1 or Apache-2.0), with its category and scripts.
-"""
 type Typeface {
-  """
-  Its category (serif, sans-serif, display…).
-  """
   category: String!
-  """
-  Its license.
-  """
   license: String!
-  """
-  The name of the typeface.
-  """
   name: String!
-  """
-  The scripts it covers.
-  """
   scripts: [String!]!
-  """
-  Where the typeface is served from.
-  """
   source: AWSURL!
 }
 
-"""
-A universe theme trial (since v54.0.0, contracts/themes.md § Universe theme trials and draft
-previews): the studio draft of a theme served to every reader of "universe" (and of its
-sub-universes that take its theme) for 24 hours, validated as at publication: "document" the
-theme object (format 2, its scrims and text scrims computed) with "imageMeta" (the widths of its
-images by upload id); "version" changes at each valid save (the key of the caches).
-"""
 type UniverseThemeTrial {
-  """
-  The layout of the block "appearance" of the studio draft, applied to every reader during the trial (since
-  v96.0.0, D-289); null when the draft carries none.
-  """
   layout: String
-  """
-  Its document (JSON), as published.
-  """
   document: AWSJSON!
-  """
-  The identifier of the studio draft.
-  """
   draftId: ID!
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime!
-  """
-  When it started.
-  """
   startedAt: AWSDateTime!
-  """
-  Who started it, as shown.
-  """
   startedBy: AccountRef!
-  """
-  Since v126.1.0: the image slots of its document, page and pageHeader (the banner), with the URLs of their variants,
-  as Theme.imageSlots; a slot without an image is null. The client reads the URLs here, never from the upload ids of
-  "document".
-  """
   imageSlots: ThemeImageSlots!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  Its version, which grows at each publication.
-  """
   version: Int!
 }
 
-"""
-The watermark of a universe (universe-identity.feature): its universe image (LOGO) or a text (the name of the
-universe by default); as an argument: WatermarkInput.
-"""
 type Watermark {
-  """
-  The kind of the watermark.
-  """
   kind: WatermarkKind!
-  """
-  Its orientation.
-  """
   orientation: WatermarkOrientation!
-  """
-  The text as written.
-  """
   text: String
 }
 
-"""
-What the watermark of a universe shows: its logo or a text.
-"""
 enum WatermarkKind {
   LOGO
   TEXT
 }
 
-"""
-The orientation of a watermark.
-"""
 enum WatermarkOrientation {
   HORIZONTAL
   VERTICAL
 }
 
-"""
-A watermark: a logo or a text, and its orientation.
-"""
 input WatermarkSettingInput {
-  """
-  The kind of the watermark setting input.
-  """
   kind: WatermarkKind!
-  """
-  Its orientation.
-  """
   orientation: WatermarkOrientation
-  """
-  The text as written.
-  """
   text: String
 }
 
-"""
-The contrast level of a theme (since v81.11.0, D-244, theme-gallery.feature).
-"""
 enum ThemeContrastLevel {
   AA
   AAA
 }
 
-"""
-A gallery trial (since v81.11.0, D-244, theme-gallery.feature): a theme of the catalog, a layout of the
-catalog, or both, served to the caller alone on "universe" for 24 hours, ended in one call (endGalleryTrial).
-For the caller: after a draft preview, before a universe theme trial and "my theme everywhere".
-"""
 type GalleryTrial {
-  """
-  The universe it is tried on, with its sign ("%gaming").
-  """
   universe: String!
-  """
-  The theme tried; null when only a layout is tried.
-  """
   theme: ThemeRef
-  """
-  The theme object served (format 2, as published); null when only a layout is tried.
-  """
   themeDocument: AWSJSON
-  """
-  The layout tried; null when only a theme is tried.
-  """
   layout: LayoutRef
-  """
-  When it started.
-  """
   startedAt: AWSDateTime!
-  """
-  When it ends: startedAt + 24 hours.
-  """
   endsAt: AWSDateTime!
 }
 
-"""
-An entry of the universe theme history (since v81.11.0, D-244): a universe theme the universe had, at the
-version it had, the most recent first, kept one year.
-"""
 type UniverseThemeHistoryEntry {
-  """
-  The identifier of the entry (restoreUniverseTheme).
-  """
   id: ID!
-  """
-  The theme and its version then.
-  """
   theme: ThemeRef!
-  """
-  When it became the universe theme.
-  """
   setAt: AWSDateTime!
-  """
-  When it stopped being the universe theme; null for the current one.
-  """
   endedAt: AWSDateTime
-  """
-  Whether it can be restored (false: removed by the moderation, deleted, or no longer readable).
-  """
   restorable: Boolean!
 }
 
-"""
-A page of the universe theme history.
-"""
 type UniverseThemeHistoryPage {
-  """
-  The entries of this page.
-  """
   items: [UniverseThemeHistoryEntry!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-What restoreUniverseTheme made (since v81.11.0): the universe, its theme held at the version restored, or
-the proposal filed when the universe has no leadership (null when set at once).
-"""
 type UniverseThemeRestore {
-  """
-  The universe.
-  """
   universe: Universe
-  """
-  The proposal filed; null when set at once.
-  """
   proposal: Proposal
 }
 
-"""
-An entry of the universe layout history (since v85.7.0, theme-gallery.feature): a default layout the universe
-had, at the version it had, the most recent first, kept one year.
-"""
 type UniverseLayoutHistoryEntry {
-  """
-  The identifier of the entry (restoreUniverseLayout).
-  """
   id: ID!
-  """
-  The layout and its version then.
-  """
   layout: LayoutRef!
-  """
-  When it became the default layout.
-  """
   setAt: AWSDateTime!
-  """
-  When it stopped being the default layout; null for the current one.
-  """
   endedAt: AWSDateTime
-  """
-  Whether it can be restored (false: removed by the moderation, deleted, or no longer readable).
-  """
   restorable: Boolean!
 }
 
-"""
-A page of the universe layout history.
-"""
 type UniverseLayoutHistoryPage {
-  """
-  The entries of this page.
-  """
   items: [UniverseLayoutHistoryEntry!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-What restoreUniverseLayout or followLayoutUpdates made (since v85.7.0): the universe, its default layout held
-at the version restored, or the proposal filed when the universe has no leadership (null when set at once).
-"""
 type UniverseLayoutRestore {
-  """
-  The universe.
-  """
   universe: Universe
-  """
-  The proposal filed; null when set at once.
-  """
   proposal: Proposal
 }
 
-"""
-The appearance editor (since v87.4.0, D-267, customize-universe.feature; contracts/themes.md § Customize): its three gestures (one image with its focal point and its subtle background, one accent color, one
-appearance character) and its options (the logo, the watermark), read by buildUniverseAppearance and
-applyUniverseAppearance. imageId: an image uploaded with requestMediaUpload (IMAGE, destination THEME), JPEG,
-PNG or WebP, at least 1,500 × 500 pixels (APPEARANCE_IMAGE_INVALID; IMAGE_NOT_FOUND, IMAGE_NOT_READY,
-THEME_IMAGE_TOO_LARGE); null: no image, a flat universe sky. focalPoint: { 0.5, 0.5 } by default. ground: the
-subtle background, false by default. accent: "#RRGGBB" (APPEARANCE_ACCENT_INVALID); null: the proposed accent of
-the image, or without an image the primary of the default colors of the universe. character: PLACE by
-default. clear APPEARANCE_IMAGE (since v126.0.0, D-401): no image, as imageId null; with themeRef, the images
-of the theme removed (below). logo, clear (LOGO): as setUniverseIdentity (UNIVERSE_LOGO_TOO_SMALL); ignored by
-buildUniverseAppearance, which builds the theme only. watermark and clear WATERMARK: ignored since v96.0.0
-(D-289, the watermark is gone). layout (since v96.0.0): the default layout the appearance sets, "feed-first",
-"village-square" or "hud" (UNIVERSE_LAYOUT_NOT_OFFERED otherwise); null: unchanged; carried in the block
-"appearance" of the document, so that a trial and a draft preview apply it too. ground: true by default since
-v96.0.0 (the subtle background); deprecated since v99.1.0, read only when imageShows is null (true reads SUBTLE,
-false reads NONE). imageShows (since v99.1.0, D-293, contracts/themes.md): how the image shows, NONE, SUBTLE
-or THROUGH; null: ground as above, else SUBTLE; carried in the block "appearance" of the document as
-"imageShows" ("none", "subtle", "through"). With an image, the publication computes the readability mask
-("scrims.mask" of the document, contracts/themes.md).
-"""
 input UniverseAppearanceInput {
   imageId: ID
   focalPoint: FocalPointInput
@@ -1464,75 +479,26 @@ input UniverseAppearanceInput {
   watermark: WatermarkSettingInput
   clear: [UniverseIdentityPart!]
   layout: String
-  """
-  Since v101.13.0 (D-314, customize-universe.feature; contracts/themes.md § Customize, Every theme of the platform
-  in quick start; it replaces countryTheme of v101.10.0, D-310, which no client sent): start from a theme of
-  "%root" that quick start offers, Socle, an official theme, a theme of a field collection, of the universal
-  collection or of the country collection (APPEARANCE_THEME_REF_INVALID otherwise). The appearance takes its whole
-  document at that moment (its palette, its four theme surfaces, its title typeface, its image slots); logo, clear,
-  layout and sky apply as before; since v122.4.0, imageShows applies too when given (how the images of the theme
-  show, without leaving the theme), the value of the theme when it is left out. Since v126.0.0 (D-401; contracts/
-  themes.md § The theme kept after quick start), the theme stays the base and these change only their part of the
-  copy: accent its primary and accent and what derives from them (the link, the gradient, the theme surface
-  control), checked AA against the theme surfaces of the theme and adjusted, never refused; character its title
-  typeface; imageId its slots pageHeader and page, with focalPoint (focalPoint is ignored without imageId, the
-  images of the theme keeping their crops); clear APPEARANCE_IMAGE empties its slots pageHeader and page, the
-  universe sky flat in the theme surface sky of the theme (ignored when imageId is given). ground
-  stays ignored with themeRef: it is deprecated and imageShows, which applies, replaces it. Until v126.0.0
-  imageId, focalPoint, accent and character were ignored with themeRef. Applied, it is published as the next version of the theme "appearance" of the universe, a copy that a
-  later version of that theme does not change, its block "appearance" naming it in "look". Null: the appearance
-  is built from the steps ("Start from the steps again" sends none). A proposal of kind APPEARANCE (its appearance), a trial for
-  oneself and a 24-hour trial carry themeRef and its changes as applying does.
-  """
   themeRef: ThemeRefInput
-  """
-  Since v101.13.0 (D-315, customize-universe.feature, sky-column.feature; contracts/themes.md § Customize): the
-  sky of the universe, COLUMN (the sky column, the default) or BAND (the sky band); carried in the block
-  "appearance" of the document as "sky" ("column", "band"), so that a proposal, a trial and a draft preview
-  apply it too; null: the sky of the universe theme unchanged (COLUMN when it carries none).
-  """
   sky: UniverseSky
 }
 
-"""
-The sky of a universe (since v101.13.0, D-315; contracts/layouts.md § The sky column, The sky band): COLUMN, the
-sky column on a window of at least 1,024 pixels, the default; BAND, the sky band, the head of every universe page
-drawn as on a tablet at every width from 600 pixels.
-"""
 enum UniverseSky {
   COLUMN
   BAND
 }
 
-"""
-How the image of an appearance shows (since v99.1.0, D-293; contracts/themes.md § How the image of an appearance
-shows): NONE, the slot page empty; SUBTLE, the subtle background (the slot page behind the page at every breakpoint since v102.0.0, D-324, on a tablet and a
-desktop only before; the default; the page over it at the page opacity of the reader, 40 % by default, since v100.0.0, D-299, and v177.0.0, D-811); THROUGH, the slot page behind the page at every breakpoint, the blocks at the block
-opacity, every text and control of a block or of a post on the readability mask.
-"""
 enum ImageShows {
   NONE
   SUBTLE
   THROUGH
 }
 
-"""
-The focal point of an image (since v87.4.0): x from the start edge, y from the top, each from 0 to 1
-(APPEARANCE_FOCAL_POINT_INVALID otherwise); every crop of the image holds it.
-"""
 input FocalPointInput {
   x: Float!
   y: Float!
 }
 
-"""
-An appearance character (since v87.4.0): the title typeface and, until v99.0.0 (D-293: the radii are fixed by
-the social platform), the shape of an appearance. Since v96.0.0
-(D-289) shown by its tone, the values unchanged: PLACE "Calm" (Sora, soft); AGORA "Editorial" (Fraunces,
-soft); GALLERY "Lively" (Figtree, sharp); STAGE "Playful" (Bebas Neue, round); TERMINAL "Precise" (JetBrains
-Mono, sharp); shown in this order: Calm, Editorial, Lively, Playful, Precise. The body text stays the readable
-typeface of Socle.
-"""
 enum AppearanceCharacter {
   AGORA
   GALLERY
@@ -1541,240 +507,74 @@ enum AppearanceCharacter {
   TERMINAL
 }
 
-"""
-The side of the universe sky where the name of the universe is laid out (since v87.4.0): the least busy half
-of the image, chosen by the social platform; START without an image or on a tie.
-"""
 enum AppearanceNameSide {
   END
   START
 }
 
-"""
-An appearance built from its gestures (buildUniverseAppearance, since v87.4.0): nothing stored.
-"""
 type UniverseAppearanceBuild {
-  """
-  The theme document derived, of the format "break-rocks-theme/2", with its block "appearance"; the apps draw
-  the preview from it. Since v99.1.0 (D-293): its block "appearance" carries "imageShows", and with an image its
-  "scrims" carry "mask" { night, dim, day }, the readability mask: the lowest opacity of the color of the page
-  over the image that keeps AA for every text and control in that display mode, from 0.6 to 1, computed by the
-  social platform (never given: THEME_SCRIMS_COMPUTED).
-  """
   document: AWSJSON!
-  """
-  Since v99.1.0 (D-293): how the image of the appearance shows.
-  """
   imageShows: ImageShows!
-  """
-  The contrast report: the colors adjusted to reach AA, in each variant.
-  """
   contrast: AppearanceContrastReport!
-  """
-  The side of the universe sky where the name of the universe is laid out.
-  """
   nameSide: AppearanceNameSide!
 }
 
-"""
-The contrast report of an appearance (since v87.4.0): AA in the day and the night variants; a color that falls
-short is adjusted by the social platform, never refused, and the adjustment is told here.
-"""
 type AppearanceContrastReport {
-  """
-  The accent color as asked (or proposed), "#RRGGBB".
-  """
   accentAsked: String!
-  """
-  The accent color kept in the day variant.
-  """
   accentDay: String!
-  """
-  The accent color kept in the night variant.
-  """
   accentNight: String!
-  """
-  Every color adjusted, empty when none was.
-  """
   adjustments: [AppearanceAdjustment!]!
 }
 
-"""
-A color of an appearance adjusted to reach the contrast AA (since v87.4.0).
-"""
 type AppearanceAdjustment {
-  """
-  The token adjusted, as named in the theme document ("palette.primary", "surfaces.primaryButton.background"…).
-  """
   token: String!
-  """
-  The variant where it was adjusted.
-  """
   variant: ThemeVariant!
-  """
-  The color derived before the adjustment, "#RRGGBB".
-  """
   asked: String!
-  """
-  The color kept, "#RRGGBB".
-  """
   kept: String!
-  """
-  The contrast ratio reached by the color kept (4.5 for 4.5:1).
-  """
   ratio: Float!
-  """
-  Why it was adjusted (since v96.0.0, D-289): CONTRAST to reach AA, SIGN to stay distinct from the color of a
-  reserved sign ("Adjusted to stay distinct from the signs").
-  """
   reason: AppearanceAdjustmentReason!
 }
 
-"""
-Why a color of an appearance was adjusted (since v96.0.0, D-289): CONTRAST, to reach the contrast AA; SIGN, to
-stay at a distance of at least 0.08 in OKLab from the color of every reserved sign.
-"""
 enum AppearanceAdjustmentReason {
   CONTRAST
   SIGN
 }
 
-"""
-The candidate colors of an image (imagePalette, since v87.4.0): 5 colors at most, ordered by the share of the
-image they cover, and the one proposed as the accent color.
-"""
 type ImagePalette {
-  """
-  The candidate colors, "#RRGGBB", from 1 to 5.
-  """
   colors: [String!]!
-  """
-  The candidate proposed as the accent color: the one of highest chroma among those that cover at least 5 % of
-  the image, else the first.
-  """
   proposedAccent: String!
-  """
-  The color name of each candidate, in the order of colors (since v96.0.0, D-289): the nearest by distance in
-  OKLab among a fixed list of about 40 English color names published with the design system, which the apps
-  translate; shown in the step "Color", in the appearance history and in a proposal.
-  """
   names: [String!]!
 }
 
-"""
-What applying an appearance did (applyUniverseAppearance, since v87.4.0): the theme published and set at once
-(a private universe, or the leadership of a public universe), or the proposal of the kind APPEARANCE filed.
-"""
 type UniverseAppearanceUse {
-  """
-  The theme published and set; null when a proposal was filed.
-  """
   theme: Theme
-  """
-  The proposal filed; null when set at once.
-  """
   proposal: Proposal
-  """
-  The contrast report of the appearance.
-  """
   contrast: AppearanceContrastReport!
 }
 
-"""
-A look of quick start (appearanceLooks, since v96.0.0, D-289): a theme of a field collection with the
-appearance character and the layout it goes with. Starting from it sets the accent color, the appearance
-character and the layout of an appearance; the image and the logo stay.
-"""
 type AppearanceLook {
-  """
-  The theme of the field collection, in the root universe.
-  """
   theme: ThemeRef!
-  """
-  The name of the look shown, in English ("Market"; the apps translate).
-  """
   name: String!
-  """
-  The field of its collection.
-  """
   collection: UniverseField!
-  """
-  The appearance character it goes with.
-  """
   character: AppearanceCharacter!
-  """
-  The layout it goes with: "feed-first", "village-square" or "hud".
-  """
   layout: String!
-  """
-  Its accent color, "#RRGGBB".
-  """
   accent: String!
-  """
-  The screenshots of the page of a universe in that look, at the three breakpoints, day and night.
-  """
   screenshots: Screenshots!
 }
 
-"""
-An entry of the appearance history of a universe (universeAppearanceHistory, since v96.0.0, D-289).
-"""
 type UniverseAppearanceHistoryEntry {
-  """
-  The id of the entry, for restoreUniverseAppearance.
-  """
   id: ID!
-  """
-  When it was applied (or adopted).
-  """
   setAt: AWSDateTime!
-  """
-  True for the appearance in use (shown "Live").
-  """
   live: Boolean!
-  """
-  True when it was applied after a trial of 24 hours.
-  """
   trial: Boolean!
-  """
-  True for the first appearance of the universe (shown "Creation").
-  """
   first: Boolean!
-  """
-  The theme version it set.
-  """
   theme: ThemeRef!
-  """
-  Its image, null without an image.
-  """
   image: ThemeImage
-  """
-  Its accent color, "#RRGGBB".
-  """
   accent: String!
-  """
-  The color name of its accent, from the same fixed list as ImagePalette.names (English; the apps translate).
-  """
   accentName: String!
-  """
-  Its appearance character.
-  """
   character: AppearanceCharacter!
-  """
-  Its layout: "feed-first", "village-square" or "hud".
-  """
   layout: String!
-  """
-  Since v99.1.0 (D-293): how its image shows; SUBTLE for an appearance applied before v99.1.0 with ground true,
-  NONE with ground false.
-  """
   imageShows: ImageShows!
-  """
-  Since v101.13.0 (D-315): its sky; COLUMN for an appearance applied before v101.13.0.
-  """
   sky: UniverseSky!
-  """
-  False when its theme or its image was removed by the moderation (APPEARANCE_NOT_RESTORABLE).
-  """
   restorable: Boolean!
 }
