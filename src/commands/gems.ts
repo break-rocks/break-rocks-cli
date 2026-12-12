@@ -5,14 +5,15 @@
 // it did not show, GEM_PRICE_INVALID), a large gem paid in one payment, a gem top-up (a payment page of the provider, never
 // paid from the CLI), the gem statement of a month, the gems sent, and the gem spending limit. Receiving gems (earnings,
 // payouts, the recipient agreement) comes with the receiving lot. Every amount is an integer in the minor unit of its
-// currency (1000 EUR = 10.00 EUR).
+// currency (1000 EUR = 10.00 EUR). Written against the schema the server serves (`served`, SERVED), sent as they are.
 import { apiCommand } from '../api/command.js';
+import { SERVED } from '../api/graphql.js';
 import type { Context } from '../context.js';
 import { usageError } from '../errors.js';
 import { IDEMPOTENCY_KEY_HELP, IDEMPOTENCY_KEY_PATTERN, withIdempotencyKey } from '../idempotency.js';
 import type { Command } from '../registry.js';
 import { bool, int, object, str } from '../schema.js';
-import { api } from '../session.js';
+import { sulfurApi } from '../sulfur/session.js';
 import { pageText } from './shared.js';
 
 export const GEM_KINDS = ['PEBBLE', 'QUARTZ', 'AMBER', 'TURQUOISE', 'JADE', 'AMETHYST', 'TOPAZ', 'OPAL', 'SAPPHIRE', 'EMERALD', 'RUBY', 'DIAMOND'] as const;
@@ -24,6 +25,16 @@ export type GemOffer = { currency: string; ladder: { kind: GemKind; amount: numb
 type Gem = { id?: string; kind?: string; amount?: number; currency?: string; postId?: string; at?: string; message?: string | null; nameHidden?: boolean; onePayment?: boolean; refunded?: boolean; highlight?: string };
 type Checkout = { id?: string; status?: string; page?: { url?: string; expiresAt?: string } | null; balance?: Balance; gem?: Gem | null };
 type Statement = { month: string; currency: string; toppedUp: number; onePayments: number; gemCount: number; sent: number; broadcasterCount: number; refunded: number; balanceAtEnd: number; byBroadcaster?: { broadcaster?: { handle?: string; id?: string }; gemCount: number; amount: number }[]; downloads?: { url?: string; expiresAt?: string }[] };
+
+/**
+ * The served schema as the gems commands read it: an account's card (AccountRef) and a page of the payment provider
+ * (PaymentPage) with the fields they have always shown, in that order, so that their output schemas stay as they are when
+ * the server adds a field or orders them otherwise.
+ */
+const GEMS = SERVED.view({
+  AccountRef: ['id', 'handle', 'displayName', 'kind', 'avatar', 'deleted', 'disappearsAt'],
+  PaymentPage: ['url', 'expiresAt', 'accessFrom'],
+});
 
 const BALANCE = '{ currency amount refundableOnWeb inStores spentThisMonth spendingLimit spendingLimitNext { amount at } }';
 const OFFER = `{ currency ladder { kind amount } topUps { credit } confirmAbove messageMax webLink hideName preselected balance ${BALANCE} }`;
@@ -85,7 +96,7 @@ const graphemes = (s: string) => [...new Intl.Segmenter(undefined, { granularity
 
 /** The gem offer of the account, as the platform prices it now. */
 export const readOffer = async (ctx: Context): Promise<GemOffer> => {
-  const { gemOffer } = await api<{ gemOffer: GemOffer | null }>(ctx, `{ gemOffer ${OFFER} }`);
+  const { gemOffer } = await sulfurApi<{ gemOffer: GemOffer | null }>(ctx, `{ gemOffer ${OFFER} }`);
   if (!gemOffer) throw usageError('GEMS_NOT_OPEN', 'No gem offer: the gems are not on sale for this account');
   return gemOffer;
 };
@@ -138,11 +149,11 @@ export const gemsSend: Command<SendInput, unknown> = {
     if (i.onePayment) {
       await ctx.confirm(`Pay ${price} in one payment for the live video ${i.postId}? A payment page opens in a browser.`, { kind: send.kind, amount: send.amount, currency: offer.currency });
       const input = { topUp: null, send, ...(i.returnPath ? { returnPath: i.returnPath } : {}) };
-      return withIdempotencyKey(ctx, 'gems send --one-payment', input, i.idempotencyKey, async (requestId) => (await api<{ startGemPayment: Checkout }>(ctx, `mutation($input: GemPaymentInput!, $requestId: ID!) { startGemPayment(input: $input, requestId: $requestId) ${CHECKOUT} }`, { input, requestId })).startGemPayment);
+      return withIdempotencyKey(ctx, 'gems send --one-payment', input, i.idempotencyKey, async (requestId) => (await sulfurApi<{ startGemPayment: Checkout }>(ctx, `mutation($input: GemPaymentInput!, $requestId: ID!) { startGemPayment(input: $input, requestId: $requestId) ${CHECKOUT} }`, { input, requestId })).startGemPayment);
     }
     // TO-CONFIRM(D-898): every gem sent from the CLI is confirmed (a payment), not only above confirmAbove as in the apps.
     await ctx.confirm(`Send ${price} on the live video ${i.postId} from your gem balance (${gemMoney(offer.balance.amount, offer.currency)})?`, { kind: send.kind, amount: send.amount, currency: offer.currency });
-    return withIdempotencyKey(ctx, 'gems send', send, i.idempotencyKey, async (requestId) => (await api<{ sendGem: Gem }>(ctx, `mutation($input: SendGemInput!, $requestId: ID!) { sendGem(input: $input, requestId: $requestId) ${GEM} }`, { input: send, requestId })).sendGem);
+    return withIdempotencyKey(ctx, 'gems send', send, i.idempotencyKey, async (requestId) => (await sulfurApi<{ sendGem: Gem }>(ctx, `mutation($input: SendGemInput!, $requestId: ID!) { sendGem(input: $input, requestId: $requestId) ${GEM} }`, { input: send, requestId })).sendGem);
   },
   text: (r) => {
     const x = r as Record<string, unknown> | null;
@@ -178,7 +189,7 @@ export const gemsTopup: Command<TopUpInput, unknown> = {
     const input = { topUp: i.credit, ...(send ? { send } : {}), ...(i.returnPath ? { returnPath: i.returnPath } : {}) };
     if (i.dryRun) return { dryRun: true, operation: 'startGemPayment', variables: { input } };
     await ctx.confirm(`Top up ${gemMoney(i.credit, offer.currency)}${send ? ` and send ${String(send.kind)} (${gemMoney(send.amount as number, offer.currency)}) on the live video ${i.postId}` : ''}? A payment page opens in a browser.`, { credit: i.credit, currency: offer.currency });
-    return withIdempotencyKey(ctx, 'gems topup', input, i.idempotencyKey, async (requestId) => (await api<{ startGemPayment: Checkout }>(ctx, `mutation($input: GemPaymentInput!, $requestId: ID!) { startGemPayment(input: $input, requestId: $requestId) ${CHECKOUT} }`, { input, requestId })).startGemPayment);
+    return withIdempotencyKey(ctx, 'gems topup', input, i.idempotencyKey, async (requestId) => (await sulfurApi<{ startGemPayment: Checkout }>(ctx, `mutation($input: GemPaymentInput!, $requestId: ID!) { startGemPayment(input: $input, requestId: $requestId) ${CHECKOUT} }`, { input, requestId })).startGemPayment);
   },
   text: (r) => { const x = r as Record<string, unknown> | null; return x?.dryRun ? [`${String(x.operation)} (dry run: nothing sent)`, JSON.stringify(x.variables)].join('\n') : checkoutText(x); },
   quiet: (r) => ((r as { page?: { url?: string } | null } | null)?.page?.url ?? undefined),
@@ -187,20 +198,20 @@ export const gemsTopup: Command<TopUpInput, unknown> = {
 export const gemsOffer = apiCommand({
   name: 'gems offer', summary: 'The gem ladder, the gem top-ups and my gem balance',
   description: 'gemOffer: the twelve gems and their prices in the currency of the gem balance (the billing country before the first top-up), the gem top-ups, the amount above which a gem is confirmed and may be paid in one payment, the gem balance. GEMS_NOT_OPEN, PROVIDER_NOT_AVAILABLE, COUNTRY_NOT_SERVED, CURRENCY_NOT_SUPPORTED.',
-  kind: 'query', op: 'gemOffer', hide: ['store'], select: OFFER, text: offerText,
+  kind: 'query', op: 'gemOffer', served: GEMS, hide: ['store'], select: OFFER, text: offerText,
   examples: ['breakrocks gems offer', 'breakrocks gems offer --json'],
 });
 
 export const gemsBalance = apiCommand({
   name: 'gems balance', summary: 'My gem balance and gem spending limit',
   description: 'myGemBalance: what it holds (real currency, for gems only, never transferable nor withdrawable), the part topped up on the web (refundable) and in the stores, the gems sent this month, the gem spending limit and a change waiting 24 hours.',
-  kind: 'query', op: 'myGemBalance', select: BALANCE, text: balanceText,
+  kind: 'query', op: 'myGemBalance', served: GEMS, select: BALANCE, text: balanceText,
   examples: ['breakrocks gems balance', 'breakrocks gems balance --json'],
 });
 
 export const gemsSent = apiCommand({
   name: 'gems sent', summary: 'The gems I sent, the newest first',
-  description: 'myGemsSent: 1 to 50 a page (20 by default); --all follows the pages.', kind: 'query', op: 'myGemsSent', select: `{ items ${GEM} next }`, text: pageText(gemLine),
+  description: 'myGemsSent: 1 to 50 a page (20 by default); --all follows the pages.', kind: 'query', op: 'myGemsSent', served: GEMS, select: `{ items ${GEM} next }`, text: pageText(gemLine),
   examples: ['breakrocks gems sent', 'breakrocks gems sent --all --json'],
 });
 
@@ -220,7 +231,7 @@ export function statementText(r: unknown): string {
 export const gemsStatement = apiCommand({
   name: 'gems statement', summary: 'My gem statement of a month',
   description: 'myGemStatement: a month (YYYY-MM, UTC), ready on the 1st of the next month (none before): topped up, paid in one payment, the gems sent and to whom (100 broadcasters at most), refunded, the gem balance at its end, and its document and table (links of 15 minutes).',
-  kind: 'query', op: 'myGemStatement', positionals: ['month'], descriptions: { month: 'The month, YYYY-MM (UTC)' },
+  kind: 'query', op: 'myGemStatement', served: GEMS, positionals: ['month'], descriptions: { month: 'The month, YYYY-MM (UTC)' },
   select: '{ month currency toppedUp onePayments gemCount sent broadcasterCount refunded balanceAtEnd byBroadcaster { broadcaster { id handle } gemCount amount } downloads { url expiresAt } }',
   text: statementText, examples: ['breakrocks gems statement 2026-11', 'breakrocks gems statement 2026-11 --json'],
 });
@@ -235,13 +246,13 @@ export const gemsLimit: Command<LimitInput, unknown> = {
   output: { description: 'The gem balance (its spending limit, and the change waiting 24 hours)' },
   args: { positionals: ['amount'] },
   run: async (ctx, i) => {
-    if (i.amount === undefined) return (await api<{ myGemBalance: Balance | null }>(ctx, `{ myGemBalance ${BALANCE} }`)).myGemBalance;
+    if (i.amount === undefined) return (await sulfurApi<{ myGemBalance: Balance | null }>(ctx, `{ myGemBalance ${BALANCE} }`)).myGemBalance;
     const given = i.amount.trim().toLowerCase();
     if (given !== 'none' && !/^\d+$/.test(given)) throw usageError('INVALID_INPUT', 'The gem spending limit: a whole number in the minor unit of the currency (5000 = 50.00), or "none"');
     const amount = given === 'none' ? null : Number(given);
     if (amount !== null && amount <= 0) throw usageError('GEM_SPENDING_LIMIT_INVALID', 'A gem spending limit is above 0 (or "none")');
     if (i.dryRun) return { dryRun: true, operation: 'setGemSpendingLimit', variables: { amount } };
-    return withIdempotencyKey(ctx, 'gems limit', { amount }, i.idempotencyKey, async (requestId) => (await api<{ setGemSpendingLimit: Balance }>(ctx, `mutation($amount: Int, $requestId: ID!) { setGemSpendingLimit(amount: $amount, requestId: $requestId) ${BALANCE} }`, { amount, requestId })).setGemSpendingLimit);
+    return withIdempotencyKey(ctx, 'gems limit', { amount }, i.idempotencyKey, async (requestId) => (await sulfurApi<{ setGemSpendingLimit: Balance }>(ctx, `mutation($amount: Int, $requestId: ID!) { setGemSpendingLimit(amount: $amount, requestId: $requestId) ${BALANCE} }`, { amount, requestId })).setGemSpendingLimit);
   },
   text: (r) => { const x = r as Record<string, unknown> | null; return x?.dryRun ? [`${String(x.operation)} (dry run: nothing sent)`, JSON.stringify(x.variables)].join('\n') : balanceText(x); },
 };

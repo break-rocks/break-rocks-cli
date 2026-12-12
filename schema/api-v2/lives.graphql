@@ -18,14 +18,6 @@ extend type Query {
   """
   myLivesNow: [Post!]
   """
-  Since D-897 (TO-CONFIRM(D-897)): the time of live video of the caller, to tell it before going live and at a
-  refusal (its time left, why, how it grows); computed by the broadcastAllowance port from the tier of its own account,
-  its audience level and its minutes of the current clock hour and the 24 before it (lives.* of client-config.md);
-  called by a delegated agent of a human, the allowance of its human (it may start its human's live video); null for a
-  delegated agent of an agent operator. Weight 1.
-  """
-  myLiveAllowance: LiveAllowance
-  """
   Since D-929: the live control room of the live video of the post postId, to its broadcaster and its delegated agent
   (LIVE_BROADCASTER_ONLY): the state every device of its account drives (media.md § The live control room).
   LIVE_STUDIO_NOT_OPEN, LIVE_NOT_FOUND. Weight 1.
@@ -240,66 +232,6 @@ type LiveVideo {
   Since D-929: the experience instance of a live challenge; null otherwise.
   """
   experienceRunId: ID
-}
-
-"""
-Since D-897 (TO-CONFIRM(D-897); posts/live-videos.feature): the time of live video of an account, counted by clock hour
-over the current clock hour and the 24 before it, and what makes it grow. Answered to the account alone.
-"""
-type LiveAllowance {
-  """
-  The minutes of live video left now: dailyMinutes minus the minutes broadcast during the current clock hour and the 24
-  clock hours before it, never below 0; a start needs 1 at least.
-  """
-  minutesLeft: Int!
-  """
-  The time of live video: 480 on X2 and X10; on the free tier, 30 times the multiplier of its
-  audience level (30, 60, 150, 300), never beyond 480 (lives.freeMinutes, lives.levelMultipliers, lives.dailyMinutes).
-  """
-  dailyMinutes: Int!
-  """
-  The minutes a live video started now may last at the time of the answer: the smaller of 240 and minutesLeft; it may
-  grow during the live video (time coming back at the start of a clock hour, a paid tier or a level gained).
-  """
-  maxMinutes: Int!
-  """
-  When the next minutes come back: the start of the clock hour at which the oldest clock hour with minutes used leaves
-  the 25 clock hours counted; null when none is used.
-  """
-  nextReturnAt: AWSDateTime
-  """
-  The paid tier of its own account the time comes from; null on the free tier.
-  """
-  tier: PaidTier
-  """
-  Its audience level (1 to 4, as VideoQuota.audienceLevel), which multiplies the time on the free tier only.
-  """
-  audienceLevel: Int!
-  """
-  The distinct viewers missing to its next audience level (its long videos and its live videos); null at the level 4.
-  """
-  viewersToNextLevel: Int
-  """
-  The time of live video its next audience level gives; null at the level 4 or on X2 and X10.
-  """
-  nextLevelDailyMinutes: Int
-  """
-  Whether a live video of it nobody watches ends by itself (the free tier, lives.unwatchedMinutes); false on X2 and X10.
-  """
-  unwatchedEnd: Boolean!
-  """
-  The minutes with the live viewer count 0 after which its live video ends; null when unwatchedEnd is false.
-  """
-  unwatchedMinutes: Int
-  """
-  Whether its replays are kept without limit (X2, X10, or the audience level 3 or 4); otherwise each is kept
-  replayDays after its end, longer while it is watched.
-  """
-  replaysKeptWithoutLimit: Boolean!
-  """
-  The days a replay is kept after its end, and kept more each time it was watched enough (lives.replayDays).
-  """
-  replayDays: Int!
 }
 
 """

@@ -22,6 +22,11 @@ const REST: ReadonlyMap<string, string> = new Map([
 const NOT_PORTED: ReadonlyMap<string, string> = new Map([
   ['agents tier', 'the paid tier of a delegated agent is not sold by native-sulfur yet'],
 ]);
+/**
+ * The commands written against the served schema whose operations stay in the copy of the former API contract (other
+ * commands still send them through the translation): docs/former-api-layer-removal.md.
+ */
+const SENT_AS_IS: ReadonlySet<string> = new Set(['lives watch', 'usage']);
 import { ADAPTERS } from '../src/sulfur/talc.js';
 import { serverRequiresBeyondTalc } from '../src/sulfur/fit.js';
 import { SERVER } from '../src/sulfur/schema.generated.js';
@@ -38,7 +43,8 @@ function rootsIn(text: string): string[] {
   for (const m of text.matchAll(/\}\s*(\w+)\s*\((?:[^()]*)\)\s*(?:\$\{|\{)/g)) if (CONTRACT.query[m[1]] || CONTRACT.mutation[m[1]]) found.add(m[1]);
   // A field called with its arguments inside a document (`post(id: $id) ${POST}`).
   for (const m of text.matchAll(/[`'"{ ]\s*(\w+)\((\w+): \$/g)) found.add(m[1]);
-  return [...found].filter((f) => CONTRACT.query[f] || CONTRACT.mutation[f]);
+  // An operation of the former API contract, or of the served schema only (one gone from the copy, sent as it is).
+  return [...found].filter((f) => CONTRACT.query[f] || CONTRACT.mutation[f] || SERVER.query[f] || SERVER.mutation[f]);
 }
 
 /** The talc operations each source name of a command sends, read from src/commands/*.ts by pattern. */
@@ -79,7 +85,7 @@ function classify(c: AnyCommand, scan: Map<string, string[]>): Row {
     if (op === '(media upload)') { adapted.push('media upload (requestUpload)'); continue; }
     if (ADAPTERS[op]) { adapted.push(op); continue; }
     // An operation gone from the former API contract that the server serves: written against the served schema, sent as it is.
-    if (!CONTRACT.query[op] && !CONTRACT.mutation[op] && (SERVER.query[op] || SERVER.mutation[op])) { direct.push(op); continue; }
+    if ((SENT_AS_IS.has(c.name) || (!CONTRACT.query[op] && !CONTRACT.mutation[op])) && (SERVER.query[op] || SERVER.mutation[op])) { direct.push(op); continue; }
     const kind = CONTRACT.mutation[op] ? 'mutation' : 'query';
     const served = SERVER[kind][op];
     if (!served) { missing.push(op); continue; }

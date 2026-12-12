@@ -1735,11 +1735,6 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   experienceRun(id: ID!): ExperienceRun
 
   """
-  Since D-510: the URL a short link stands for (contracts/urls.md § Pre-filled links); SHORT_LINK_NOT_FOUND.
-  """
-  shortLink(code: String!): ShortLink
-
-  """
   Since v136.2.0: the experience instances of route/1 and challenge/1 the caller takes or took part in (shown in My feats
   beside myFeats): those whose experience result is not ended first, then the others, the most recently ended first.
   after: the next of the page before. limit: from 1 to 50 (20 by default). EXPERIENCES_NOT_OPEN.
@@ -4626,12 +4621,6 @@ type Mutation {
   experience.
   """
   copyExperience(experienceId: ID!, name: String!, requestId: ID!): Experience
-
-  """
-  Since D-510: the short link of a URL of break.rocks (contracts/urls.md § Pre-filled links), the same code for the same
-  URL. SHORT_LINK_TARGET_INVALID, SHORT_LINK_RATE_LIMITED.
-  """
-  createShortLink(url: String!, requestId: ID!): ShortLink
 
   """
   Since v139.1.0 (D-439, D-448, D-449, visit-generator.feature, contracts/experiences.md § The visit generator): a human

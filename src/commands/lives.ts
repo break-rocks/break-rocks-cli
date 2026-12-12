@@ -4,12 +4,15 @@
 // effects, the gems and the replay's download come with their server lots.
 // The ingest of an encoder (its server and its stream key) is answered once, to its broadcaster only (the server decides):
 // written once in the answer, never in a progress line, a notice or a --dry-run.
+// lives watch and lives allowance are written against the schema the server serves, sent as they are. lives start, end,
+// list and following still go through the translation of the former API layer: their answer is a post, whose former type
+// has fields, formats and enumerations the served one lacks (docs/former-api-layer-removal.md).
 import { apiCommand } from '../api/command.js';
 import type { Context } from '../context.js';
 import { CliError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { object, str } from '../schema.js';
-import { api } from '../session.js';
+import { sulfurApi } from '../sulfur/session.js';
 import { WATCH_PROPERTIES, watchItems, type WatchInput } from '../watch.js';
 import { listText, pageText } from './shared.js';
 
@@ -85,21 +88,8 @@ export function allowanceText(r: unknown): string {
 export const livesAllowance = apiCommand({
   name: 'lives allowance', summary: 'My time of live video and how it grows',
   description: 'myLiveAllowance (D-897): the minutes left over the current clock hour and the 24 before it, the daily minutes, when time comes back, the audience level and what makes it grow; a delegated agent reads its human\'s; null for a delegated agent of an agent operator.',
-  kind: 'query', op: 'myLiveAllowance', text: allowanceText, examples: ['breakrocks lives allowance', 'breakrocks lives allowance --json'],
+  kind: 'query', op: 'myLiveAllowance', served: true, text: allowanceText, examples: ['breakrocks lives allowance', 'breakrocks lives allowance --json'],
 });
-
-const LIVE_FIELDS = 'state startedAt endedAt viewerCount viewCount peakViewerCount heartCount replayKept';
-/** A moment of a live video followed: its state, its counts. */
-export type LiveMoment = { postId: string; state: string; viewerCount: number; viewCount: number; heartCount: number; at: string };
-const OVER = new Set(['ENDED', 'CUT']);
-
-async function liveMoment(ctx: Context, postId: string): Promise<LiveMoment> {
-  const { post } = await api<{ post: LivePost | null }>(ctx, `query($id: ID!) { post(id: $id) { id live { ${LIVE_FIELDS} } } }`, { id: postId });
-  if (!post) throw new CliError('POST_NOT_FOUND', `No post ${postId}`, 1, { postId });
-  if (!post.live) throw new CliError('LIVE_NOT_FOUND', `${postId} is not a live video`, 1, { postId });
-  const l = post.live;
-  return { postId, state: l.state ?? '?', viewerCount: l.viewerCount ?? 0, viewCount: l.viewCount ?? 0, heartCount: l.heartCount ?? 0, at: new Date(ctx.now()).toISOString() };
-}
 
 const { watch: _watch, realtime: _realtime, ...WATCHING } = WATCH_PROPERTIES;
 export const livesWatch: Command<{ postId: string } & WatchInput, unknown> = {
@@ -111,5 +101,18 @@ export const livesWatch: Command<{ postId: string } & WatchInput, unknown> = {
   run: async (ctx, input) => watchItems(ctx, { ...input, interval: input.interval ?? 15 }, async () => [await liveMoment(ctx, input.postId)], (m) => `${m.state}|${m.viewerCount}|${m.heartCount}`, undefined, { showFirst: true, until: (items) => items.some((m) => OVER.has(m.state)) }),
   text: (r) => { const s = r as { reads?: number; items?: number; seconds?: number; stoppedBy?: string } | undefined; return s ? `Watched: ${s.reads} reads, ${s.items} change(s) in ${s.seconds} s (${s.stoppedBy})` : ''; },
 };
+
+const LIVE_FIELDS = 'state startedAt endedAt viewerCount viewCount peakViewerCount heartCount replayKept';
+/** A moment of a live video followed: its state, its counts. */
+export type LiveMoment = { postId: string; state: string; viewerCount: number; viewCount: number; heartCount: number; at: string };
+const OVER = new Set(['ENDED', 'CUT']);
+
+async function liveMoment(ctx: Context, postId: string): Promise<LiveMoment> {
+  const { post } = await sulfurApi<{ post: LivePost | null }>(ctx, `query($id: ID!) { post(id: $id) { id live { ${LIVE_FIELDS} } } }`, { id: postId });
+  if (!post) throw new CliError('POST_NOT_FOUND', `No post ${postId}`, 1, { postId });
+  if (!post.live) throw new CliError('LIVE_NOT_FOUND', `${postId} is not a live video`, 1, { postId });
+  const l = post.live;
+  return { postId, state: l.state ?? '?', viewerCount: l.viewerCount ?? 0, viewCount: l.viewCount ?? 0, heartCount: l.heartCount ?? 0, at: new Date(ctx.now()).toISOString() };
+}
 
 export const livesCommands = [livesStart, livesEnd, livesList, livesFollowing, livesWatch, livesAllowance];

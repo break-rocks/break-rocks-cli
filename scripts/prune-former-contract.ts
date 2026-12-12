@@ -1,13 +1,14 @@
 // Shrinks schema/api-v2/, the copy of the former API contract, to what the CLI still reads (docs/former-api-layer-removal.md):
-// - an operation goes when no command sends it (its name appears nowhere in src/ nor scripts/, nor as the `api` of a
-//   command) and the server serves it (one it does not serve stays: `doctor` counts those);
+// - an operation goes when no command sends it through the translation (its name appears nowhere in src/ nor scripts/
+//   but in the sources written against the served schema, SERVED_SOURCES, nor as the `api` of a command; or it is one of
+//   SENT_AS_IS) and the server serves it (one it does not serve stays: `doctor` counts those);
 // - a type goes when no operation left reaches it (through the fields and the arguments, the interfaces its types
-//   implement included) and its name appears nowhere in src/ nor scripts/;
+//   implement included) and its name appears nowhere in src/ nor scripts/ but in SERVED_SOURCES;
 // - a file left with comments only goes.
 // The definitions are cut out of the files as they are written (descriptions included), nothing else is rewritten. Then
 // npm run gen:schema. Usage: npx tsx scripts/prune-former-contract.ts [--write]
 import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse, type DefinitionNode } from 'graphql';
 import '../src/commands/index.js';
@@ -20,21 +21,44 @@ import { ADAPTERS } from '../src/sulfur/talc.js';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dir = join(root, 'schema', 'api-v2');
 
-/** Every word of the hand-written sources (the generated ones left out), and the operations the commands name. */
+/**
+ * The sources written against the served schema only (docs/former-api-layer-removal.md): their words (the operations and
+ * types their documents name, their help, their own TypeScript types) keep nothing of the former contract. Checked below:
+ * none imports the translated sender (`api` of src/session.ts) nor a reader of the former contract, and each of their
+ * apiCommand definitions is `served`.
+ */
+const SERVED_SOURCES = new Set(['src/commands/memes.ts', 'src/commands/gems.ts', 'src/commands/links.ts']);
+/**
+ * The operations sent as they are by commands whose source still holds commands sent through the translation (their names
+ * stay in it). An operation another command still sends through the translation is not listed.
+ */
+const SENT_AS_IS = new Set(['myLiveAllowance']);
+
+for (const source of SERVED_SOURCES) {
+  const text = readFileSync(join(root, source), 'utf8');
+  const translated = /import \{[^}]*\bapi\b[^}]*\} from '\.\.\/session\.js'/.test(text) ||
+    [...text.matchAll(/import \{([^}]*)\} from '\.\.\/api\/graphql\.js'/g)].some((m) => m[1].split(',').some((n) => !['SERVED', 'typeRef', 'type Contract'].includes(n.trim()))) ||
+    [...text.matchAll(/\bapiCommand(?:<[^(]*>)?\(\{/g)].some((m) => !/\bserved: /.test(text.slice(m.index, text.indexOf('\n});', m.index))));
+  if (translated) throw new Error(`${source} still sends a request through the translation: not a source written against the served schema`);
+}
+
+/** Every word of the hand-written sources (the generated ones and SERVED_SOURCES left out), and the operations the commands name. */
 const words = new Set<string>();
 const walk = (d: string) => {
   for (const f of readdirSync(d, { withFileTypes: true })) {
     const p = join(d, f.name);
     if (f.isDirectory()) walk(p);
-    else if (/\.(ts|mjs)$/.test(p) && !p.endsWith('.generated.ts') && !p.endsWith('prune-former-contract.ts')) for (const w of readFileSync(p, 'utf8').match(/[A-Za-z_]\w*/g) ?? []) words.add(w);
+    else if (/\.(ts|mjs)$/.test(p) && !p.endsWith('.generated.ts') && !p.endsWith('prune-former-contract.ts') && !SERVED_SOURCES.has(relative(root, p))) for (const w of readFileSync(p, 'utf8').match(/[A-Za-z_]\w*/g) ?? []) words.add(w);
   }
 };
 walk(join(root, 'src'));
 walk(join(root, 'scripts'));
-for (const c of commands()) for (const o of (c.api ?? '').split(/,\s*/)) if (o) words.add(o);
+/** The commands of SERVED_SOURCES (their `api` keeps nothing either). */
+const servedCommands = new Set([...SERVED_SOURCES].flatMap((source) => [...readFileSync(join(root, source), 'utf8').matchAll(/\bname: '([a-z][a-z0-9 -]*)'/g)].map((m) => m[1])));
+for (const c of commands()) if (!servedCommands.has(c.name)) for (const o of (c.api ?? '').split(/,\s*/)) if (o) words.add(o);
 
 type Kind = 'query' | 'mutation';
-const kept = (kind: Kind, op: string) => words.has(op) || !SERVER[kind][op] || !!ADAPTERS[op];
+const kept = (kind: Kind, op: string) => (words.has(op) && !SENT_AS_IS.has(op)) || !SERVER[kind][op] || !!ADAPTERS[op];
 const dropOps = new Set<string>();
 for (const kind of ['query', 'mutation'] as const) for (const op of Object.keys(CONTRACT[kind])) if (!kept(kind, op)) dropOps.add(op);
 
