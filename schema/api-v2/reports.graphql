@@ -859,28 +859,3 @@ type TermsAcceptance {
   terms: String!
 }
 
-"""
-Since v182.0.0 (D-870 (19)): a question of the platform team to the reporter or the author of a case of a report.
-"""
-type PlatformTeamQuestion {
-  "REPORTER or AUTHOR."
-  about: PlatformTeamQuestionAbout!
-  "The answer, once given."
-  answer: String
-  "When it was answered."
-  answeredAt: AWSDateTime
-  "When it was asked."
-  askedAt: AWSDateTime!
-  "Its identifier."
-  id: ID!
-  "The question."
-  text: String!
-  "Answered until this date."
-  until: AWSDateTime!
-}
-
-"Since v182.0.0: whom a platform team question asks."
-enum PlatformTeamQuestionAbout {
-  AUTHOR
-  REPORTER
-}

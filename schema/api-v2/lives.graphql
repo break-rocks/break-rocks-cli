@@ -7,11 +7,6 @@
 
 extend type Query {
   """
-  A playback token of 10 minutes for the live video of the post postId, to an account that may read the post
-  (POST_NOT_READABLE, PRIVATE_UNIVERSE_MEMBERS_ONLY); LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT. Weight 1.
-  """
-  liveToken(postId: ID!): LivePlayback
-  """
   The live videos in progress of the universe (an address with "%"), the most recently started first, from 1 to 20 a
   page (20 by default); a private universe's to its members only.
   """
@@ -30,34 +25,6 @@ extend type Query {
   delegated agent of an agent operator. Weight 1.
   """
   myLiveAllowance: LiveAllowance
-  """
-  Since D-897 (TO-CONFIRM(D-897): a link rather than the export of the content only; its 15 minutes): a download link
-  of the replay of the post postId, valid 15 minutes and asked again each time, to its broadcaster only: a delegated
-  agent never downloads (as it never downloads a data copy, my-data.feature; LIVE_REPLAY_DOWNLOAD_HUMAN_ONLY), another
-  account LIVE_BROADCASTER_ONLY; offered by the notice that its replay goes. LIVE_NOT_FOUND, without more detail, once
-  the replay is gone for any reason (its end, its post deleted, its account erased, not kept) and from the moment the
-  live video or its replay is cut, removed or withheld by a decision of the platform team or frozen by a legal hold or
-  an authority order: a video kept only as evidence is never downloaded. Weight 5.
-  """
-  liveReplayDownload(postId: ID!): LiveReplayDownload
-  """
-  Since v192.6.0 (D-890, TO-CONFIRM(D-890): the moderators read it, only the broadcaster undoes): the accounts hidden in
-  the live chat of the live video of the post postId (hideInLiveChat), from 1 to 100 a page (50 by default), to its
-  broadcaster, its delegated agent and the moderators of its universe (LIVE_CHAT_MODERATORS_ONLY), while it goes on and
-  until 28 hours after it started (then empty); read from the live video's own list, never from its viewers. LIVE_NOT_FOUND.
-  Weight 2.
-  """
-  liveChatHiddenAccounts(postId: ID!, after: String, limit: Int): AccountRefPage
-  """
-  Since v192.6.0 (D-890, TO-CONFIRM(D-890)): the messages its broadcaster hid in the live chat of the live video of the
-  post postId (hideLiveChatMessage), the newest message first, from 1 to 100 a page (50 by default), to its broadcaster,
-  its delegated agent and the moderators of its universe (LIVE_CHAT_MODERATORS_ONLY), while it goes on and until 28 hours
-  after it started (then empty). Each with Message.hiddenBy: BROADCASTER, with its text and its contents, so that its
-  broadcaster may show it again; MODERATION once the moderation removed it since, without its text, never shown again
-  by its broadcaster. Never the messages of an account hidden in the live chat (liveChatHiddenAccounts), never a message
-  the moderation alone removed, never a message deleted. LIVE_NOT_FOUND. Weight 2.
-  """
-  liveChatHiddenMessages(postId: ID!, after: String, limit: Int): MessagePage
   """
   Since D-929: the live control room of the live video of the post postId, to its broadcaster and its delegated agent
   (LIVE_BROADCASTER_ONLY): the state every device of its account drives (media.md § The live control room).
@@ -94,61 +61,6 @@ extend type Mutation {
   ended live video answers it unchanged.
   """
   endLive(postId: ID!, requestId: ID!): Post
-  """
-  Keeps or not the replay of the live video of the post postId (kept by default), by its broadcaster or its delegated
-  agent (LIVE_BROADCASTER_ONLY, LIVE_NOT_FOUND); not kept, no long video is posted, or the one posted is deleted.
-  """
-  setLiveReplayKept(postId: ID!, kept: Boolean!, requestId: ID!): Post
-  """
-  Sends count live hearts (0 to 20, coalesced by the app, one request at most every 2 seconds) to the live video of
-  the post postId; answers its live heart count, approximate (aggregated in sharded counters, sampled beyond 100,000
-  viewers, never a write on the post per heart: realtime.md § Live videos). Since D-904, reactions carries the counts
-  of the seven other live reactions and, since D-907, hammerTaps the taps on the gem rock shown (gemId), in the same
-  request; 20 at most in all, 1 at least (LIVE_REACTIONS_INVALID); LIVE_REACTIONS_OFF when its broadcaster turned the
-  live reactions off. LIVE_ENDED, LIVE_CUT.
-  """
-  reactToLive(postId: ID!, count: Int!, reactions: [LiveReactionCountInput!], hammerTaps: Int, gemId: ID, requestId: ID!): Int
-  """
-  Since D-904: the one live punch of the caller to the live video of the post postId (posts/live-effects.feature):
-  LIVE_PUNCH_USED (given already, from any app), LIVE_PUNCH_TO_SELF, LIVE_PUNCHES_OFF, LIVE_ENDED, LIVE_CUT; answers
-  true. Weight 1.
-  """
-  punchLive(postId: ID!, requestId: ID!): Boolean
-  """
-  Since D-904: the broadcaster's thanks of the live video of the post postId (LIVE_BROADCASTER_ONLY) to a gem (gemId)
-  or to the live punch of an account (punchAccountId), exactly one (INVALID_REQUEST); a second thanks of the same
-  gesture answers true and shows nothing more. GEM_NOT_FOUND, LIVE_PUNCH_NOT_FOUND, LIVE_ENDED.
-  """
-  thankOnLive(postId: ID!, gemId: ID, punchAccountId: ID, requestId: ID!): Boolean
-  """
-  Since D-904: starts the live moment "make some noise" for 10 seconds on the live video of the post postId, by its
-  broadcaster (LIVE_BROADCASTER_ONLY); once every 5 minutes at most (LIVE_MOMENT_TOO_SOON, errorInfo { retryAt }).
-  """
-  makeSomeNoise(postId: ID!, requestId: ID!): LiveVideo
-  """
-  Since D-904 and D-907: turns the live reactions, the live punches, the gem hammer and the gem scenes of the
-  live video of the post postId on or off for everyone, by its broadcaster (LIVE_BROADCASTER_ONLY), before it starts
-  (STARTING) or while it goes on; all on by default.
-  """
-  setLiveEffects(postId: ID!, input: LiveEffectsInput!, requestId: ID!): LiveVideo
-  """
-  Sets the live chat of the live video of the post postId, by its broadcaster (LIVE_BROADCASTER_ONLY): open false turns
-  it off; slowSeconds 0 (automatic), 5 or 15, never below the interval of the audience
-  applying (LIVE_SLOW_MODE_BELOW_AUDIENCE).
-  """
-  setLiveChat(postId: ID!, open: Boolean!, slowSeconds: Int!, requestId: ID!): LiveVideo
-  """
-  Hides (hidden true) or shows again a message of the live chat of the live video of the post postId, for everyone, by
-  its broadcaster (LIVE_BROADCASTER_ONLY); listed by liveChatHiddenMessages while hidden. Since v192.6.0: a message the
-  moderation removed is never shown again by its broadcaster (TRANSITION_REFUSED).
-  """
-  hideLiveChatMessage(postId: ID!, messageId: ID!, hidden: Boolean!, requestId: ID!): Boolean
-  """
-  Hides (hidden true) or shows again an account in the live chat of the live video of the post postId until it ends,
-  by its broadcaster (LIVE_BROADCASTER_ONLY); its messages are accepted and shown to that account alone, which is told
-  nothing; listed by liveChatHiddenAccounts while hidden.
-  """
-  hideInLiveChat(postId: ID!, accountId: ID!, hidden: Boolean!, requestId: ID!): Boolean
   """
   Since D-929: applies 1 to 10 live control commands, in their order and all or none, to the live control room of the
   live video of the post postId, by its broadcaster or its delegated agent (LIVE_BROADCASTER_ONLY), from STARTING to
@@ -436,38 +348,6 @@ type LiveIngest {
 }
 
 """
-What a player needs to play a live video: its playlist and a token of 10 minutes, asked again before it ends.
-"""
-type LivePlayback {
-  """
-  The playlist of the live video (HLS, 480p).
-  """
-  url: AWSURL!
-  """
-  The playback token.
-  """
-  token: String!
-  """
-  When the token ends.
-  """
-  expiresAt: AWSDateTime!
-}
-
-"""
-Since D-897 (TO-CONFIRM(D-897)): a download link of a replay, to its broadcaster only.
-"""
-type LiveReplayDownload {
-  """
-  The link of the file of the replay, at the quality it was recorded in.
-  """
-  url: AWSURL!
-  """
-  When the link ends (never after the replay goes).
-  """
-  expiresAt: AWSDateTime!
-}
-
-"""
 Since D-904 (posts/live-effects.feature): the eight live reactions; HEART is the live heart.
 """
 enum LiveReaction {
@@ -479,14 +359,6 @@ enum LiveReaction {
   FIRE
   SUPPORT
   MOVED
-}
-
-"""
-Since D-904: a count of one live reaction sent together (reactToLive).
-"""
-input LiveReactionCountInput {
-  reaction: LiveReaction!
-  count: Int!
 }
 
 """
@@ -523,16 +395,6 @@ type LiveEffects {
   The gem scenes.
   """
   gemScenes: Boolean!
-}
-
-"""
-Since D-904 and D-907: the switches setLiveEffects sets; a field not given is unchanged.
-"""
-input LiveEffectsInput {
-  reactions: Boolean
-  punches: Boolean
-  hammer: Boolean
-  gemScenes: Boolean
 }
 
 """

@@ -55,10 +55,11 @@ describe('the contract of the API', () => {
     const { parse: parseSdl, readContract } = await import('../scripts/gen-schema-lib.mjs');
     expect({ ...parseSdl(readContract(source)), version: readFileSync(join(source, 'VERSION'), 'utf8').trim() }).toEqual(JSON.parse(JSON.stringify(GENERATED)));
     expect(GENERATED.version).toBe('v192.15.0');
-    // The descriptions ("""…""") are not fields: Query holds the 310 reads of API v2, Mutation its 491 writes.
-    expect(Object.keys(GENERATED.query).length).toBe(310);
-    expect(Object.keys(GENERATED.mutation).length).toBe(491);
-    expect(readdirSync(source).filter((f) => f.endsWith('.graphql')).length).toBe(22);
+    // The descriptions ("""…""") are not fields: Query holds the 261 reads of API v2 left, Mutation its 408 writes (the
+    // operations no command sends are gone, scripts/prune-former-contract.ts).
+    expect(Object.keys(GENERATED.query).length).toBe(261);
+    expect(Object.keys(GENERATED.mutation).length).toBe(408);
+    expect(readdirSync(source).filter((f) => f.endsWith('.graphql')).length).toBe(21);
   });
   it('takes a requestId on every mutation but the four ephemeral signals', () => {
     const without = Object.entries(GENERATED.mutation).filter(([, f]) => !f[1]?.requestId).map(([n]) => n).sort();

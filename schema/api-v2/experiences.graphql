@@ -282,55 +282,6 @@ enum FeatVisibility {
 }
 
 """
-A published experience feat in a feat gallery.
-"""
-type PublishedFeat {
-  """
-  Its experience instance (its id, its human, its place experience, its experience feat).
-  """
-  instance: ExperienceInstance!
-  """
-  Its post (the photo, or the clip), as the caller reads it.
-  """
-  post: Post!
-}
-
-"""
-A page of a feat gallery.
-"""
-type PublishedFeatPage {
-  """
-  The published experience feats of the page.
-  """
-  items: [PublishedFeat!]!
-  """
-  The cursor of the next page; null on the last.
-  """
-  next: String
-}
-
-"""
-Since v159.2.0 (D-517): the kind of a platform Feat.
-"""
-enum PlatformFeatKind {
-  TOUR_FINISHED
-}
-
-"""
-Since v159.2.0 (D-517): a Feat the social platform records itself, one per kind and account, never of an experience.
-"""
-type PlatformFeat {
-  """
-  Its kind.
-  """
-  kind: PlatformFeatKind!
-  """
-  When it was obtained.
-  """
-  obtainedAt: AWSDateTime!
-}
-
-"""
 A page of the experience instances of the caller (My feats).
 """
 type ExperienceInstancePage {
@@ -342,15 +293,6 @@ type ExperienceInstancePage {
   The cursor of the next page; null on the last.
   """
   next: String
-}
-
-"""
-The order of a feat gallery: NEWEST (by the date of publication, the default), MOST_REACTED (by the interest of the
-post, then the newest).
-"""
-enum FeatGalleryOrder {
-  MOST_REACTED
-  NEWEST
 }
 
 """
@@ -1180,65 +1122,12 @@ type ExperienceOpinions {
 }
 
 """
-Since v136.3.0 (D-433): what giveExperienceOpinion and withdrawExperienceOpinion changed: the experience opinion of the
-caller, without the experience (as ConnectionState for setBlock), so that a withdrawal never tells whether an experience
-the caller does not read exists. The numbers are read again with experience.
-"""
-type ExperienceOpinionState {
-  """
-  The experience identifier given.
-  """
-  experienceId: ID!
-  """
-  The experience opinion of the caller now; null when none (always null after withdrawExperienceOpinion).
-  """
-  myOpinion: ExperienceOpinion
-}
-
-"""
 Since v136.3.0 (D-433, experience-opinions.feature): an experience opinion, one per account and experience: LIKE or
 DISLIKE (glossary: like an experience, dislike an experience). It ranks no experience.
 """
 enum ExperienceOpinion {
   DISLIKE
   LIKE
-}
-
-"""
-Since D-451 (visit-experiences.feature): a visit experience of another owner that links a route of the caller, as the
-author of the route reads it (routeLinks).
-"""
-type RouteLink {
-  """
-  When its author detached the route from it (detachRouteLink); null while the line may be drawn.
-  """
-  detachedAt: AWSDateTime
-  """
-  The visit experience, UNLISTED or PUBLIC, with its owner.
-  """
-  experience: Experience!
-  """
-  When the visit experience was first read by others than its owner with the link (when ROUTE_LINKED was sent).
-  """
-  linkedAt: AWSDateTime!
-  """
-  The route of the caller it links.
-  """
-  routeId: ID!
-}
-
-"""
-Since D-451: a page of the links of a route (routeLinks).
-"""
-type RouteLinkPage {
-  """
-  The links of the page.
-  """
-  items: [RouteLink!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
-  next: String
 }
 
 """
@@ -1326,20 +1215,6 @@ type ExperienceProofMedia {
   Its URL on the media CDN, signed for 1 hour.
   """
   mediaUrl: AWSURL!
-}
-
-"""
-Since D-489: a proof code.
-"""
-type ProofCode {
-  """
-  The code.
-  """
-  code: String!
-  """
-  30 minutes after it was given.
-  """
-  expiresAt: AWSDateTime!
 }
 
 """
@@ -1804,17 +1679,6 @@ enum TournamentSignUp {
   INVITATION
   OPEN
   PLACE
-}
-
-"""
-Since D-483: tournament settings of a universe. Since D-492, sponsorsAllowed (absent: unchanged; true by default). Since
-D-498, contestJuryMode (absent: unchanged; ANY by default).
-"""
-input UniverseTournamentSettingsInput {
-  tournamentCreators: [ID!]!
-  themeChangeAllowed: Boolean!
-  sponsorsAllowed: Boolean
-  contestJuryMode: ContestJuryModeSetting
 }
 
 """
@@ -3007,58 +2871,6 @@ type ContestSetAside {
   The votes set aside.
   """
   votes: Int!
-}
-
-"""
-Since D-498: a page of vote signals.
-"""
-type ContestVoteSignalPage {
-  """
-  The vote signals.
-  """
-  items: [ContestVoteSignal!]!
-  """
-  The next page; null: the last.
-  """
-  next: String
-}
-
-"""
-Since D-498: a vote signal, counts only (contracts/experiences.md § Vote signals).
-"""
-type ContestVoteSignal {
-  """
-  Its id.
-  """
-  id: ID!
-  """
-  Its kind.
-  """
-  kind: ContestSignalKind!
-  """
-  The contest entry voted for.
-  """
-  entryId: ID!
-  """
-  The start of its window.
-  """
-  from: AWSDateTime!
-  """
-  The end of its window.
-  """
-  to: AWSDateTime!
-  """
-  The votes for the contest entry in the window.
-  """
-  votes: Int!
-  """
-  The votes among them from recent accounts.
-  """
-  flagged: Int!
-  """
-  Its votes are set aside.
-  """
-  voided: Boolean!
 }
 
 """

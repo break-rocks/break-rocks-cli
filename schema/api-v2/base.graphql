@@ -34,12 +34,6 @@ type Query {
   accounts(ids: [ID!]!): [Account]
 
   """
-  Whether connecting by the NFC token read from another phone is possible, and with which account
-  (contracts/invitations.md).
-  """
-  checkNfcConnection(token: String!): NfcCheck
-
-  """
   The connection states of several accounts, in the order asked (Who governs, since v46.0.0): at most 16 at
   once (TOO_MANY_IDS). Served by the cell of the caller (P-16). Phase 1 of the cells: an account of another
   cell is never connected nor requested: connected, canRequest, canWriteAtOnce, canInvite, requestSent,
@@ -47,14 +41,6 @@ type Query {
   cell of the caller.
   """
   connectionStates(accountIds: [ID!]!): [ConnectionState!]
-
-  """
-  Since v106.0.0 (D-347, map-highlights.feature): the ids of the accounts whose content the caller does not see
-  because one blocked the other, either way, without saying which way, 10,000 at most, the most recent blocks first.
-  Read at sign-in and after a block or an unblock, kept on the device; the apps remove with it, on the device, what
-  the public files of the map highlights hold of these accounts. Served by the cell of the caller (P-16).
-  """
-  hiddenAccounts: [ID!]
 
   """
   The link to a part of a data copy READY, after a recent sign-in; a human session only (since D-474, while
@@ -956,25 +942,6 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   myReports(after: String, limit: Int): ReportPage
 
   """
-  Since v182.0.0 (D-870 (19)): a platform team question asked of the caller (contracts/notifications.md). QUESTION_NOT_FOUND.
-  """
-  platformTeamQuestion(questionId: ID!): PlatformTeamQuestion
-
-  """
-  Since D-869 lot 3 (masks-after-posting.feature, D-876 Q12, Q13, Q15): the caller's mask requests, the newest first —
-  received (sent false or absent: those waiting for its answer, with the area and the person asking) or sent (sent
-  true: its own with their status, kept 30 days past their end). limit: from 1 to 20 (20 by default); after: the next
-  of the page before. D-876: the argument sent.
-  """
-  myMaskRequests(sent: Boolean, after: String, limit: Int): MaskRequestPage
-
-  """
-  Since D-869 lot 3: a mask request of the caller, as its author or as the person asking (MASK_REQUESTED and
-  MASK_REQUEST_CLOSED name it); null otherwise.
-  """
-  maskRequest(id: ID!): MaskRequest
-
-  """
   A review queue of reported content (G-3): POSTS (the posts of universe reported off-charter, its
   moderation), APPEARANCE (the appearance of universe), CHANNEL (the messages of channel, its channel
   moderators, the moderators of a public universe for a public channel); the most recently reported first.
@@ -1169,34 +1136,6 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   before); a place-folded post is answered with MapPost.foldedPlaceId set.
   """
   mapPosts(parentMapCells: [String!]!, universe: String, videosOnly: Boolean): [MapPost!]
-  """
-  Since D-355 (item 3), D-356, D-358 and D-360 (map-highlights.feature): the nearest activity of an area with nothing to draw,
-  from its center, among the map kinds chosen (kinds; PEOPLE is never an activity, and PEOPLE alone answers null), on the
-  map of Explore (universe null) or on the map of the public universe given in universe (its universe of the first
-  level, as its files: what that map shows; UNIVERSES ignored there): the nearest placed post, placed video, place with a place experience
-  (FEATS while the place experiences are served), universe event, public universe (measured to the nearest point of its universe
-  territory; a public universe without one is never answered) or route (measured to its start), the same for every reader
-  but never of an account blocked either way, never a content of a private universe. Null when nothing is
-  within 500 kilometres, with PEOPLE alone, or on the map of a private universe. INVALID_REQUEST for a center off the world.
-  Since D-393 (contracts/map.md § One map marker per place): the post of a published experience feat is never answered
-  as POSTS nor VIDEOS; its place answers as FEATS. Since D-395: never a place-folded post (MapPost.foldedPlaceId);
-  with FEATS among kinds, its place answers as FEATS; with FEATS not among kinds, the post is not place-folded and is
-  answered as any placed post or placed video. Since D-419 (map/map-universe-filter.feature), linked true: the
-  universe filter of the map of Explore, the nearest activity linked to the universe given exactly (a sub-universe
-  for a sub-universe, never its universe of the first level): what the universe filter keeps; false or not given, as
-  before; since D-469, never a placed channel. A signed-in caller only (SIGN_IN_REQUIRED for a visitor not signed in,
-  unchanged). Since D-437
-  (posts/explore-things-to-do.feature), EXPERIENCES among kinds (the map of Explore only, ignored on the map of a
-  universe; ignored while the experiences are not open): the start of a public route experience as the readers other
-  than its author see it, or the point of the universe event of a group experience instance waiting for its start (D-442
-  (Q6)), of a public experience; never of an account blocked either way; EXPERIENCES only when named in kinds. For a
-  group experience instance, the caller who does not attend its universe event is answered its experience
-  (NearestActivity.resultKind EXPERIENCE, the id of the experience, the point of the universe event), never the id of the
-  experience instance. The to-do row with its three to-do shortcuts at 0 reads it with the kinds of the what family "To
-  do": EVENTS, EXPERIENCES, FEATS and ROUTES (D-442 (Q4)). Since D-478, the apps never send UNIVERSES among kinds (the
-  map kind "Universes" offered on no map), still answered as before for an app built before D-478.
-  """
-  nearestActivity(center: PointInput!, kinds: [MapKind!]!, universe: String, linked: Boolean): NearestActivity
 
   """
   Since D-358 (item 2), D-360 and D-361 (map-markers.feature): the place card of a place without a place experience, by the id of
@@ -1212,54 +1151,6 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   posts, read when its place card opens.
   """
   placeCard(placeId: String!): PlaceCard
-
-  """
-  Since D-364 (map-markers.feature, decided on 2026-11-15): the postal address of a universe event with a point, as
-  one line ("Route de Sèvres à Neuilly, 75016 Paris"), read when the universe event is shared and only then, from its
-  point (UniverseEvent.point) by the same places service as the postal address of a place (PlaceCard.address), in
-  France and Monaco; never kept by the social platform. Null for a universe event with a zone (UniverseEvent.zone),
-  without a point, whose point has no postal address or is not covered, and for a universe event the caller may not
-  read: the share then holds the link of its address and its title. Read by a visitor not signed in too, for a
-  universe event of a public universe.
-  """
-  universeEventPostalAddress(eventId: ID!): String
-
-  """
-  Since D-366 and D-368 (gathering-sheet.feature; contracts/map.md § The gathering sheet): what a touched map marker
-  gathers, read once when its gathering sheet opens, never to draw the map (no read per move of the map). mapCells:
-  the H3 cells that cover the map marker, of one resolution (0 to 15), 1 to 7 (INVALID_REQUEST otherwise): for a pin
-  cluster of placed posts and placed videos, the cells that cover its map markers; for a density mark at the zoom 19,
-  its child cell. kinds: the map kinds chosen; POSTS, VIDEOS, FEATS and EVENTS are answered, PEOPLE, UNIVERSES and
-  ROUTES ignored (a gathering sheet shows the people the app already holds from mapPresences, and the pin cluster of
-  places that overlap the MapPlaceFeats it already holds: neither reads this). universe: the universe filter (its full
-  path), null on the map of Explore without one. Answers one MapGatheringKind per map kind asked that holds
-  something, 4 at most, in the order POSTS, VIDEOS, FEATS, EVENTS: its count and its 20 first contents; empty when
-  nothing. What the map shows, with its exclusions: a placed video of a private universe for the members of that
-  universe only, never a content of an account blocked either way, never what the map keeps out. Read by a visitor
-  not signed in too: the public contents only, as the files of the map highlights. Since D-393 (contracts/map.md § One
-  map marker per place) and D-395: a place-folded post is answered under POSTS or VIDEOS, with MapPost.foldedPlaceId
-  set, and counted there only, never under FEATS; with "All" chosen, the app draws it inside the gathering thumbnail
-  of its place when it holds that place. Since v128.0.0 (D-408, placed-videos.feature): "Listen here" reads it with
-  kinds VIDEOS over the cells that cover the area shown, again when the map stops moving; with words in the explore
-  filter, the app reads exploreSearch with kinds VIDEOS instead.
-  """
-  mapGathering(mapCells: [String!]!, kinds: [MapKind!]!, universe: String): [MapGatheringKind!]
-
-  """
-  Since v92.0.0 (D-285, placed-videos.feature): the points of view of a placed video: the placed videos the caller
-  may read within 2 kilometres whose recordings overlap by at least 10 seconds, each with the offset of its
-  recording from the one given (offsetMs), the nearest first, 20 at most; empty without a recording time.
-  POST_NOT_FOUND.
-  """
-  pointsOfView(postId: ID!): [PointOfView!]
-
-  """
-  Since v101.15.0 (D-285, placed-videos.feature): true when the next placed video of the caller at "place" brings the
-  warning that the place may be near a home: the caller placed 3 videos or more in the map cell of resolution 8 of
-  that place in the last 30 days, not at a point of interest; false for a point of interest (placeId). Read by the app
-  before posting; the warning never blocks the post. Nothing is kept of the place asked.
-  """
-  videoPlaceNearHome(place: PostPlaceInput!): Boolean
 
   """
   Since v92.1.0 (routes.feature): a route by its identifier, as the caller may read it (the parts within the privacy
@@ -1285,18 +1176,6 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   to 50 (20 by default).
   """
   myMapRoutes(after: String, limit: Int): MapRoutePage
-
-  """
-  Since D-415 (map/route-findability.feature): the suggested tags of a route of the caller (the route of its universe for
-  its leadership), as its findability sheet offers them, 8 at most, each in its canonical form without "#": for a
-  universe route its tag conventions first, then the deduced suggestions in language (the language of the app of the
-  caller: family, dog and pram, from routeId and access, the route accessibility boxes ticked in the sheet and not saved
-  yet, null: those of the route), then the free tags most carried by the public routes and the universe routes of the
-  public universes whose start is within 5 kilometres of its start (contracts/map.md § The route context); never one the
-  route already carries. "#night" is deduced by the app on the phone from its route recording, never sent. ROUTE_NOT_FOUND
-  for a route that is not the caller's (nor of its universe, for its leadership), whatever its visibility.
-  """
-  routeTagSuggestions(routeId: ID!, language: String!, access: [RouteAccess!]): [String!]
 
   """
   Since v129.1.0 (D-411, map/my-places.feature; contracts/map.md § My places): the saved items of My places of the
@@ -1339,41 +1218,9 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   mapRouteGpx(id: ID!): String
 
   """
-  Since D-420 (map/route-versions.feature): the route versions of a route of the caller (of its universe, for its
-  leadership), its 20 latest at most (since D-421, but those deleted), the latest first, whole (the parts its privacy zones hide included). Read by its
-  owner only: ROUTE_OWNER_ONLY for another account that may read the route, LEADERSHIP_ONLY for a universe route read
-  by another account than its leadership, ROUTE_NOT_FOUND when the caller may not read the route;
-  DELEGATED_AGENT_NOT_ALLOWED.
-  """
-  mapRouteVersions(id: ID!): [MapRouteVersion!]
-
-  """
   Since v92.1.0: the privacy zones of the caller, 3 at most.
   """
   myRoutePrivacyZones: [RoutePrivacyZone!]
-
-  """
-  Since v130.0.0 (D-412, route-guidance.feature): the route log of the caller, the latest route guidance first; read by
-  its account only. after: the next of the page before. limit: from 1 to 50 (20 by default).
-  """
-  myRouteLog(after: String, limit: Int): RouteLogPage
-
-  """
-  Since v130.0.0 (D-412, route-group-sessions.feature): a route group session in progress, as the caller reads it: a
-  member of its group chat, an attendee or the event organizer of its universe event (members empty for a caller who
-  did not join it: its card). ROUTE_SESSION_NOT_FOUND (also once it ended, for a caller who may not read it, and for a
-  caller in a block with who started it).
-  """
-  routeGroupSession(id: ID!): RouteGroupSession
-
-  """
-  Since v130.0.0 (D-412): the route group sessions in progress of a group chat the caller is a member of (discussion; 1
-  at most) or of a universe event the caller attends or is the event organizer of (eventId; on its day only, empty
-  otherwise), the latest started first, 100 at most, without those started by an account in a block with the caller;
-  exactly one of discussion and eventId (INVALID_REQUEST otherwise). GROUP_NOT_MEMBER, EVENT_NOT_FOUND,
-  EVENT_NOT_ATTENDED (neither an attendee nor its event organizer).
-  """
-  routeGroupSessions(discussion: DiscussionRefInput, eventId: ID): [RouteGroupSession!]
 
 
   """
@@ -1383,21 +1230,6 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   the time of their last placed post, the most recent first, 200 at most. A light read: no post, no author.
   """
   mapRecentPlaces(parentMapCells: [String!]!, universe: String): [MapRecentPlace!]
-
-  """
-  Since v84.0.0 (D-248): the avatar catalog, a layer or all of them, in "language". limit: from 1 to 100 (50
-  by default; LIMIT_INVALID otherwise); after: the next of the page before.
-  """
-  avatarParts(layer: AvatarLayer, language: String, after: String, limit: Int): AvatarPartPage
-
-  """
-  Since v101.16.0 (D-317, camera-filters.feature): the camera filter catalog the app camera offers, the camera filters
-  approved by the platform team and not withdrawn, named in "language", for the app of "platform": with appVersion,
-  only those whose minAppVersion is at most appVersion. With universe (a posting address), also the camera looks
-  its universe theme adds (CameraFilter.universe). A bare list, at most 500 camera filters (contracts/media.md);
-  read by every caller signed in, cached by the app for 24 hours.
-  """
-  cameraFilters(appVersion: String, language: String, platform: CameraFilterPlatform!, universe: String): [CameraFilter!]
 
   """
   Since v84.0.0 (D-248): the map avatar of the caller; null without one.
@@ -1489,24 +1321,6 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   myNotInterested: [NotInterested!]
 
   """
-  My affinities (D-476, contracts/affinity.md), the most recent first, whatever the switches.
-  DELEGATED_AGENT_NOT_ALLOWED. Usage category READING. limit: from 1 to 100 (50 by default; LIMIT_INVALID otherwise);
-  after: the next of the page before.
-  """
-  myAffinities(after: String, limit: Int, kind: AffinityTargetKind, direction: AffinityDirection): AffinityPage
-
-  """
-  The expressed affinities of the caller with the targets given, 50 at most (AFFINITY_TARGETS_TOO_MANY); the others
-  left out. AFFINITY_NOT_OPEN; DELEGATED_AGENT_NOT_ALLOWED. Usage category READING.
-  """
-  myAffinitiesOf(targets: [AffinityTargetInput!]!): [Affinity!]
-
-  """
-  The affinity settings of the caller (D-476). DELEGATED_AGENT_NOT_ALLOWED. Usage category READING.
-  """
-  affinitySettings: AffinitySettings
-
-  """
   "Why this post" (since v85.8.0, for-you.feature): why post was shown to the caller in "For you" or the clip
   feed, from what was shown to it in the last 7 days (recommendations, platform posts, popular and platform clips); POST_NOT_FOUND for a post the caller cannot read or
   was not shown. A delegated agent: DELEGATED_AGENT_NOT_ALLOWED. Usage category READING.
@@ -1588,19 +1402,6 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   exploreSearch(filter: ExploreFilterInput!, after: String, limit: Int): ExploreSearchResults
 
   """
-  Since D-437 (posts/explore-things-to-do.feature; contracts/map.md § The things to do in Explore): the resume band of
-  Explore, in one read: the experience instances in which the experience result of the caller is IN_PROGRESS (never
-  STARTED: one waiting for its scheduled start is not shown), the soonest end first (a route experience, which keeps no
-  time, after those with an end), and the universe events of the day, in the time zone of their place, that the caller
-  attends and that have not ended, the soonest first; 20 at most of each, with their numbers. Read when Explore opens
-  and when the app comes back to the foreground; never pushed: the app removes an experience instance once the
-  experience result of the caller in it ended (the realtime events of the experience instance, realtime.md) and a
-  universe event at its end. While the experiences are not open, runs is empty and runCount 0, never refused. A
-  signed-in caller only (SIGN_IN_REQUIRED).
-  """
-  exploreResume: ExploreResume
-
-  """
   Since v128.0.0 (D-408, map-highlights.feature): the random jump, drawn in two steps: a very lively map cell of the
   explore filter, each with the same chance (filter: its area, null for the whole world; its words, time window, map
   kinds, event families and map filter; scope and order ignored), a map cell of resolution 8 that holds at least
@@ -1612,67 +1413,6 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   public). Null when the filter holds no very lively map cell. INVALID_REQUEST for an invalid filter.
   """
   randomHighlight(filter: ExploreFilterInput!, exceptId: ID): RandomHighlight
-
-  """
-  Since D-414 (posts/explore-search.feature; contracts/map.md § The map steps back, the layers, the actions at a point
-  and the area summary): the counts of the area summary, computed by the platform per map cell (every resolution
-  ExploreAreaInput.mapCells may carry, 0 to 9, so that any area sums its own cells) and the same for every reader,
-  whoever they blocked: the public content only, never a content of a private universe, never a person, a map presence
-  nor an account. Of the explore filter (filter), it reads the area (required: INVALID_REQUEST without it), the time
-  window (when, days), the map kinds (kinds; PEOPLE ignored; since D-437, EXPERIENCES counted only when named in kinds,
-  while the experiences are open, ignored otherwise: the part EXPERIENCES, or GROUP_RUNS and ROUTE_EXPERIENCES with
-  EXPERIENCES alone; kinds not given keeps the map kinds of before D-437, so no new AreaSummaryKind reaches an app built
-  before D-437; the threshold of 3 distinct accounts applies to these parts in each map cell before adding up, D-428 (a)), the event families (families, ignored without EVENTS
-  among kinds, as exploreSearch) and the universe of mapFilter (its universe filter); it ignores the words (query), the
-  tags of mapFilter, scope and order. The universe events of the time window (the selection of D-382), the placed posts
-  with a photo, the placed videos and the experience feats published in the last 24 hours, and the routes that cross
-  the area, each counted once; in each map cell, before the cells are summed (D-428), what a part counts there is left
-  out when it comes from fewer than 3 distinct accounts in that cell, so that the summary never tells the activity of
-  one account, even by comparing two areas. Computed again within 5 minutes of a change, with the files; cached
-  60 seconds by its arguments. A signed-in caller only: SIGN_IN_REQUIRED for a visitor not signed in, as
-  nearestActivity. Rate limited as any read, and by its own limit: 30 reads a minute per account; beyond, RATE_LIMITED
-  with errorInfo { limit, retryAt }.
-  INVALID_REQUEST for an invalid filter, and for an area other than Explore sends for the area shown: 1 to 7 cells of
-  one resolution of the zoom band (COUNTRY 0 to 2, CITY 3 and 4, NEIGHBOURHOOD 5 and 6, STREET 7 to 9) forming one
-  group of neighbours. When no part is left, AreaSummary.parts is empty and the apps
-  read nearestActivity (with nothing within 500 kilometres, they say that nothing is nearby).
-  """
-  areaSummary(filter: ExploreFilterInput!): AreaSummary
-
-  """
-  Since D-419 (map/map-universe-filter.feature; contracts/map.md § The explore filter, the universe filter apart from
-  where): in one read, what the choice of the universe filter shows (the menu universe of the apps): for the universe
-  of filter.mapFilter (the universe filter, an address as the link carries it; its tags ignored) and for the favorite
-  universes of the caller that are public universes, 20 at most in the order of the account, their linked places (the
-  distinct points of what is linked to the universe: its universe territory once, a point of interest once whatever
-  it holds, a placed post rounded to its map cell at that map cell, a zone or a route once; its universe events, those
-  it relays included, within the time window only), those in the area shown, their residents and, for the universe
-  chosen, the bounds of its linked places, which "See its places" fits the map to. Of the explore filter, it reads the
-  area (required: INVALID_REQUEST without it), the time window (when, days) and the universe of mapFilter; it ignores
-  the words, the map kinds, the event families, the tags, scope, order and access. Read when the choice opens, when a
-  universe found by its name is chosen, and, from 1,100 pixels wide where the choice stays open beside the map, again
-  when the map stops after leaving the map cells of the last read, at most once every 2 seconds; never per frame of a
-  move. The counts of one universe are the same for every reader: cached 60 seconds per universe, time window and set
-  of map cells. Read by a visitor not signed in too: then mine is empty (the favorite universes are those of a
-  signed-in account), chosen still answered for a public universe. chosen is null without a universe in mapFilter, or
-  for a universe that is unknown, private or the root universe (as the link of the map opens without a universe
-  filter). INVALID_REQUEST for an invalid filter, and for an area other than the area shown, as areaSummary.
-  """
-  universeFilterChoices(filter: ExploreFilterInput!): UniverseFilterChoices
-
-  """
-  Since D-414 (map-display.feature, the actions at a point): the postal address of a point of the map the reader
-  chose by a long press or a secondary click (never the position of the device), read once for that point from the places service of
-  the cartography, as PlaceCard.address, never kept by the social platform; cached 24 hours by the point rounded to 4
-  decimals, the same for every caller. Read by a visitor not signed in too ("Copy the address"). Rate limited: 30 reads
-  a minute and 300 an hour per account, per IP address for a visitor not signed in, counting the lookups of the places
-  service only (a cached address is served without counting); beyond, RATE_LIMITED with errorInfo { limit, retryAt };
-  also RATE_LIMITED (limit MINUTE) beyond 1,200 calls a minute to the places service for every caller of a cell
-  together, of which visitors not signed in take at most 600 (D-881). SIGN_IN_REQUIRED for a visitor not signed in whose request carries no IP address the API can
-  read. Null when the cartography gives neither a postal address nor a street there, or does
-  not cover the point. INVALID_REQUEST for a point off the world.
-  """
-  pointAddress(point: PointInput!): PointAddress
 
   """
   Since v128.0.0 (D-408, universes/explore.feature): the highlight of the day of a country (country, ISO 3166-1
@@ -1751,12 +1491,6 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   aiAction(id: ID!): AiAction
 
   """
-  Since D-460 (personal-assistant.feature, contracts/ai.md § The personal reminders): the personal reminders of the
-  caller waiting, the earliest first; 50 at most. REMINDERS_NOT_OPEN, REMINDERS_HUMANS_ONLY.
-  """
-  myPersonalReminders: [PersonalReminder!]
-
-  """
   Since D-460 (packages 3 and 4): the scheduled AI tasks and the model agent copies of the caller, the most recently
   created first; 10 at most. AI_ASSISTANT_NOT_OPEN, AI_HUMANS_ONLY.
   """
@@ -1793,13 +1527,6 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   The reader's subscription; null without any.
   """
   mySubscription: PaidSubscription
-
-  """
-  Since D-892 (building: server): the caller's held purchases (contracts/payments.md § Billing on the new backend), the
-  newest first; a human or an agent operator, its own only. Weight 2, usage category READING. limit: from 1 to 50 (20
-  by default; LIMIT_INVALID otherwise); after: the next of the page before.
-  """
-  myHeldPurchases(after: String, limit: Int): HeldPurchasePage
 
   """
   The caller's usage (a human, an agent operator, a delegated agent: its own). Counts in the minute limit
@@ -1900,15 +1627,6 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   videoHistory(after: String, limit: Int, unfinished: Boolean): HistoryPage
 
   """
-  The video universe chips of the caller (since v136.4.0, D-434, video-mode.feature): the addresses ("%paris") of the
-  public universes, among the 50 most recent residences of the caller, that have a public long video
-  (Universe.hasLongVideos), the most recent residence first, 10 at most; empty when none ("All" is then not offered
-  either); never a private universe. Two requests, at most 100 items read (playlists.graphql, cost at rest). Phase 1
-  of the cells (P-16): a universe of another cell is left out. A delegated agent: DELEGATED_AGENT_NOT_ALLOWED.
-  """
-  videoUniverseChips: [String!]
-
-  """
   Since v86.0.0 (long-videos.feature): the view of the long videos: the posts with a long video of an address
   (a universe, an account, a tag), or of what the caller follows (no address), newest first; query: a text
   searched in their posts (search.md), then by relevance. limit: from 1 to 50 (20 by default; LIMIT_INVALID
@@ -1954,37 +1672,10 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   placeFeats(placeId: String!): [PlaceFeat!]
 
   """
-  Since v104.2.0: a place experience by its identifier, a withdrawn one included (its address answers PLACE_FEAT_NOT_FOUND);
-  read by a visitor too. PLACE_FEAT_NOT_FOUND, PLACE_FEATS_NOT_OPEN.
-  """
-  placeFeat(id: ID!): PlaceFeat
-
-  """
-  Since v104.2.0: the feat gallery of a place experience: its published experience feats the caller may read (one of a private
-  universe for its members only; a minor's never), in "order" (NEWEST by default); accountId: those of one account
-  only (the address "%paris*arc-photo!@alice"). after: the next of the page before. limit: from 1 to 50 (20 by
-  default). Read by a visitor too. PLACE_FEAT_NOT_FOUND, PLACE_FEATS_NOT_OPEN.
-  """
-  featGallery(placeFeatId: ID!, order: FeatGalleryOrder, accountId: ID, after: String, limit: Int): PublishedFeatPage
-
-  """
-  Since v104.2.0: an experience instance by its identifier, as the caller may read it: its human, an invitee of its
-  experience feat, or a reader of the post of its published experience feat; EXPERIENCE_INSTANCE_NOT_FOUND for anyone
-  else, whether or not it exists.
-  """
-  experienceInstance(id: ID!): ExperienceInstance
-
-  """
   Since v104.2.0: My feats, the experience instances of the caller: those in progress first, then the others, the most
   recently ended first. after: the next of the page before. limit: from 1 to 50 (20 by default).
   """
   myFeats(after: String, limit: Int): ExperienceInstancePage
-
-  """
-  Since v159.2.0 (D-517, apps/onboarding-tour.feature): the platform Feats of the caller, the latest first; shown in My
-  feats (contracts/onboarding.md § Finishing).
-  """
-  myPlatformFeats: [PlatformFeat!]
 
   """
   Since v104.2.0: the experiences layer over the map cells of resolution 6 of the area shown (4 at most): the points of
@@ -1994,20 +1685,6 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   LAYER_NOT_SERVED while the platform does not serve the layer (client-config experiences.placeFeats off).
   """
   mapPlaceFeats(parentMapCells: [String!]!, universe: String): [MapPlaceFeats!]
-
-  """
-  Contract: contracts/experiences.md § API v2 descriptions, mapExperiences (moved there by D-498, unchanged).
-  """
-  mapExperiences(parentMapCells: [String!]!, universe: String, inProgress: Boolean): [MapExperience!]
-
-  """
-  Since D-437 (posts/explore-things-to-do.feature, Q14): of the place experiences given (placeFeatIds, 1 to 100, those of the
-  result cards and the place cards shown; INVALID_REQUEST otherwise), those of which the caller holds an experience feat
-  (the marker of the place experience count, contracts/experiences.md § Counts and the lively place), whatever its visibility:
-  the result card shows "Done". An unknown or withdrawn place experience is left out, never refused. A signed-in caller only
-  (SIGN_IN_REQUIRED); LAYER_NOT_SERVED while the place experiences are not served.
-  """
-  myPlaceFeatsDone(placeFeatIds: [ID!]!): [ID!]
 
   """
   Since v136.2.0 (experiences group: experience-addresses.feature, contracts/experiences.md): an experience of route/1 or
@@ -2043,32 +1720,12 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   contestEntries(runId: ID!, category: String, after: String, limit: Int): ContestEntryPage
 
   """
-  Since D-498: every vote signal of a contest edition, to its experience organizer, until the results, the latest first.
-  limit: from 1 to 50 (20 by default). EXPERIENCE_RUN_NOT_FOUND (anyone else), EXPERIENCES_NOT_OPEN.
-  """
-  contestVoteSignals(runId: ID!, after: String, limit: Int): ContestVoteSignalPage
-
-  """
-  Since D-451 (visit-experiences.feature): the visit experiences of other owners that link a route of the caller
-  (routeId; an account route of the caller), UNLISTED or PUBLIC, the detached ones included, the most recently linked
-  first. after: the next of the page before. limit: from 1 to 50 (20 by default). ROUTE_NOT_FOUND (a route that is not
-  the caller's), DELEGATED_AGENT_NOT_ALLOWED, EXPERIENCES_NOT_OPEN.
-  """
-  routeLinks(routeId: ID!, after: String, limit: Int): RouteLinkPage
-
-  """
   Since v136.2.0 (P-15): checks an experience template (breakrocks.experience/4) for the caller, writing nothing: every
   problem at once, one per path (DocumentProblem; empty: none), as createExperience and updateExperience would refuse
   it. EXPERIENCES_NOT_OPEN. Since D-473, also the TEMPLATE_* problems while the creation templates apply; experienceId:
   as the next version of that experience (EXPERIENCE_NOT_FOUND, EXPERIENCE_NOT_YOURS).
   """
   checkExperience(document: AWSJSON!, experienceId: ID): [DocumentProblem!]
-
-  """
-  Since D-473 (contracts/experiences.md § Creation templates): the catalogue of the creation templates served, a
-  document of creation-templates.schema.json. EXPERIENCES_NOT_OPEN, SIGN_IN_REQUIRED; INTERNAL if unreadable.
-  """
-  creationTemplates: AWSJSON
 
   """
   Since v136.2.0 (experience-instances.feature): an experience instance of route/1 or challenge/1, as the caller may read
@@ -2188,12 +1845,6 @@ type Mutation {
   confirmEmailChange(code: String!, requestId: ID!): Boolean
 
   """
-  Connects with the account of the NFC token read from its phone (contracts/invitations.md). Returns the state
-  of the connection.
-  """
-  confirmNfcConnection(token: String!, requestId: ID!): NfcConnection
-
-  """
   An agent operator creates a delegated agent with a name and its restrictions, within its allowance
   (DELEGATED_AGENT_ALLOWANCE_REACHED, DELEGATED_AGENT_CREATIONS_REACHED). Returns its credentials: the private
   key is shown once.
@@ -2269,17 +1920,6 @@ type Mutation {
   RECTIFICATION_VALUE_INVALID (errorInfo.field).
   """
   requestRectification(input: RectificationInput!, requestId: ID!): DataRequest
-
-  """
-  Every session of the caller ends (a credential act, contracts/auth.md: a human session of an app of the social
-  platform only, CREDENTIAL_ACT_REQUIRES_HUMAN to an agent, a third-party client or a device code sign-in; delegated
-  agents' sessions are not concerned): signed out everywhere, its refresh tokens revoked, every trust removed, and
-  every app of the account told by the real-time updates ("session.ended") to close and sign out. The trusted devices
-  stay registered, unless resetAgentPowers is true: then every trusted device is removed, every agent mandate withdrawn
-  and the designation of the personal agent ended, as the veto of a new sign-in method or the revert of a change of
-  the email address does.
-  """
-  signOutEverywhere(resetAgentPowers: Boolean, requestId: ID!): Boolean
 
   """
   The caller skips the onboarding. Returns the onboarding.
@@ -2406,26 +2046,12 @@ type Mutation {
   setPersonalAgent(agentId: ID!, personal: Boolean!, requestId: ID!): DelegatedAgent
 
   """
-  Since D-870 lot 3: the operator of a delegated agent (never a delegated agent: DELEGATED_AGENT_CANNOT_MANAGE_AGENTS)
-  gives (enabled true) or withdraws (false) its attestation permission, for every external service (services null) or 1 to 20
-  domains (contracts/agent-attestations.md). NOT_FOUND, ATTESTATION_SERVICE_INVALID, ATTESTATION_SERVICES_LIMIT,
-  ATTESTATION_SERVICES_EMPTY, ATTESTATION_NOT_AVAILABLE while not served. Returns the delegated agent.
-  """
-  setAttestationPermission(agentId: ID!, enabled: Boolean!, services: [String!], requestId: ID!): DelegatedAgent
-
-  """
   Since D-870 lot 3: an agent attestation for one external service (a JWT, ES256, 10 minutes): a delegated agent for its
   operator, or an agent operator for itself; a human obtains none for themselves (ATTESTATION_AGENTS_ONLY).
   ATTESTATION_PERMISSION_MISSING, ATTESTATION_SERVICE_NOT_ALLOWED, ATTESTATION_SERVICE_INVALID, ATTESTATION_SERVICE_REFUSED,
   AGENT_CANNOT_ACT, ATTESTATION_NOT_AVAILABLE while not served. A replay of the same requestId answers the same attestation.
   """
   requestAgentAttestation(service: String!, requestId: ID!): AgentAttestation
-
-  """
-  A token to connect by NFC (P-2, G-13: was nfcConnectionToken), valid until expiresAt
-  (contracts/invitations.md).
-  """
-  createNfcToken(requestId: ID!): ConnectionToken
 
   """
   The moderation of a universe answers a request to repost a post of a private universe into it
@@ -2603,14 +2229,6 @@ type Mutation {
   setImageAlt(alt: String!, imageId: ID!, postId: ID!, requestId: ID!): Post
 
   """
-  Since D-869 lot 3 (masks-after-posting.feature, D-876): after an area mask, the author keeps the
-  alternative text of an image as it is ("Keep as is"): Image.altToReview false, nothing else changed; again, or an
-  image without the mark: the post as it is. As a change of the post: POST_NOT_AUTHOR, POST_NOT_FOUND,
-  POST_NOT_CHANGEABLE; IMAGE_NOT_FOUND. Returns the post.
-  """
-  keepImageAlt(imageId: ID!, postId: ID!, requestId: ID!): Post
-
-  """
   The author of a post, a reply or a quote with a clip turns its automatic subtitles off (automaticSubtitles
   false: the clip shows no subtitles, corrected or not) or back on (automatic-subtitles.feature, since v78.0.0,
   D-214), at any time, without the post being shown as changed. As a change of the post: POST_NOT_AUTHOR,
@@ -2618,15 +2236,6 @@ type Mutation {
   post.
   """
   setAutomaticSubtitles(automaticSubtitles: Boolean!, postId: ID!, requestId: ID!): Post
-
-  """
-  The automatic subtitles of a clip of a post asked for (since v184.0.0, D-869 (10)) while media.subtitlesOnDemand
-  is on, by the apps once when a reader with subtitles on plays it, or by its author; one transcription a clip
-  (automatic-subtitles.feature, contracts/media.md § Automatic subtitles on demand). POST_NOT_FOUND,
-  POST_WITHOUT_CLIP. Since D-894 (building: server): the long video of a post too, always on demand, whatever
-  media.subtitlesOnDemand (long-videos.feature).
-  """
-  requestAutomaticSubtitles(postId: ID!, requestId: ID!): AutomaticSubtitlesRequest
 
   """
   The author of a post, a reply or a quote corrects the subtitles of its clip (cues: every subtitle cue, in the
@@ -2663,25 +2272,6 @@ type Mutation {
   a link. NOT_A_REPLY, NOT_THREAD_AUTHOR. Returns the reply as it is now.
   """
   setReplyHidden(postId: ID!, hidden: Boolean!, requestId: ID!): Post
-
-  """
-  Since v136.4.0 (D-434, long-video-replies.feature): the author of a post with a long video pins (pinned true) a
-  reply (postId) that answers that post directly, replacing the reply pinned before, or unpins it (pinned false); the
-  author of the pinned reply unpins it too (pinned false), without deleting it; pinned false on a reply that is not
-  pinned changes nothing. Refusals, in this order: since D-894 (building: server), LONG_VIDEOS_NOT_OPEN (pinned true
-  while longVideos.open is off; an unpinning, pinned false, is never refused by the switch); POST_NOT_FOUND (no such
-  reply, or one the caller cannot read);
-  DELEGATED_AGENT_NOT_ALLOWED (a delegated agent never pins nor unpins); NOT_A_REPLY; NOT_THREAD_AUTHOR (pinned true
-  by another than the author of the post: never the leadership nor the moderation of its universe; pinned false by
-  another than the author of the post or of the reply); POST_NOT_PUBLISHED (the reply is not published yet, D-422);
-  INTERACTION_BLOCKED (the author of the reply blocked the caller); UNBLOCK_FIRST (the caller blocked the author of
-  the reply); REPLY_NOT_PINNABLE (a reply to a reply, a hidden, deleted or removed reply, a reply of a post without a
-  long video). A reply hidden, deleted or removed afterwards, or a block either way between the two authors, unpins
-  it for good: its restoring after an appeal and an unblocking do not pin it again. Since D-440, pinned true notifies
-  the author of the reply (REPLY_PINNED, contracts/notifications.md § The video mode), unless the caller is that
-  author; pinned false notifies nobody. Returns the post answered (P-6): the pinned state is an attribute of that post (pinnedReplyId), not of the reply.
-  """
-  setReplyPinned(postId: ID!, pinned: Boolean!, requestId: ID!): Post
 
   """
   Pins a post (pinned true, at the end, 5 at most) or unpins it (G-9). A private universe: its owner and
@@ -3054,21 +2644,6 @@ type Mutation {
   attendUniverseEvent(attending: Boolean!, eventId: ID!, requestId: ID!): UniverseEvent
 
   """
-  Since v117.0.0 (D-376, event-types.feature): a signed-in account says "Interested" in a universe event (interested
-  true), or no longer (false); since v118.0.0 (D-377), any signed-in account, a resident of its universe or not (no
-  longer RESIDENTS_ONLY), and interested true ends the attending of the caller; refused when its participation modes do
-  not offer "Interested" (EVENT_ACTION_NOT_OFFERED). Returns the event.
-  """
-  setUniverseEventInterest(interested: Boolean!, eventId: ID!, requestId: ID!): UniverseEvent
-
-  """
-  Since v117.0.0 (D-376, event-types.feature): for a universe event of a sensitive event type, the caller shows its
-  attending (shown true), or hides it again (false); hidden by default (EVENT_NOT_SENSITIVE for an event type that is
-  not sensitive); since v118.0.0 (D-377), the event interest is never shown, whatever shown. Returns the event.
-  """
-  setUniverseEventShown(shown: Boolean!, eventId: ID!, requestId: ID!): UniverseEvent
-
-  """
   The owner cancels the deletion of its private universe before it is deleted for good. Returns the deletion
   as it stands.
   """
@@ -3320,24 +2895,6 @@ type Mutation {
   setUniverseDiscussionPlace(id: ID!, name: String, point: PointInput, zone: ZoneInput, requestId: ID!): UniverseDiscussion
 
   """
-  The leadership chooses who writes in a public channel (since v101.16.0, D-318, public-channels.feature): RESIDENTS,
-  VOTERS or LEADERSHIP_AND_MODERATORS (ChannelWriters); applied to the next message. LEADERSHIP_ONLY;
-  UNIVERSE_DISCUSSION_PERMANENT_ONLY for a temporary universe discussion; CHANNEL_WRITERS_NOT_ALLOWED for a channel of
-  a private universe. A message of anyone else in it: CHANNEL_WRITERS_ONLY (sendMessage). Returns it.
-  """
-  setUniverseDiscussionWriters(id: ID!, writers: ChannelWriters!, requestId: ID!): UniverseDiscussion
-
-  """
-  The leadership turns an open temporary universe discussion of a public universe into a public channel of the same
-  name and address (since v101.16.0, D-318, public-channels.feature): it becomes PERMANENT, from the governance level
-  "village" (PUBLIC_CHANNELS_LIMIT at 10 channels across the levels); LEADERSHIP_ONLY; UNIVERSE_DISCUSSION_NOT_OPEN
-  when it is not open; UNIVERSE_DISCUSSION_TEMPORARY_ONLY for a permanent one. Its messages already
-  sent become the first messages of the channel, with their authors and their times, kept as the messages of a public
-  channel from then on. Returns it.
-  """
-  turnUniverseDiscussionIntoChannel(id: ID!, requestId: ID!): UniverseDiscussion
-
-  """
   The caller removes a universe discussion from the Universes section of Messages (since v101.0.0, D-302) without
   leaving it; it comes back when the caller next writes in it or joins it. Returns true.
   """
@@ -3487,13 +3044,6 @@ type Mutation {
   setUniverseDiscussionMuted(id: ID!, mentions: Boolean, muted: Boolean!, requestId: ID!): UniverseDiscussion
 
   """
-  Subscribes the caller to a channel, or unsubscribes it (since v178.4.0, D-550, D-865: the channel push subscription,
-  contracts/notifications.md § Channels). PERMANENT only (UNIVERSE_DISCUSSION_PERMANENT_ONLY), joined
-  (UNIVERSE_DISCUSSION_NOT_JOINED) and not muted (UNIVERSE_DISCUSSION_MUTED); unsubscribing checks neither. Returns it.
-  """
-  setUniverseDiscussionSubscribed(id: ID!, subscribed: Boolean!, requestId: ID!): UniverseDiscussion
-
-  """
   Names or removes a moderator of a universe discussion of a private universe, with the rules of
   setChannelModerator (since v81.0.0, D-222); UNIVERSE_DISCUSSION_PERMANENT_ONLY for a temporary one (since
   v81.2.0). Returns it.
@@ -3638,16 +3188,6 @@ type Mutation {
   setUniverseProfile(universe: String!, input: UniverseProfileInput!, requestId: ID!): Universe
 
   """
-  The leadership of a universe of the first level names an editor of its pages, or withdraws one (since v101.16.0,
-  D-318, pages.feature; the owner and the admins in a private universe): a resident (a member in a private universe)
-  who then edits and publishes its custom pages as the leadership does, and whose Customize offers the line "Universe
-  pages" only; 10 at most per universe (PAGE_EDITORS_LIMIT). LEADERSHIP_ONLY; PAGE_FIRST_LEVEL_ONLY;
-  PAGE_EDITOR_NOT_RESIDENT. Returns the universe
-  (Universe.pageEditors).
-  """
-  setPageEditor(accountId: ID!, editor: Boolean!, universe: String!, requestId: ID!): Universe
-
-  """
   The universe territory of a public universe of the first level, of any field (its showcase, by its
   leadership). Returns the universe.
   """
@@ -3727,12 +3267,6 @@ type Mutation {
   Returns the report with its appeal.
   """
   appealReportDecision(reportId: ID!, text: String, requestId: ID!): Report
-
-  """
-  Since v182.0.0 (D-870 (19)): answers a platform team question once, 1 to 2,000 characters, until its date
-  (back-office-cases.feature). QUESTION_NOT_FOUND, QUESTION_ALREADY_ANSWERED, QUESTION_CLOSED, ANSWER_TOO_LONG.
-  """
-  answerPlatformTeamQuestion(questionId: ID!, text: String!, requestId: ID!): PlatformTeamQuestion
 
   """
   The sanctioned account appeals a sanction (sanctionId) before appealableUntil, its name published with the
@@ -3998,20 +3532,6 @@ type Mutation {
   the appeal of 7 days, then deletes it.
   """
   maskPostMedia(postId: ID!, imageId: ID, masks: [MediaMaskInput!]!, article: Int, requestId: ID!): Post
-
-  """
-  Since v92.0.0: the author answers a mask request: accept adds its mask (as maskPostMedia), or declines it.
-  MASK_REQUEST_NOT_FOUND. Returns the mask request.
-  Since D-869 lot 3 (D-876 Q14, Q15): accepted, the area asked is hidden by a blur, or by kind, or the areas the author
-  adjusted (masks, 1 to 20, as maskPostMedia's); declined, nothing is hidden; the person asking is told either way
-  (MASK_REQUEST_CLOSED). Once, within its 90 days (MASK_REQUEST_NOT_FOUND otherwise; the same requestId answers again
-  as answered, even once the request ended).
-  Since D-869 lot 3, review (D-876): the areas adjusted cover the whole area asked (MASK_INVALID
-  otherwise). Accepted, the request ends ACCEPTED only once the masked version is made; a mask the platform could not
-  make (the image changed, hidden, its 20 areas reached) withdraws the answer and the request waits again for its
-  author (EXPIRED past its 90 days), so the person is never told an area hidden that is not.
-  """
-  answerMaskRequest(id: ID!, accept: Boolean!, kind: MediaMaskKind, masks: [MediaMaskInput!], requestId: ID!): MaskRequest
 
   """
   The moderation keeps a reported content (G-3): its reports are answered "no action" (deleting the content
@@ -4361,20 +3881,6 @@ type Mutation {
   setPostPlace(postId: ID!, place: PostPlaceInput, requestId: ID!): Post
 
   """
-  Since v84.0.0 (D-248): composes the map avatar of the caller from parts of the catalog (empty: removes it).
-  AVATAR_PART_NOT_FOUND, AVATAR_LAYER_CONFLICT (two parts of one layer), AVATAR_PART_NOT_OWNED (a paid
-  cosmetic part not bought), DELEGATED_AGENT_NOT_ALLOWED.
-  """
-  setMapAvatar(partIds: [ID!]!, requestId: ID!): MapAvatar
-
-  """
-  Since v84.0.0 (D-248): a Stripe Checkout session buying a paid cosmetic part for good; owned once Stripe
-  confirms the payment; back to "returnPath" (default /me/avatar). AVATAR_PART_NOT_FOUND, AVATAR_PART_FREE,
-  AVATAR_PART_OWNED, PROVIDER_NOT_AVAILABLE, RETURN_PATH_INVALID.
-  """
-  buyAvatarPart(partId: ID!, currency: String, returnPath: String, requestId: ID!): PaymentPage
-
-  """
   A human starts a live share (sharing true) in a conversation or a group chat (discussion), for 15 to 1,440
   minutes, until an event it attends that ends within 24 hours, or until 15 minutes after a message meet-up; or
   stops one (sharing false, shareId) (C-13). discussion missing with sharing true, or shareId missing with
@@ -4449,39 +3955,6 @@ type Mutation {
   setNotInterested(input: NotInterestedInput!, notInterested: Boolean!, requestId: ID!): NotInterested
 
   """
-  The affinity gesture (D-476, contracts/affinity.md): direction MORE or LESS, or null to withdraw (answers null;
-  never refused by the switch nor the bounds). In this order: AFFINITY_TARGET_INVALID, AFFINITY_TARGET_NOT_FOUND,
-  AFFINITY_CONSENT_REQUIRED, AFFINITY_NOT_OPEN, AFFINITY_DAILY_LIMIT, AFFINITY_LIMIT; DELEGATED_AGENT_NOT_ALLOWED but
-  the personal agent while agents.actForHuman is on. Notifies nobody. Usage category POSTING.
-  """
-  setAffinity(target: AffinityTargetInput!, direction: AffinityDirection, requestId: ID!): Affinity
-
-  """
-  Erases every expressed affinity of the caller and its affinity scores at once (D-476 (8)), whatever the
-  switches. DELEGATED_AGENT_NOT_ALLOWED. Usage category POSTING.
-  """
-  forgetAffinities(requestId: ID!): Boolean
-
-  """
-  The affinity mode turned on or off on a device (D-476 (6)): records the offer made and, with consent true, the
-  affinity consent; never withdraws it. AFFINITY_MODE_NOT_OPEN; DELEGATED_AGENT_NOT_ALLOWED. Usage category POSTING.
-  """
-  setAffinityMode(enabled: Boolean!, consent: Boolean, requestId: ID!): AffinitySettings
-
-  """
-  Gives or withdraws the affinity consent (D-476 (7), contracts/affinity.md); a withdrawal is never refused by
-  the switches, a gift answers AFFINITY_NOT_OPEN while affinity.gesture is off. DELEGATED_AGENT_NOT_ALLOWED. Usage
-  category OTHER.
-  """
-  setAffinityConsent(consent: Boolean!, requestId: ID!): AffinitySettings
-
-  """
-  Sets the discovery share (D-476 (10)): DISCOVERY_SHARE_INVALID outside the bounds of AffinitySettings.
-  AFFINITY_MODE_NOT_OPEN; DELEGATED_AGENT_NOT_ALLOWED. Usage category POSTING.
-  """
-  setDiscoveryShare(share: Int!, requestId: ID!): AffinitySettings
-
-  """
   Mutes a universe from discovery (since v85.8.0, for-you.feature), its sub-universes included: 500 at most
   (MUTED_UNIVERSE_LIMIT); UNIVERSE_NOT_FOUND for a universe the caller cannot read; a delegated agent:
   DELEGATED_AGENT_NOT_ALLOWED. Muting it again changes nothing. Returns what is recorded.
@@ -4515,15 +3988,6 @@ type Mutation {
   "notifications.read"). Returns what changed.
   """
   markRead(target: ReadTargetInput!, requestId: ID!): ReadState
-
-  """
-  A device of the account receives the push notifications (registered true; again at every start of the
-  app) or no longer (false) (C-2). token: the APNs device token (hex), the FCM registration token, or the
-  Web Push subscription (JSON); environment: iOS only; timeZone: the IANA time zone of the device, its
-  do-not-disturb hours follow it (TIME_ZONE_INVALID). registered true without platform: INVALID_REQUEST. A
-  token belongs to one account. Returns true.
-  """
-  setPushDevice(token: String!, registered: Boolean!, platform: PushPlatform, environment: PushEnvironment, appVersion: String, locale: String, timeZone: String, requestId: ID!): Boolean
 
   """
   Since D-460 (contracts/ai.md § The AI summary, ai-summaries.feature): asks for an AI summary or What I missed
@@ -4583,30 +4047,6 @@ type Mutation {
   AI_RESULT_EXPIRED, AI_NOT_OPEN, AI_HUMANS_ONLY. Returns the AI action, reported true.
   """
   reportAiResult(actionId: ID!, reason: AiResultReportReason!, note: String, requestId: ID!): AiAction
-
-  """
-  Since D-460 (personal-assistant.feature, contracts/ai.md § The personal reminders): sets a personal reminder
-  (PersonalReminderInput), notified at its time (PERSONAL_REMINDER, category REMINDERS); no model, no AI credit, outside
-  the AI; 50 waiting at most (REMINDERS_LIMIT_REACHED). An anchor the caller may not read: AI_TARGET_NOT_READABLE.
-  REMINDER_INVALID, REMINDERS_NOT_OPEN, REMINDERS_HUMANS_ONLY.
-  """
-  createPersonalReminder(input: PersonalReminderInput!, requestId: ID!): PersonalReminder
-
-  """
-  Since D-460: deletes a personal reminder of the caller; returns it. REMINDER_NOT_FOUND, REMINDERS_NOT_OPEN,
-  REMINDERS_HUMANS_ONLY.
-  """
-  deletePersonalReminder(id: ID!, requestId: ID!): PersonalReminder
-
-  """
-  Since D-875 (D-873, Q9, to confirm): replaces a personal reminder of the caller (id) by a new one (input) in one
-  write: the former is deleted and the new one set together, or neither; the count of those waiting does not change,
-  so a person with 50 waiting still changes one. requestId is the new one's (a repeat answers it, the former already
-  gone). The new one is checked as by createPersonalReminder first: refused, the former stays. REMINDER_NOT_FOUND,
-  REMINDER_INVALID, AI_TARGET_NOT_READABLE, REMINDERS_NOT_OPEN, REMINDERS_HUMANS_ONLY; counted in the 20 sets a minute.
-  Returns the new one.
-  """
-  replacePersonalReminder(id: ID!, input: PersonalReminderInput!, requestId: ID!): PersonalReminder
 
   """
   Since D-460 (packages 3 and 4, contracts/ai.md § Package 3, § Package 4): sets a scheduled AI task, or copies a model
@@ -4730,31 +4170,6 @@ type Mutation {
   startSubscription(automaticRenewal: Boolean!, currency: String, interval: BillingInterval!, returnPath: String, tier: PaidTier!, requestId: ID!): PaymentPage
 
   """
-  Since D-892 (building: server): the free trial of "Plus" (subscriptions.feature, contracts/payments.md § Billing on
-  the new backend): 7 days of X2, provider "trial", without a payment method nor a renewal, once per account; a human
-  only. TRIAL_ALREADY_USED, PROVIDER_NOT_AVAILABLE (sales closed, first), TRIAL_NOT_OFFERED (billing.trial off),
-  SUBSCRIPTION_HELD_ELSEWHERE, COUNTRY_NOT_SERVED. Weight 10, usage category POSTING.
-  """
-  startPlusTrial(requestId: ID!): PaidSubscription
-
-  """
-  Since D-892 (building: server): whether the caller's subscriber sign shows on its profile (false by default), read
-  back on Settings.subscriberSignShown; the choice is kept without a paid tier, and shows only with one of the
-  account's own. A human only. Answers the choice. Weight 5, usage category POSTING.
-  """
-  setSubscriberSignShown(shown: Boolean!, requestId: ID!): Boolean
-
-  """
-  D-500 (payments.md).
-  """
-  submitStorePurchase(input: StorePurchaseInput!, requestId: ID!): PaidSubscription
-
-  """
-  D-502 (accounts.md).
-  """
-  sendPriorityInvitation(email: String, requestId: ID!): PriorityInvitation
-
-  """
   A subscription to a tier, on the web (a Checkout of the payment provider): the membership starts
   when the payment is confirmed, never from the return page; without the express consent, the access
   and the first payment 14 days later ("accessFrom"). Errors: JOINS_BY_SUBSCRIPTION_ONLY (not joined by
@@ -4792,17 +4207,6 @@ type Mutation {
   AD_BUDGET_TOO_LOW, PROVIDER_NOT_AVAILABLE, CURRENCY_NOT_SUPPORTED, RETURN_PATH_INVALID.
   """
   payAdBudget(campaignId: ID!, amount: Float!, currency: String!, source: AdBudgetSource!, universe: String, returnPath: String, requestId: ID!): AdBudgetPayment
-
-  """
-  Advertising: a click on an ad slot; answers the destination. AD_SLOT_EXPIRED. Since v87.3.0 (D-266): a click
-  counted at most once per reader and per campaign per day, what a CPC campaign is charged for.
-  """
-  recordAdClick(token: ID!, requestId: ID!): AWSURL
-
-  """
-  Advertising: an impression of an ad slot (50 percent visible for 1 second), counted once. AD_SLOT_EXPIRED.
-  """
-  recordAdImpression(token: ID!, requestId: ID!): Boolean
 
   """
   Advertising: pause, resume or end a campaign. Errors: AD_CAMPAIGN_NOT_FOUND, AD_CAMPAIGN_ENDED,
@@ -4927,95 +4331,6 @@ type Mutation {
   copyMapRoute(id: ID!, name: String, requestId: ID!): MapRoute
 
   """
-  Since D-420 (map/follow-and-record.feature): "Update the route": makes the route recording of a follow and record the
-  new latest route version of a route of the caller (of its universe, by its leadership): its line, its route segments,
-  its stages, its attached posts and its figures (MapRouteUpdateInput); the name, the route title, the free tags, the
-  route description, the route accessibility boxes, the visibility and the URL stay; the route context is computed
-  again, as by saveMapRoute; beyond 20 route versions, the oldest is erased (but one held by a report not settled).
-  The universe events that carry the route, upcoming or in progress, follow it; the attendees of an upcoming one are
-  notified that its route changed, never with a route version. For a universe route, the backend cuts out the parts
-  within the privacy zones of the caller at the start and at the end (MapRouteUpdateInput). The deviation is not
-  checked again: the app measured it. ROUTE_NOT_FOUND, ROUTE_OWNER_ONLY (a route of another account), LEADERSHIP_ONLY
-  (a universe route), ROUTE_VERSION_STALE (the route has a later route version than the one followed), ROUTE_INVALID,
-  ROUTE_SNAP_NOT_OFFERED, POST_NOT_FOUND, INVALID_REQUEST, DELEGATED_AGENT_NOT_ALLOWED. Returns the route, at its new
-  route version.
-  """
-  updateMapRouteFromRecording(input: MapRouteUpdateInput!, requestId: ID!): MapRoute
-
-  """
-  Since D-420 (map/route-versions.feature): restores a route version of the history of a route of the caller (of its
-  universe, by its leadership), other than the latest: makes a new latest route version with its line, its route
-  segments, its stages, its attached posts still readable and its figures (MapRouteVersion.restoredFrom), the route
-  context computed again, the universe events that carry the route following it as after
-  updateMapRouteFromRecording (the attendees of an upcoming one notified that its route changed); a route group
-  session or a route guidance in progress keeps its own. ROUTE_NOT_FOUND,
-  ROUTE_OWNER_ONLY, LEADERSHIP_ONLY, ROUTE_VERSION_INVALID (not in the history, or the latest),
-  DELEGATED_AGENT_NOT_ALLOWED. Returns the route, at its new route version.
-  """
-  restoreMapRouteVersion(id: ID!, version: Int!, requestId: ID!): MapRoute
-
-  """
-  Since D-421 (map/route-versions.feature): deletes a route version of the history of a route of the caller (of its
-  universe, by its leadership), other than the latest; the numbers of the others stay; gone from mapRouteVersions and
-  the data copy at once, kept for the moderation only while a report not settled holds it. ROUTE_NOT_FOUND, ROUTE_OWNER_ONLY, LEADERSHIP_ONLY, ROUTE_VERSION_INVALID (not in the history, or the
-  latest), DELEGATED_AGENT_NOT_ALLOWED. Returns true.
-  """
-  deleteMapRouteVersion(id: ID!, version: Int!, requestId: ID!): Boolean
-
-  """
-  Since v130.0.0 (D-412, route-guidance.feature): records a stage check-in, or a stage skipped (input.skipped), of the
-  caller. In its route log: creates the entry input.guidanceId at the first one (the route read then, ROUTE_NOT_FOUND
-  when the caller may not read it; its name and its mode taken from it), counts a stage skipped, and sets done with
-  input.done once the entry has received 1 stage check-in that was not skipped (skipping every stage never makes it
-  done); no stage nor time is kept there. With input.sessionId, while that route group session is in progress and the
-  caller is a member of it, a stage check-in (never a stage skipped) is the stage the caller reached, its stage a stage
-  of the copy of the route of the route group session that the caller sees (for a route without a stage the caller
-  sees, the first or the last point of its line the caller sees), its name taken from that copy; after its end, the
-  route log only, without an error. The app checks the 50 metres and the order of the stages; no position is sent.
-  requestId: made at the touch, sent again unchanged once the network is back (recorded once). ROUTE_CHECK_IN_INVALID
-  (at more than 1 minute ahead; startedAt more than 24 hours before the first stage check-in of the entry, or after
-  at; a stage not of the route group session or hidden from the caller); ROUTE_CHECK_IN_RATE_LIMITED (120 an hour per
-  account); DELEGATED_AGENT_NOT_ALLOWED. Since v136.2.0 (route-experiences.feature): input.runId, the experience
-  instance of a route experience this route guidance belongs to: done ends the experience result of the caller SUCCESS
-  (DEVICE_CHECKED), keeping the stages skipped and the day only; EXPERIENCE_RUN_NOT_FOUND. Returns the route log entry.
-  """
-  checkInRouteStage(input: RouteCheckInInput!, requestId: ID!): RouteLogEntry
-
-  """
-  Since v130.0.0 (D-412): deletes an entry of the route log of the caller. ROUTE_LOG_ENTRY_NOT_FOUND. Returns true.
-  """
-  deleteRouteLogEntry(id: ID!, requestId: ID!): Boolean
-
-  """
-  Since v130.0.0 (D-412, route-group-sessions.feature): starts a route group session, the caller its first member: from
-  a group chat (input.discussion, on input.routeId: a route of the caller, whatever its visibility, or a route every
-  member of the group chat may read, ROUTE_SESSION_ROUTE_NOT_SHARED otherwise) or from a universe event on its day in
-  the time zone of its place, or of the start of its route (input.eventId, on its route). The line and the stages of
-  the route are kept as they are now until the route group session ends. A group chat receives the message of its marker
-  (Message.routeSession), its members notified as of a message. A member of another route group session leaves it.
-  INVALID_REQUEST, ROUTE_NOT_FOUND, ROUTE_SESSION_ROUTE_NOT_SHARED, GROUP_NOT_MEMBER, GROUP_ANNOUNCEMENT_ONLY, ROUTE_SESSION_IN_PROGRESS (a group chat
-  has one at a time), EVENT_NOT_FOUND, EVENT_NOT_ATTENDED, ROUTE_SESSION_NOT_EVENT_DAY, EVENT_ROUTE_MISSING,
-  DELEGATED_AGENT_NOT_ALLOWED. Returns the route group session.
-  """
-  startRouteGroupSession(input: RouteGroupSessionInput!, requestId: ID!): RouteGroupSession
-
-  """
-  Since v130.0.0 (D-412): the caller joins (member true) or leaves (member false) a route group session (C-13). Joining
-  leaves the route group session the caller was a member of; the leave of its last member ends it. ROUTE_SESSION_NOT_FOUND
-  (also for a caller in a block with who started it),
-  ROUTE_SESSION_FULL (50 members), GROUP_NOT_MEMBER, EVENT_NOT_ATTENDED, DELEGATED_AGENT_NOT_ALLOWED. Returns member as set.
-  """
-  setRouteGroupSessionMember(id: ID!, member: Boolean!, requestId: ID!): Boolean
-
-  """
-  Since v130.0.0 (D-412): ends a route group session for every member, by who started it or the event organizer of its
-  universe event, attending it or not (ROUTE_SESSION_END_NOT_ALLOWED otherwise); its members' devices told by
-  route.session and a silent push; everything of it is erased (contracts/map.md § Route guidance).
-  ROUTE_SESSION_NOT_FOUND. Returns true.
-  """
-  endRouteGroupSession(id: ID!, requestId: ID!): Boolean
-
-  """
   Since v92.1.0: imports a GPX file (its text, 2 MB at most) as a PRIVATE route of the caller: its track simplified,
   keeping its shape, to at most 1,000 points, its waypoints as stages (60 at most). ROUTE_GPX_INVALID, ROUTE_NAME_TAKEN. Returns the route.
   Since v131.0.0 (D-413): to at most 2,000 points, in the travel mode mode chosen, one segment; a free line, its
@@ -5023,20 +4338,6 @@ type Mutation {
   (title null).
   """
   importGpxRoute(gpx: String!, name: String!, mode: RouteMode!, requestId: ID!): MapRoute
-
-  """
-  Since v131.0.0 (D-413, routes.feature): joins 2 to 30 routes of the caller (ids, in that order) into a new PRIVATE
-  route of the caller named name: each end joined to the next start in a straight line, their segments, stages,
-  attached posts and tags kept (the first 5 tags), the start of each route after the first a stage named after that
-  route; simplified again, keeping its shape within the tolerance of a route (5 metres by default). ROUTE_JOIN_INVALID
-  (errorInfo { max }) when the route joined would hold more than 60 stages, 60 attached posts, 100 segments or 2,000
-  points, or measure more than 1,000 kilometres, or for fewer than 2 or more than 30 routes; a loop when the end of the
-  last is within 50 metres of the start of the first; the routes joined are kept; no figures of a route recording
-  (MapRoute.recording null). A universe route is not joined (ROUTE_NOT_FOUND for a route that is not the caller's).
-  ROUTE_NAME_TAKEN. Since D-418, the new route has no route title (title null), and each stage made of a route
-  joined is named after its name, as before. Returns the new route.
-  """
-  joinMapRoutes(ids: [ID!]!, name: String!, requestId: ID!): MapRoute
 
   """
   Since v129.1.0 (D-411, map/my-places.feature): "Save": saves a thing the caller may read to My places, with its My
@@ -5048,16 +4349,6 @@ type Mutation {
   whole of My places shared): DELEGATED_AGENT_NOT_ALLOWED. Returns the saved item.
   """
   saveToMyPlaces(input: SaveToMyPlacesInput!, requestId: ID!): SavedItem
-
-  """
-  Since D-414 (posts/explore-search.feature, "Useful?"): the answer of the caller to "Useful?" under the area summary:
-  adds 1 to the counter of the day (UTC) of that answer (useful true: "useful", false: "not useful"), and keeps nothing
-  else: not the account, not the installation, not the time within the day, not the area nor the sentence; not a growth
-  event (contracts/measures.md § Anonymous counters). A signed-in caller only (SIGN_IN_REQUIRED otherwise), as
-  areaSummary; the apps ask once per sentence. Rate limited as any write, and by its own limit: 10 answers a minute
-  and 60 an hour per account; beyond, RATE_LIMITED with errorInfo { limit, retryAt }. Returns true.
-  """
-  rateAreaSummary(useful: Boolean!, requestId: ID!): Boolean
 
   """
   Since v129.1.0 (D-411): changes the My places tags and the My places note of a saved item of the caller.
@@ -5266,20 +4557,6 @@ type Mutation {
   setPlaylistTracks(playlistId: ID!, tracks: [PlaylistTrackInput!]!, requestId: ID!): Playlist
 
   """
-  Since D-462 (long-videos.feature, contracts/payments.md § Usage limits): the author of a post forces the higher
-  qualities of its long video at once, before 3 distinct viewers started it: 3 a calendar month (UTC) on the free tier,
-  10 on X2, without limit on X10, by the paid tier of its own account (VideoQuota.forcedThisMonth, forcedLimit);
-  FORCED_QUALITIES_USED beyond (errorInfo { limit, retryAt }); a long video whose higher qualities were already forced
-  or produced after its publication answers it again without counting; NOT_THREAD_AUTHOR for another account's post,
-  POST_NOT_FOUND.
-  Since D-894 (TO-CONFIRM(D-894), building: server): a long video within the video threshold, served in 360p and
-  720p, is forced to its 1080p the same way; HIGHER_QUALITIES_NONE when its source never allowed a quality above
-  those produced at its publication (360p or less; within the video threshold, 720p or less), SOURCE_EXPIRED once its source, kept 90 days, is deleted, LONG_VIDEOS_NOT_OPEN while longVideos.open is off;
-  none of them counted. Later (D-459, media.processingOnDemand): the clip of a post too. Returns the long video.
-  """
-  forceHigherQualities(postId: ID!, requestId: ID!): LongVideo
-
-  """
   Since v86.0.0 (long-videos.feature): sets the chapters of a long video of the caller, all at once (empty:
   none). CHAPTERS_INVALID, CHAPTERS_NOT_ALLOWED; since D-894 (building: server), LONG_VIDEOS_NOT_OPEN first while
   longVideos.open is off. Returns the long video.
@@ -5303,15 +4580,6 @@ type Mutation {
   endPlaceFeatRun(input: EndPlaceFeatRunInput!, requestId: ID!): ExperienceInstance
 
   """
-  Since v104.2.0: sets the invitees of an experience feat of the caller, all at once (empty: none), 20 at most, each a
-  connected account of the caller (FEAT_INVITEES_INVALID, errorInfo { max } beyond 20); a PRIVATE one becomes INVITED,
-  an INVITED one without invitees PRIVATE, a PUBLISHED one stays PUBLISHED; a feat invitee is removed when the
-  connection ends (removed, or a block). PLACE_FEAT_HUMANS_ONLY, RUN_NOT_YOURS,
-  EXPERIENCE_INSTANCE_NOT_FOUND, FEAT_NOT_PUBLISHABLE (reason NOT_COMPLETED). Returns the experience instance.
-  """
-  setFeatInvitees(instanceId: ID!, accountIds: [ID!]!, requestId: ID!): ExperienceInstance
-
-  """
   Since v104.2.0: publishes an experience feat of the caller to its place experience (PublishFeatInput): a post with its photo
   or its clip, in "universe", with its feat card, placed as "placement" says (the point of interest for an adult by
   default, its post placed in a public universe only; not on the map; the city for a minor); the form of the post follows its media as
@@ -5322,30 +4590,6 @@ type Mutation {
   experience instance, PUBLISHED, its postId set.
   """
   publishFeat(input: PublishFeatInput!, requestId: ID!): ExperienceInstance
-
-  """
-  Since v104.2.0: removes a published experience feat of the caller from its place experience: its post deleted, the
-  experience feat back to PRIVATE (INVITED with feat invitees), never published again (FEAT_NOT_PUBLISHABLE WITHDRAWN).
-  Deleting the post (deletePost) does the same. PLACE_FEAT_HUMANS_ONLY, RUN_NOT_YOURS,
-  EXPERIENCE_INSTANCE_NOT_FOUND. Played again, or on an experience feat not published: the same answer. Returns the
-  experience instance.
-  """
-  unpublishFeat(instanceId: ID!, requestId: ID!): ExperienceInstance
-
-  """
-  Since v104.2.0: deletes an experience instance of the caller, its experience feat and its media (its post too when
-  published); the caller is no longer counted for the place experience once none of their experience feats of it is left.
-  PLACE_FEAT_HUMANS_ONLY, RUN_NOT_YOURS, EXPERIENCE_INSTANCE_NOT_FOUND (also played again). True once done.
-  """
-  deleteExperienceInstance(instanceId: ID!, requestId: ID!): Boolean
-
-  """
-  Since v104.2.0: the leadership of a public universe adopts a place experience (adopt true) or stops adopting it (false):
-  the experience feats published in that universe then carry its monogram (or no longer). LEADERSHIP_ONLY
-  (a public universe with a leadership, from the governance level "village"), PLACE_FEAT_NOT_FOUND. Returns the place
-  feat.
-  """
-  setPlaceFeatAdoption(universe: String!, placeFeatId: ID!, adopt: Boolean!, requestId: ID!): PlaceFeat
 
   """
   Contract: contracts/experiences.md § API v2 descriptions, createExperience (moved there by D-498, unchanged).
@@ -5374,25 +4618,6 @@ type Mutation {
   publishExperience(experienceId: ID!, visibility: ExperienceVisibility!, requestId: ID!): Experience
 
   """
-  Since D-451 (visit-experiences.feature): detaches a route of the caller (routeId) from a visit experience of another
-  owner that links it (experienceId), the route keeping its visibility: the visit experience is read without a line
-  (VisitSetup.routeId null to every reader), its document unchanged, its owner told (LINKED_ROUTE_DETACHED,
-  contracts/notifications.md); while detached, a version that sets visit.routeId to that route anew is
-  ROUTE_NOT_AVAILABLE. Detaching a detached link changes nothing. ROUTE_NOT_FOUND (a route that is not the caller's),
-  EXPERIENCE_NOT_FOUND (no visit experience of another owner, UNLISTED or PUBLIC, links that route),
-  DELEGATED_AGENT_NOT_ALLOWED, EXPERIENCES_NOT_OPEN. Returns the link.
-  """
-  detachRouteLink(routeId: ID!, experienceId: ID!, requestId: ID!): RouteLink
-
-  """
-  Since D-451 (visit-experiences.feature): allows again the link of a route of the caller to a visit experience it
-  was detached from: the line is drawn again while the route is PUBLIC and no block stands, and visit.routeId may be
-  set to that route again; nobody is told. Allowing a link that is not detached changes nothing. ROUTE_NOT_FOUND,
-  EXPERIENCE_NOT_FOUND, DELEGATED_AGENT_NOT_ALLOWED, EXPERIENCES_NOT_OPEN. Returns the link.
-  """
-  allowRouteLink(routeId: ID!, experienceId: ID!, requestId: ID!): RouteLink
-
-  """
   Since v136.2.0: copies a PUBLIC simple challenge into a new experience of the caller, named "name", PRIVATE, its
   copiedFrom set, then changed freely. A route experience, or an experience that is not PUBLIC: EXPERIENCE_NOT_COPYABLE
   ("Do this route" copies a route); since v136.5.0, a visit experience too in this slice (D-436); since D-473, a
@@ -5407,27 +4632,6 @@ type Mutation {
   URL. SHORT_LINK_TARGET_INVALID, SHORT_LINK_RATE_LIMITED.
   """
   createShortLink(url: String!, requestId: ID!): ShortLink
-
-  """
-  Since v136.2.0: deletes an experience of the caller (the leadership for a universe experience): its address answers
-  "not found" and its name is free again; its experience instances in progress end free; the experience results stay
-  with their experience participants, without its texts. EXPERIENCE_NOT_YOURS, EXPERIENCE_NOT_FOUND (also played again),
-  EXPERIENCES_NOT_OPEN. True once done.
-  """
-  deleteExperience(experienceId: ID!, requestId: ID!): Boolean
-
-  """
-  Since v136.2.0: the leadership of a public universe adopts a PUBLIC experience of an account (adopt true) or stops
-  adopting it (false), without a limit: it is then listed among the experiences of that universe, marked adopted.
-  LEADERSHIP_ONLY, EXPERIENCE_NOT_FOUND, EXPERIENCE_NOT_COPYABLE (not PUBLIC; since v136.5.0, a visit experience in this
-  slice), EXPERIENCES_NOT_OPEN. Returns the experience. Since v137.1.0 (D-439, platform-experiences.feature): also a
-  PUBLIC visit experience of the social platform, by the leadership of any public universe, as a PUBLIC experience of
-  an account (made for the universes of cities and countries, with no test of the place); adopting it lists it among
-  the experiences of the universe and adds none of its visit stages to what is linked to the universe. A visit
-  experience of an account, and an experience of the social platform of another engine: EXPERIENCE_NOT_COPYABLE, as
-  before.
-  """
-  setExperienceAdoption(universe: String!, experienceId: ID!, adopt: Boolean!, requestId: ID!): Experience
 
   """
   Since v139.1.0 (D-439, D-448, D-449, visit-generator.feature, contracts/experiences.md § The visit generator): a human
@@ -5512,44 +4716,6 @@ type Mutation {
   submitExperienceMeasure(input: ExperienceMeasureInput!, requestId: ID!): ExperienceRun
 
   """
-  Since v136.2.0: a validator decides on the proof of an experience participant (accountId), certifying that the photo
-  or the clip shows the measure claimed: the experience organizer, or, under a proof vote with 3 voters or more, each
-  voter once (the other experience participants when the final measure arrived); within 48 hours of the receipt of the
-  final measure; a proof vote decides by a majority of all its voters with at least 3 votes cast. In a universe
-  discussion, the experience organizer validates only as a member of the leadership or a moderator of it.
-  EXPERIENCE_MEASURE_REFUSED (errorInfo { reason }: NOT_VALIDATING, VALIDATION_CLOSED, OWN_PROOF, NOT_A_VALIDATOR,
-  ALREADY_VOTED), EXPERIENCE_RATE_LIMITED (120 an hour), EXPERIENCE_RUN_HUMANS_ONLY, EXPERIENCE_RUN_NOT_FOUND, EXPERIENCES_NOT_OPEN. Returns the experience
-  instance.
-  """
-  validateExperienceProof(runId: ID!, accountId: ID!, accept: Boolean!, requestId: ID!): ExperienceRun
-
-  """
-  Since v136.2.0 (experience-rankings.feature): the caller chooses to appear (true) or not (false) in the ranking of
-  that group experience instance; false removes them at once.
-  EXPERIENCE_NOT_A_PARTICIPANT, EXPERIENCE_RUN_HUMANS_ONLY, EXPERIENCE_RUN_NOT_FOUND, EXPERIENCES_NOT_OPEN. Returns the
-  experience instance.
-  """
-  setExperienceRankingChoice(runId: ID!, appear: Boolean!, requestId: ID!): ExperienceRun
-
-  """
-  Since v136.2.0: deletes the experience result of the caller in an experience instance: it leaves the experience
-  instance (FREE first when IN_PROGRESS) and its ranking, its proof deleted. EXPERIENCE_RUN_NOT_FOUND (also
-  played again, and since D-441 (5) for a delegated agent, which takes part in no experience instance and has no
-  experience result), EXPERIENCES_NOT_OPEN. True once done.
-  """
-  deleteExperienceParticipation(runId: ID!, requestId: ID!): Boolean
-
-  """
-  Since v136.2.0 (simple-challenges.feature): the author of a proof refused (by the experience organizer or a proof
-  vote) disputes the refusal, once, within 48 hours of it (the proof dispute, D-522 (2), D-526 (8)): the experience
-  result becomes a success, self-reported, instead of a failure; no appeal body in this slice.
-  EXPERIENCE_MEASURE_REFUSED (errorInfo { reason }: NOT_REFUSED, CONTEST_CLOSED), EXPERIENCE_NOT_A_PARTICIPANT,
-  EXPERIENCE_RUN_HUMANS_ONLY, EXPERIENCE_RATE_LIMITED (120 an hour), EXPERIENCE_RUN_NOT_FOUND, EXPERIENCES_NOT_OPEN.
-  Returns the experience instance.
-  """
-  contestExperienceProof(runId: ID!, requestId: ID!): ExperienceRun
-
-  """
   Since D-461 (attendance-meetups.feature, contracts/experiences.md § Attendance meetups and the organizer code): an
   experience participant of an attendance meetup in progress enters the organizer code its experience organizer shows
   (6 digits, typed or read from the QR code): while the experience result of the caller is not in progress, refused
@@ -5618,21 +4784,6 @@ type Mutation {
   withdrawSponsorship(offerId: ID!, requestId: ID!): SponsorshipOffer
 
   """
-  Since D-489: a proof code (§ Dated proofs). Since D-498, for a contest edition without match.
-  """
-  requestProofCode(runId: ID!, match: String, requestId: ID!): ProofCode
-
-  """
-  Since D-485: a tournament appearance (contracts/layouts.md).
-  """
-  setTournamentAppearance(experienceId: ID!, appearance: AWSJSON!, requestId: ID!): AWSJSON
-
-  """
-  Since D-483: the tournament settings of a universe (§ The tournament command).
-  """
-  setUniverseTournamentSettings(universe: String!, settings: UniverseTournamentSettingsInput!, requestId: ID!): Universe
-
-  """
   Since D-467 (simple-tournaments.feature): the experience organizer of a simple tournament names the winner of a
   tournament match whose two tournament entrants are known (winnerAccountId, one of them); final. The loser's experience
   result is a failure; the winner of the last tournament match a success, validated by people.
@@ -5664,32 +4815,4 @@ type Mutation {
   """
   setHealthConsent(allowed: Boolean!, scope: HealthConsentScope!, runId: ID, requestId: ID!): HealthConsentState
 
-  """
-  Since v136.3.0 (D-433, experience-opinions.feature, contracts/experiences.md § Experience opinions): the caller gives
-  its experience opinion of an experience of route/1 or challenge/1 it reads, LIKE or DISLIKE, one per account and
-  experience: the other one replaces it, the same one again changes nothing (the same answer). Refusals, checked in this
-  order so that none tells what the caller may not know: SIGN_IN_REQUIRED; EXPERIENCE_OPINION_HUMANS_ONLY (a delegated
-  agent), AGENT_OPERATOR_NO_SOCIAL_INTERACTIONS; EXPERIENCES_NOT_OPEN; EXPERIENCE_NOT_FOUND (none the caller reads,
-  deleted, removed or no longer read included); EXPERIENCE_OPINION_OWN_EXPERIENCE (the caller is its experience owner:
-  the account it belongs to, or a member of the leadership of the universe it belongs to);
-  EXPERIENCE_OPINION_NO_ENDED_RESULT (no experience result of the caller of that experience ended SUCCESS or FAILURE, at
-  any version, a reuse included; FREE, IN_PROGRESS and VALIDATING do not count; a change needs one as well, which the
-  caller has as long as its experience opinion exists); EXPERIENCE_RATE_LIMITED (60 changes of experience opinions a day
-  per account, giving and withdrawing together; one that changes nothing is not counted). A block changes nothing.
-  Notifies nobody, pushes nothing. Returns the experience opinion of the caller. Since v186.5.0 (D-870 (5)), experienceId
-  may be the id of a place experience (PlaceFeat.id, a withdrawn one included): it has no experience owner on API v2 (an
-  experience of the social platform), and EXPERIENCE_OPINION_NO_ENDED_RESULT stands for no completed experience feat of
-  the caller of it (an ABANDONED or IN_PROGRESS experience instance does not count).
-  """
-  giveExperienceOpinion(experienceId: ID!, opinion: ExperienceOpinion!, requestId: ID!): ExperienceOpinionState
-
-  """
-  Since v136.3.0: withdraws the experience opinion of the caller of an experience, also one the caller no longer reads
-  (made PRIVATE or UNLISTED since). The same answer for any identifier, whether the experience exists, is read by the
-  caller, was deleted or removed, or holds no experience opinion of the caller: myOpinion null; idempotent on requestId
-  and when none was given. Refusals, in this order: SIGN_IN_REQUIRED; EXPERIENCE_OPINION_HUMANS_ONLY,
-  AGENT_OPERATOR_NO_SOCIAL_INTERACTIONS; EXPERIENCES_NOT_OPEN; EXPERIENCE_RATE_LIMITED (counted only when an
-  experience opinion is withdrawn). Returns the experience opinion of the caller, now null.
-  """
-  withdrawExperienceOpinion(experienceId: ID!, requestId: ID!): ExperienceOpinionState
 }

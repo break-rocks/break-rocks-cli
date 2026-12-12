@@ -1,20 +1,3 @@
-"""
-An expressed affinity of the caller (D-476, contracts/affinity.md), read by its author only.
-"""
-type Affinity {
-  """
-  What it bears on.
-  """
-  target: AffinityTargetRef!
-  """
-  MORE or LESS.
-  """
-  direction: AffinityDirection!
-  """
-  When it was expressed or last changed.
-  """
-  expressedAt: AWSDateTime!
-}
 
 """
 MORE, "more of this" (a positive affinity); LESS, "less of this" (a negative affinity).
@@ -22,20 +5,6 @@ MORE, "more of this" (a positive affinity); LESS, "less of this" (a negative aff
 enum AffinityDirection {
   LESS
   MORE
-}
-
-"""
-A page of My affinities, the most recent first.
-"""
-type AffinityPage {
-  """
-  The expressed affinities of this page.
-  """
-  items: [Affinity!]!
-  """
-  The cursor of the next page; null on the last page.
-  """
-  next: String
 }
 
 """
@@ -96,45 +65,6 @@ enum AffinityReasonKind {
 }
 
 """
-The affinity settings of the caller, answered whatever the switches (offerDue false while affinity.mode is off); the
-affinity mode itself is kept by the app on each device (D-476 (6)).
-"""
-type AffinitySettings {
-  """
-  When the affinity consent was given; null while not given.
-  """
-  consentGivenAt: AWSDateTime
-  """
-  The affinity mode offer is to be made now (offerAfterDays reached, never made).
-  """
-  offerDue: Boolean!
-  """
-  When the affinity mode offer was made; null before.
-  """
-  offeredAt: AWSDateTime
-  """
-  The discovery share, in whole percents.
-  """
-  discoveryShare: Int!
-  """
-  The lowest discovery share, never 0.
-  """
-  discoveryShareMin: Int!
-  """
-  The highest discovery share.
-  """
-  discoveryShareMax: Int!
-  """
-  The step of widen and narrow.
-  """
-  discoveryShareStep: Int!
-  """
-  The affinities the caller may still express today (UTC).
-  """
-  dailyLeft: Int!
-}
-
-"""
 An affinity signal (contracts/affinity.md § Signals and weights).
 """
 enum AffinitySignal {
@@ -148,24 +78,6 @@ enum AffinitySignal {
   MEMBERSHIP
   NOT_INTERESTED
   RESIDENCE
-}
-
-"""
-An affinity target: its kind and the fields of that kind, else INVALID_REQUEST. ACCOUNT: accountId. POST: postId.
-UNIVERSE: universe. TAG: tag. EXPERIENCE: experienceId. UNIVERSE_EVENT: eventId. FEAT: runId and accountId.
-PLAYLIST: playlistId. ROUTE: routeId.
-"""
-input AffinityTargetInput {
-  kind: AffinityTargetKind!
-  accountId: ID
-  postId: ID
-  universe: String
-  tag: String
-  experienceId: ID
-  eventId: ID
-  runId: ID
-  playlistId: ID
-  routeId: ID
 }
 
 """

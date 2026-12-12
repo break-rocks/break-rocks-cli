@@ -104,25 +104,6 @@ type ClipSubtitles {
 }
 
 """
-The answer of requestAutomaticSubtitles (since v184.0.0, D-869 (10)).
-"""
-type AutomaticSubtitlesRequest {
-  """
-  Where the automatic subtitles of the clip are.
-  """
-  status: AutomaticSubtitlesStatus!
-}
-
-"""
-WRITTEN, PENDING (within 2 minutes) or NONE (none will be written).
-"""
-enum AutomaticSubtitlesStatus {
-  NONE
-  PENDING
-  WRITTEN
-}
-
-"""
 An image on the media CDN: <url>/<width>.webp, a width among widths (in pixels, at most the original's);
 blurhash draws a placeholder of the right colors while it loads. The images of posts, messages,
 universes (banner, logo), link previews and avatars (G-10: was PostImage).
@@ -1593,117 +1574,6 @@ enum MediaMaskKind {
 }
 
 """
-A mask request (since v92.0.0, D-284): a person shown in a media asks its author to hide an area (report with the
-reason SHOWS_ME); the author accepts (the mask is added) or declines it. Since D-869 lot 3 (images; D-876 Q12): its
-area, its requester (to the author), its note, its end and its answer; a clip's or a long video's comes with lot 4.
-"""
-type MaskRequest {
-  """
-  The identifier of the mask request.
-  """
-  id: ID!
-  """
-  The post.
-  """
-  postId: ID!
-  """
-  The image of the post, for an image; null for its clip or its long video.
-  """
-  imageId: ID
-  """
-  WAITING, ACCEPTED, DECLINED or, since D-869 lot 3, EXPIRED.
-  """
-  status: MaskRequestStatus!
-  """
-  Since D-869 lot 3: the area asked (a free area is kept as the rectangle holding it, D-824) and the kind the person
-  asking chose.
-  """
-  mask: MediaMask!
-  """
-  Since D-869 lot 3 (D-876 Q11): the person asking, its name, handle and avatar as they were when it asked (copied
-  then); shown to the author only, null in the requester's own list.
-  """
-  requester: AccountRef
-  """
-  Since D-869 lot 3: what the person asking added (the report's details, 0 to 1,000 characters); null when none.
-  """
-  note: String
-  """
-  When it was asked.
-  """
-  createdAt: AWSDateTime!
-  """
-  Since D-869 lot 3 (D-876 Q15): the end of the 90 days it waits for an answer (EXPIRED after it).
-  """
-  expiresAt: AWSDateTime!
-  """
-  Since D-869 lot 3: when the author answered; null while it waits or once expired.
-  """
-  answeredAt: AWSDateTime
-}
-
-"""
-A mask as asked or applied (since D-869 lot 3): how it hides its area, and the area.
-"""
-type MediaMask {
-  """
-  How it hides: BLUR, PIXELATION or SOLID_FILL.
-  """
-  kind: MediaMaskKind!
-  """
-  The area, in fractions of the image (a free area as the rectangle holding it).
-  """
-  rectangle: MaskRectangle
-}
-
-"""
-A rectangle of a mask, in fractions of the media (since D-869 lot 3).
-"""
-type MaskRectangle {
-  """
-  Its left edge, from 0 to 1 of the width.
-  """
-  x: Float!
-  """
-  Its top edge, from 0 to 1 of the height.
-  """
-  y: Float!
-  """
-  Its width, a fraction of the width.
-  """
-  width: Float!
-  """
-  Its height, a fraction of the height.
-  """
-  height: Float!
-}
-
-"""
-The state of a mask request (since v92.0.0): WAITING (90 days at most), ACCEPTED, DECLINED or, since D-869 lot 3,
-EXPIRED (no answer after 90 days, shown "No answer").
-"""
-enum MaskRequestStatus {
-  ACCEPTED
-  DECLINED
-  EXPIRED
-  WAITING
-}
-
-"""
-A page of mask requests (since D-869 lot 3).
-"""
-type MaskRequestPage {
-  """
-  The mask requests of the page.
-  """
-  items: [MaskRequest!]!
-  """
-  The cursor of the next page; null on the last page.
-  """
-  next: String
-}
-
-"""
 A camera filter baked into a capture (since v101.16.0, D-317, camera-filters.feature), as its camera filter mark keeps
 it: the camera filter, its family and its intensity.
 """
@@ -1738,54 +1608,6 @@ input AppliedFilterInput {
 }
 
 """
-A camera filter of the camera filter catalog (since v101.16.0, D-317, camera-filters.feature; contracts/media.md §
-Camera filters), approved by the platform team and offered by the app camera.
-"""
-type CameraFilter {
-  """
-  Since v184.0.0 (D-869 (22)): BEAUTY or BLEMISH for a camera retouch, null otherwise.
-  """
-  category: CameraFilterCategory
-  """
-  Since v184.0.0: the effect of the apps it is made with, "<effect>@<version>" (contracts/media.md).
-  """
-  effect: String
-  """
-  Its family.
-  """
-  family: CameraFilterFamily!
-  """
-  The identifier of the camera filter, stable across the versions of the apps.
-  """
-  id: ID!
-  """
-  The first version of the app of the platform asked that supports it.
-  """
-  minAppVersion: String!
-  """
-  Its name in the language asked (English when it has none in that language).
-  """
-  name: String!
-  """
-  Its preview image, on the media CDN.
-  """
-  previewUrl: String!
-  """
-  The universe whose universe theme adds it (a camera look of a universe theme), with its sign; null for a camera
-  filter of the social platform.
-  """
-  universe: String
-}
-
-"""
-The category of a camera retouch (since v184.0.0, contracts/media.md § Beauty and blemish reduction).
-"""
-enum CameraFilterCategory {
-  BEAUTY
-  BLEMISH
-}
-
-"""
 The family of a camera filter (camera-filters.feature): LOOK, a camera look (a color grade); RETOUCH, a camera
 retouch of a face; AR_EFFECT, an AR effect on a face, on the background or that follows the face.
 """
@@ -1793,14 +1615,5 @@ enum CameraFilterFamily {
   AR_EFFECT
   LOOK
   RETOUCH
-}
-
-"""
-The platform of the app that reads the camera filter catalog (cameraFilters).
-"""
-enum CameraFilterPlatform {
-  ANDROID
-  IOS
-  WEB
 }
 
