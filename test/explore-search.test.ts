@@ -1,4 +1,4 @@
-// Specs v128.0.0 (D-408 b): the explore filter (explore search), the random jump (explore random), the highlight of the
+// Specs v128.0.0: the explore filter (explore search), the random jump (explore random), the highlight of the
 // day (explore today), the four figures and the surfaces of a route (routes show) and the nearby routes (routes nearby);
 // the map cells of an area computed without a dependency (src/h3.ts); a backend before v128.0.0. Against a fake API.
 import { describe, expect, it } from 'vitest';

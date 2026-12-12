@@ -1,4 +1,4 @@
-// Specs v83.1.0 (D-244, D-245, D-247): the discussions and their unread, the reactions and the threads, the
+// Specs v83.1.0: the discussions and their unread, the reactions and the threads, the
 // theme gallery, stars and trials, the theme history, the universe visit history. Against a scripted API
 // (no network); every one is an MCP tool; --dry-run sends nothing; a visit is recorded only on purpose.
 import { describe, expect, it } from 'vitest';

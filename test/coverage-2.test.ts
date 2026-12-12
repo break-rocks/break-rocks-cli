@@ -1,4 +1,4 @@
-// D-303 (0.18.0): the operations of before specs v83.1.0 that had no command. Every command added is run from
+// 0.18.0: the operations of before specs v83.1.0 that had no command. Every command added is run from
 // each of its examples against a scripted API (no network): it sends its operation, in text and in JSON, and is
 // an MCP tool (unless it says otherwise). The commands whose input is more than their arguments have tests of
 // their own below.
@@ -18,7 +18,7 @@ import { tools } from '../src/mcp/server.js';
 import { findCommand, type AnyCommand } from '../src/registry.js';
 import { scripted } from './scripted.js';
 import { SERVER } from '../src/sulfur/schema.generated.js';
-import { ADAPTERS } from '../src/sulfur/talc.js';
+import { ADAPTERS } from '../src/sulfur/former-api.js';
 
 export const ADDED: AnyCommand[] = [...meCommands, ...chatCommands, ...privateUniverseCommands, ...civicCommands, ...civicGovernanceCommands, ...discussionModerationCommands, ...billingCommands, ...favoriteCommands, themePersonalSaved, ...searchCommands, ...readingCommands, livesStart, livesEnd, livesList, livesFollowing, livesAllowance, memesList, memesCreated, memesKeep, memesForget, memesDelete, memesAdd, memesPicker];
 
@@ -45,7 +45,7 @@ describe('the commands of the operations of before v83.1.0', () => {
           const { h, calls } = scripted();
           const code = await h.run('--yes', ...(json ? ['--json'] : []), ...words(example));
           const op = opOf(command)!;
-          // native-sulfur serves the operation as is, through an adapter (another operation, maybe a precondition of its own),
+          // The server serves the operation as is, through an adapter (another operation, maybe a precondition of its own),
           // or not yet: NOT_AVAILABLE, nothing sent.
           if (ADAPTERS[op]) continue;
           if (SERVER.query[op] || SERVER.mutation[op]) {

@@ -1,6 +1,6 @@
 // agents create|list|show|rename|suspend|reactivate|delete|restrict|regenerate|activity: the
 // delegated agents of the operator signed in; agents local|import|forget: the local agents of this
-// device (D-235). A private key goes to the system keychain (or a 0600 file) and is never printed; a
+// device. A private key goes to the system keychain (or a 0600 file) and is never printed; a
 // delegated agent cannot manage agents, which the CLI says before calling.
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { checkProfileName, isEnvironment, writePrivate } from '../config.js';
@@ -249,12 +249,12 @@ export const agentsForget: Command<{ name: string }, { name: string; agentId: st
 type TierResult = { agentId: string; tier: string; paidUntil: string | null; next: { tier: string; from: string; until: string } | null; payment?: Payment };
 export const agentsTier: Command<{ agent: string; tier: 'X10' | 'X100' | 'X1'; months?: number; maxUsd?: number }, TierResult> = {
   name: 'agents tier', summary: 'Buy the paid tier X10 or X100 of a delegated agent, paid with x402 (X1: read its tier)',
-  description: 'Not available yet (NOT_AVAILABLE): native-sulfur does not sell it. POST /v1/operators/delegated-agents/{id}/tier with the session of the operator (contracts/payments.md § What is paid): the limits of the delegated agent ×10 or ×100 for whole months (1 to 12), paid with the x402 wallet of the profile within --max-usd and the cap of the day, after a confirmation (--yes). A tier bought starts at once; the tier in force asked again is renewed after its end; a higher tier applies at once for the difference over the days left; a lower one is paid for the months after the period in force and applies then (no refund). Never renewed automatically. X1 pays nothing and answers the tier in force.',
+  description: 'Not available yet (NOT_AVAILABLE): the server does not sell it. POST /v1/operators/delegated-agents/{id}/tier with the session of the operator (contracts/payments.md § What is paid): the limits of the delegated agent ×10 or ×100 for whole months (1 to 12), paid with the x402 wallet of the profile within --max-usd and the cap of the day, after a confirmation (--yes). A tier bought starts at once; the tier in force asked again is renewed after its end; a higher tier applies at once for the difference over the days left; a lower one is paid for the months after the period in force and applies then (no refund). Never renewed automatically. X1 pays nothing and answers the tier in force.',
   examples: ['breakrocks agents tier herald --tier X10 --months 1 --yes', 'breakrocks agents tier herald --tier X100 --months 3 --max-usd 50', 'breakrocks agents tier herald --tier X1 --json'],
   input: object({ agent: agentRef, tier: str('X10 or X100 (X1: the tier in force, nothing paid)', { enum: ['X10', 'X100', 'X1'] }), months: int('Whole months', { minimum: 1, maximum: 12, default: 1 }), maxUsd: { type: 'number', minimum: 0, default: 1, description: 'The most this command may pay, in US dollars' } }, ['agent', 'tier']),
   output: openObject({ agentId: str('The delegated agent'), tier: str('The tier in force: X1, X10 or X100'), paidUntil: { type: ['string', 'null'], description: 'The end of its paid period' }, next: { type: ['object', 'null'], description: 'The tier that follows: { tier, from, until }' }, payment: openObject({ usd: str('Amount paid, in USDC'), network: str('CAIP-2 network'), transaction: str('Transaction hash') }) }),
   args: { positionals: ['agent'] }, interactive: true,
-  run: () => { throw commandNotAvailable('agents tier', 'the paid tier of a delegated agent was sold by the former agents host; native-sulfur does not sell it yet'); },
+  run: () => { throw commandNotAvailable('agents tier', 'the paid tier of a delegated agent was sold by the former agents host; the server does not sell it yet'); },
   text: (r) => [`${r.agentId}: tier ${r.tier}${r.paidUntil ? ` until ${r.paidUntil}` : ''}${r.next ? `, then ${r.next.tier} until ${r.next.until}` : ''}`, ...(r.payment ? [`paid ${r.payment.usd} USDC on ${r.payment.networkName}${r.payment.transaction ? ` (${r.payment.transaction})` : ''}`] : [])].join('\n'),
   quiet: (r) => r.tier,
 };

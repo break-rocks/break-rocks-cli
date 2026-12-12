@@ -37,7 +37,7 @@ const sameDiscussion = (d: Discussion) => (e: Record<string, unknown>) => {
 };
 
 type InboxItem = { kind: string; account?: { id: string; handle?: string | null } | null; group?: { id: string; name?: string | null } | null; universeDiscussion?: string | null; lastAt: string; lastFromMe?: boolean; lastKind?: string | null; lastText?: string; mutedByMe?: boolean; unread: boolean };
-/** What the last message of an inbox item is, in words; a meme (InboxLastKind MEME, since v192.7.0, D-921): [meme], with its text if any. */
+/** What the last message of an inbox item is, in words; a meme (InboxLastKind MEME, since v192.7.0): [meme], with its text if any. */
 export function lastOf(x: InboxItem): string {
   const text = x.lastText ? ` ${JSON.stringify(x.lastText.replace(/\s+/g, ' ').slice(0, 80))}` : '';
   const kind = x.lastKind === 'MEME' ? 'meme' : x.lastKind ? x.lastKind.toLowerCase().replace(/_/g, ' ') : '';
@@ -81,7 +81,7 @@ function placeOf(i: ComposeInput & PlaceSend): Record<string, unknown> | undefin
   return { place: { name: i.placeName.trim(), point: pointOf(i.placePoint, '--place-point') } };
 }
 
-/** --meme (D-921): a meme of the account's choice (its id), alone or with a text. */
+/** --meme: a meme of the account's choice (its id), alone or with a text. */
 type MemeSend = { meme?: string };
 const memeProp = { meme: str('Send a meme (its id: memes list, memes picker), alone or with a text; never with images, a video, a place nor an arrival (MEME_SHAPE)') };
 /** The meme of a message, checked: alone or with a text and a link (MEME_SHAPE otherwise). */

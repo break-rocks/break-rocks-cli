@@ -1,7 +1,7 @@
-// Live videos (D-890, D-897; contracts/api-v2/lives.graphql; lot C1 of the live videos): go live in a universe (from the
+// Live videos (contracts/api-v2/lives.graphql): go live in a universe (from the
 // app, or from an encoder such as OBS with --encoder), end it, list the live videos in progress, follow one, and read
-// one's time of live video. Only the operations native-sulfur serves (lot B1a and D-897): the live chat, the cut, the
-// effects, the gems and the replay's download come with their server lots.
+// one's time of live video. Only the operations the server serves: the live chat, the cut, the effects, the gems and
+// the replay's download come when the server serves them.
 // The ingest of an encoder (its server and its stream key) is answered once, to its broadcaster only (the server decides):
 // written once in the answer, never in a progress line, a notice or a --dry-run.
 // lives watch and lives allowance are written against the schema the server serves, sent as they are. lives start, end,
@@ -87,7 +87,7 @@ export function allowanceText(r: unknown): string {
 }
 export const livesAllowance = apiCommand({
   name: 'lives allowance', summary: 'My time of live video and how it grows',
-  description: 'myLiveAllowance (D-897): the minutes left over the current clock hour and the 24 before it, the daily minutes, when time comes back, the audience level and what makes it grow; a delegated agent reads its human\'s; null for a delegated agent of an agent operator.',
+  description: 'myLiveAllowance: the minutes left over the current clock hour and the 24 before it, the daily minutes, when time comes back, the audience level and what makes it grow; a delegated agent reads its human\'s; null for a delegated agent of an agent operator.',
   kind: 'query', op: 'myLiveAllowance', served: true, text: allowanceText, examples: ['breakrocks lives allowance', 'breakrocks lives allowance --json'],
 });
 

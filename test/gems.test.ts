@@ -1,6 +1,6 @@
-// Gems, the sending side (D-898, D-904, D-907, D-908; lot C1): gems offer, balance, send (its price read from the gem ladder,
+// Gems, the sending side (lot C1): gems offer, balance, send (its price read from the gem ladder,
 // confirmed, a large gem in one payment), topup (a payment page, top up and send), sent, statement and limit, on a scripted
-// native-sulfur; the gem refusals told in clear sentences.
+// the server; the gem refusals told in clear sentences.
 import { describe, expect, it } from 'vitest';
 import { gemMoney } from '../src/commands/gems.js';
 import { refusalText } from '../src/errors.js';

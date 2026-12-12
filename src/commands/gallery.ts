@@ -1,4 +1,4 @@
-// The theme gallery of a universe (D-244, specs v81.11.0) and the appearance history of a universe (D-289, specs
+// The theme gallery of a universe (specs v81.11.0) and the appearance history of a universe (specs
 // v96.0.0: it replaces the theme history, its frozen version, the stars and the gallery trials, withdrawn), its
 // restoration. The writes offer --dry-run.
 import { apiCommand } from '../api/command.js';
@@ -27,7 +27,7 @@ export const themesGallery = apiCommand({
 type AppearanceEntry = { id: string; setAt: string; live?: boolean; trial?: boolean; first?: boolean; theme: { universe: string; name: string; version?: number }; accent?: string; accentName?: string; character?: string; restorable?: boolean };
 export const universesAppearanceHistory = apiCommand({
   name: 'universes appearance-history', summary: 'The appearance history of a universe: its last 5 appearances, the one in use first (universeAppearanceHistory)',
-  description: 'Read by who applies an appearance at once (the owner and the admins of a private universe, the leadership of a public universe) and by a resident who can vote of a public universe (THEME_SET_NOT_ALLOWED otherwise). Since specs v96.0.0 (D-289) it replaces the theme history and the layout history.',
+  description: 'Read by who applies an appearance at once (the owner and the admins of a private universe, the leadership of a public universe) and by a resident who can vote of a public universe (THEME_SET_NOT_ALLOWED otherwise). Since specs v96.0.0 it replaces the theme history and the layout history.',
   kind: 'query', op: 'universeAppearanceHistory', positionals: ['universe'], descriptions: { universe: 'The universe (%name, %name/sub)' },
   text: (r) => (Array.isArray(r) && r.length ? (r as AppearanceEntry[]).map((e) => `${e.id}  ${e.setAt}  ${ref(e.theme)}  ${e.accent ?? ''} ${e.accentName ?? ''}  ${e.character ?? ''}${e.live ? '  (live)' : ''}${e.first ? '  (creation)' : ''}${e.restorable === false ? '  (not restorable)' : ''}`).join('\n') : '(none)'),
   examples: ['breakrocks look appearance history %paris', 'breakrocks look appearance history %paris --json'],

@@ -2,7 +2,7 @@
 // § Since v99.0.0, § Format 2, § Customize; the backend's validateTheme; design-lib/schemas/theme-v2.schema.json): the
 // four families of theme surfaces (page, sky, block, control), no radius, no stroke, no border, no opacity, one title
 // typeface, the image slots page and pageHeader with their day and night variants, the block appearance (its accent,
-// how the image of the page shows, the sky column or band, D-315), pageImageOnPhone, the scrims and the readability
+// how the image of the page shows, the sky column or band), pageImageOnPhone, the scrims and the readability
 // mask computed by the platform (the text backdrops withdrawn). Filled with the field, the mood, the name, the universe
 // and the typeface, to give to an AI that writes the theme.json and the list of its images (each image slot, its
 // variants, its size, what it shows, how the scrims apply); --template keeps the fields to fill as <…>. --universal:

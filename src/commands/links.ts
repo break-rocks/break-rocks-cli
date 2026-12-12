@@ -1,4 +1,4 @@
-// Short links and pre-filled experience links (specs v156.0.0, D-510, D-512 (9), (10); contracts/urls.md § Pre-filled
+// Short links and pre-filled experience links (specs v156.0.0; contracts/urls.md § Pre-filled
 // links, contracts/experiences.md § Pre-filled link keys, experiences/experience-sharing.feature).
 // - links shorten / links resolve: /go/<code>, a record of the platform kept for ever (createShortLink, shortLink), 100 per
 //   account and UTC day (SHORT_LINK_RATE_LIMITED, errorInfo.retryAt). Written against the schema the server serves, sent

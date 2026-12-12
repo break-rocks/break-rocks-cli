@@ -1,17 +1,3 @@
-# Gems (since D-898, D-904, D-907, D-908; building: not yet): features/billing/gem-sending.feature, gem-balance.feature,
-# gem-receiving.feature, gem-earnings.feature, moderation/gem-moderation.feature; the rules and the longer
-# descriptions: contracts/payments.md § Gems; errors.md § Gems; realtime.md § Live videos; notifications.md § Gems.
-# Amounts are integers in the minor unit of their currency (an ISO 4217 code).
-
-# The gem operations and the types only they use are gone from this copy: the gems commands are written against the
-# served schema (docs/former-api-layer-removal.md). GemAmount and two enumerations stay: live videos and notifications
-# carry them.
-
-"""
-The conditions of receiving gems: STRONG_SIGN_IN (a passkey, Apple or Google), COUNTRY (paid out there, not
-sanctioned), AGREEMENT (the current version), VERIFIED (identity and bank account), GOOD_STANDING (no broadcast
-suspension, no platform measure in progress), NO_DEBT_OVERDUE.
-"""
 enum GemConditionKind {
   STRONG_SIGN_IN
   COUNTRY
@@ -21,26 +7,13 @@ enum GemConditionKind {
   NO_DEBT_OVERDUE
 }
 
-"""
-An amount in a currency.
-"""
 type GemAmount {
-  """
-  The amount.
-  """
   amount: Int!
-  """
-  Its currency.
-  """
   currency: String!
 }
 
-"""
-The state of a gem payout.
-"""
 enum GemPayoutStatus {
   IN_TRANSIT
   PAID
   FAILED
 }
-

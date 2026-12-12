@@ -1,4 +1,4 @@
-// The server branches of messaging and governance served on the new backend (native-sulfur, server 6bd5daf1): the invite
+// The server branches of messaging and governance served on the new backend (the server, server 6bd5daf1): the invite
 // exceptions and policy, a place or an arrival sent alone, the new Message fields printed, a universe's field and display
 // case, and the proposal kinds and changes refused before anything is sent.
 import { describe, expect, it } from 'vitest';

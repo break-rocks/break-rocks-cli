@@ -1,42 +1,13 @@
-"""
-The appeal of a sanction: opened by the sanctioned account, decided by an appeal jury, the leadership or the platform.
-"""
 type Appeal {
-  """
-  When it was decided; null while open.
-  """
   decidedAt: AWSDateTime
-  """
-  When it was opened.
-  """
   openedAt: AWSDateTime!
-  """
-  The outcome.
-  """
   outcome: AppealOutcome
-  """
-  Since v50.1.0 (D-26): "publish my name", ticked when appealing, changed until the decision
-  (setAppealPublishName).
-  """
   publishName: Boolean!
-  """
-  The reasons given.
-  """
   reasons: String
-  """
-  The days of a reduced sanction.
-  """
   reducedToDays: Int
-  """
-  The state of the appeal.
-  """
   status: AppealStatus!
 }
 
-"""
-Who decides an appeal: an appeal jury, the leadership, the platform team; since D-927, MODERATORS, the moderators of
-the universe, for the appeal of a steward removal and a posting ban request.
-"""
 enum AppealDecider {
   JURY
   LEADERSHIP
@@ -44,195 +15,78 @@ enum AppealDecider {
   PLATFORM
 }
 
-"""
-The outcome of an appeal: the sanction confirmed, reduced or cancelled.
-"""
 enum AppealOutcome {
   CANCELLED
   CONFIRMED
   REDUCED
 }
 
-"""
-Whether an appeal is open or decided.
-"""
 enum AppealStatus {
   DECIDED
   OPEN
 }
 
-"""
-The action of a channel proposal (D-196 (2): channelAction, never channel, which P-10 keeps for the address
-of a channel): its action on the channel name at the level universe ("%paris/velo") of the universe.
-"""
 type ChannelAction {
-  """
-  What the proposal does to the channel.
-  """
   action: ChannelProposalAction!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  The name of the channel action.
-  """
   name: String!
-  """
-  Since v101.2.0, with PLACE: the point of the place the proposal gives the channel; null with a zone, and when the
-  proposal removes its place (neither point nor zone).
-  """
   point: Point
-  """
-  Since v101.2.0, with PLACE: the zone of the place the proposal gives the channel; null with a point, and when the
-  proposal removes its place.
-  """
   zone: Zone
-  """
-  Since v101.2.0, with PLACE: the name of that place, 1 to 100 visible characters; null when the proposal removes
-  its place, and for another action.
-  """
   placeName: String
 }
 
-"""
-The action of a channel proposal to file (ProposalChangeInput.channelAction). Its checks when filed and its notApplied
-codes once adopted: contracts/living-universes.md § The channel and playlist
-proposals on the new backend (D-865).
-"""
 input ChannelActionInput {
   action: ChannelProposalAction!
   universe: String!
   name: String!
-  """
-  Since v101.0.0 (D-300), with PLACE: the point of the place of the channel; neither point nor zone removes its
-  place (CHANNEL_PLACE_NOT_ALLOWED for a temporary universe discussion).
-  """
   point: PointInput
-  """
-  Since v101.0.0, with PLACE: the zone of the place of the channel, in place of point (EVENT_POINT_AND_ZONE both).
-  """
   zone: ZoneInput
-  """
-  Since v101.0.0, with PLACE: the name of the place, 1 to 100 visible characters (EVENT_PLACE_TOO_LONG beyond; since
-  v101.2.0, CHANNEL_PLACE_NAME_REQUIRED when a point or a zone is given without it).
-  """
   placeName: String
 }
 
-"""
-The badge of the continuous presence of a resident: 30, 90 or 365 days.
-"""
 enum ContinuousPresence {
   CONTINUOUS_30
   CONTINUOUS_365
   CONTINUOUS_90
 }
 
-"""
-The vote of the residents of a public universe without moderators on a post removed from feeds:
-48 hours ("openedAt" to "endsAt"), the majority of the votes cast deciding, without quorum (no
-vote, or a tie: kept removed). The counts once decided only; "myStandingIn" the caller's own.
-"""
 type FeedRemovalReview {
-  """
-  The votes to put it back in the feeds; null while the vote is open.
-  """
   backVotes: Int
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime!
-  """
-  The votes to keep it removed; null while the vote is open.
-  """
   keepVotes: Int
-  """
-  The vote of the caller; null when none.
-  """
   myVote: FeedRemovalVote
-  """
-  When it was opened.
-  """
   openedAt: AWSDateTime!
-  """
-  The identifier of the post.
-  """
   postId: ID!
-  """
-  The state of the feed removal review.
-  """
   status: FeedRemovalReviewStatus!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A page of feed removal reviews, the most recent first.
-"""
 type FeedRemovalReviewPage {
-  """
-  The feed removal review items of this page.
-  """
   items: [FeedRemovalReview!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-The state of a feed removal review.
-"""
 enum FeedRemovalReviewStatus {
   BACK_TO_FEEDS
   KEPT_REMOVED
   OPEN
 }
 
-"""
-A vote of a feed removal review: back to the feeds, or kept removed.
-"""
 enum FeedRemovalVote {
   BACK_TO_FEEDS
   KEEP_REMOVED
 }
 
-"""
-A proposal to file (fileProposal, G-12): its header, and the change it proposes. kind says which fields of
-change it reads (ProposalChangeInput), with the refusals of each kind (PROPOSAL_CHANNEL_REQUIRED,
-PROPOSAL_FOLDING_COEFFICIENT_REQUIRED…).
-"""
 input FileProposalInput {
   universe: String!
   kind: ProposalKind!
-  """
-  Required, 1 to 140 visible characters (PROPOSAL_TITLE_INVALID); since v101.0.0 (D-300), the apps propose it from the
-  kind and the change, and send the title shown.
-  """
   title: String!
   text: String
-  """
-  Since v101.0.0 (D-300, universe-tags.feature): its free tags, in their canonical form; 1 to 5 for ACTION and OTHER
-  (FREE_TAGS_REQUIRED), 0 to 5 otherwise (FREE_TAGS_TOO_MANY, TAG_INVALID); its base tag is implied by its kind,
-  never given.
-  """
   tags: [String!]
   change: ProposalChangeInput
-  """
-  The temporary universe discussion it comes from ("Propose a decision", since v88.1.0, lively-debates.feature):
-  its id, a temporary universe discussion of the same universe, open or closed in the last 24 hours
-  (PROPOSAL_DISCUSSION_INVALID otherwise); the discussion then shows the proposal (decisionProposal).
-  """
   fromDiscussion: ID
 }
 
-"""
-The governance of public universes, second slice (features/governance/governance-levels.feature,
-leadership.feature, proposals.feature, delegated-voting.feature; docs/architecture.md § Governance).
-"""
 enum GovernanceLevel {
   CITY
   FEDERATION
@@ -241,82 +95,20 @@ enum GovernanceLevel {
   VILLAGE
 }
 
-"""
-Since v50.1.0 (public-channels.feature): CHANNEL_OPENED, CHANNEL_ARCHIVED, CHANNEL_DELETED, with
-the channel ("channel": its address as shown then) and who did it: a member of the leadership
-("actor"), an adopted channel proposal ("proposal"), or an automatic act of the platform ("byPlatform":
-the universe went below the governance level "village"; since v76.0.0, the opening of "&general"), never a
-platform measure (a record PLATFORM_MEASURE of its own).
-"""
 type GovernanceRecord {
-  """
-  Who acted (a channel opened, archived or deleted by the leadership); null otherwise.
-  """
   actor: AccountRef
-  """
-  When it was decided.
-  """
   at: AWSDateTime!
-  """
-  Whether the platform acted on its own, an automatic act (the universe below "village", the opening of
-  "&general"); never a platform measure, which is a record PLATFORM_MEASURE of its own.
-  """
   byPlatform: Boolean!
-  """
-  The address of the channel ("%team-fra./tech&dev").
-  """
   channel: String
-  """
-  The explanation; null when none.
-  """
   explanation: String
-  """
-  The kind of the governance record.
-  """
   kind: GovernanceRecordKind!
-  """
-  The leadership.
-  """
   leadership: Leadership
-  """
-  The platform measure; null otherwise.
-  """
   measure: String
-  """
-  The proposal.
-  """
   proposal: Proposal
-  """
-  The statement of reasons of a platform measure; null otherwise.
-  """
   statementOfReasons: String
-  """
-  The vote minutes of the proposal (PROPOSAL_ADOPTED, PROPOSAL_REJECTED; proposal-summaries.feature, since
-  v77.1.0, D-213): written by a platform AI agent when its vote ended, from the governance level "village",
-  the result, the participation and what comes next, signed as written by a platform AI agent. Since v78.1.0:
-  also on a LEADERSHIP_CHANGED brought by a second round won, the vote minutes of that second round (its
-  winner, the votes of each candidate, the participation and what comes next); a second round is started by
-  the computation of the leadership, never by a vote, and its start has no record. Null for another kind,
-  below "village", when the residents turned the proposal summaries and the vote minutes off, beyond the
-  number of texts of the day of the agent, or once removed by the moderation of the universe or the platform
-  team (a record PROPOSAL_REJECTED then stays, without its vote minutes). Written in the language most used by
-  the posts of the universe and its sub-universes in the last 30 days, the replies counted as posts, without
-  the reposts nor the posts of the system account (English on a tie or without a post); translation(kind:
-  VOTE_MINUTES, id: the proposal, the second round included).
-  """
   minutes: Summary
 }
 
-"""
-The governance history of the governance page (since v49.9.0, contracts/living-universes.md §
-The governance history): a proposal adopted or annulled ("explanation": the platform team's, as
-written), a platform measure on the universe ("statementOfReasons" as written, naming no account;
-"measure": TERRITORY, THEME, LAYOUT, BANNER, PAGE or BLOCK), a change of its leadership ("leadership": from
-then). Since v77.1.0 (D-213): a proposal adopted carries its vote minutes ("minutes"), and a proposal rejected
-is a record PROPOSAL_REJECTED when it gets its vote minutes; it stays one when they are removed ("minutes"
-null). Since v78.1.0: a LEADERSHIP_CHANGED brought by a second round won carries the vote minutes of that
-second round.
-"""
 enum GovernanceRecordKind {
   CHANNEL_ARCHIVED
   CHANNEL_DELETED
@@ -328,61 +120,23 @@ enum GovernanceRecordKind {
   PROPOSAL_REJECTED
 }
 
-"""
-A page of the governance records of a universe, the most recent first.
-"""
 type GovernanceRecordPage {
-  """
-  The governance record items of this page.
-  """
   items: [GovernanceRecord!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-A leader or a candidate, with its smoothed share of the votes of the residents who can vote (0 to
-1); "suspendedUntil": a member of the leadership suspended from it (a posting ban, a platform
-measure) until then (Leadership.suspended), null otherwise.
-"""
 type GovernanceShare {
-  """
-  The account, as shown.
-  """
   account: AccountRef!
-  """
-  Its share of the votes (0 to 1).
-  """
   share: Float!
-  """
-  Until when this member of the leadership is suspended; null when not.
-  """
   suspendedUntil: AWSDateTime
 }
 
-"""
-A text adopted by a proposal (the charter, the manifesto, the moderation rules).
-"""
 type GovernanceText {
-  """
-  When it was adopted.
-  """
   adoptedAt: AWSDateTime!
-  """
-  The identifier of the proposal.
-  """
   proposalId: ID!
-  """
-  The text as written.
-  """
   text: String!
 }
 
-"""
-The state of an appeal juror on an appeal.
-"""
 enum JurorStatus {
   ACCEPTED
   DECLINED
@@ -393,427 +147,124 @@ enum JurorStatus {
   WITHDRAWN
 }
 
-"""
-The vote of an appeal juror on an appeal.
-"""
 type JurorVote {
-  """
-  Whether the appeal juror dismissed the appeal.
-  """
   dismiss: Boolean!
-  """
-  The outcome.
-  """
   outcome: AppealOutcome
-  """
-  The days of a reduced sanction.
-  """
   reducedToDays: Int
 }
 
-"""
-The caller drawn as appeal juror of an appeal: to accept by "answerBy"; the sanction appealed (without
-the resident); its vote; the reviews of the platform AI agents the appeal jury asked for ("reviewStatus"
-null: none asked; "askedAt": when an appeal juror last asked for them (askSanctionReviews), null when none
-— still ASKED 15 minutes later, they may be asked again; "reviews": for then against, once both
-are written).
-"""
 type JuryDuty {
-  """
-  Until when the appeal juror answers its draw.
-  """
   answerBy: AWSDateTime!
-  """
-  The articles of the charter cited, in increasing order.
-  """
   articles: [Int!]!
-  """
-  When the reviews were asked; null before.
-  """
   askedAt: AWSDateTime
-  """
-  The number of days.
-  """
   days: Int
-  """
-  When the appeal juror was drawn.
-  """
   drawnAt: AWSDateTime!
-  """
-  The appeal jury of the appeal the appeal juror sits in (a later appeal jury when the first does not reach its decision).
-  """
   jury: Int!
-  """
-  The kind of the appeal jury duty.
-  """
   kind: SanctionKind!
-  """
-  The vote of the caller; null when none.
-  """
   myVote: JurorVote
-  """
-  The reasons given.
-  """
   reasons: [ReportReason!]!
-  """
-  The state of the reviews asked by the appeal jury; null when none was asked.
-  """
   reviewStatus: SanctionReviewStatus
-  """
-  The reviews written for and against the sanction.
-  """
   reviews: [SanctionReview!]!
-  """
-  The identifier of the sanction.
-  """
   sanctionId: ID!
-  """
-  When the sanction was given.
-  """
   sanctionedAt: AWSDateTime!
-  """
-  The content in short, 140 visible characters at most; null once the content is deleted or ended.
-  """
   snippet: String
-  """
-  The state of the appeal jury duty.
-  """
   status: JurorStatus!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A page of appeal jury duties, the most recent first.
-"""
 type JuryDutyPage {
-  """
-  The appeal jury duty items of this page.
-  """
   items: [JuryDuty!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-Who governs: a president, a college (its members by share) or an interim; "minTermEndsAt": until
-then only a resident above 2/3 of the smoothed votes takes over (null for an interim, which ends
-at "interimUntil"); "viaSecondRound": a winner of a second round, president while above 25%.
-"""
 type Leadership {
-  """
-  Until when an interim leads; null otherwise.
-  """
   interimUntil: AWSDateTime
-  """
-  The kind of the leadership.
-  """
   kind: LeadershipKind!
-  """
-  Its members and their shares of the votes.
-  """
   members: [GovernanceShare!]!
-  """
-  The end of its minimum term; null when none.
-  """
   minTermEndsAt: AWSDateTime
-  """
-  Since when it leads.
-  """
   since: AWSDateTime!
-  """
-  Its members suspended now (leadership.feature), until "suspendedUntil": a suspended president is listed
-  here, its interim governs ("interimUntil").
-  """
   suspended: [GovernanceShare!]!
-  """
-  Whether it was elected in a second round.
-  """
   viaSecondRound: Boolean!
 }
 
-"""
-The kind of the leadership of a public universe: a president, a college, an interim.
-"""
 enum LeadershipKind {
   COLLEGE
   INTERIM
   PRESIDENT
 }
 
-"""
-A question to the leadership of a public universe (questions-to-the-leadership.feature): public; "archivedAt"
-90 days after "createdAt", or when the leadership ended.
-"""
 type LeadershipQuestion {
-  """
-  The answer of the leadership; null before.
-  """
   answer: String
-  """
-  When the answer was last changed; null when never.
-  """
   answerChangedAt: AWSDateTime
-  """
-  When it was answered; null before.
-  """
   answeredAt: AWSDateTime
-  """
-  Who answered, as shown; null before. Since D-927, the system account for an answer of the AI steward.
-  """
   answeredBy: AccountRef
-  """
-  Since D-927: whether the AI steward answered it, signed as written by a platform AI agent in AI stewardship.
-  """
   answeredBySteward: Boolean!
-  """
-  Since D-927: the sources an answer of the AI steward cites; [] otherwise.
-  """
   answerSources: [StewardSource!]!
-  """
-  Since D-927: what the AI steward suggests when it does not know; null otherwise.
-  """
   answerSuggests: StewardSuggestion
-  """
-  Since D-927: the Written with AI mark: a member of the leadership published it unchanged from a draft of the steward
-  secretary.
-  """
   answerWrittenWithAi: Boolean!
-  """
-  When it is archived: 90 days after createdAt, or when the leadership ended.
-  """
   archivedAt: AWSDateTime!
-  """
-  Its author, as shown.
-  """
   author: AccountRef!
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  The identifier of the leadership question.
-  """
   id: ID!
-  """
-  The number of its likes.
-  """
   likeCount: Int!
-  """
-  Whether the caller likes it.
-  """
   likedByMe: Boolean!
-  """
-  The text as written.
-  """
   text: String!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A page of questions to the leadership, the most liked first.
-"""
 type LeadershipQuestionPage {
-  """
-  The leadership question items of this page.
-  """
   items: [LeadershipQuestion!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-The collective goal of level: the residents against the threshold of the next governance level ("812 /
-1,000"); "aboveSince": once above it, the 30 days run from there.
-"""
 type LevelGoal {
-  """
-  Since when the residents are above the threshold of the next level; null while below.
-  """
   aboveSince: AWSDateTime
-  """
-  The next governance level (a level goal exists below the federation only).
-  """
   nextLevel: GovernanceLevel!
-  """
-  The number of residents.
-  """
   residents: Int!
-  """
-  The threshold.
-  """
   threshold: Int!
 }
 
-"""
-An entry of the public moderation log: the sanction, its articles, its moderator, never the
-sanctioned resident; the decision of its appeal, with the reasoning of the two platform AI agents
-an appeal jury asked for ("appealReviews": for then against the sanction, empty when none was asked). Since v78.1.0:
-the removal of a text of a platform AI agent (PLATFORM_AGENT_TEXT_REMOVAL, "agentText"), never appealed.
-"""
 type ModerationLogEntry {
-  """
-  Since v78.1.0: the text of a platform AI agent removed (PLATFORM_AGENT_TEXT_REMOVAL); null otherwise.
-  """
   agentText: PlatformAgentText
-  """
-  When its appeal was decided; null otherwise.
-  """
   appealDecidedAt: AWSDateTime
-  """
-  The outcome of its appeal; null otherwise.
-  """
   appealOutcome: AppealOutcome
-  """
-  The reasons of the decision on its appeal; null otherwise.
-  """
   appealReasons: String
-  """
-  The reviews written for its appeal.
-  """
   appealReviews: [SanctionReview!]!
-  """
-  Since v50.1.0 (D-26): the sanctioned resident, once decided, when it wished to be named; null: "a resident".
-  """
   appellant: AccountRef
-  """
-  The articles of the charter cited, in increasing order.
-  """
   articles: [Int!]!
-  """
-  Whether the platform gave it automatically.
-  """
   automatic: Boolean!
-  """
-  Since v50.1.0: the public channel of a CHANNEL_MESSAGE_REMOVAL or a WRITING_BAN (its address as shown then);
-  a writing ban's hours.
-  """
   channel: String
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  The number of days.
-  """
   days: Int
-  """
-  The number of hours.
-  """
   hours: Int
-  """
-  The identifier of the moderation log entry.
-  """
   id: ID!
-  """
-  The kind of the moderation log entry.
-  """
   kind: SanctionKind!
-  """
-  The moderator who acted, as shown; null when automatic or by the platform.
-  """
   moderator: AccountRef
-  """
-  The reasons given.
-  """
   reasons: [ReportReason!]!
-  """
-  Since D-927: the steward act of a STEWARD_REMOVAL in the stewardship log; null otherwise.
-  """
   stewardActId: ID
 }
 
-"""
-A page of the moderation log of a universe, the most recent first.
-"""
 type ModerationLogPage {
-  """
-  The moderation log items of this page.
-  """
   items: [ModerationLogEntry!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-The parts of a moment, each kind serving its own (the others null): a vote opened or closed its
-proposal, its title as written and whether it is a second round, a closed vote its totals and
-result ("winner" in their place for a second round); the charter adopted and the first quorum
-their proposal; a level reached the level; a moderator designated the moderator (and the
-proposal that elected them); a power of ten of residents the number; a proposal annulled its
-proposal and the explanation of the platform team, as written; a project done (since v46.0.0)
-its proposal, its title and the note it was done with, as written.
-"""
 type MomentData {
-  """
-  For a vote closed: whether it was adopted.
-  """
   adopted: Boolean
-  """
-  The explanation; null when none.
-  """
   explanation: String
-  """
-  The governance level.
-  """
   level: GovernanceLevel
-  """
-  The moderator who acted, as shown; null when automatic or by the platform.
-  """
   moderator: AccountRef
-  """
-  The votes no.
-  """
   no: Int
-  """
-  The note; null when none.
-  """
   note: String
-  """
-  The identifier of the proposal.
-  """
   proposalId: ID
-  """
-  The title of the proposal; null otherwise.
-  """
   proposalTitle: String
-  """
-  The number of residents.
-  """
   residents: Int
-  """
-  Since D-927: what a moment STEWARDSHIP_CHANGED tells; null otherwise.
-  """
   stewardship: StewardshipEvent
-  """
-  The second round under way; null otherwise.
-  """
   secondRound: Boolean
-  """
-  The winner of a vote on persons; null before it is counted.
-  """
   winner: AccountRef
-  """
-  The votes yes.
-  """
   yes: Int
 }
 
-"""
-The moments of a public universe (contracts/living-universes.md § Moments); since D-927, STEWARDSHIP_CHANGED
-(MomentData.stewardship).
-"""
 enum MomentKind {
   CHARTER_ADOPTED
   FIRST_QUORUM
@@ -827,423 +278,105 @@ enum MomentKind {
   VOTE_OPENED
 }
 
-"""
-The caller's votes in a universe: the votes it holds ("holds": 0 when lent), to whom it lends
-them and the chain they went through (only the lender sees it), its backup delegate, when it can
-lend again ("canLendAt", null: now), its reception of votes there and everywhere, whether it
-refuses votes there now, until when accepting is blocked after a refusal, and whether it is
-asked to choose after a first vote received.
-"""
 type MyVote {
-  """
-  Until when accepting votes is blocked after a refusal; null when not.
-  """
   acceptBlockedUntil: AWSDateTime
-  """
-  Whether the caller is asked to choose after a first vote received.
-  """
   askedToChoose: Boolean!
-  """
-  Its backup delegate; null when none.
-  """
   backup: AccountRef
-  """
-  When it can lend again; null: now.
-  """
   canLendAt: AWSDateTime
-  """
-  The accounts its votes went through (only the lender sees it).
-  """
   chain: [AccountRef!]!
-  """
-  The votes it holds (0 when lent).
-  """
   holds: Int!
-  """
-  When it lent its votes; null when not lent.
-  """
   lentAt: AWSDateTime
-  """
-  To whom it lends its votes; null when not lent.
-  """
   lentTo: AccountRef
-  """
-  Its reception of votes in this universe; null: the one of everywhere.
-  """
   reception: VoteReception
-  """
-  Its reception of votes everywhere; null: none chosen. Read in the cell of the caller (its own setting,
-  everywhere).
-  """
   receptionEverywhere: VoteReception
-  """
-  Whether it refuses votes here now.
-  """
   refusesVotes: Boolean!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-The project of an adopted action proposal (projects.feature, since v46.0.0): carried by the
-leadership, or by its author without leadership; "note" the last note (500 characters at most),
-"reportedDoneAt" the author reported it done (null once the leadership set a status). Null again
-when the proposal is annulled.
-"""
 type Project {
-  """
-  When it was done; null before.
-  """
   doneAt: AWSDateTime
-  """
-  The note; null when none.
-  """
   note: String
-  """
-  When its note was written; null when none.
-  """
   noteAt: AWSDateTime
-  """
-  Who wrote its note, as shown; null when none.
-  """
   noteBy: AccountRef
-  """
-  When its author declared it done; null before.
-  """
   reportedDoneAt: AWSDateTime
-  """
-  The state of the project.
-  """
   status: ProjectStatus!
 }
 
-"""
-The status of a project (projects.feature, since v46.0.0).
-"""
 enum ProjectStatus {
   ADOPTED
   DONE
   IN_PROGRESS
 }
 
-"""
-A proposal of a public universe. "account": the moderator elected or revoked; "local": the
-sub-universe of a local vote (one vote per resident who takes part); "candidates" and
-"candidateVotes" for a second round, with its "winner"; "notApplied": why an adopted proposal
-could not apply (a code); "myBallot": the caller's own vote ("YES", "NO" or a candidate's id).
-"""
 type Proposal {
-  """
-  When it was annulled; null otherwise.
-  """
   annulledAt: AWSDateTime
-  """
-  Why it was annulled; null otherwise.
-  """
   annulledReason: String
-  """
-  Its author, as shown.
-  """
   author: AccountRef!
-  """
-  Its base tag (since v101.0.0, D-300, universe-tags.feature), implied by its kind, canonical in English
-  ("charter"), without "#"; the apps show it translated.
-  """
   baseTag: String!
-  """
-  The address of the temporary universe discussion it was filed from (since v88.1.0, FileProposalInput.
-  fromDiscussion, "%paris&quiet-nights"); null otherwise. It stays after the discussion is gone.
-  """
   fromDiscussion: String
-  """
-  Whether the leadership created it (at once, without support).
-  """
   byLeadership: Boolean!
-  """
-  Since D-927: whether the AI steward filed it (its author the system account); it needs the support of a proposal of
-  a resident without leadership.
-  """
   bySteward: Boolean!
-  """
-  For a second round: the votes of each candidate, in the order of candidates; null otherwise.
-  """
   candidateVotes: [Int!]
-  """
-  The candidates of a second round.
-  """
   candidates: [AccountRef!]
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  Its proposal discussion (since v101.0.0, D-300, proposals.feature): opened when it is filed, closed when its vote
-  ends or when it is withdrawn or expires; null for a proposal filed before v101.0.0.
-  """
   discussion: UniverseDiscussion
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime
-  """
-  The identifier of the proposal.
-  """
   id: ID!
-  """
-  The kind of the proposal.
-  """
   kind: ProposalKind!
-  """
-  The vote of the caller ("YES", "NO" or the id of a candidate); null when it did not vote.
-  """
   myBallot: String
-  """
-  Since v122.0.0 (D-381): for a caller who lent their vote, whether the resident who holds it now cast a
-  ballot in this vote (CAST) or not yet (NOT_CAST), never which; null when the caller did not lend their vote,
-  when the vote is not open or is a vote on persons.
-  """
   myHolderBallot: HolderBallot
-  """
-  Why an adopted proposal could not apply (a code); null otherwise.
-  """
   notApplied: String
-  """
-  When it opens; null before it is scheduled.
-  """
   opensAt: AWSDateTime
-  """
-  The votes cast against the votes of the universe (0 to 1).
-  """
   participation: VoteParticipation
-  """
-  Kind ACTION: its project, from ADOPTED; null before, and once annulled.
-  """
   project: Project
-  """
-  Kind ACTION: its project post, as a reference (its identifier and its URL: open it with post(id) or
-  thread(postId)); null for any other kind.
-  """
   projectPost: PostRef
-  """
-  The quorum of its vote, as a share of the votes of the universe (0 to 1); null for a vote without quorum.
-  """
   quorum: Float
-  """
-  Its totals once counted, and of an open vote its totals so far, never for a vote on persons while it is
-  open; null otherwise.
-  """
   result: ProposalResult
-  """
-  Since v135.0.0 (D-422): the refusal of its proposal check, or of the platform team for a proposal flagged to
-  review, to its author only; null unless status is REFUSED, and to any other caller.
-  """
   refusal: ProposalRefusal
-  """
-  Since v135.0.0 (D-422, contracts/living-universes.md § The proposal check): flagged to review (its proposal check
-  had no answer within 10 minutes) and not reviewed yet by the platform team: its support and its vote run, but
-  adopted it takes effect only once reviewed. False otherwise.
-  """
   reviewPending: Boolean!
-  """
-  The state of the proposal.
-  """
   status: ProposalStatus!
-  """
-  Its proposal summary (proposal-summaries.feature, since v77.1.0, D-213): written by a platform AI agent when
-  its vote opened, from the governance level "village", at most 600 characters: what it changes; for an action
-  proposal, the arguments for and against as the agent reads the replies of its project post, with their
-  links; for an election, a second round, a recall or a revocation, the object of the vote and the candidates,
-  never an argument for or against a person; signed as written by a platform AI agent, in the language most
-  used by the posts of the universe and its sub-universes in the last 30 days (English on a tie or without a
-  post; since v78.1.0, the replies counted as posts, without the reposts nor the posts of the system account)
-  (translation(kind: PROPOSAL_SUMMARY, id: the proposal)); null before its vote opens, below "village", when the
-  residents turned the proposal summaries and the vote minutes off, beyond the number of texts of the day of the
-  agent, or once removed by the moderation of the universe or the platform team.
-  """
   summary: Summary
-  """
-  Its support while it waits for it; null otherwise.
-  """
   support: ProposalSupport
-  """
-  Whether the caller supports it.
-  """
   supportedByMe: Boolean!
-  """
-  Its free tags (since v101.0.0), in their canonical form, without "#"; empty when none.
-  """
   tags: [String!]!
-  """
-  The text as written.
-  """
   text: String
-  """
-  Its title.
-  """
   title: String!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  The winner of a vote on persons; null before it is counted.
-  """
   winner: AccountRef
-  """
-  The change it proposes, by kind (G-12); null for a kind that changes nothing (OTHER, CHARTER…: their text).
-  """
   change: ProposalChange
 }
 
-"""
-The change a proposal proposes (Proposal.change, G-12): the fields of its kind set, the others null (see
-ProposalChangeInput).
-"""
 type ProposalChange {
-  """
-  The name of the custom page a PAGE proposal publishes (since v101.16.0, D-318); null for another kind.
-  """
   pageName: String
-  """
-  The moderator elected or revoked, the president recalled.
-  """
   account: AccountRef
-  """
-  The voting method.
-  """
   votingMethod: VotingMethod
-  """
-  The most moderators the universe may have.
-  """
   maxModerators: Int
-  """
-  The field of the universe; null when none.
-  """
   field: UniverseField
-  """
-  The daily digest on or off; null for another kind.
-  """
   dailyDigest: Boolean
-  """
-  The proposal summaries and the vote minutes on or off (PROPOSAL_SUMMARIES, since v77.1.0); null for another
-  kind.
-  """
   proposalSummaries: Boolean
-  """
-  The conversation starters on or off (CONVERSATION_STARTERS, since v77.1.0); null for another kind.
-  """
   conversationStarters: Boolean
-  """
-  The coefficient of the folding threshold it sets (within the bounds of the social platform).
-  """
   foldingCoefficient: Float
-  """
-  The layout of the catalog it sets as the default layout.
-  """
   layoutRef: LayoutRef
-  """
-  The theme.
-  """
   theme: ThemeRef
-  """
-  The appearance it sets (APPEARANCE, since v87.4.0); null for any other kind.
-  """
   appearance: ProposalAppearance
-  """
-  The universe territory it sets; null with clear TERRITORY (no universe territory).
-  """
   territory: Territory
-  """
-  The sub-universe whose governance is withdrawn.
-  """
   subUniverse: String
-  """
-  The text as shown, its signs resolved (contracts/text.md).
-  """
   display: String
-  """
-  The universe description it sets ("" removes it).
-  """
   description: String
-  """
-  The universe image it sets (kept while the proposal is voted on); null with clear LOGO.
-  """
   logo: Image
-  """
-  The watermark it sets; null with clear WATERMARK.
-  """
   watermark: Watermark
-  """
-  The universe search words it sets ([] clears them); null: unchanged.
-  """
   searchWords: [String!]
-  """
-  The tag conventions it sets (SHOWCASE, since v101.1.0; [] clears them); null: unchanged.
-  """
   tagConventions: [String!]
-  """
-  Its action on a public channel (CHANNEL).
-  """
   channelAction: ChannelAction
-  """
-  The pinned channels it sets, in their order (addresses).
-  """
   pinnedChannels: [String!]
-  """
-  Since v178.4.0 (D-865): its change of a universe playlist (PLAYLIST), as filed; null for another kind.
-  """
   playlistAction: PlaylistAction
-  """
-  The sub-universe of a local vote (one vote per resident who takes part).
-  """
   local: String
-  """
-  Its target date (ACTION: at least the day after it was filed); null without.
-  """
   targetDate: AWSDate
-  """
-  What it removes.
-  """
   clear: [UniverseIdentityPart!]!
-  """
-  Since D-927: the change of a STEWARDSHIP proposal; null for another kind.
-  """
   stewardship: StewardshipChange
-  """
-  Since D-927: the steward power a STEWARDSHIP proposal withdraws or gives back; null otherwise.
-  """
   stewardPower: StewardPower
 }
 
-"""
-The change a proposal proposes, by kind:
-- accountId: the moderator elected or revoked (MODERATOR_ELECTION, MODERATOR_REVOCATION), the president
-recalled (RECALL).
-- votingMethod (VOTING_METHOD); maxModerators (MODERATION_RULES); field (FIELD); dailyDigest
-(DAILY_DIGEST); proposalSummaries (PROPOSAL_SUMMARIES, PROPOSAL_SUMMARIES_REQUIRED without it);
-conversationStarters (CONVERSATION_STARTERS, a public universe of the first level below "village", other than
-the root universe, PROPOSAL_CONVERSATION_STARTERS_REQUIRED without it); foldingCoefficient
-(FOLDING_COEFFICIENT, within the bounds of the social platform: FOLDING_COEFFICIENT_OUT_OF_BOUNDS); layoutRef (LAYOUT; with restoreLayoutVersion, since v86.3.0, the proposal restores that version of the layout from the universe layout history: once adopted the universe is frozen on that version, as a direct restore by the leadership; LAYOUT_NOT_RESTORABLE if that version is not in the history); theme (THEME, and SHOWCASE); territory
-(TERRITORY); subUniverse (SUB_UNIVERSE_GOVERNANCE_WITHDRAWAL); display (DISPLAY_CASE).
-- description, logo, watermark, searchWords (SHOWCASE: [] clears the search words; "" removes the
-description); tagConventions (SHOWCASE, since v101.1.0: [] clears them; TAG_CONVENTIONS_LIMIT, TAG_INVALID).
-- channelAction (CHANNEL); pinnedChannels (PINNED_CHANNELS, the addresses in their order).
-- local: the sub-universe of a local vote (the leadership, a local question: OTHER).
-- targetDate: an action proposal (ACTION), at least the day after (PROJECT_TARGET_DATE_INVALID).
-- clear: what the proposal removes (SHOWCASE: LOGO, WATERMARK; TERRITORY: TERRITORY).
-- playlistAction (PLAYLIST, since v86.0.0): the universe playlist to create, change, fill or delete.
-- appearance (APPEARANCE, since v87.4.0): the gestures of the appearance editor, its logo, its watermark and
-what it clears (contracts/themes.md § Customize); the theme is built at filing and published at
-adoption.
-- studioDraftId (PAGE, since v101.16.0, D-318): a studio draft of the caller holding the custom page proposed, for
-that universe (PROPOSAL_PAGE_REQUIRED without it).
-- stewardship (STEWARDSHIP, since D-927; PROPOSAL_STEWARDSHIP_REQUIRED without it), with stewardPower for
-WITHDRAW_POWER and GIVE_BACK_POWER (PROPOSAL_STEWARD_POWER_REQUIRED); PROPOSAL_STEWARDSHIP_NO_CHANGE when it changes
-nothing, STEWARD_SECRETARY_NEEDS_LEADERSHIP for SECRETARY_OFF or SECRETARY_ON without leadership, STEWARDSHIP_NOT_OPEN
-while the client-config switch is off.
-"""
 input ProposalChangeInput {
   accountId: ID
   votingMethod: VotingMethod
@@ -1276,19 +409,6 @@ input ProposalChangeInput {
   stewardPower: StewardPower
 }
 
-"""
-The kind of a proposal: what it changes, and how it is voted on (contracts/living-universes.md). ACTION
-engages the residents in something to do (the majority of the votes cast, no quorum). Since v86.0.0, PLAYLIST
-creates or changes a universe playlist (playlists.feature). Since v87.4.0, APPEARANCE sets the appearance
-built by the appearance editor (customize-universe.feature): its theme, its logo and its watermark (the majority
-of the votes cast, no quorum). Since v101.16.0 (D-318, universe-pages.feature), PAGE publishes a custom page in a
-public universe of the first level without leadership (PAGE_PROPOSAL_NOT_OFFERED with a leadership,
-PAGE_FIRST_LEVEL_ONLY elsewhere): the studio draft of its author (ProposalChangeInput.studioDraftId), copied when it
-is filed and published as the custom page once adopted, with the checks of publishUniversePage. Since D-927
-(ai-stewardship.feature), STEWARDSHIP takes back or gives back the AI stewardship, withdraws or gives back a steward
-power, or turns the steward secretary off or back on (ProposalChangeInput.stewardship), at the majority of the votes
-cast without a quorum.
-"""
 enum ProposalKind {
   ACTION
   ADVERTISING
@@ -1320,119 +440,42 @@ enum ProposalKind {
   VOTING_METHOD
 }
 
-"""
-A page of proposals, the most recent first.
-"""
 type ProposalPage {
-  """
-  The proposal items of this page.
-  """
   items: [Proposal!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-A proposal a platform AI agent refused (until v135.0.0, when filed: fileProposal PROPOSAL_REFUSED, errorInfo
-proposalId, ground, explanation; since v135.0.0, D-422, by its proposal check after its filing: Proposal.refusal,
-the notification PROPOSAL_REFUSED): why, when its review was asked, and its outcome (OVERTURNED: the
-proposal filed, "filedProposalId"; UPHELD: it stays refused) with the statement of the platform team.
-"""
 type ProposalRefusal {
-  """
-  The explanation; null when none.
-  """
   explanation: String
-  """
-  The proposal filed again after the review; null otherwise.
-  """
   filedProposalId: ID
-  """
-  Why it was refused.
-  """
   ground: ProposalRefusalGround!
-  """
-  The identifier of the proposal.
-  """
   proposalId: ID!
-  """
-  When it was refused.
-  """
   refusedAt: AWSDateTime!
-  """
-  When a review was asked; null otherwise.
-  """
   reviewAskedAt: AWSDateTime
-  """
-  The outcome of the review; null before.
-  """
   reviewOutcome: ProposalRefusalOutcome
-  """
-  The statement of the review; null before.
-  """
   reviewStatement: String
-  """
-  Its title.
-  """
   title: String!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-Why a platform AI agent refused a proposal: the law or the platform rules.
-"""
 enum ProposalRefusalGround {
   LAW
   PLATFORM_RULES
 }
 
-"""
-The outcome of the review of a refused proposal.
-"""
 enum ProposalRefusalOutcome {
   OVERTURNED
   UPHELD
 }
 
-"""
-The public totals of a counted proposal: the votes cast for and against, the votes of the universe at the
-close, the participation (0 to 1).
-"""
 type ProposalResult {
-  """
-  The votes cast.
-  """
   cast: Int!
-  """
-  The votes no.
-  """
   no: Int!
-  """
-  The votes cast against the votes of the universe (0 to 1).
-  """
   participation: Float!
-  """
-  The residents who can vote.
-  """
   voters: Int!
-  """
-  The votes yes.
-  """
   yes: Int!
 }
 
-"""
-The state of a proposal. Since v135.0.0 (D-422): CHECKING, filed and being checked by its proposal check, seen by
-its author only; REFUSED, refused by its proposal check (seen by its author only, Proposal.refusal) or, flagged to
-review, by the platform team (readable by every reader of its universe, marked "refused by the platform team"). Never
-served to an app below the minimum version of governance.proposalCheckAfterFiling (contracts/client-config.md): a
-REFUSED proposal reads ANNULLED to it, and it files with the check in the request.
-"""
 enum ProposalStatus {
   ADOPTED
   ANNULLED
@@ -1446,74 +489,25 @@ enum ProposalStatus {
   WITHDRAWN
 }
 
-"""
-The support of a resident's proposal: the votes of its supporters (with a leadership: "needed" in votes, 1% of
-the votes) or their number (without: 5).
-"""
 type ProposalSupport {
-  """
-  Whether its support is counted in votes (with leadership) rather than in residents.
-  """
   inVotes: Boolean!
-  """
-  The support it needs.
-  """
   needed: Int!
-  """
-  The residents who support it.
-  """
   supporters: Int!
-  """
-  The votes.
-  """
   votes: Int!
-  """
-  When it stops waiting for its support (since v177.1.0); without the support it needs by then, it expires. A
-  proposal of the governance (D-758, proposals.feature): its support opening plus the support length of the governance level of
-  its universe when it was filed, 1 day at "group of friends", 2 at "village", 3 at "town", 5 at "city" and 7 from
-  "federation" (7 days for a proposal filed before D-758). A proposal of a universe event by a resident (since v177.2.0;
-  universe-events.feature): its proposal plus 7 days, whatever the governance level, or the event's start when it is
-  sooner.
-  """
   endsAt: AWSDateTime!
 }
 
-"""
-The public vote of a resident holding lent votes ("choice": YES, NO or a candidate's id), published with the
-result.
-"""
 type RepresentativeVote {
-  """
-  The account, as shown.
-  """
   account: AccountRef!
-  """
-  Its choice ("YES", "NO" or a candidate).
-  """
   choice: String!
-  """
-  The votes.
-  """
   votes: Int!
 }
 
-"""
-A page of the votes of the representatives on a proposal.
-"""
 type RepresentativeVotePage {
-  """
-  The representative vote items of this page.
-  """
   items: [RepresentativeVote!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-The reputation tier of a resident in a public universe.
-"""
 enum ReputationTier {
   BANNED_FROM_POSTING
   NORMAL
@@ -1522,200 +516,56 @@ enum ReputationTier {
   WATCHED
 }
 
-"""
-The governance of public universes (features/governance/residents.feature,
-universe-reputation.feature, universe-moderation.feature; docs/architecture.md § Governance).
-The caller's residence in a public universe of the first level: until "endsAt" unless renewed by
-an activity. "canVote": the vote requirement met, or kept from before a change of the governance
-level (lost by leaving); "canVoteAt": when its conditions of time are met (null while a prior
-contribution is missing); "voteRequirement": of the governance level now; "voteStatus": where
-the resident stands (contracts/living-universes.md § Vote requirement and My residence).
-"""
 type Residence {
-  """
-  Whether the resident can vote: the vote requirement met, or kept from before a change of the governance
-  level.
-  """
   canVote: Boolean!
-  """
-  When its conditions of time are met; null while a prior contribution is missing.
-  """
   canVoteAt: AWSDateTime
-  """
-  Since v50.1.0 (D-28): the badge of the continuous presence (30, 90 or 365 days; null before 30), never the
-  number of days.
-  """
   continuousPresence: ContinuousPresence
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime!
-  """
-  When it joined.
-  """
   joinedAt: AWSDateTime!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  The vote requirement of the governance level now.
-  """
   voteRequirement: VoteRequirement!
-  """
-  Where the resident stands against the vote requirement.
-  """
   voteStatus: VoteStatus!
 }
 
-"""
-What joinUniverse answers (since v76.0.0, D-208, not built): the residence, and "&general" of the universe
-to offer to join to the new resident (public-channels.feature).
-"""
 type UniverseJoined {
-  """
-  The address of "&general" of the universe to offer to join ("%paris&general"); null when the universe
-  has no "&general" or it is archived, when the human already joined it, or when the caller is not a human.
-  """
   generalChannel: String
-  """
-  The residence of the human in the universe.
-  """
   residence: Residence!
 }
 
-"""
-A page of presences (myPresences), the most recently joined first.
-"""
 type ResidencePage {
-  """
-  The residence items of this page.
-  """
   items: [Residence!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-What a rules post tells (contracts/living-universes.md § The rules post): the governance level,
-the residents at the time of reading, the next level and its threshold, the vote requirement,
-at most 1 moderator for "moderatorsPerResidents" residents by default, the article of the help
-("helpSlug"). The root universe's tells the platform rules: everything null but "helpSlug".
-"""
 type RulesPost {
-  """
-  The slug of its help page.
-  """
   helpSlug: String!
-  """
-  The governance level.
-  """
   level: GovernanceLevel
-  """
-  The residents per moderator; null when none.
-  """
   moderatorsPerResidents: Int
-  """
-  The next governance level; null at the federation.
-  """
   nextLevel: GovernanceLevel
-  """
-  The residents the next governance level needs.
-  """
   nextLevelThreshold: Int
-  """
-  The number of residents of its first level; null for a private universe and the root universe.
-  """
   residentCount: Int
-  """
-  The vote requirement of the governance level now.
-  """
   voteRequirement: VoteRequirement
 }
 
-"""
-A sanction of the caller in a public universe: a post removed, or a posting ban of "days" until
-"endsAt", citing "articles" of the charter (an automatic posting ban of reputation: the articles
-reported, else the "reasons" reported; no moderator); appealed until "appealableUntil".
-"""
 type Sanction {
-  """
-  Its appeal; null when none.
-  """
   appeal: Appeal
-  """
-  Until when the sanction can be appealed.
-  """
   appealableUntil: AWSDateTime!
-  """
-  The articles of the charter cited, in increasing order.
-  """
   articles: [Int!]!
-  """
-  Whether the platform gave it automatically.
-  """
   automatic: Boolean!
-  """
-  Since v50.1.0: the public channel of a CHANNEL_MESSAGE_REMOVAL or a WRITING_BAN (its address as shown then);
-  a writing ban's hours (1, 24 or 168).
-  """
   channel: String
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  The number of days.
-  """
   days: Int
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime
-  """
-  The number of hours.
-  """
   hours: Int
-  """
-  The identifier of the sanction.
-  """
   id: ID!
-  """
-  The kind of the sanction.
-  """
   kind: SanctionKind!
-  """
-  The moderator who acted, as shown; null when automatic or by the platform.
-  """
   moderator: AccountRef
-  """
-  The identifier of the post.
-  """
   postId: ID
-  """
-  The reasons given.
-  """
   reasons: [ReportReason!]!
-  """
-  The content in short, 140 visible characters at most; null once the content is deleted or ended.
-  """
   snippet: String
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-Since v50.1.0 (public-channels.feature): a message of a public channel removed, a writing ban in a public
-channel (since v85.0.0, D-249, also in a temporary universe discussion: DEBATE_MESSAGE_REMOVAL removed, the
-former debates erased). Since v78.1.0 (platform-ai-agents.feature): PLATFORM_AGENT_TEXT_REMOVAL, a text of a platform AI agent
-removed by the moderation of the universe (removePlatformAgentText), in the moderation log only, never a
-sanction of an account.
-Since v92.0.0 (D-284): MEDIA_MASK, an area of a media hidden by a moderator instead of a removal, appealed as a removal.
-"""
 enum SanctionKind {
   CHANNEL_MESSAGE_REMOVAL
   MEDIA_MASK
@@ -1725,108 +575,42 @@ enum SanctionKind {
   WRITING_BAN
 }
 
-"""
-A page of sanctions, the most recent first.
-"""
 type SanctionPage {
-  """
-  The sanction items of this page.
-  """
   items: [Sanction!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-The reasoning of a platform AI agent on a sanction, against the charter of its universe (at most
-2,000 characters, in the language of the charter): read by the appeal jury of its appeal, published with
-the decision. Only the appeal jury decides.
-"""
 type SanctionReview {
-  """
-  Its reasoning.
-  """
   reasoning: String!
-  """
-  Whether it argues for or against the sanction.
-  """
   side: SanctionReviewSide!
-  """
-  When it was written.
-  """
   writtenAt: AWSDateTime!
 }
 
-"""
-The side a platform AI agent argues on a sanction, for an appeal jury: for it, or against it
-(universe-moderation.feature).
-"""
 enum SanctionReviewSide {
   AGAINST
   FOR
 }
 
-"""
-The reviews an appeal jury asked for: asked (the agents reasoning), ready (both written), unavailable (the model
-answered nothing: ask again).
-"""
 enum SanctionReviewStatus {
   ASKED
   READY
   UNAVAILABLE
 }
 
-"""
-A second round of 48 hours between the two top holders: voted as its proposal ("proposalId").
-"""
 type SecondRound {
-  """
-  The candidates of a second round.
-  """
   candidates: [GovernanceShare!]!
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime!
-  """
-  The identifier of the proposal.
-  """
   proposalId: ID!
-  """
-  When it started.
-  """
   startedAt: AWSDateTime!
 }
 
-"""
-A sub-universe given a governance of its own by the leadership: its governor and the powers given.
-"""
 type SubUniverseGovernance {
-  """
-  The account the governance of the sub-universe was given to.
-  """
   governor: AccountRef!
-  """
-  Its powers.
-  """
   powers: [SubUniversePower!]!
-  """
-  Since when.
-  """
   since: AWSDateTime!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A power given to the governance of a sub-universe. Since v101.16.0 (D-318, public-channels.feature), CHANNELS: its
-governor opens the public channels of its sub-universe (openUniverseDiscussion, PERMANENT), within the limit of 10
-channels across the levels of the universe.
-"""
 enum SubUniversePower {
   ANNOUNCEMENTS
   CHANNELS
@@ -1834,263 +618,84 @@ enum SubUniversePower {
   PINNED_POSTS
 }
 
-"""
-An appeal waiting in a universe, for its leadership: the sanction (without the resident), who decides it, the
-appeal juries drawn.
-"""
 type UniverseAppeal {
-  """
-  The articles of the charter cited, in increasing order.
-  """
   articles: [Int!]!
-  """
-  The number of days.
-  """
   days: Int
-  """
-  Who decides it.
-  """
   decider: AppealDecider!
-  """
-  The appeal juries drawn.
-  """
   juries: Int!
-  """
-  The kind of the universe appeal.
-  """
   kind: SanctionKind!
-  """
-  When it was opened.
-  """
   openedAt: AWSDateTime!
-  """
-  The reasons given.
-  """
   reasons: [ReportReason!]!
-  """
-  The identifier of the sanction.
-  """
   sanctionId: ID!
-  """
-  When the sanction was given.
-  """
   sanctionedAt: AWSDateTime!
-  """
-  The content in short, 140 visible characters at most; null once the content is deleted or ended.
-  """
   snippet: String
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A page of appeals to decide, the oldest first.
-"""
 type UniverseAppealPage {
-  """
-  The universe appeal items of this page.
-  """
   items: [UniverseAppeal!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-The folding of the posts of a public universe (universe-reputation.feature): its folding
-threshold now ("threshold": the larger of 3 and "coefficient" times the square root of its
-residents, rounded up; twice it removes a post from feeds), the coefficient in force (one half
-by default, changed by a proposal of kind FOLDING_COEFFICIENT) and the bounds the social
-platform sets for it.
-"""
 type UniverseFolding {
-  """
-  The coefficient of the folding threshold.
-  """
   coefficient: Float!
-  """
-  The highest coefficient the social platform allows.
-  """
   maxCoefficient: Float!
-  """
-  The lowest coefficient the social platform allows.
-  """
   minCoefficient: Float!
-  """
-  The threshold.
-  """
   threshold: Int!
 }
 
-"""
-The caller's reputation in a public universe: "share" of weighted likes (null while neutral, below 10 weighted
-votes).
-"""
 type UniverseReputation {
-  """
-  Until when the caller is banned from posting; null when not.
-  """
   postingBanUntil: AWSDateTime
-  """
-  The share of weighted likes of the caller (0 to 1); null while neutral, below 10 weighted votes.
-  """
   share: Float
-  """
-  The tier.
-  """
   tier: ReputationTier!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  The weighted votes on the posts of the caller.
-  """
   weightedVotes: Float!
 }
 
-"""
-The votes a resident holds (public; who lent them is private).
-"""
 type VoteHolder {
-  """
-  The account, as shown.
-  """
   account: AccountRef!
-  """
-  The votes.
-  """
   votes: Int!
 }
 
-"""
-The votes cast on a vote against the votes of the universe (since v69.0.0, D-188: the vote state),
-read against its quorum: an open vote, a vote on persons included; a vote counted.
-"""
 type VoteParticipation {
-  """
-  The votes cast.
-  """
   cast: Int!
-  """
-  The votes cast against the votes of the universe (0 to 1).
-  """
   participation: Float!
-  """
-  The residents who can vote.
-  """
   voters: Int!
 }
 
-"""
-Whether a resident accepts or refuses the votes lent to it.
-"""
 enum VoteReception {
   ACCEPT
   REFUSE
 }
 
-"""
-What voting needs at a governance level: an account of "accountMinutes", joined "presenceMinutes" ago, and a prior
-contribution when "contributionRequired"; the day fields are the floor of the minutes divided by 1,440 (D-659: "group
-of friends" asks 1 day and 1 day, in every environment; contracts/living-universes.md § Vote requirement and My
-residence).
-"""
 type VoteRequirement {
-  """
-  The whole days the account must have: floor(accountMinutes / 1440).
-  """
   accountDays: Int!
-  """
-  The minutes the account must have (1440 at "group of friends", 10080 at "village").
-  """
   accountMinutes: Int!
-  """
-  Whether a prior contribution is required.
-  """
   contributionRequired: Boolean!
-  """
-  The whole days of presence required: floor(presenceMinutes / 1440).
-  """
   presenceDays: Int!
-  """
-  The minutes since joining required (1440 at "group of friends", 4320 at "village").
-  """
   presenceMinutes: Int!
 }
 
-"""
-Where a resident stands: its time of account and of presence, in whole minutes and whole days, not capped at those
-required (the apps show at most the requirement), and its prior contribution.
-"""
 type VoteStatus {
-  """
-  The whole days the account has: floor(accountMinutesDone / 1440); not capped at accountDays.
-  """
   accountDaysDone: Int!
-  """
-  The whole minutes the account has; not capped at accountMinutes.
-  """
   accountMinutesDone: Int!
-  """
-  Whether the resident contributed.
-  """
   contributed: Boolean!
-  """
-  The whole days of presence done: floor(presenceMinutesDone / 1440); not capped at presenceDays.
-  """
   presenceDaysDone: Int!
-  """
-  The whole minutes since joining; not capped at presenceMinutes.
-  """
   presenceMinutesDone: Int!
 }
 
-"""
-A voting method of the governance of a public universe (G-18: was a string). Only DELEGATED today; others
-are to define (product.md § Delegated voting).
-"""
 enum VotingMethod {
   DELEGATED
 }
 
-"""
-The change of a universe playlist a PLAYLIST proposal makes, as filed (since v178.4.0, D-865).
-"""
 type PlaylistAction {
-  """
-  The playlist it changes, fills or deletes; null for create.
-  """
   playlistId: ID
-  """
-  The PlaylistInput it creates; null otherwise.
-  """
   create: AWSJSON
-  """
-  The PlaylistChangeInput it applies; null otherwise.
-  """
   change: AWSJSON
-  """
-  The videos it sets, in order; null otherwise.
-  """
   postIds: [ID!]
-  """
-  Whether it deletes the playlist.
-  """
   delete: Boolean!
 }
 
-"""
-A change of a universe playlist by a PLAYLIST proposal (since v86.0.0, playlists.feature), applied when it is
-adopted: exactly one of create (a PlaylistInput of kind UNIVERSE), or playlistId with change (PlaylistChangeInput),
-postIds (the videos, in order, replacing the list; 500 at most; since v101.3.0, for a playlist of the form ROUTE,
-every item then tied to no stage) or delete true (INVALID_REQUEST otherwise). Its vote and its checks:
-contracts/living-universes.md § The channel and playlist
-proposals on the new backend (D-865).
-"""
 input PlaylistActionInput {
   create: PlaylistInput
   playlistId: ID
@@ -2099,111 +704,38 @@ input PlaylistActionInput {
   delete: Boolean
 }
 
-"""
-The appearance a proposal of the kind APPEARANCE sets (since v87.4.0, customize-universe.feature): the theme
-document built at filing, its contrast report, and the page of the universe before and after it. The logo and
-the watermark it sets are ProposalChange.logo and ProposalChange.watermark.
-"""
 type ProposalAppearance {
-  """
-  The theme document built at filing, of the format "break-rocks-theme/2", published at adoption.
-  """
   document: AWSJSON!
-  """
-  Its contrast report.
-  """
   contrast: AppearanceContrastReport!
-  """
-  The page of the universe with its universe theme at filing, at the three breakpoints, day and night, drawn
-  with sample posts; its URLs answered at filing, its files rendered within seconds.
-  """
   before: Screenshots!
-  """
-  The page of the universe with the appearance, drawn the same way.
-  """
   after: Screenshots!
-  """
-  True when adopting it removes the own universe banner of the universe (always false since v96.0.0: no
-  universe banner of its own).
-  """
   removesBanner: Boolean!
-  """
-  The block "appearance" of the universe theme at filing (since v96.0.0, D-289), so that the apps show what
-  changes in each step; null when that theme carries none.
-  """
   formerAppearance: AWSJSON
 }
 
-"""
-Whether the resident who holds the vote a caller lent cast a ballot in an open vote (since v122.0.0, D-381).
-"""
 enum HolderBallot {
   CAST
   NOT_CAST
 }
 
-"""
-Since D-927 (ai-stewardship.feature): the governance regime of a public universe of the first level and of its
-sub-universes: LEADERSHIP (its leadership governs), AI_STEWARDSHIP (its AI steward manages it under the standard
-mandate), RESIDENTS (no leadership and no AI stewardship: the residents decide by proposals, the AI stewardship taken
-back or its client-config switch off). Null for the root universe and a private universe.
-"""
 enum GovernanceRegime {
   AI_STEWARDSHIP
   LEADERSHIP
   RESIDENTS
 }
 
-"""
-Since D-927 (ai-stewardship.feature; contracts/living-universes.md § AI stewardship): the AI stewardship of a public
-universe of the first level, public.
-"""
 type Stewardship {
-  """
-  The texts its AI steward may still write today (UTC), within its steward budget.
-  """
   budgetLeft: Int!
-  """
-  The tasks of its AI steward frozen now for a steward anomaly, until the platform team decides the case.
-  """
   frozenTasks: [StewardTask!]!
-  """
-  Whether its AI stewardship is in force now.
-  """
   inForce: Boolean!
-  """
-  The version of the standard mandate its AI steward follows now (stewardMandate).
-  """
   mandateVersion: Int!
-  """
-  The steward powers in force, in the order of StewardPower; [] when the AI stewardship is not in force.
-  """
   powers: [StewardPower!]!
-  """
-  Under a leadership: whether its steward secretary is on (on by default); false otherwise.
-  """
   secretary: Boolean!
-  """
-  Since when it is in force, or since when it ended; null when it never was.
-  """
   since: AWSDateTime
-  """
-  Whether its residents took it back by a proposal of kind STEWARDSHIP (TAKE_BACK): it then never comes back by itself.
-  """
   takenBack: Boolean!
-  """
-  The steward powers its residents withdrew, kept when the AI stewardship comes back.
-  """
   withdrawnPowers: [StewardPower!]!
 }
 
-"""
-Since D-927: a steward power of the AI steward (ai-steward-tasks.feature), withdrawn or given back one at a time by a
-proposal of kind STEWARDSHIP: ANSWERS (the questions to the leadership), WELCOME (the steward welcome),
-EVENT_PROPOSALS (at most 2 universe events a week), CHARTER_DRAFT (a proposal of kind CHARTER from 5 residents),
-MODERATION (the steward removals and the posting ban requests), DEMOCRATIC_LIFE (the weekly letter and the proposals
-that name no person).
-"""
 enum StewardPower {
   ANSWERS
   CHARTER_DRAFT
@@ -2213,11 +745,6 @@ enum StewardPower {
   WELCOME
 }
 
-"""
-Since D-927: a task of the AI steward, limited and turned off by the platform team in the back office, and frozen for
-a steward anomaly: the tasks of the steward powers, LETTER (the weekly letter) and SECRETARY (the drafts of the steward
-secretary).
-"""
 enum StewardTask {
   ANSWERS
   CHARTER_DRAFT
@@ -2228,11 +755,6 @@ enum StewardTask {
   WELCOME
 }
 
-"""
-Since D-927: what a proposal of kind STEWARDSHIP changes: TAKE_BACK and GIVE_BACK the AI stewardship; WITHDRAW_POWER
-and GIVE_BACK_POWER one steward power (ProposalChange.stewardPower); SECRETARY_OFF and SECRETARY_ON the steward
-secretary of a leadership.
-"""
 enum StewardshipChange {
   GIVE_BACK
   GIVE_BACK_POWER
@@ -2242,10 +764,6 @@ enum StewardshipChange {
   WITHDRAW_POWER
 }
 
-"""
-Since D-927: what a moment STEWARDSHIP_CHANGED tells: LEADERSHIP_TOOK_OVER (a leadership exists), TAKEN_BACK and
-GIVEN_BACK (a proposal of kind STEWARDSHIP adopted), CAME_BACK (the leadership ended).
-"""
 enum StewardshipEvent {
   CAME_BACK
   GIVEN_BACK
@@ -2253,123 +771,40 @@ enum StewardshipEvent {
   TAKEN_BACK
 }
 
-"""
-Since D-927: what the AI steward suggests when it does not know the answer to a question to the leadership.
-"""
 enum StewardSuggestion {
   POLL
   PROPOSAL
 }
 
-"""
-Since D-927 (ai-stewardship.feature): a version of the standard mandate, public, the same for every universe in AI
-stewardship.
-"""
 type StewardMandate {
-  """
-  The platform AI agent that carries it.
-  """
   agent: String!
-  """
-  When it applies: 7 days after its publication.
-  """
   appliesAt: AWSDateTime!
-  """
-  The language of its text: the one asked when it is written in it, otherwise "en".
-  """
   language: String!
-  """
-  The version of the model of its texts (a language model; the decision models are named in its text).
-  """
   modelVersion: String!
-  """
-  What the AI steward never does, one clause each, as written.
-  """
   never: [String!]!
-  """
-  The version published after it, which applies later; null when none.
-  """
   next: StewardMandate
-  """
-  The steward powers it gives.
-  """
   powers: [StewardPower!]!
-  """
-  When it was published.
-  """
   publishedAt: AWSDateTime!
-  """
-  Its text.
-  """
   text: String!
-  """
-  Its version, from 1.
-  """
   version: Int!
 }
 
-"""
-Since D-927 (ai-stewardship.feature): an act of an AI steward in the stewardship log of its universe, public; it never
-names the author of a content it removed.
-"""
 type StewardAct {
-  """
-  The article of the charter it applied; null when none.
-  """
   article: Int
-  """
-  Always true: an act of the AI steward is an automated decision.
-  """
   automated: Boolean!
-  """
-  The clause of the standard mandate it applied; null when none.
-  """
   clause: String
-  """
-  When it was done.
-  """
   createdAt: AWSDateTime!
-  """
-  The identifier of the steward act.
-  """
   id: ID!
-  """
-  The kind of the steward act.
-  """
   kind: StewardActKind!
-  """
-  The version of the standard mandate it followed.
-  """
   mandateVersion: Int!
-  """
-  The version of the model that decided or wrote it.
-  """
   modelVersion: String!
-  """
-  What it read, by reference.
-  """
   read: [StewardSource!]!
-  """
-  Its reasons, in the language of the universe.
-  """
   reasons: String!
-  """
-  What it acted on: the question, the post, the proposal, the universe event, the posting ban request; null when none.
-  """
   targetId: ID
-  """
-  When it was undone: a steward removal cancelled on appeal; null otherwise.
-  """
   undoneAt: AWSDateTime
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-Since D-927: the kind of a steward act.
-"""
 enum StewardActKind {
   ANSWERED
   CHARTER_PROPOSED
@@ -2384,42 +819,17 @@ enum StewardActKind {
   WELCOME_WRITTEN
 }
 
-"""
-A page of the stewardship log of a universe, the most recent first.
-"""
 type StewardActPage {
-  """
-  The steward act items of this page.
-  """
   items: [StewardAct!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-Since D-927: what an AI steward read for an act or cited for an answer, by reference, never a private content.
-"""
 type StewardSource {
-  """
-  The identifier of what it read (a post, a question, a report, a poll, a moment, an event type); null for a whole
-  (the agenda, the charter, the platform rules).
-  """
   id: ID
-  """
-  The kind of the steward source.
-  """
   kind: StewardSourceKind!
-  """
-  Its title or its article, as shown ("Article 3"); null when none.
-  """
   title: String
 }
 
-"""
-Since D-927: the kind of a steward source.
-"""
 enum StewardSourceKind {
   AGENDA
   CHARTER
@@ -2435,69 +845,22 @@ enum StewardSourceKind {
   RULES_POST
 }
 
-"""
-Since D-927 (ai-stewardship.feature): a draft of the steward secretary of a leadership, read by its members (a triage
-of the reports by the moderators of the universe too); published by a member, as written or changed, or discarded;
-expired 7 days after it was written.
-"""
 type StewardDraft {
-  """
-  When it was written.
-  """
   createdAt: AWSDateTime!
-  """
-  For UNIVERSE_EVENT: the start proposed; null otherwise.
-  """
   eventStartsAt: AWSDateTime
-  """
-  For UNIVERSE_EVENT: the event type proposed, an id of the event catalog; null otherwise.
-  """
   eventType: String
-  """
-  When it expires.
-  """
   expiresAt: AWSDateTime!
-  """
-  The identifier of the steward draft.
-  """
   id: ID!
-  """
-  The kind of the steward draft.
-  """
   kind: StewardDraftKind!
-  """
-  The member of the leadership who published it; null otherwise.
-  """
   publishedBy: AccountRef
-  """
-  For ANSWER: the question it answers; null otherwise.
-  """
   questionId: ID
-  """
-  For REPORT_TRIAGE: the reports it triages, the most urgent first; [] otherwise.
-  """
   reportIds: [ID!]!
-  """
-  The status of the steward draft.
-  """
   status: StewardDraftStatus!
-  """
-  Its text (the answer, the description of the universe event, the triage, the weekly letter).
-  """
   text: String!
-  """
-  For UNIVERSE_EVENT: the title proposed; null otherwise.
-  """
   title: String
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-Since D-927: the kind of a steward draft.
-"""
 enum StewardDraftKind {
   ANSWER
   REPORT_TRIAGE
@@ -2505,9 +868,6 @@ enum StewardDraftKind {
   WEEKLY_LETTER
 }
 
-"""
-Since D-927: the status of a steward draft.
-"""
 enum StewardDraftStatus {
   DISCARDED
   EXPIRED
@@ -2515,114 +875,39 @@ enum StewardDraftStatus {
   WAITING
 }
 
-"""
-A page of steward drafts, the most recent first.
-"""
 type StewardDraftPage {
-  """
-  The steward draft items of this page.
-  """
   items: [StewardDraft!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-Since D-927 (ai-steward-tasks.feature): a posting ban request of an AI steward, read by the moderators of the universe
-(without moderators, a back office case of the platform team) and by the account it concerns once decided; a human
-decides it, nothing changes for the account until then.
-"""
 type PostingBanRequest {
-  """
-  The account it concerns, as shown.
-  """
   account: AccountRef!
-  """
-  The article of the charter it cites.
-  """
   article: Int!
-  """
-  When it was filed.
-  """
   createdAt: AWSDateTime!
-  """
-  When it was decided; null before.
-  """
   decidedAt: AWSDateTime
-  """
-  Who decides it: MODERATORS, or PLATFORM without moderators.
-  """
   decider: AppealDecider!
-  """
-  The days of the posting ban given; null otherwise.
-  """
   days: Int
-  """
-  The identifier of the posting ban request.
-  """
   id: ID!
-  """
-  The posts it concerns, removed by steward removals.
-  """
   postIds: [ID!]!
-  """
-  The reasons of the AI steward.
-  """
   reasons: String!
-  """
-  The status of the posting ban request.
-  """
   status: PostingBanRequestStatus!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-Since D-927: the status of a posting ban request: OPEN, BANNED (a human gave a posting ban), DECLINED.
-"""
 enum PostingBanRequestStatus {
   BANNED
   DECLINED
   OPEN
 }
 
-"""
-A page of posting ban requests, the open ones first, then the most recent.
-"""
 type PostingBanRequestPage {
-  """
-  The posting ban request items of this page.
-  """
   items: [PostingBanRequest!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-Since D-927: the steward welcome at the head of the welcome wall, signed as written by a platform AI agent in AI
-stewardship.
-"""
 type StewardWelcome {
-  """
-  The steward act that wrote it, in the stewardship log.
-  """
   actId: ID!
-  """
-  The language of its text, the language most used by the posts of its universe (platform-ai-agents.feature).
-  """
   language: String!
-  """
-  Its text.
-  """
   text: String!
-  """
-  When it was written.
-  """
   writtenAt: AWSDateTime!
 }

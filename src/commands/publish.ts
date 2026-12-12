@@ -25,10 +25,10 @@ const POST = selection('Post', 1);
 const REPLY_POLICIES = ['everyone', 'following', 'mentioned', 'nobody'];
 
 export type ComposeInput = { text?: string; file?: string; image?: string[]; alt?: string[]; video?: string; link?: string; source?: string[]; requestId?: string; dryRun?: boolean };
-/** The media license of the video of a post, a reply or a quote (specs v101.8.0, D-309), and its attribution. */
+/** The media license of the video of a post, a reply or a quote (specs v101.8.0), and its attribution. */
 export type LicenseInput = { license?: string; attribution?: string };
 
-/** At most 10 post sources (specs v81.8.0, D-230), each a title of at most 200 characters. */
+/** At most 10 post sources (specs v81.8.0), each a title of at most 200 characters. */
 export const MAX_POST_SOURCES = 10;
 const MAX_SOURCE_TITLE = 200;
 export type PostSourceInput = { url: string; title?: string };
@@ -181,7 +181,7 @@ export const plainly = async <T>(send: () => Promise<T>): Promise<T> => { try { 
 /** The plan of a post whose only media is a long video (no text needed). */
 const emptyPlan = (ctx: Context, input: ComposeInput): Plan => ({ text: '', images: [], ...(input.link ? { link: input.link } : {}), ...(sourcesOf(input.source) ? { sources: sourcesOf(input.source) } : {}), requestId: input.requestId ?? uuidv7(ctx.now()) });
 
-/** --meme of a reply (D-921 lot 2): a meme (its id), alone or with a text and a link; never with images nor a clip (MEME_SHAPE). */
+/** --meme of a reply: a meme (its id), alone or with a text and a link; never with images nor a clip (MEME_SHAPE). */
 function replyMemeOf(input: ComposeInput & { meme?: string }): string | undefined {
   if (input.meme === undefined) return undefined;
   if (!input.meme.trim()) throw usageError('INVALID_INPUT', '--meme: the id of a meme');
@@ -264,7 +264,7 @@ export const favoriteRemove = apiCommand({ name: 'universes favorite remove', su
 export const favoriteMove = apiCommand({ name: 'universes favorite move', summary: 'Move a favorite universe (before another, or last)', kind: 'mutation', op: 'moveFavoriteUniverse', positionals: ['universe'], descriptions: { ...u, before: 'The favorite to put it before (absent: last)' }, examples: ['breakrocks universes favorite move %paris --before %lyon'] });
 export const universesCreatePrivate = apiCommand({
   name: 'universes create-private', summary: 'Create a private universe (hosted name or own domain)', kind: 'mutation', op: 'createPrivateUniverse',
-  description: 'A hosted name (%club-fra.) is created at once, free up to 10 members (a team), or 1,000 when declared. An own domain needs a declaration and a DNS proof: the answer DNS_PROOF_REQUIRED gives the TXT record to publish (7 days); universes private domains check <domain> then creates it (D-864).',
+  description: 'A hosted name (%club-fra.) is created at once, free up to 10 members (a team), or 1,000 when declared. An own domain needs a declaration and a DNS proof: the answer DNS_PROOF_REQUIRED gives the TXT record to publish (7 days); universes private domains check <domain> then creates it.',
   descriptions: { hostedName: 'Its name under the hosting of the platform', domain: 'Its own domain (DNS proof)', joinMode: 'How one joins', legalSpace: 'Its legal space (fra…)', memberTier: 'Its tier of members', declarationKind: 'Declared as an ASSOCIATION or an OPEN_SOURCE project: free up to 1,000 members (required with --domain)', declarationReference: 'The registration number of the association, or the https address of the public repository' },
   text: creationText,
   examples: ['breakrocks universes private create --hosted-name club-echecs --join-mode REQUEST --legal-space fra --member-tier 1', 'breakrocks universes private create --domain example.org --declaration-kind OPEN_SOURCE --declaration-reference https://github.com/example/club --join-mode REQUEST --legal-space fra'],
@@ -281,7 +281,7 @@ export const universesAgentPosts = apiCommand({
 });
 export const universesMembers = apiCommand({ name: 'universes members', summary: 'The members of a universe', kind: 'query', op: 'universeMembers', positionals: ['universe'], descriptions: u, examples: ['breakrocks universes members %club --all'] });
 
-/** At most 5 free tags (specs v101.0.0, D-300: universe-tags.feature), in their canonical form (a leading # dropped). */
+/** At most 5 free tags (specs v101.0.0: universe-tags.feature), in their canonical form (a leading # dropped). */
 export const MAX_FREE_TAGS = 5;
 /** The free tags given, checked as the platform counts them: [min] to 5 (FREE_TAGS_REQUIRED, FREE_TAGS_TOO_MANY). */
 export function freeTags(tags: unknown, min: number, what: string): string[] | undefined {
@@ -390,7 +390,7 @@ export const pollsShow = apiCommand({ name: 'polls show', summary: 'A poll', kin
 
 export const eventsCreate = apiCommand({
   name: 'events create', summary: 'Propose an event in a universe (createUniverseEvent): 1 to 5 free tags', kind: 'mutation', op: 'createUniverseEvent', positionals: ['input.universe'],
-  description: 'Since specs v101.0.0 (D-300) a universe event carries 1 to 5 free tags (--tags, required: FREE_TAGS_REQUIRED); --explore-map shown|kept|by-type (specs v122.0.0, D-383) tells whether it is drawn on the Map view of Experiences (Explore) beyond its universe (EVENT_EXPLORE_MAP_NOT_ALLOWED, EVENT_EXPLORE_MAP_LIMIT: 3 upcoming at most per universe); a resident proposes it, the leadership of the universe creates it. --route-id: a route of the universe or one\'s own; --no-discussion turns its event discussion off; --from-discussion: the universe discussion it is proposed from (/event). --route-points "<lat>,<lon>;…" (with --route-mode) draws its route, saved as your own unlisted route (or --route, the RouteInput JSON).',
+  description: 'Since specs v101.0.0 a universe event carries 1 to 5 free tags (--tags, required: FREE_TAGS_REQUIRED); --explore-map shown|kept|by-type (specs v122.0.0) tells whether it is drawn on the Map view of Experiences (Explore) beyond its universe (EVENT_EXPLORE_MAP_NOT_ALLOWED, EVENT_EXPLORE_MAP_LIMIT: 3 upcoming at most per universe); a resident proposes it, the leadership of the universe creates it. --route-id: a route of the universe or one\'s own; --no-discussion turns its event discussion off; --from-discussion: the universe discussion it is proposed from (/event). --route-points "<lat>,<lon>;…" (with --route-mode) draws its route, saved as your own unlisted route (or --route, the RouteInput JSON).',
   descriptions: { ...u, place: 'Where, as text', point: 'Where: { "lat", "lon" }', tags: 'Its free tags (repeat --tags, or commas): 1 to 5, required', routeId: 'The id of a route of the universe or of one\'s own', discussion: 'Its event discussion (on unless --no-discussion)', fromDiscussion: 'The id of the universe discussion it is proposed from' },
   require: ['tags'],
   ...eventFlags,
@@ -416,7 +416,7 @@ export const REPORT_REASONS: readonly string[] = enumValues('ReportReason') ?? [
 /** At most 1,000 characters of details (specs v99.1.0, M-09: REPORT_DETAILS_TOO_LONG). */
 export const REPORT_DETAILS_MAX = 1000;
 type ReportInput = { target: (typeof REPORT_TARGETS)[number]; id: string; reason: string; article?: number; channel?: string; account?: string; group?: string; message?: string; part?: string; block?: string; item?: string; post?: string; universe?: string; details?: string; goodFaith?: boolean };
-/** The targets a copyright infringement is reported on (D-921, reports.md § Copyright infringements): a content that may carry an image, a meme, a clip or a video. */
+/** The targets a copyright infringement is reported on (reports.md § Copyright infringements): a content that may carry an image, a meme, a clip or a video. */
 export const COPYRIGHT_TARGETS: readonly string[] = ['post', 'channel-message', 'direct-message', 'group-message', 'meme'];
 export const report: Command<ReportInput, unknown> = {
   name: 'report', summary: 'Report a post, a message, a group, a theme, a layout, a banner, a page, a territory, a playlist, a route, a place, a map presence or a meme (report)',
@@ -426,7 +426,7 @@ export const report: Command<ReportInput, unknown> = {
     'report route <route id>; report post-place <post id>; report place-message <message id> --channel %u&name | --account @h | --group <group id>; report map-presence @handle; report meme <meme id> [--universe %u].',
     `The reason is a ReportReason (${REPORT_REASONS.join(', ')}); --article names the article of the rules or the charter; --details adds a free text (at most ${REPORT_DETAILS_MAX} characters).`,
     'ILLEGAL needs --good-faith: the reporter declares in good faith that the content is illegal (DSA art. 16(2), REPORT_GOOD_FAITH_REQUIRED).',
-    'COPYRIGHT (a copyright infringement, D-921) is for a post, a message or a meme that carries an image, a meme, a clip or a video, always to the platform team: --good-faith is required and --details names the work and its rights holder (REPORT_REASON_NOT_ALLOWED for a content without one).',
+    'COPYRIGHT (a copyright infringement) is for a post, a message or a meme that carries an image, a meme, a clip or a video, always to the platform team: --good-faith is required and --details names the work and its rights holder (REPORT_REASON_NOT_ALLOWED for a content without one).',
     'A meme: ILLEGAL, PLATFORM_RULES and COPYRIGHT go to the platform team; with --universe (the universe whose meme collection holds it), OFF_TOPIC, SPAM_OR_FLOOD and CHARTER_ARTICLE go to its moderation.',
   ].join(' '),
   examples: ['breakrocks moderation report post <id> --reason SPAM_OR_FLOOD', 'breakrocks moderation report theme %paris/stade-nuit --reason ILLEGAL --part BANNER --details "A logo that is not theirs" --good-faith', 'breakrocks moderation report channel-message <message id> --channel %paris&velo --reason OFF_TOPIC', 'breakrocks moderation report route <route id> --reason MISLEADING', 'breakrocks moderation report meme <meme id> --reason COPYRIGHT --good-faith --details "My photo, taken in 2024; I hold its rights"', 'breakrocks moderation report meme <meme id> --universe %paris --reason OFF_TOPIC'],

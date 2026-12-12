@@ -3,7 +3,16 @@
 // scalars declared (the contract does not declare them).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildSchema, isEnumType, isInputObjectType, isInterfaceType, isObjectType, isScalarType, isUnionType } from 'graphql';
+import { buildSchema, isEnumType, isInputObjectType, isInterfaceType, isObjectType, isScalarType, isUnionType, parse as parseSdl, print, visit } from 'graphql';
+
+/**
+ * The SDL without its descriptions and comments: what the copies in schema/ keep (the CLI reads the types, the fields
+ * and the arguments only; the descriptions of the server cite its internal notes, which stay out of this repository).
+ */
+export function withoutDescriptions(sdl) {
+  const doc = visit(parseSdl(sdl, { noLocation: true }), { enter: (node) => ('description' in node && node.description ? { ...node, description: undefined } : undefined) });
+  return `${print(doc)}\n`;
+}
 
 /** The scalars of AppSync, declared for graphql-js when the SDL uses them. */
 export const AWS_SCALARS = ['AWSDateTime', 'AWSDate', 'AWSTime', 'AWSTimestamp', 'AWSURL', 'AWSJSON', 'AWSEmail', 'AWSPhone', 'AWSIPAddress'];

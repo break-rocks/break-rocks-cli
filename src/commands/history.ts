@@ -1,4 +1,4 @@
-// The universe visit history of the account (D-247, specs v83.0.0), synced on the account: the list, one
+// The universe visit history of the account (specs v83.0.0), synced on the account: the list, one
 // universe removed, all of it cleared (irreversible: "yes"), the pause, and a visit recorded on purpose.
 // A visit is NEVER recorded implicitly: reading a universe (universes show, a post, a feed…) does not call
 // recordUniverseVisit; only `universes visit` does, and the platform deduplicates it (10 minutes) and
@@ -49,7 +49,7 @@ export const settingsHistoryPause = apiCommand({
   examples: ['breakrocks universes history pause on', 'breakrocks universes history pause off'],
 });
 
-// ---- The history of the long videos (specs v122.3.0, D-386, long-videos.feature) ----
+// ---- The history of the long videos (specs v122.3.0, long-videos.feature) ----
 
 type VideoEntry = { post?: { id: string; author?: { handle?: string } | null; text?: string; universe?: string } | null; positionSeconds?: number; watchedAt?: string };
 const clock = (s: number) => `${Math.floor(s / 3600) ? `${Math.floor(s / 3600)}:` : ''}${String(Math.floor(s / 60) % 60).padStart(Math.floor(s / 3600) ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}`;

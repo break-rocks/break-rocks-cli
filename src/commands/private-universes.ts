@@ -1,4 +1,4 @@
-// Private universes and what their owner and admins run (D-92, D-303: the operations of before specs v83.1.0 still
+// Private universes and what their owner and admins run (the operations of before specs v83.1.0 still
 // without a command): join requests, invitations received, admins, the transfer, the deletion and its
 // cancellation, the settings, own domains (DNS proof), the member tier (team, declaration), exposed parts,
 // reactivation, reputation, search words, identity (banner, logo, watermark), the subscription tiers and the
@@ -15,7 +15,7 @@ const u = { universe: 'The universe (%name)', in: 'The universe (%name)', accoun
 type Ref = { handle?: string } | null | undefined;
 const at = (a: Ref) => (a?.handle ? `@${a.handle}` : '-');
 type UniverseLine = { name?: string; display?: string | null; private?: boolean; memberCount?: number | null; readOnly?: string | null; archivedAt?: string | null; archivedDeletionAt?: string | null; memberTierChoiceUntil?: string | null };
-/** A universe in one line, and where a private one stands (D-864): read-only, archived, a member tier to choose. */
+/** A universe in one line, and where a private one stands: read-only, archived, a member tier to choose. */
 const universeText = (r: unknown) => {
   const x = r as UniverseLine | null;
   if (!x) return '(none)';
@@ -202,7 +202,7 @@ export const tiersRenewalOff = renewal(false);
 
 export const residences = apiCommand({
   name: 'universes residences', summary: 'The residences of the account in public universes, the most recent first (myPresences)', kind: 'query', op: 'myPresences',
-  description: 'Until it votes, the human output tells the vote requirement and where the resident stands, in the largest whole unit (days, else hours, else minutes: "account 0 of 1 day"), nothing for a requirement of 0; --json gives voteRequirement and voteStatus (the minute fields since D-659, null on a backend without them).',
+  description: 'Until it votes, the human output tells the vote requirement and where the resident stands, in the largest whole unit (days, else hours, else minutes: "account 0 of 1 day"), nothing for a requirement of 0; --json gives voteRequirement and voteStatus (the minute fields, null on a backend without them).',
   text: pageText((x: { universe?: string; joinedAt?: string; endsAt?: string; canVote?: boolean; canVoteAt?: string | null; voteRequirement?: VoteRequirement | null; voteStatus?: VoteStatus | null }) => {
     const progress = x.canVote ? null : voteProgress(x.voteRequirement, x.voteStatus);
     return `${x.universe}  since ${x.joinedAt ?? '-'}  ends ${x.endsAt ?? '-'}  ${x.canVote ? 'votes' : `votes from ${x.canVoteAt ?? '-'}`}${progress ? `  (${progress})` : ''}`;

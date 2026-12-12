@@ -1,4 +1,4 @@
-// A fake of native-sulfur for the tests (no network), at https://api.test (BREAKROCKS_SULFUR_URL): its token endpoint
+// A fake of the server for the tests (no network), at https://api.test (BREAKROCKS_SULFUR_URL): its token endpoint
 // (an agent or an agent operator signs in with an assertion signed with its key, RFC 7523: the signature verified with the
 // public key it was given) and a small GraphQL API (me, myUsage, the delegated agents, approvedTypefaces, the plans of
 // delegated agents paid by card). An access token is a JWT the fake reads back: `sub` the operator, `act.sub` an agent.
@@ -182,7 +182,7 @@ export function fakePlatform(options: { now: () => number }) {
     }
     if (q.includes('delegatedAgents')) return json(200, { data: { delegatedAgents: [...agents.values()].filter((a) => a.operatorId === op.id).map(agentView) } });
     const data: Record<string, unknown> = {};
-    // me through native-sulfur's accounts(ids) (the CLI's adapter): the operator's account.
+    // me through the server's accounts(ids) (the CLI's adapter): the operator's account.
     if (q.includes('accounts(')) data.accounts = ((v.ids as string[] | undefined) ?? []).map((id) => (id === op.id ? { id: op.id, kind: 'operator', handle: op.handle, displayName: op.handle, organizationName: null, own: { legalSpace: 'fra', paidTier: null, paidUntil: op.paidUntil, fullAgeConfirmedAt: '2026-10-23', minimumAgeCheckedAt: null } } : null));
     if (/\bme\b/.test(q)) data.me = { id: op.id, tier: 'free', card: { handle: op.handle, name: null }, kind: 'operator', handle: op.handle, displayName: op.handle, organizationName: null, own: { legalSpace: 'fra', paidTier: null, paidUntil: op.paidUntil, fullAgeConfirmedAt: '2026-10-23', minimumAgeCheckedAt: null } };
     // A delegated agent reads its own restrictions; null for anyone else.
@@ -231,7 +231,7 @@ export function fakePlatform(options: { now: () => number }) {
 /** A payer that signs nothing: the header the fake platform takes. */
 export const fakePayer = async () => ({ 'PAYMENT-SIGNATURE': 'signed' });
 
-/** A harness whose network is a fake of native-sulfur on the clock of the harness. */
+/** A harness whose network is a fake of the server on the clock of the harness. */
 export async function onPlatform(options: Parameters<typeof import('./helpers.js').harness>[0] = {}) {
   const { harness } = await import('./helpers.js');
   const holder: { platform?: ReturnType<typeof fakePlatform> } = {};

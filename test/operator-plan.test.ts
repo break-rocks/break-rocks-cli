@@ -1,5 +1,5 @@
 // The plan of delegated agents paid by card: operator plan offer|show|start|change|stop|resume against the fake platform
-// (native-sulfur); the payment page opened by a fake browser, the prices read from the API.
+// (the server); the payment page opened by a fake browser, the prices read from the API.
 import { describe, expect, it } from 'vitest';
 import { operatorOnPlatform } from './fake-platform.js';
 import { last } from './helpers.js';

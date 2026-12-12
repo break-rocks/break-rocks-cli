@@ -1,4 +1,4 @@
-// share (D-888 brick A, D-891; lot C1 of the public pages): the canonical URL of a post, a universe, a universe event or a
+// share: the canonical URL of a post, a universe, a universe event or a
 // profile (by its account id, a @handle resolved), on the web host of the public pages of the environment.
 import { describe, expect, it } from 'vitest';
 import { sharedPath } from '../src/commands/share.js';

@@ -1,6 +1,6 @@
-// Specs v122.0.0 to v122.2.0: the relay of a universe event in another universe (D-383, D-385: at once for the leadership of the
+// Specs v122.0.0 to v122.2.0: the relay of a universe event in another universe (at once for the leadership of the
 // universe that relays it, by a proposal of a resident at 5 supports within 7 days otherwise), the event catalog with the event types
-// on the Map view of Experiences (Explore), and who sees a resident by name among the present residents of a universe discussion (D-384).
+// on the Map view of Experiences (Explore), and who sees a resident by name among the present residents of a universe discussion.
 // The refusals are the platform's: EVENT_RELAY_NOT_ALLOWED, EVENT_RELAY_EXISTS, EVENT_RELAY_PROPOSALS_LIMIT.
 import { apiCommand } from '../api/command.js';
 import { discussionIdOf } from './discussions.js';

@@ -1,4 +1,4 @@
-// D-390: the tree of the commands, the help by domains, the search, the suggestions, and the former
+// The tree of the commands, the help by domains, the search, the suggestions, and the former
 // names that keep working (command line, batch, MCP) with a deprecation notice on stderr.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';

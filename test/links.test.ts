@@ -1,4 +1,4 @@
-// Specs v156.0.0 (D-506, D-510, D-512 (6), (8), (9)): the pre-filled links of the creation templates (offline), the short
+// Specs v156.0.0: the pre-filled links of the creation templates (offline), the short
 // links /go/<code> and their daily limit, the settings "The center button opens" and "Share my activity with my close
 // ones". Against a scripted API.
 import { describe, expect, it } from 'vitest';
@@ -135,7 +135,7 @@ describe('the settings of v156', () => {
   });
 });
 
-describe('the app tour of v157 (D-514, D-515)', () => {
+describe('the app tour of v157', () => {
   const TOUR = { state: 'IN_PROGRESS', step: 4, mode: 'LISTEN', voiceLanguage: 'fr', autoAdvance: false, resumeCardClosed: false, newNavigationCardDismissed: false, gestures: [{ gesture: 'DOUBLE_TAP_PLACE', outcome: 'TRIED' }] };
 
   it('reads the state of the app tour', async () => {

@@ -137,7 +137,7 @@ describe('theme check (the model of specs v99, design-lib/lib/theme)', () => {
     expect(contrast.every((p) => p.severity === 'warning' && /^#[0-9A-F]{6}$/.test(p.suggested!))).toBe(true);
     expect(await h.run('theme', 'check', file, '--strict', '--json')).toBe(1);
   });
-  it('warns when the primary would not keep 3:1 on the bar of the places, where the mark of Experiences takes it (D-506)', async () => {
+  it('warns when the primary would not keep 3:1 on the bar of the places, where the mark of Experiences takes it', async () => {
     const doc = theme() as Record<string, any>;
     // 3.3:1 on the page by night, 2.8:1 on the bar of the dim night.
     doc.variants.night.palette.primary = '#666666';
@@ -283,7 +283,7 @@ describe('theme prompt', () => {
     expect(r.prompt).toContain('Ambiance : hémicycle');
     expect(r.prompt).toContain('Zen Maru Gothic');
     expect(themePrompt({ field: 'GAMES', mood: 'neon', name: 'faille', universe: '%gaming' }).prompt).toContain('Mood: neon');
-    // The surfaces of the navigation of D-506: the view selector, the pages bar, the row of pills, the mark on the bar.
+    // The surfaces of the navigation of specs v156.0.0: the view selector, the pages bar, the row of pills, the mark on the bar.
     const nav = themePrompt({ field: 'GAMES', mood: 'neon', name: 'faille', universe: '%gaming' }).prompt;
     expect(nav).toMatch(/view selector/);
     expect(nav).toMatch(/pages bar/);

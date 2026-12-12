@@ -1,5 +1,5 @@
-// Specs v122.3.0 (D-386): the tabs of the long videos, their history (list, remove, clear, pause), hasLongVideos on a
-// universe, and the way a long video is sent (in parts above 500 MB: native-sulfur's upload, sulfur tests). The API is
+// Specs v122.3.0: the tabs of the long videos, their history (list, remove, clear, pause), hasLongVideos on a
+// universe, and the way a long video is sent (in parts above 500 MB: the server's upload, sulfur tests). The API is
 // scripted.
 import { truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -108,7 +108,7 @@ describe('post --long-video', () => {
   });
 });
 
-describe('the audio rendition of a long video (D-928)', () => {
+describe('the audio rendition of a long video', () => {
   const longVideo = { id: 'eu_m1', url: '/p/878c/eu_m1/1/m-1.m3u8', audioUrl: '/p/878c/eu_m1/1/hls_l.m3u8', posterUrl: '/p/878c/eu_m1/1/poster.jpg', durationMs: 200000, width: 1280, height: 720 };
   const post = { id: 'p1', createdAt: '2026-12-12T00:00:00.000Z', author: { handle: 'mei' }, universe: '%e2e/art', text: 'A long video', clip: null, longVideo };
 

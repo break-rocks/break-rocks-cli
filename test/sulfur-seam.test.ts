@@ -1,4 +1,4 @@
-// The seam of the talc requests on the new backend (src/sulfur/fit.ts, talc.ts, media.ts) and the MP4 header reader
+// The seam of the former-API requests on the new backend (src/sulfur/fit.ts, former-api.ts, media.ts) and the MP4 header reader
 // (src/mp4.ts): documents fitted to the server's schema, answers completed, adapters, uploads in one form or in parts.
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -6,14 +6,14 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Sdl } from '../src/api/sdl.js';
 import { fillLeftOut, fitDocument, parseOperations } from '../src/sulfur/fit.js';
-import { subSelection } from '../src/sulfur/talc.js';
+import { subSelection } from '../src/sulfur/former-api.js';
 import { probeMoov } from '../src/mp4.js';
 import { Context, NO_FLAGS } from '../src/context.js';
 import { saveSulfurSession } from '../src/sulfur/session.js';
 import { sulfurUpload, PART_BYTES } from '../src/sulfur/media.js';
 import { harness } from './helpers.js';
 
-const TALC: Sdl = {
+const FORMER: Sdl = {
   query: { post: ['Post', { id: 'ID!' }], me: ['Account'] },
   mutation: { createPost: ['Post', { text: 'String!', universe: 'String', announcement: 'Boolean', policy: 'ReplyPolicy', requestId: 'ID!', input: 'PostInput' }] },
   types: {
@@ -35,9 +35,9 @@ const SERVER: Sdl = {
   },
 };
 
-describe('a talc document fitted to the server', () => {
-  it('leaves out the fields the server lacks, answered null or [] (a talc list)', () => {
-    const f = fitDocument('query($id: ID!) { post(id: $id) { id text tags sources { url } author { id handle widths } } }', { id: 'p1' }, SERVER, TALC);
+describe('a former-API document fitted to the server', () => {
+  it('leaves out the fields the server lacks, answered null or [] (a former-API list)', () => {
+    const f = fitDocument('query($id: ID!) { post(id: $id) { id text tags sources { url } author { id handle widths } } }', { id: 'p1' }, SERVER, FORMER);
     expect(f.document.replace(/\s+/g, ' ')).toBe('query($id: ID!) { post(id: $id) { id text author { id handle } } }');
     expect(f.roots).toEqual([{ key: 'post', name: 'post', kind: 'query' }]);
     const data = fillLeftOut({ post: { id: 'p1', text: 'x', author: { id: 'a', handle: 'h' } } }, f.left);
@@ -46,23 +46,23 @@ describe('a talc document fitted to the server', () => {
 
   it('drops an argument the server does not take when empty, refuses it when given; retypes the variables', () => {
     const doc = 'mutation($text: String!, $announcement: Boolean, $policy: ReplyPolicy, $requestId: ID!) { createPost(text: $text, announcement: $announcement, policy: $policy, requestId: $requestId) { id } }';
-    const f = fitDocument(doc, { text: 'hi', announcement: null, policy: 'everyone', requestId: 'r' }, SERVER, TALC);
+    const f = fitDocument(doc, { text: 'hi', announcement: null, policy: 'everyone', requestId: 'r' }, SERVER, FORMER);
     expect(f.document.replace(/\s+/g, ' ')).toBe('mutation($text: String!, $policy: String, $requestId: ID) { createPost(text: $text, policy: $policy, requestId: $requestId) { id } }');
     expect(f.variables).toEqual({ text: 'hi', policy: 'everyone', requestId: 'r' });
-    expect(() => fitDocument(doc, { text: 'hi', announcement: true, policy: null, requestId: 'r' }, SERVER, TALC)).toThrow(expect.objectContaining({ code: 'NOT_AVAILABLE' }));
+    expect(() => fitDocument(doc, { text: 'hi', announcement: true, policy: null, requestId: 'r' }, SERVER, FORMER)).toThrow(expect.objectContaining({ code: 'NOT_AVAILABLE' }));
   });
 
   it('refuses a root field not served and a required argument missing; fits an input variable', () => {
-    expect(() => fitDocument('{ me { id } }', {}, SERVER, TALC)).toThrow(expect.objectContaining({ code: 'NOT_AVAILABLE', details: expect.objectContaining({ operation: 'me' }) }));
-    expect(() => fitDocument('{ threadMessages { next } }', {}, SERVER, TALC)).toThrow(/requires an argument/);
-    const f = fitDocument('mutation($i: PostInput, $t: String!) { createPost(text: $t, input: $i) { id } }', { t: 'x', i: { a: '1', b: null } }, SERVER, TALC);
+    expect(() => fitDocument('{ me { id } }', {}, SERVER, FORMER)).toThrow(expect.objectContaining({ code: 'NOT_AVAILABLE', details: expect.objectContaining({ operation: 'me' }) }));
+    expect(() => fitDocument('{ threadMessages { next } }', {}, SERVER, FORMER)).toThrow(/requires an argument/);
+    const f = fitDocument('mutation($i: PostInput, $t: String!) { createPost(text: $t, input: $i) { id } }', { t: 'x', i: { a: '1', b: null } }, SERVER, FORMER);
     expect(f.variables).toEqual({ t: 'x', i: { a: '1' } });
-    expect(() => fitDocument('mutation($i: PostInput, $t: String!) { createPost(text: $t, input: $i) { id } }', { t: 'x', i: { b: 'filled' } }, SERVER, TALC)).toThrow(/i\.b/);
+    expect(() => fitDocument('mutation($i: PostInput, $t: String!) { createPost(text: $t, input: $i) { id } }', { t: 'x', i: { b: 'filled' } }, SERVER, FORMER)).toThrow(/i\.b/);
   });
 
   it('keeps the variables used inside a literal object, and reads aliases and inline fragments', () => {
     const doc = 'mutation($a: String, $t: String!) { made: createPost(text: $t, input: { a: $a }) { id ... on Post { text tags } } }';
-    const f = fitDocument(doc, { a: '1', t: 'x' }, SERVER, TALC);
+    const f = fitDocument(doc, { a: '1', t: 'x' }, SERVER, FORMER);
     expect(f.variables).toEqual({ a: '1', t: 'x' });
     expect(f.document).toContain('made: createPost(text: $t, input: { a: $a })');
     expect(f.document).not.toContain('tags');
@@ -190,7 +190,7 @@ describe('commands through the seam on the new backend', () => {
     expect(save.variables).toMatchObject({ input: { kind: 'PLACE', targetId: 'N1', name: 'Tour Eiffel', point: { lat: 48.85, lon: 2.29 } } });
   });
 
-  it('follows with follow(address), and answers the talc Follow', async () => {
+  it('follows with follow(address), and answers the former-API Follow', async () => {
     const { h, sent } = cell((q) => (q.includes('follow(') ? { follow: { account: { id: 'eu_b' }, universes: [] } } : { accounts: [{ id: 'eu_b', handle: 'bob' }] }));
     expect(await h.run('accounts', 'follow', '@bob', '--json')).toBe(0);
     expect(sent[0]).toMatchObject({ variables: { a: '@bob' } });

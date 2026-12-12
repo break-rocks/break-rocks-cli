@@ -1,4 +1,4 @@
-// Local agents (D-235): the delegated agents kept on this device, each in agents/<name>/agent.json
+// Local agents: the delegated agents kept on this device, each in agents/<name>/agent.json
 // (operator id, agent id, environment, cell, when created, where its key is) with its private key in
 // the system keychain, or in agents/<name>/key.pem (0600) without one. A key is never printed; the
 // keychain holds it under the account "agent:<agent id>".

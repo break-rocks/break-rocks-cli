@@ -3,7 +3,7 @@
 // inside itself), the document of a request with the arguments given, and the JSON Schemas of the inputs and the outputs
 // of the commands, for --json, `breakrocks schema` and the MCP tools. Two schemas are read: the former API contract
 // (src/api/schema.generated.ts, API v2), which the commands not migrated yet are written against and which the seam of
-// src/sulfur/talc.ts translates at run time, and the schema the server serves (src/sulfur/schema.generated.ts, SERVED),
+// src/sulfur/former-api.ts translates at run time, and the schema the server serves (src/sulfur/schema.generated.ts, SERVED),
 // which migrated commands are written against and sent as they are (docs/former-api-layer-removal.md).
 import type { JsonSchema } from '../schema.js';
 import { SCHEMA as GENERATED } from './schema.generated.js';
@@ -160,7 +160,7 @@ export type Contract = {
   documentOf: (op: Operation, given: readonly string[], select?: string) => string; inputSchema: (raw: string, depth?: number) => JsonSchema; outputSchema: (raw: string, depth?: number, path?: readonly string[]) => JsonSchema;
 };
 
-/** The former API contract's reader: the commands not migrated yet (their documents translated by src/sulfur/talc.ts). */
+/** The former API contract's reader: the commands not migrated yet (their documents translated by src/sulfur/former-api.ts). */
 export const FORMER: Contract = contractOf(CONTRACT);
 /** The served schema's reader: the commands written against what the server serves, sent as they are. */
 export const SERVED: Contract = contractOf(SERVER);

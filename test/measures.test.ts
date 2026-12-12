@@ -14,7 +14,7 @@ describe('platform measures and terms', () => {
     expect(calls.at(-1)).toMatchObject({ field: 'appealPlatformMeasure', variables: { measureId: 'pm1', text: 'A quote' } });
     expect(h.lines.at(-1)).toBe('pm1  CONTENT_REMOVAL  article 4  2026-11-01T10:00:00.000Z  appeal OPEN');
   });
-  it('shows a measure against a universe and the removed search words, with universe in JSON (D-397, D-398)', async () => {
+  it('shows a measure against a universe and the removed search words, with universe in JSON', async () => {
     const theme = { id: 'pm2', kind: 'CONTENT_REMOVAL', article: 0, startsAt: '2026-11-16T10:00:00.000Z', endsAt: null, cancelled: false, appealableUntil: null, appeal: null, statement: 'Theme', universe: '%paris', snippet: null, subjectWhere: null };
     const words = { ...theme, id: 'pm3', universe: null, snippet: 'spam, scam', subjectWhere: '%paris' };
     const { h, calls } = scripted({ myPlatformMeasures: { items: [theme, words], next: null } });
@@ -100,7 +100,7 @@ describe('advertising', () => {
   });
 });
 
-describe('refusals of an appeal (D-398)', () => {
+describe('refusals of an appeal', () => {
   it('gives the sentence of PLATFORM_APPEAL_LEADERSHIP_ONLY and PLATFORM_APPEAL_EXISTS answered without one', async () => {
     for (const [code, sentence] of [['PLATFORM_APPEAL_LEADERSHIP_ONLY', 'A measure against a universe is appealed by its leadership only'], ['PLATFORM_APPEAL_EXISTS', 'This measure is already appealed: one appeal per measure, whoever filed it']]) {
       const h = harness({ env: { BREAKROCKS_SULFUR_URL: 'https://api.test' }, fetch: async () => Response.json({ data: null, errors: [sulfurError({ errorType: code, message: code })] }) });

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://break.rocks/specs/contracts/experiences/definition.schema.json",
   "title": "The experience template, breakrocks.experience/4",
-  "description": "The definition document of an experience of the engines route/1, challenge/1 and, since v136.5.0, visit/1; since D-461, challenge/2 (the simple challenge measured by the device) and meetup/1 (the attendance meetup); since D-467, multiday/1 (the multi-day challenge), rounds/1 (the multi-round challenge) and tournament/1 (the simple tournament); since D-481, tournament/2 (the tournament, contracts/experiences.md § Tournaments); since D-498, contest/1 (the judged contest, contracts/experiences.md § Judged contests (contest/1)) (contracts/experiences.md § The experience template, breakrocks.experience/4). Closed: an unknown field is refused; 16 KB at most in UTF-8 (DOCUMENT_TOO_LARGE). The platform checks the rest (checkExperience): the visible characters, the name rules beyond this pattern, a name free in its owner, the route readable, the ranking measure supported by the engine, the parameters within the bounds of their field; for visit/1, the stage keys unique and the keys of order.first and order.last among them, completion.atLeast and the bounds of its parameter at most the number of stages, each placeId a public point of interest (its point then set by the platform), the names and the notes in visible characters. The place experiences keep breakrocks.experience/3 (engine presence/3), never this format.",
+  "description": "The definition document of an experience of the engines route/1, challenge/1 and, since v136.5.0, visit/1; challenge/2 (the simple challenge measured by the device) and meetup/1 (the attendance meetup); multiday/1 (the multi-day challenge), rounds/1 (the multi-round challenge) and tournament/1 (the simple tournament); tournament/2 (the tournament, contracts/experiences.md § Tournaments); contest/1 (the judged contest, contracts/experiences.md § Judged contests (contest/1)) (contracts/experiences.md § The experience template, breakrocks.experience/4). Closed: an unknown field is refused; 16 KB at most in UTF-8 (DOCUMENT_TOO_LARGE). The platform checks the rest (checkExperience): the visible characters, the name rules beyond this pattern, a name free in its owner, the route readable, the ranking measure supported by the engine, the parameters within the bounds of their field; for visit/1, the stage keys unique and the keys of order.first and order.last among them, completion.atLeast and the bounds of its parameter at most the number of stages, each placeId a public point of interest (its point then set by the platform), the names and the notes in visible characters. The place experiences keep breakrocks.experience/3 (engine presence/3), never this format.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "engine", "owner", "name", "title", "instruction"],
@@ -24,7 +24,7 @@
       "required": ["name", "version"],
       "properties": {
         "name": { "enum": ["route", "challenge", "visit", "meetup", "multiday", "rounds", "tournament", "contest"] },
-        "version": { "description": "1; since D-461, also 2 for challenge (challenge/2, the simple challenge measured by the device); since D-481, also 2 for tournament (tournament/2, the tournament); every other engine has its version 1 only.", "enum": [1, 2] }
+        "version": { "description": "1; also 2 for challenge (challenge/2, the simple challenge measured by the device); also 2 for tournament (tournament/2, the tournament); every other engine has its version 1 only.", "enum": [1, 2] }
       }
     },
     "owner": {
@@ -48,7 +48,7 @@
       "items": { "enum": ["PHYSICAL_EFFORT", "RISKY_PLACE"] }
     },
     "ranking": {
-      "description": "challenge/1 and, since D-461, challenge/2 only, declared by the creator: the experience participants of one group experience instance are ranked on this measure (the measure of the challenge; COUNT only for challenge/2), in this order. Absent: no ranking. route/1, visit/1, meetup/1 and, since D-467, multiday/1, rounds/1 and tournament/1 have none.",
+      "description": "challenge/1 and challenge/2 only, declared by the creator: the experience participants of one group experience instance are ranked on this measure (the measure of the challenge; COUNT only for challenge/2), in this order. Absent: no ranking. route/1, visit/1, meetup/1 and multiday/1, rounds/1 and tournament/1 have none.",
       "type": "object",
       "additionalProperties": false,
       "required": ["measure", "order"],
@@ -58,7 +58,7 @@
       }
     },
     "parameters": {
-      "description": "challenge/1, since v136.5.0 visit/1 and, since D-467, multiday/1 (target, days): the experience parameters a reuse (the sign \":\") may change, each bound to one field of the engine block, one per field, keys unique, min <= default <= max (checked by the platform: PARAMETER_KEY_TWICE, PARAMETER_FIELD_TWICE, PARAMETER_BOUNDS_INVALID, PARAMETER_OUT_OF_BOUNDS); absent: none. Since D-510, no number is set (3 at most until then): one per field of the engine block bounds them, and a reuse is 2,000 characters at most.",
+      "description": "challenge/1, since v136.5.0 visit/1 and multiday/1 (target, days): the experience parameters a reuse (the sign \":\") may change, each bound to one field of the engine block, one per field, keys unique, min <= default <= max (checked by the platform: PARAMETER_KEY_TWICE, PARAMETER_FIELD_TWICE, PARAMETER_BOUNDS_INVALID, PARAMETER_OUT_OF_BOUNDS); absent: none. No number is set (3 at most until then): one per field of the engine block bounds them, and a reuse is 2,000 characters at most.",
       "type": "array",
       "items": { "$ref": "#/$defs/parameter" }
     },
@@ -83,11 +83,11 @@
     },
     "challenge": { "$ref": "#/$defs/challenge" },
     "visit": { "$ref": "#/$defs/visit" },
-    "meetup": { "description": "meetup/1 (since D-461): the attendance meetup.", "$ref": "#/$defs/meetup" },
-    "multiday": { "description": "multiday/1 (since D-467): the multi-day challenge.", "$ref": "#/$defs/multiday" },
-    "rounds": { "description": "rounds/1 (since D-467): the multi-round challenge.", "$ref": "#/$defs/rounds" },
-    "tournament": { "description": "tournament/1 (since D-467): the simple tournament; since D-481, tournament/2: the tournament (the fields each version takes: $defs/tournament).", "$ref": "#/$defs/tournament" },
-    "contest": { "description": "contest/1 (since D-498): the judged contest.", "$ref": "#/$defs/contest" }
+    "meetup": { "description": "meetup/1: the attendance meetup.", "$ref": "#/$defs/meetup" },
+    "multiday": { "description": "multiday/1: the multi-day challenge.", "$ref": "#/$defs/multiday" },
+    "rounds": { "description": "rounds/1: the multi-round challenge.", "$ref": "#/$defs/rounds" },
+    "tournament": { "description": "tournament/1: the simple tournament; tournament/2: the tournament (the fields each version takes: $defs/tournament).", "$ref": "#/$defs/tournament" },
+    "contest": { "description": "contest/1: the judged contest.", "$ref": "#/$defs/contest" }
   },
   "allOf": [
     {
@@ -222,7 +222,7 @@
       "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 240 }
     },
     "contest": {
-      "description": "The engine contest/1 (since D-498, the judged contest; contracts/experiences.md § Judged contests (contest/1)). What the schema cannot say (checkExperience): the keys of the contest categories and of the criteria unique (CATEGORY_KEY_TWICE, CRITERION_KEY_TWICE), submissionHours fewer than endsWithinHours (SUBMISSIONS_BEYOND_DURATION), the names in visible characters (TEXT_TOO_LONG), the jury mode a universe imposes (JURY_MODE_IMPOSED); the fields of a mode the winners do not take, the schema refuses them (SCHEMA), answered CONTEST_FIELD_NOT_OF_MODE by the platform.",
+      "description": "The engine contest/1 (the judged contest; contracts/experiences.md § Judged contests (contest/1)). What the schema cannot say (checkExperience): the keys of the contest categories and of the criteria unique (CATEGORY_KEY_TWICE, CRITERION_KEY_TWICE), submissionHours fewer than endsWithinHours (SUBMISSIONS_BEYOND_DURATION), the names in visible characters (TEXT_TOO_LONG), the jury mode a universe imposes (JURY_MODE_IMPOSED); the fields of a mode the winners do not take, the schema refuses them (SCHEMA), answered CONTEST_FIELD_NOT_OF_MODE by the platform.",
       "type": "object",
       "additionalProperties": false,
       "required": ["forms", "categories", "entries", "winners", "entriesShown", "datedProof", "submissionHours", "endsWithinHours"],
@@ -325,7 +325,7 @@
           "not": { "const": "id" }
         },
         "field": {
-          "description": "The field of the engine block it sets (challenge/1: target, the value of target.atLeast or target.atMost; endsWithinHours. visit/1: atLeast, the value of completion.atLeast; since D-449, spanDays, the number of days, from 1 to 30. Since D-467, multiday/1: target, the value of target.atLeast, the target of the day; days, the number of challenge days, from 1 to 30).",
+          "description": "The field of the engine block it sets (challenge/1: target, the value of target.atLeast or target.atMost; endsWithinHours. visit/1: atLeast, the value of completion.atLeast; spanDays, the number of days, from 1 to 30. multiday/1: target, the value of target.atLeast, the target of the day; days, the number of challenge days, from 1 to 30).",
           "enum": ["target", "endsWithinHours", "atLeast", "spanDays", "days"]
         },
         "min": { "type": "integer", "minimum": 1 },
@@ -334,11 +334,11 @@
       }
     },
     "measuringMeans": {
-      "description": "Since D-467, for a count of multiday/1 or of a challenge round of rounds/1: a measuring means of the device, as challenge.measuredBy of challenge/2 (each behind its own switch); absent: by hand.",
+      "description": "For a count of multiday/1 or of a challenge round of rounds/1: a measuring means of the device, as challenge.measuredBy of challenge/2 (each behind its own switch); absent: by hand.",
       "enum": ["HEALTH_STEPS", "VOICE_COUNT", "SOUND_COUNT", "CAMERA_COUNT"]
     },
     "multiday": {
-      "description": "The engine multiday/1 (since D-467, the multi-day challenge): a count with a target of the day, or nothing to measure (NONE: the challenge day is done by saying so), every challenge day for days challenge days; no proof media, no validation by people.",
+      "description": "The engine multiday/1 (the multi-day challenge): a count with a target of the day, or nothing to measure (NONE: the challenge day is done by saying so), every challenge day for days challenge days; no proof media, no validation by people.",
       "type": "object",
       "additionalProperties": false,
       "required": ["days", "measure"],
@@ -360,7 +360,7 @@
       "else": { "properties": { "unit": false, "target": false, "measuredBy": false } }
     },
     "challengeRound": {
-      "description": "A challenge round of rounds/1 (since D-467): its key (unique in the challenge rounds, ROUND_KEY_TWICE; what the events name), its name, and what it measures, as a simple challenge.",
+      "description": "A challenge round of rounds/1: its key (unique in the challenge rounds, ROUND_KEY_TWICE; what the events name), its name, and what it measures, as a simple challenge.",
       "type": "object",
       "additionalProperties": false,
       "required": ["key", "name", "measure"],
@@ -398,7 +398,7 @@
       ]
     },
     "rounds": {
-      "description": "The engine rounds/1 (since D-467, the multi-round challenge): 2 to 10 challenge rounds done in their order, all required, within endsWithinHours; no proof media, no validation by people.",
+      "description": "The engine rounds/1 (the multi-round challenge): 2 to 10 challenge rounds done in their order, all required, within endsWithinHours; no proof media, no validation by people.",
       "type": "object",
       "additionalProperties": false,
       "required": ["rounds", "endsWithinHours"],
@@ -407,9 +407,9 @@
         "endsWithinHours": { "description": "An experience instance ends at the latest this many hours after it went in progress (1 to 168).", "type": "integer", "minimum": 1, "maximum": 168 }
       }
     },
-    "matchKey": { "description": "Since D-481: the key of a match challenge or of a measure of a tournament, unique in its list.", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,29}$" },
+    "matchKey": { "description": "The key of a match challenge or of a measure of a tournament, unique in its list.", "type": "string", "pattern": "^[a-z][a-z0-9-]{0,29}$" },
     "tournament": {
-      "description": "The engine tournament/1 (since D-467, the simple tournament): a single elimination of 4 to 32 tournament entrants, each tournament match decided by the experience organizer; what is played is said by the instruction; endsWithinHours only, 1 to 168. Since D-481, also the engine tournament/2 (the tournament): every field below, the version of the engine choosing which (allOf of the document; contracts/experiences.md § Tournaments). What the schema cannot say (checkExperience): the profile and the format of one kind (PROFILE_FORMAT_MISMATCH), the keys of the challenges and of the measures unique and known (MATCH_KEY_TWICE, MATCH_KEY_UNKNOWN), qualifiers fewer than the size of a tournament pool (POOL_QUALIFIERS_INVALID), discards for RACES_AND_PLACE_POINTS only and fewer than its rounds, a threshold measure for CUSTOM only (TOURNAMENT_FIELD_NOT_OF_PROFILE).",
+      "description": "The engine tournament/1 (the simple tournament): a single elimination of 4 to 32 tournament entrants, each tournament match decided by the experience organizer; what is played is said by the instruction; endsWithinHours only, 1 to 168. Also the engine tournament/2 (the tournament): every field below, the version of the engine choosing which (allOf of the document; contracts/experiences.md § Tournaments). What the schema cannot say (checkExperience): the profile and the format of one kind (PROFILE_FORMAT_MISMATCH), the keys of the challenges and of the measures unique and known (MATCH_KEY_TWICE, MATCH_KEY_UNKNOWN), qualifiers fewer than the size of a tournament pool (POOL_QUALIFIERS_INVALID), discards for RACES_AND_PLACE_POINTS only and fewer than its rounds, a threshold measure for CUSTOM only (TOURNAMENT_FIELD_NOT_OF_PROFILE).",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -471,13 +471,13 @@
             { "type": "object", "additionalProperties": false, "required": ["level", "referees"], "properties": { "level": { "const": "REFEREED" }, "referees": { "type": "boolean" } } }
           ]
         },
-        "contestHours": { "description": "tournament/2 (since D-490 (1)): the hours a validated result may be contested, 1 to 24 (24 when absent: the default D-490 guarantees); the experience organizer lowers it at the creation for a tournament of one day; a result is final only once they passed, and the bracket after the tournament pools waits for that.", "type": "integer", "minimum": 1, "maximum": 24 },
+        "contestHours": { "description": "tournament/2: the hours a validated result may be contested, 1 to 24 (24 when absent: the default); the experience organizer lowers it at the creation for a tournament of one day; a result is final only once they passed, and the bracket after the tournament pools waits for that.", "type": "integer", "minimum": 1, "maximum": 24 },
         "datedProof": { "description": "tournament/2: NONE, OPTIONAL (a declaration may carry a dated proof) or REQUIRED (every declaration carries one; the mode Remote witnesses requires it).", "enum": ["NONE", "OPTIONAL", "REQUIRED"] },
-        "endsWithinHours": { "description": "An experience instance ends at the latest this many hours after it went in progress: 1 to 168 for tournament/1; since D-481, 1 to 2,880 (120 days) for tournament/2.", "type": "integer", "minimum": 1, "maximum": 2880 }
+        "endsWithinHours": { "description": "An experience instance ends at the latest this many hours after it went in progress: 1 to 168 for tournament/1; 1 to 2,880 (120 days) for tournament/2.", "type": "integer", "minimum": 1, "maximum": 2880 }
       }
     },
     "meetup": {
-      "description": "The engine meetup/1 (since D-461, the attendance meetup): no measure, no target, no proof media; its experience participants prove their presence by the organizer code.",
+      "description": "The engine meetup/1 (the attendance meetup): no measure, no target, no proof media; its experience participants prove their presence by the organizer code.",
       "type": "object",
       "additionalProperties": false,
       "required": ["endsWithinHours"],
@@ -491,7 +491,7 @@
       }
     },
     "challenge": {
-      "description": "The engines challenge/1 and, since D-461, challenge/2 (the simple challenge measured by the device: measuredBy required, COUNT only, proof.validation DEVICE_MEASURED without media).",
+      "description": "The engines challenge/1 and challenge/2 (the simple challenge measured by the device: measuredBy required, COUNT only, proof.validation DEVICE_MEASURED without media).",
       "type": "object",
       "additionalProperties": false,
       "required": ["measure", "proof", "endsWithinHours"],
@@ -501,7 +501,7 @@
           "enum": ["COUNT", "TIME", "NONE"]
         },
         "measuredBy": {
-          "description": "challenge/2 only (since D-461): the measuring means of the device: HEALTH_STEPS (the steps the device and a watch connected to it recorded, read from the health data of the device with the health consent of the person, for that experience instance only or for always), VOICE_COUNT (the numbers the person says aloud), SOUND_COUNT (the repetitions of a sound), CAMERA_COUNT (the repetitions of a movement in front of the camera). Absent in challenge/1 (measured by hand).",
+          "description": "challenge/2 only: the measuring means of the device: HEALTH_STEPS (the steps the device and a watch connected to it recorded, read from the health data of the device with the health consent of the person, for that experience instance only or for always), VOICE_COUNT (the numbers the person says aloud), SOUND_COUNT (the repetitions of a sound), CAMERA_COUNT (the repetitions of a movement in front of the camera). Absent in challenge/1 (measured by hand).",
           "enum": ["HEALTH_STEPS", "VOICE_COUNT", "SOUND_COUNT", "CAMERA_COUNT"]
         },
         "unit": { "description": "COUNT only: what is counted (\"squats\").", "$ref": "#/$defs/text30" },
@@ -529,11 +529,11 @@
               "items": { "enum": ["IMAGE", "VIDEO"] }
             },
             "validation": {
-              "description": "Who validates a proof: ORGANIZER (the organizer of a group run), PARTICIPANT_VOTE (the other participants of a group run), SELF_REPORTED (nobody; the proof is optional and the result marked self-reported); since D-461, DEVICE_MEASURED (challenge/2 only: nobody, the count is measured by the device; a count entered or changed by hand is self-reported).",
+              "description": "Who validates a proof: ORGANIZER (the organizer of a group run), PARTICIPANT_VOTE (the other participants of a group run), SELF_REPORTED (nobody; the proof is optional and the result marked self-reported); DEVICE_MEASURED (challenge/2 only: nobody, the count is measured by the device; a count entered or changed by hand is self-reported).",
               "enum": ["ORGANIZER", "PARTICIPANT_VOTE", "SELF_REPORTED", "DEVICE_MEASURED"]
             },
             "dated": {
-              "description": "Since D-489 (challenge/1 only): true, the proof is a dated proof, its media carrying the proof code the platform gave within 30 minutes (contracts/experiences.md § Dated proofs); absent: false. The evaluator is unchanged: the platform checks the proof code before it.",
+              "description": "challenge/1 only: true, the proof is a dated proof, its media carrying the proof code the platform gave within 30 minutes (contracts/experiences.md § Dated proofs); absent: false. The evaluator is unchanged: the platform checks the proof code before it.",
               "const": true
             }
           }
@@ -571,7 +571,7 @@
       "pattern": "^[a-z][a-z0-9-]{0,29}$"
     },
     "visitStage": {
-      "description": "A visit stage (D-436 (V-2)): a point of interest (placeId, preferred, its place card shown) or a free named point.",
+      "description": "A visit stage: a point of interest (placeId, preferred, its place card shown) or a free named point.",
       "type": "object",
       "additionalProperties": false,
       "required": ["key", "name", "point"],
@@ -604,7 +604,7 @@
           "type": "boolean"
         },
         "note": {
-          "description": "A short note of the creator for this visit stage (D-436 (V-13)), translated as the title and the instruction. Absent: none.",
+          "description": "A short note of the creator for this visit stage, translated as the title and the instruction. Absent: none.",
           "$ref": "#/$defs/text200"
         },
         "proof": {
@@ -619,7 +619,7 @@
       }
     },
     "visit": {
-      "description": "The engine visit/1 (since v136.5.0, D-436): a set of visit stages done within a number of days, in the order mode its creator sets.",
+      "description": "The engine visit/1 (since v136.5.0): a set of visit stages done within a number of days, in the order mode its creator sets.",
       "type": "object",
       "additionalProperties": false,
       "required": ["stages", "order", "spanDays"],
@@ -645,7 +645,7 @@
           "then": { "properties": { "first": false, "last": false } }
         },
         "completion": {
-          "description": "The completion threshold: atLeast, at least this many visit stages done, an experience parameter a reuse may change (D-436 (V-4)); absent, every visit stage that is not optional (V-4). Set while writing: optional visit stages count towards atLeast, from 1 to the number of stages (THRESHOLD_BEYOND_STAGES), and at least 1 visit stage done in every case.",
+          "description": "The completion threshold: atLeast, at least this many visit stages done, an experience parameter a reuse may change; absent, every visit stage that is not optional. Set while writing: optional visit stages count towards atLeast, from 1 to the number of stages (THRESHOLD_BEYOND_STAGES), and at least 1 visit stage done in every case.",
           "type": "object",
           "additionalProperties": false,
           "required": ["atLeast"],
@@ -654,13 +654,13 @@
           }
         },
         "spanDays": {
-          "description": "The duration the creator sets, 1 to 30 days, by the clock, its pauses included (D-436 (V-10)); set while writing: days of 24 hours from the moment the experience instance went in progress. Since D-449, an experience parameter bound to spanDays lets a reuse change it within its bounds (its default this value).",
+          "description": "The duration the creator sets, 1 to 30 days, by the clock, its pauses included; set while writing: days of 24 hours from the moment the experience instance went in progress. An experience parameter bound to spanDays lets a reuse change it within its bounds (its default this value).",
           "type": "integer",
           "minimum": 1,
           "maximum": 30
         },
         "routeId": {
-          "description": "A route linked only to draw its line (D-436 (V-3)); set while writing: a route of the owner (a universe route of its universe for a visit experience of a universe), as route.routeId of route/1, the visit experience never more visible than it (EXPERIENCE_VISIBILITY_NOT_ALLOWED); since D-449, also a PUBLIC route of another account, which never lowers the visit experience, refused when a block stands between its author and the owner, and never for an experience of the social platform; ROUTE_NOT_AVAILABLE otherwise; its latest route version is drawn, only while it is PUBLIC; it judges nothing.",
+          "description": "A route linked only to draw its line; set while writing: a route of the owner (a universe route of its universe for a visit experience of a universe), as route.routeId of route/1, the visit experience never more visible than it (EXPERIENCE_VISIBILITY_NOT_ALLOWED); also a PUBLIC route of another account, which never lowers the visit experience, refused when a block stands between its author and the owner, and never for an experience of the social platform; ROUTE_NOT_AVAILABLE otherwise; its latest route version is drawn, only while it is PUBLIC; it judges nothing.",
           "$ref": "#/$defs/id"
         }
       }

@@ -1,9 +1,9 @@
-// The app tour of specs v157.0.0 (D-514, D-515; contracts/onboarding.md § The app tour): Settings.tour, what the apps keep with
+// The app tour of specs v157.0.0 (contracts/onboarding.md § The app tour): Settings.tour, what the apps keep with
 // the account. The tour itself (the steps, the hidden gesture demos, the tour voice) is played by the mobile apps only, in a
 // window below 600 pixels; the CLI reads its state and writes what a terminal can do honestly: "Skip the tour" and the three
 // preferences (the default tour mode, the voice language, "Move on alone after a successful gesture"). It never starts,
 // resumes, replays nor finishes the tour (`step`, `gestures`, IN_PROGRESS and FINISHED are written by the apps as the user
-// plays it; a replay writes `gestures` only), nor closes the cards. An agent operator has no app tour (D-515).
+// plays it; a replay writes `gestures` only), nor closes the cards. An agent operator has no app tour.
 import { apiCommand } from '../api/command.js';
 import { cliRefusal, usageError } from '../errors.js';
 import type { Context } from '../context.js';
@@ -14,7 +14,7 @@ const TOUR = '{ tour { state step mode voiceLanguage autoAdvance resumeCardClose
 
 /** The session of an agent operator account (its key signs in): it has no app tour. A delegated agent acts for its operator, the API says. */
 function notForOperator(ctx: Context): void {
-  if ((sessionKind(ctx) ?? ctx.profile().kind) === 'operator') throw cliRefusal('NO_APP_TOUR_FOR_AGENT_OPERATOR', 'An agent operator has no app tour (D-515): the app tour is for the account of a human, played in the mobile apps');
+  if ((sessionKind(ctx) ?? ctx.profile().kind) === 'operator') throw cliRefusal('NO_APP_TOUR_FOR_AGENT_OPERATOR', 'An agent operator has no app tour: the app tour is for the account of a human, played in the mobile apps');
 }
 
 type Tour = { state: string; step?: number | null; mode?: string | null; voiceLanguage?: string | null; autoAdvance?: boolean; resumeCardClosed?: boolean; newNavigationCardDismissed?: boolean; gestures?: { gesture: string; outcome: string }[] };
@@ -39,7 +39,7 @@ export const tourText = (r: unknown) => {
 
 export const tourShow = apiCommand({
   name: 'me tour', summary: 'The app tour of the account: its state, its mode, its voice language (mySettings.tour)',
-  description: 'NOT_STARTED, NEW_NAVIGATION (derived for an account created before the app tour), IN_PROGRESS (with its step, 1 to 8), FINISHED or SKIPPED, the default tour mode, the voice language, "Move on alone after a successful gesture" and the hidden gestures reached. The app tour is played by the mobile apps, on a phone; an agent operator has no app tour (D-515).',
+  description: 'NOT_STARTED, NEW_NAVIGATION (derived for an account created before the app tour), IN_PROGRESS (with its step, 1 to 8), FINISHED or SKIPPED, the default tour mode, the voice language, "Move on alone after a successful gesture" and the hidden gestures reached. The app tour is played by the mobile apps, on a phone; an agent operator has no app tour.',
   kind: 'query', op: 'mySettings', select: TOUR, text: tourText,
   prepare: (i, ctx) => { notForOperator(ctx); return i; },
   examples: ['breakrocks me tour', 'breakrocks me tour --json --fields tour.state'],
@@ -57,7 +57,7 @@ export const tourSkip = apiCommand({
 
 export const tourSet = apiCommand({
   name: 'me tour set', summary: 'Choose the tour mode, the voice language or the auto move on option (setSettings tour)',
-  description: 'The preferences kept with the account for the app tour: --mode READ, LISTEN or BOTH (the default tour mode), --voice-language (one of the 20 languages of the apps, BCP 47), --auto-advance or --no-auto-advance ("Move on alone after a successful gesture", off by default; the apps apply it only while "Nothing disappears on its own" is off, D-515). A field not given stays. The state, the step and the gestures are written by the apps as the tour is played.',
+  description: 'The preferences kept with the account for the app tour: --mode READ, LISTEN or BOTH (the default tour mode), --voice-language (one of the 20 languages of the apps, BCP 47), --auto-advance or --no-auto-advance ("Move on alone after a successful gesture", off by default; the apps apply it only while "Nothing disappears on its own" is off). A field not given stays. The state, the step and the gestures are written by the apps as the tour is played.',
   kind: 'mutation', op: 'setSettings', dry: true, flatten: ['input', 'input.tour'],
   hide: [...settingsBut('tour'), 'input.tour.state', 'input.tour.step', 'input.tour.gestures', 'input.tour.resumeCardClosed', 'input.tour.newNavigationCardDismissed'],
   descriptions: { mode: 'The default tour mode: READ, LISTEN or BOTH', voiceLanguage: 'The voice language (BCP 47: fr, en…)', autoAdvance: '"Move on alone after a successful gesture": --auto-advance, or --no-auto-advance' },

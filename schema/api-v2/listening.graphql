@@ -1,46 +1,10 @@
-# Background listening and listening queues (since D-928; building: not yet): features/posts/background-listening.feature,
-# listening-queues.feature; the rules and the longer descriptions: contracts/listening.md; the audio rendition:
-# contracts/media.md § Background listening; errors.md § Background listening. The listening queue of a device is kept
-# on the device and never sent: no operation writes it. LongVideo.audioUrl is in playlists.graphql, the AI action kind
-# LISTENING_CRITERIA and AiResult.listeningCriteria in ai.graphql.
-
-"""
-Since D-928: listening criteria as a language model read them from a listening prompt (AiResult.listeningCriteria),
-the same fields as ListeningCriteriaInput, which the app shows and lets the caller change before it composes the
-generated listening queue. A tag, a universe or an account the language model named that does not exist is left out.
-"""
 type ListeningCriteria {
-  """
-  The tags, without "#"; empty when none.
-  """
   tags: [String!]!
-  """
-  The universes, as their addresses; empty when none.
-  """
   universes: [String!]!
-  """
-  The accounts, by their ids; empty when none.
-  """
   accountIds: [ID!]!
-  """
-  The languages (ISO 639-1); empty: the languages of the caller.
-  """
   languages: [String!]!
-  """
-  The length of the generated listening queue, in minutes (15 to 240; 60 when the listening prompt gave none).
-  """
   minutes: Int!
-  """
-  The shortest item, in minutes; null when the listening prompt gave none.
-  """
   shortestMinutes: Int
-  """
-  The longest item, in minutes; null when the listening prompt gave none.
-  """
   longestMinutes: Int
-  """
-  How recent, in days; null when the listening prompt gave none.
-  """
   postedWithinDays: Int
 }
-

@@ -2,7 +2,7 @@
 // ("Do this route"), exported to and imported from GPX, the privacy zones that hide their parts near home; the
 // routing of the cartography (route: snapped to the streets and paths on request; ROUTE_NO_WAY, ROUTE_TOO_LONG
 // since v101.4.0); and the layers of the map of an area (map cells of resolution 6, 4 at most): the routes,
-// the placed posts (the placed channels left the map with D-469: mapChannels deprecated, map channels withdrawn), and the places with a recent post. The writes offer --dry-run.
+// the placed posts (the placed channels left the map: mapChannels deprecated, map channels withdrawn), and the places with a recent post. The writes offer --dry-run.
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { apiCommand } from '../api/command.js';
 import { selection } from '../api/graphql.js';
@@ -20,7 +20,7 @@ const routeLine = (r: MapRoute) => `${r.id}  ${r.name}  ${r.route?.mode ?? ''}  
 const routeText = (r: unknown) => {
   const x = r as MapRoute | null;
   if (!x) return '(none)';
-  // Since specs v128.0.0 (D-408): the route difficulty, the duration (measured, else estimated), the length, the elevation gain, the route surfaces.
+  // Since specs v128.0.0: the route difficulty, the duration (measured, else estimated), the length, the elevation gain, the route surfaces.
   const shape = x.route;
   const figures = shape && (shape.difficulty != null || shape.surfaces?.length || shape.estimatedSeconds != null || shape.seconds != null || shape.ascent != null) ? [routeFigures(shape)] : [];
   return [routeLine(x), ...figures, `points: ${x.route?.points?.length ?? 0}${x.route?.stages?.length ? `, stages: ${x.route.stages.length}` : ''}${x.route?.snapped ? ', snapped to the streets and paths' : ', as drawn'}${x.route?.loop ? ', a loop' : ''}`, ...(x.url ? [x.url] : [])].join('\n');
@@ -35,7 +35,7 @@ export const routesList = apiCommand({
 });
 export const routesShow: Command<{ route: string }, unknown> = {
   name: 'routes show', summary: 'A route by its id or its URL (/a/alice/w/canal-run), as the account may read it: the parts within the privacy zones of its author left out (mapRoute, mapRouteByUrl)',
-  description: 'Since specs v128.0.0 (D-408): its route difficulty (easy, moderate, difficult, by the thresholds of the platform for its mode), its duration (measured along the streets and paths, else estimated: "(estimated)"), its length, its elevation gain and its route surfaces (paved, cobblestones, gravel, unpaved; none for a route that does not follow the streets and paths). A backend before v128.0.0 serves none of them: the line is left out. Its nearby routes: routes nearby.',
+  description: 'Since specs v128.0.0: its route difficulty (easy, moderate, difficult, by the thresholds of the platform for its mode), its duration (measured along the streets and paths, else estimated: "(estimated)"), its length, its elevation gain and its route surfaces (paved, cobblestones, gravel, unpaved; none for a route that does not follow the streets and paths). A backend before v128.0.0 serves none of them: the line is left out. Its nearby routes: routes nearby.',
   examples: ['breakrocks routes show <route id>', 'breakrocks routes show /a/alice/w/canal-run --json'],
   input: object({ route: str('The route: its id, or its URL (/a/alice/w/canal-run, https://…)') }, ['route']), output: { description: 'The route (MapRoute)' }, args: { positionals: ['route'] },
   run: async (ctx, { route }) => {
@@ -159,7 +159,7 @@ const cells = { parentMapCells: 'cells' };
 const universeFilter = { universe: 'The universe filter: one public universe (none: every public universe)' };
 export const mapRoutes = apiCommand({
   name: 'map routes', summary: 'The route markers of an area of the map: public routes and universe routes of public universes, 100 at most (mapRouteMarkers)', kind: 'query', op: 'mapRouteMarkers', rename: cells, descriptions: { ...universeFilter, cells: cellsProperty.description! },
-  description: 'Since specs v118 (D-374) the map reads the markers of the routes (their start and end, no line): routes show <id> reads the line of one (mapRoute). mapRoutes is deprecated.',
+  description: 'Since specs v118 the map reads the markers of the routes (their start and end, no line): routes show <id> reads the line of one (mapRoute). mapRoutes is deprecated.',
   text: listText((r: Marker) => routeMarkerLine(r)), examples: ['breakrocks map routes --cells 861fb4677ffffff', 'breakrocks map routes --cells 861fb4677ffffff --universe %paris --json'],
 });
 type MapPost = { postId: string; authorId?: string; universe?: string; createdAt?: string; foldedPlaceId?: string | null; place?: { name?: string | null; mapCell?: string | null } | null };
@@ -176,7 +176,7 @@ export const mapPlaces = apiCommand({
   text: listText((p: RecentPlace) => `${p.lastPostAt ?? ''}  ${p.mapCell}${p.pointOfInterest && p.point ? `  point of interest ${p.point.lat},${p.point.lon}` : ''}`),
   examples: ['breakrocks map places --cells 861fb4677ffffff'],
 });
-// One map marker per place (D-393, D-395, specs v125.0.0): a place with a place feat draws its place-folded posts in its round ("+N").
+// One map marker per place (specs v125.0.0): a place with a place feat draws its place-folded posts in its round ("+N").
 type PlaceFeats = { place?: { placeId?: string; name?: string } | null; publishedCount?: number; foldedCount?: number; foldedVideoCount?: number; foldedClipCount?: number; liveliness?: string | null };
 const placeFeatsLine = (p: PlaceFeats) => `${p.place?.placeId ?? '-'}  ${p.place?.name ?? ''}  ${p.publishedCount ?? 0} feat(s)${p.liveliness ? `  ${p.liveliness}` : ''}  folded ${p.foldedCount ?? 0}  videos ${p.foldedVideoCount ?? 0}  clips ${p.foldedClipCount ?? 0}`;
 export const mapPlaceFeats = apiCommand({
@@ -196,7 +196,7 @@ const placeCardText = (r: unknown) => {
 };
 export const mapPlaceCard = apiCommand({
   name: 'map place-card', summary: 'The card of a place: its address, its contents and, for a place with a place feat, "Also here" (placeCard)', kind: 'query', op: 'placeCard', positionals: ['placeId'], depth: 3,
-  description: '"also here" is the section of the place-folded posts of a place with a place feat (D-395): its placed posts and placed videos, 20 at most, in the order of the map highlights, never a content of an account blocked either way. A post of the account\'s hidden accounts may still be listed: its author is printed.',
+  description: '"also here" is the section of the place-folded posts of a place with a place feat: its placed posts and placed videos, 20 at most, in the order of the map highlights, never a content of an account blocked either way. A post of the account\'s hidden accounts may still be listed: its author is printed.',
   descriptions: { placeId: 'The place (the placeId of a point of interest)' }, text: placeCardText,
   examples: ['breakrocks map place-card <place id>', 'breakrocks map place-card <place id> --json'],
 });

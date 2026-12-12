@@ -1,5 +1,5 @@
 // The few H3 operations the CLI needs to turn a place into the map cells of an area (explore search --near,
-// --where): the cell of a point (latLngToCell) and the parent of a cell, without a dependency (D-91). Ported from
+// --where): the cell of a point (latLngToCell) and the parent of a cell, without a dependency. Ported from
 // the C library H3 v4.1.0 (Uber Technologies, Apache License 2.0: https://github.com/uber/h3), its functions
 // latLngToCell, _geoToFaceIjk, _hex2dToCoordIJK, _faceIjkToH3 and the tables they read; checked against h3-js.
 

@@ -1,4 +1,4 @@
-// The vote requirement in minutes (D-659: the group of friends 1 day / 1 day everywhere): its display in the largest
+// The vote requirement in minutes (the group of friends 1 day / 1 day everywhere): its display in the largest
 // whole unit, nothing for a requirement of 0, the days of a backend without the minute fields, the fields requested and
 // kept by the seam, `universes residences` in text and --json, and the refusals told from their errorInfo.
 import { describe, expect, it } from 'vitest';

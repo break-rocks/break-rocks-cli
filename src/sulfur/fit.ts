@@ -1,12 +1,12 @@
-// A document of the CLI (API v2, the talc schema) fitted to what native-sulfur serves (native-sulfur, D-612: the talc
-// operations under their names, without the fields of the features not ported yet; server docs/talc-deviations.md), as the
-// web app's seam does (frontends/react src/sulfur/talc/fit.ts), with the CLI's own small reader of documents (no runtime
-// dependency, D-91):
+// A document of the CLI (API v2, the former schema) fitted to what the server serves (the server serves the former API's
+// operations under their names, without the fields of the features not ported yet; the server's documented deviations), as the
+// web app's seam does, with the CLI's own small reader of documents (no runtime
+// dependency):
 // - a root field the server does not serve: NOT_AVAILABLE (the operation named);
-// - a field (or an inline fragment) the server's type lacks: left out, answered null afterwards ([] for a talc list);
+// - a field (or an inline fragment) the server's type lacks: left out, answered null afterwards ([] for a former-API list);
 // - an argument the server does not take: left out when the command gave it no value, else NOT_AVAILABLE (never sent
 //   without it: an image, a place…); an argument the server requires and the document lacks: NOT_AVAILABLE;
-// - a variable declared with the talc type: declared with the server's type of the argument it goes to (an enum the
+// - a variable declared with the former-API type: declared with the server's type of the argument it goes to (an enum the
 //   server takes as a String, an ID made optional…); a variable no longer used: dropped;
 // - the fields of an input variable the server's input type lacks: left out when empty, refused when filled.
 import { tokenize, type Token } from '../api/tokens.js';
@@ -15,8 +15,8 @@ import type { Sdl } from '../api/sdl.js';
 import { cliRefusal, type CliError } from '../errors.js';
 import { SERVER } from './schema.generated.js';
 
-/** An operation (or one of its arguments, fields) native-sulfur does not serve yet: NOT_AVAILABLE. */
-export const notServed = (what: string, detail?: string): CliError => cliRefusal('NOT_AVAILABLE', `${what} is not available yet: native-sulfur does not serve it${detail ? ` (${detail})` : ''}`, { operation: what, backend: 'sulfur' });
+/** An operation (or one of its arguments, fields) the server does not serve yet: NOT_AVAILABLE. */
+export const notServed = (what: string, detail?: string): CliError => cliRefusal('NOT_AVAILABLE', `${what} is not available yet: the server does not serve it${detail ? ` (${detail})` : ''}`, { operation: what, backend: 'sulfur' });
 
 type Arg = { name: string; start: number; end: number; variable?: string; inner: string[]; empty: boolean };
 type Field = { kind: 'field'; key: string; name: string; nameStart: number; nameEnd: number; start: number; end: number; args: Arg[]; argsStart?: number; argsEnd?: number; selection?: Selection };
@@ -131,22 +131,22 @@ export function parseOperations(doc: string): Operation[] {
 }
 
 /**
- * The arguments the server requires of the root field [op] that talc's has not (a message's discussionId, a theme's id):
- * its talc documents cannot be fitted without an adapter (scripts/sulfur-table.ts says it, fitDocument refuses them).
+ * The arguments the server requires of the root field [op] that the former API's lacks (a message's discussionId, a theme's id):
+ * its former-API documents cannot be fitted without an adapter (scripts/sulfur-table.ts says it, fitDocument refuses them).
  */
-export function serverRequiresBeyondTalc(op: string, kind: 'query' | 'mutation', server: Sdl = SERVER, talc: Sdl = CONTRACT): string[] {
+export function serverRequiresBeyondFormer(op: string, kind: 'query' | 'mutation', server: Sdl = SERVER, former: Sdl = CONTRACT): string[] {
   const served = server[kind][op];
   if (!served) return [];
-  const talcArgs = talc[kind][op]?.[1] ?? {};
-  return Object.entries(served[1] ?? {}).filter(([a, t]) => t.endsWith('!') && !(a in talcArgs)).map(([a]) => a);
+  const formerArgs = former[kind][op]?.[1] ?? {};
+  return Object.entries(served[1] ?? {}).filter(([a, t]) => t.endsWith('!') && !(a in formerArgs)).map(([a]) => a);
 }
 
-/** A field left out, where its answer is: its keys from the top of the data, and whether talc answers a list there. */
+/** A field left out, where its answer is: its keys from the top of the data, and whether the former API answers a list there. */
 export type LeftOut = { path: string[]; list: boolean; wrap?: { key: string; list: boolean }[] };
 
 /**
- * A talc object field the server serves under another name (talc's Universe.image, an Image: the server's
- * Universe.shownImage; its own `image` is the media id): asked under the server's name, answered under the talc key.
+ * A former-API object field the server serves under another name (the former API's Universe.image, an Image: the server's
+ * Universe.shownImage; its own `image` is the media id): asked under the server's name, answered under the former-API key.
  */
 const RENAMED: Record<string, string> = { 'Universe.image': 'shownImage' };
 export type Fitted = { document: string; variables: Record<string, unknown>; left: LeftOut[]; roots: { key: string; name: string; kind: Operation['kind'] }[] };
@@ -158,10 +158,10 @@ const fieldOf = (s: Sdl, type: string, name: string) => (type === 'Query' ? s.qu
 const isLeaf = (s: Sdl, type: string) => { const k = s.types[type]?.k; return !k || k === 'e' || k === 's'; };
 
 /**
- * [doc] as native-sulfur serves it. Throws NOT_AVAILABLE for a root field it does not serve, an argument it does
+ * [doc] as the server serves it. Throws NOT_AVAILABLE for a root field it does not serve, an argument it does
  * not take given a value, an argument it requires missing, or an input field it lacks given a value.
  */
-export function fitDocument(doc: string, variables: Record<string, unknown>, server: Sdl = SERVER, talc: Sdl = CONTRACT): Fitted {
+export function fitDocument(doc: string, variables: Record<string, unknown>, server: Sdl = SERVER, former: Sdl = CONTRACT): Fitted {
   const ops = parseOperations(doc);
   const cuts: { start: number; end: number; text: string }[] = [];
   const left: LeftOut[] = [];
@@ -192,14 +192,14 @@ export function fitDocument(doc: string, variables: Record<string, unknown>, ser
     else cuts.push(...argCuts);
   };
   // Variables used in arguments of fields left out are not counted as used (only kept fields add to `used`).
-  const fitSelection = (sel: Selection, serverType: string, talcType: string | undefined, path: string[]) => {
+  const fitSelection = (sel: Selection, serverType: string, formerType: string | undefined, path: string[]) => {
     let kept = 0;
     for (const item of sel.items) {
       if (item.kind === 'inline') {
         const on = item.on ?? serverType;
         if (!server.types[on] && on !== serverType) { cuts.push({ start: item.start, end: item.end, text: '' }); continue; }
         kept++;
-        if (item.selection) fitSelection(item.selection, on, item.on ?? talcType, path);
+        if (item.selection) fitSelection(item.selection, on, item.on ?? formerType, path);
         continue;
       }
       if (item.name.startsWith('__')) { kept++; continue; }
@@ -207,27 +207,27 @@ export function fitDocument(doc: string, variables: Record<string, unknown>, ser
       const serverName = renamed && fieldOf(server, serverType, renamed) ? renamed : item.name;
       if (serverName !== item.name) cuts.push({ start: item.nameStart, end: item.nameEnd, text: item.key === item.name ? `${item.key}: ${serverName}` : serverName });
       const def = fieldOf(server, serverType, serverName);
-      const talcDef = talcType ? fieldOf(talc, talcType, item.name) : undefined;
+      const formerDef = formerType ? fieldOf(former, formerType, item.name) : undefined;
       const inner = def ? typeRef(def[0]).name : '';
-      // A talc Image (an object) the server answers as its media id (MyUniverse.image, GroupChat.image): asked as the
+      // A former-API Image (an object) the server answers as its media id (MyUniverse.image, GroupChat.image): asked as the
       // id, answered as an Image of that id, its other fields null ([] for a list).
-      const talcInner = talcDef ? typeRef(talcDef[0]).name : '';
-      if (def && item.selection && talcInner === 'Image' && isLeaf(server, inner) && ['String', 'ID'].includes(inner)) {
+      const formerInner = formerDef ? typeRef(formerDef[0]).name : '';
+      if (def && item.selection && formerInner === 'Image' && isLeaf(server, inner) && ['String', 'ID'].includes(inner)) {
         kept++;
         cuts.push({ start: item.selection.start, end: item.selection.end, text: '' });
-        const wrap = item.selection.items.filter((i): i is Field => i.kind === 'field' && !i.name.startsWith('__')).map((i) => ({ key: i.key, list: (() => { const d = fieldOf(talc, 'Image', i.name); return d ? typeRef(d[0]).list : false; })() }));
+        const wrap = item.selection.items.filter((i): i is Field => i.kind === 'field' && !i.name.startsWith('__')).map((i) => ({ key: i.key, list: (() => { const d = fieldOf(former, 'Image', i.name); return d ? typeRef(d[0]).list : false; })() }));
         left.push({ path: [...path, item.key], list: false, wrap });
         continue;
       }
       if (!def || (isLeaf(server, inner) === !!item.selection)) {
         cuts.push({ start: item.start, end: item.end, text: '' });
-        left.push({ path: [...path, item.key], list: talcDef ? typeRef(talcDef[0]).list : false });
+        left.push({ path: [...path, item.key], list: formerDef ? typeRef(formerDef[0]).list : false });
         continue;
       }
       kept++;
       fitArgs(item, def[1] ?? {}, `${serverType}.${item.name}`);
-      if (item.selection) fitSelection(item.selection, inner, talcDef ? typeRef(talcDef[0]).name : undefined, [...path, item.key]);
-      // A message's discussion is asked with its id (the server names a message by its discussion: 1c, D-628): the answer
+      if (item.selection) fitSelection(item.selection, inner, formerDef ? typeRef(formerDef[0]).name : undefined, [...path, item.key]);
+      // A message's discussion is asked with its id (the server names a message by its discussion: 1c): the answer
       // then carries discussion.id, which `messages react`, `thread`, `reply-thread` take with --discussion.
       if (item.selection && inner === 'DiscussionRef' && fieldOf(server, inner, 'id') && !item.selection.items.some((i) => i.kind === 'field' && i.key === 'id')) cuts.push({ start: item.selection.end - 1, end: item.selection.end - 1, text: ' id ' });
     }
@@ -245,8 +245,8 @@ export function fitDocument(doc: string, variables: Record<string, unknown>, ser
       roots.push({ key: item.key, name: item.name, kind: op.kind });
       fitArgs(item, def[1] ?? {}, item.name);
       const inner = typeRef(def[0]).name;
-      const talcDef = rootOf(talc, op.kind)?.[item.name];
-      if (item.selection && !isLeaf(server, inner)) fitSelection(item.selection, inner, talcDef ? typeRef(talcDef[0]).name : undefined, [item.key]);
+      const formerDef = rootOf(former, op.kind)?.[item.name];
+      if (item.selection && !isLeaf(server, inner)) fitSelection(item.selection, inner, formerDef ? typeRef(formerDef[0]).name : undefined, [item.key]);
       else if (item.selection) cuts.push({ start: item.selection.start, end: item.selection.end, text: '' });
       else if (!isLeaf(server, inner)) throw notServed(item.name, `it answers a ${inner} where the CLI expects a value`);
     }
@@ -293,7 +293,7 @@ export function fitDocument(doc: string, variables: Record<string, unknown>, ser
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** [data] with every field left out answered: null, or [] where talc answers a list. */
+/** [data] with every field left out answered: null, or [] where the former API answers a list. */
 export function fillLeftOut<T>(data: T, left: readonly LeftOut[]): T {
   const place = (value: unknown, path: readonly string[], list: boolean): void => {
     if (Array.isArray(value)) { for (const v of value) place(v, path, list); return; }
@@ -301,7 +301,7 @@ export function fillLeftOut<T>(data: T, left: readonly LeftOut[]): T {
     if (path.length === 1) { if (!(path[0] in value)) value[path[0]] = list ? [] : null; return; }
     place(value[path[0]], path.slice(1), list);
   };
-  /** A media id answered where talc answers an Image: the Image of that id. */
+  /** A media id answered where the former API answers an Image: the Image of that id. */
   const wrapId = (value: unknown, path: readonly string[], wrap: { key: string; list: boolean }[]): void => {
     if (Array.isArray(value)) { for (const v of value) wrapId(v, path, wrap); return; }
     if (!isObject(value)) return;

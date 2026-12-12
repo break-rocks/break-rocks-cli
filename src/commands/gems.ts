@@ -1,4 +1,4 @@
-// Gems, the sending side (D-898, D-904, D-907, D-908; lot C1 of local/reframing/gems-sulfur.md; contracts/api-v2/gems.graphql,
+// Gems, the sending side (contracts/api-v2/gems.graphql,
 // payments.md § Gems, errors.md § Gems; features/billing/gem-sending.feature, gem-balance.feature): the gem offer of the
 // account (the gem ladder in the currency of its gem balance, the gem top-ups, the gems confirmed above confirmAbove), its gem
 // balance, a gem sent on a live video (its price read from the current gem ladder, never typed: the platform refuses a price
@@ -151,7 +151,8 @@ export const gemsSend: Command<SendInput, unknown> = {
       const input = { topUp: null, send, ...(i.returnPath ? { returnPath: i.returnPath } : {}) };
       return withIdempotencyKey(ctx, 'gems send --one-payment', input, i.idempotencyKey, async (requestId) => (await sulfurApi<{ startGemPayment: Checkout }>(ctx, `mutation($input: GemPaymentInput!, $requestId: ID!) { startGemPayment(input: $input, requestId: $requestId) ${CHECKOUT} }`, { input, requestId })).startGemPayment);
     }
-    // TO-CONFIRM(D-898): every gem sent from the CLI is confirmed (a payment), not only above confirmAbove as in the apps.
+    // Every gem sent from the CLI is confirmed (a payment), not only above confirmAbove as in the apps (a choice still to
+    // be confirmed).
     await ctx.confirm(`Send ${price} on the live video ${i.postId} from your gem balance (${gemMoney(offer.balance.amount, offer.currency)})?`, { kind: send.kind, amount: send.amount, currency: offer.currency });
     return withIdempotencyKey(ctx, 'gems send', send, i.idempotencyKey, async (requestId) => (await sulfurApi<{ sendGem: Gem }>(ctx, `mutation($input: SendGemInput!, $requestId: ID!) { sendGem(input: $input, requestId: $requestId) ${GEM} }`, { input: send, requestId })).sendGem);
   },

@@ -1,4 +1,4 @@
-// The tree of the commands (D-390): where each command of the registry lives and its line in the lists.
+// The tree of the commands: where each command of the registry lives and its line in the lists.
 // A command is declared in its file under its historical name with its detailed summary; this table gives
 // its path in the tree and its list summary (one line, 60 characters at most, no API operation, no limit,
 // no legal reference). The detailed summary stays in the help of the command. A command whose path

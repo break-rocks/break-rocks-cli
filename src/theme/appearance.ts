@@ -1,6 +1,6 @@
 // The effective appearance of a universe (look appearance show), resolved as the apps draw it, each value with its
 // origin: "set" (chosen by the universe in Customize), "theme" (the universe theme applied, its own or of a universe
-// above), "trial" (a universe theme trial of 24 hours), "country" (the country theme of a country universe, D-158),
+// above), "trial" (a universe theme trial of 24 hours), "country" (the country theme of a country universe),
 // "default" (what the platform gives when nothing is set: Socle, a universal or field theme given by default,
 // the default layout, the sky column, the subtle background), "unknown" (neither the API nor the contract says).
 // Sources: contracts/themes.md (§ Customize, § The universal collection, § The country collection, § Universe theme
@@ -80,7 +80,7 @@ export type ResolvedAppearance = {
 
 // ---- The contract's constants (contracts/themes.md) ----
 
-/** The universal themes (§ The universal collection, D-153): chosen by the platform for a universe without theme nor field. */
+/** The universal themes (§ The universal collection): chosen by the platform for a universe without theme nor field. */
 export const UNIVERSAL_THEMES = ['universel-ciel', 'universel-eau', 'universel-terre', 'universel-vivant', 'universel-cosmos', 'universel-matiere'];
 /** The title typeface of each appearance character (§ Customize, The appearance characters). */
 export const CHARACTER_TYPEFACES: Record<string, string> = { PLACE: 'Sora', AGORA: 'Fraunces', GALLERY: 'Figtree', STAGE: 'Bebas Neue', TERMINAL: 'JetBrains Mono' };
@@ -211,7 +211,7 @@ export function resolveAppearance(r: AppearanceReads): ResolvedAppearance {
   const o: Origin = trial ? 'trial' : base.origin;
 
   const day = paletteOf(doc, 'day'), night = paletteOf(doc, 'night');
-  // On a theme started from (v101.13.0, D-314; kept since v126.0.0, D-401): what equals the theme's is the theme's, the rest was changed on top of it.
+  // On a theme started from (v101.13.0; kept since v126.0.0): what equals the theme's is the theme's, the rest was changed on top of it.
   const fromLook = (mine: unknown, theirs: unknown): Origin => (trial ? 'trial' : lookDoc && JSON.stringify(mine) === JSON.stringify(theirs) ? 'theme' : 'set');
   const lookDay = lookDoc ? paletteOf(lookDoc, 'day') : null;
 
@@ -220,7 +220,7 @@ export function resolveAppearance(r: AppearanceReads): ResolvedAppearance {
     ? { value: { day, night }, origin: base.kind === 'started-from-theme' && !trial ? fromLook(day, lookDay) : o }
     : { value: { day: null, night: null }, origin: 'unknown', note: 'Socle not read' };
   const socle = base.kind === 'socle' && !trial;
-  // The colors of the name (§ Default colors of a universe): on Socle, and with a universal theme (since v127.0.0, D-402) they color only the monogram and the address badges, the pages show the palette of the theme.
+  // The colors of the name (§ Default colors of a universe): on Socle, and with a universal theme (since v127.0.0) they color only the monogram and the address badges, the pages show the palette of the theme.
   const colors = socle || (base.kind === 'universal' && !trial) ? defaultColors(u.name) : null;
 
   // The accent: the block's (Customize), else the primary of the palette; on Socle the primary of the default colors.
@@ -275,7 +275,7 @@ export function resolveAppearance(r: AppearanceReads): ResolvedAppearance {
   // The logo: the universe image (its own or of a universe above), else the monogram: its initial on the accent.
   const logoUrl = u.image?.url ?? null;
   const initial = [...universeKey(u.name)][0]?.toUpperCase() ?? '?';
-  // The monogram: on the primary of the name's colors with a universal theme (and on Socle), else on the primary of the theme (v127.0.0, D-402).
+  // The monogram: on the primary of the name's colors with a universal theme (and on Socle), else on the primary of the theme (v127.0.0).
   const monogram = (): { initial: string; on: string | null; from: 'name' | 'theme' } =>
     colors ? { initial, on: colors.primary, from: 'name' } : { initial, on: day?.primary ?? accent.value.day, from: 'theme' };
   const logo: ResolvedAppearance['logo'] = logoUrl
@@ -323,7 +323,7 @@ const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 16).replace(
 const tag = (o: Origin) => paint.dim(`[${o}]`);
 const SOURCE_TEXT: Record<ResolvedAppearance['source']['kind'], string> = {
   built: 'an appearance built in Customize', 'started-from-theme': 'an appearance started from a theme in Customize', theme: 'a theme applied by the universe',
-  trial: 'a theme trial of 24 hours', country: 'the country theme (D-158)', universal: 'the universal theme, chosen by the platform', field: 'the official theme of its field, given by default', socle: 'Socle, the platform default',
+  trial: 'a theme trial of 24 hours', country: 'the country theme', universal: 'the universal theme, chosen by the platform', field: 'the official theme of its field, given by default', socle: 'Socle, the platform default',
 };
 
 /** The effective appearance in text: labelled lines, each value with its origin. */

@@ -1,6 +1,6 @@
 // Discovery (specs v85.8.0, for-you.feature): why a post was recommended, the universes muted from discovery,
 // the reset of the recommendations; and the resolution of an address (v86.0.0, address-parameters.feature;
-// v101.0.0, D-301: an experience instance address resolves to its universe event or its route).
+// v101.0.0: an experience instance address resolves to its universe event or its route).
 import { apiCommand } from '../api/command.js';
 import { selection } from '../api/graphql.js';
 import { doneText, listText } from './shared.js';

@@ -16,7 +16,7 @@ export const isEnvironment = (value: unknown): value is Environment => (ENVIRONM
 export type Algorithm = 'Ed25519' | 'ML-DSA-65';
 export type ProfileKind = 'operator' | 'agent' | 'human';
 
-/** A profile: an environment, and at most one account: a human (signed in on native-sulfur by an e-mail code, the browser or a device code), an agent operator or one of its delegated agents (signed in with their keys). */
+/** A profile: an environment, and at most one account: a human (signed in on the server by an e-mail code, the browser or a device code), an agent operator or one of its delegated agents (signed in with their keys). */
 export type Profile = {
   env: Environment;
   /** The home cell of the account, once known. */
@@ -51,7 +51,7 @@ export const PROFILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 export const DEFAULT_PROFILE = 'default';
 
 /**
- * The configuration folder (D-235): BREAKROCKS_CONFIG_DIR (or its alias BREAKROCKS_CLI_DIR: one folder per persona of an
+ * The configuration folder: BREAKROCKS_CONFIG_DIR (or its alias BREAKROCKS_CLI_DIR: one folder per persona of an
  * automation) or BREAKROCKS_HOME when set; on Windows
  * %APPDATA%\breakrocks; $XDG_CONFIG_HOME/breakrocks when XDG_CONFIG_HOME is set; else ~/.breakrocks.
  */
@@ -88,7 +88,7 @@ export function migrateConfig(env: NodeJS.ProcessEnv, dir: string, platform: Nod
       for (const entry of readdirSync(legacy)) if (!existsSync(join(dir, entry))) cpSync(join(legacy, entry), join(dir, entry), { recursive: true, preserveTimestamps: true });
     }
     if (POSIX) chmodSync(dir, 0o700);
-    writeFileSync(join(legacy, MIGRATED_NOTE), `Copied to ${dir} on ${new Date().toISOString()} by breakrocks (D-235). This folder is no longer read; delete it when you wish.\n`);
+    writeFileSync(join(legacy, MIGRATED_NOTE), `Copied to ${dir} on ${new Date().toISOString()} by breakrocks. This folder is no longer read; delete it when you wish.\n`);
     return true;
   } catch { return false; }
 }

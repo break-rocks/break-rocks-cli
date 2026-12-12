@@ -1,109 +1,30 @@
-"""
-A page of accounts, as shown next to what they did.
-"""
 type AccountRefPage {
-  """
-  The account ref items of this page.
-  """
   items: [AccountRef!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-A debate: the ephemeral channel of a public universe, read by everyone, opened by a resident or the
-leadership, closed at its end, summed up by a platform AI agent.
-"""
 type Debate {
-  """
-  Its address, with its signs ("%paris&budget").
-  """
   address: String!
-  """
-  Whether the leadership created it (at once, without support).
-  """
   byLeadership: Boolean!
-  """
-  What closed it, once CLOSED (and GONE after it was open); null while it waits or is open, and for a debate
-  closed before 2026-10-15.
-  """
   closedBy: DebateClosedBy
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime!
-  """
-  Whether it was extended (once at most).
-  """
   extended: Boolean!
-  """
-  The identifier of the debate.
-  """
   id: ID!
-  """
-  Its number of messages.
-  """
   messageCount: Int!
-  """
-  The name of the debate.
-  """
   name: String!
-  """
-  Who opened it, as shown.
-  """
   openedBy: AccountRef!
-  """
-  When it opens, or opened.
-  """
   opensAt: AWSDateTime!
-  """
-  The running summary while it is open, from the governance level "village" (debates.feature since v42.1.0):
-  its text and when it was written.
-  """
   runningSummary: Summary
-  """
-  The state of the debate.
-  """
   status: DebateStatus!
-  """
-  The subject.
-  """
   subject: String!
-  """
-  Its summary, once written and approved; null otherwise.
-  """
   summary: Post
-  """
-  The answer of the leadership to its summary; null before.
-  """
   summaryAnswer: DebateSummaryAnswer
-  """
-  The final summary before it is posted, to the leadership only (null for others): from the end
-  of the debate until the leadership answers it (answerDebateSummary) or it is posted 24 hours
-  after the end.
-  """
   summaryDraft: Summary
-  """
-  Its support while it waits for it; null otherwise. "needed" is computed by the server: 5, or 1 percent
-  of the active residents of the universe when that is more, at most 50 (since v81.0.0).
-  """
   support: ProposalSupport
-  """
-  Whether the caller supports it.
-  """
   supportedByMe: Boolean!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-What closed a debate: END (its end came), LEADERSHIP (closed early by the leadership), OPENER
-(closed early by the resident who asked for it), LEVEL (its universe went below the village).
-"""
 enum DebateClosedBy {
   END
   LEADERSHIP
@@ -111,14 +32,6 @@ enum DebateClosedBy {
   OPENER
 }
 
-"""
-A debate of a public universe (debates.feature; contracts/living-universes.md § Debates): an
-ephemeral channel ("address": "%paris&quiet-nights"), read by everyone, written by the residents
-with the operations of the channels. WAITING_SUPPORT: proposed by a resident (asked for, until v101.0.0) ("opensAt": the
-request, which expires 24 hours later since v81.0.0; "support": the supporters needed); CLOSED: read-only, its
-messages until "endsAt" + 24 hours; "summary": the debate summary once posted; "summaryAnswer":
-the leadership's (APPROVED, DECLINED) once given.
-"""
 enum DebateStatus {
   CLOSED
   GONE
@@ -126,376 +39,126 @@ enum DebateStatus {
   WAITING_SUPPORT
 }
 
-"""
-The answer of the leadership to the summary of a debate.
-"""
 enum DebateSummaryAnswer {
   APPROVED
   DECLINED
 }
 
-"""
-The DNS TXT record that proves an own domain: publish "value" at "recordName" before "expiresAt".
-"""
 type DnsProof {
-  """
-  When it expires.
-  """
   expiresAt: AWSDateTime!
-  """
-  The name of the DNS record to publish.
-  """
   recordName: String!
-  """
-  The type of the DNS record to publish (TXT).
-  """
   recordType: String!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  The value of the DNS record to publish.
-  """
   value: String!
 }
 
-"""
-What a non-member may do in an exposed part of a private universe: read, reply, participate.
-"""
 enum ExposedAccess {
   PARTICIPATE
   READ
   REPLY
 }
 
-"""
-An exposed part ("universe": its name) with the access of the accounts that are not members.
-"""
 type ExposedPart {
-  """
-  What a non-member may do in it.
-  """
   access: ExposedAccess!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A request to join a private universe joined by request, waiting for the owner or an admin.
-"""
 type JoinRequest {
-  """
-  The account, as shown.
-  """
   account: AccountRef!
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  When it expires.
-  """
   expiresAt: AWSDateTime!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A page of join requests, the oldest first.
-"""
 type JoinRequestPage {
-  """
-  The join request items of this page.
-  """
   items: [JoinRequest!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-Every waiting request answered at once: how many now ("answered"; accepted up to the member tier), how many
-still wait.
-"""
 type JoinRequestsAnswer {
-  """
-  The join requests answered.
-  """
   answered: Int!
-  """
-  The join requests still waiting.
-  """
   waiting: Int!
 }
 
-"""
-The live line of a universe: what it turns among, in this order (the apps turn it every 6
-seconds): the most recent pinned announcement, the open vote that ends soonest, the open poll
-with the most votes, the open debate with the most messages, the universe event of the day (the
-apps keep it when it is the reader's day); since v46.0.0 never hidden: "activity" when nothing
-is under way. A private universe and the root universe (since v46.0.0): "activity" only, and since D-890 the live
-videos in progress (live, liveCount), in a private universe to its members only.
-"""
 type LiveLine {
-  """
-  Since D-890: the live video in progress when it is the only one, the first tile of the time strip; null when none
-  and when 2 or more (liveCount tells them); refreshed at most every 30 seconds; in a private universe, to its members
-  only.
-  """
   live: Post
-  """
-  Since D-890: the number of the live videos in progress of the universe (livesNow lists them).
-  """
   liveCount: Int!
-  """
-  The activity of the universe, when nothing is under way.
-  """
   activity: UniverseActivity!
-  """
-  Whether only the admins write (announcement mode).
-  """
   announcement: Post
-  """
-  The open debate with the most messages; null when none.
-  """
-  debate: Debate @deprecated(reason: "Use discussion (since v83.0.0, D-245).")
-  """
-  The open temporary universe discussion with the most messages (since v83.0.0, D-245; replaces debate); null when
-  none.
-  """
+  debate: Debate @deprecated(reason: "Use discussion (since v83.0.0).")
   discussion: UniverseDiscussion
-  """
-  The universe event of the day; null when none.
-  """
   event: UniverseEvent
-  """
-  The open poll with the most votes; null when none.
-  """
   poll: Poll
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  The open vote that ends soonest; null when none.
-  """
   vote: Proposal
 }
 
-"""
-The choice of the caller in a public universe: listed on its members page or not.
-"""
 type MembersListing {
-  """
-  Whether the caller is listed on the members page.
-  """
   listed: Boolean!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-The join request of the caller still waiting.
-"""
 type MyJoinRequest {
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  When it expires.
-  """
   expiresAt: AWSDateTime!
-  """
-  The state of the my join request.
-  """
   status: MyJoinRequestStatus!
 }
 
-"""
-The state of the join request of the caller.
-"""
 enum MyJoinRequestStatus {
   WAITING
 }
 
-"""
-A private universe of the caller, with its role.
-"""
 type MyUniverse {
-  """
-  Deleted: listed to its members until it is deleted for good (they export their posts).
-  """
   deletedAt: AWSDateTime
-  """
-  When it is deleted for good unless the deletion is cancelled; null otherwise.
-  """
   deletedForGoodAt: AWSDateTime
-  """
-  Its description; null when none.
-  """
   description: String
-  """
-  Its image; null when none.
-  """
   image: Image
-  """
-  When it joined.
-  """
   joinedAt: AWSDateTime!
-  """
-  Its role.
-  """
   role: UniverseRole!
-  """
-  Since v192.11.0 (D-926): deleted (deletedAt set), the tier subscription of the caller to it, PAUSED until
-  deletedForGoodAt (the universe itself is hidden meanwhile, so Universe.myTierSubscription cannot be read); null
-  otherwise, and when the caller pays no tier of it. One read per deleted universe of the page.
-  """
   myTierSubscription: TierSubscription
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A page of the private universes of the caller, the most recently joined first.
-"""
 type MyUniversePage {
-  """
-  The my universe items of this page.
-  """
   items: [MyUniverse!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-A new resident on the welcome wall of a universe.
-"""
 type NewResident {
-  """
-  The account, as shown.
-  """
   account: AccountRef!
-  """
-  When it joined.
-  """
   joinedAt: AWSDateTime!
-  """
-  How many welcomed the resident.
-  """
   welcomeCount: Int!
-  """
-  Whether the caller welcomed the resident.
-  """
   welcomedByMe: Boolean!
 }
 
-"""
-A poll of a public universe.
-"""
 type Poll {
-  """
-  Its author, as shown.
-  """
   author: AccountRef!
-  """
-  Whether the leadership created it (at once, without support).
-  """
   byLeadership: Boolean!
-  """
-  Its choices, in order.
-  """
   choices: [String!]!
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime
-  """
-  The identifier of the poll.
-  """
   id: ID!
-  """
-  The index of the choice of the caller; null when none.
-  """
   myChoice: Int
-  """
-  When it opens; null before it is scheduled.
-  """
   opensAt: AWSDateTime
-  """
-  Its question.
-  """
   question: String!
-  """
-  The state of the poll.
-  """
   status: PollStatus!
-  """
-  Whether the caller supports it.
-  """
   supportedByMe: Boolean!
-  """
-  The residents who support it.
-  """
   supporters: Int!
-  """
-  The votes of each choice; null while hidden.
-  """
   totals: [Int!]
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A page of polls, the most recent first.
-"""
 type PollPage {
-  """
-  The poll items of this page.
-  """
   items: [Poll!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-A poll of a public universe (polls.feature): "totals" one per choice, while it is open to a reader
-who picked a choice and to its author only (null for the others, a visitor included: v51.0.0,
-D-07), once closed to every reader; "myChoice" the caller's own; CLOSED 7 days after "opensAt".
-"""
 enum PollStatus {
   CLOSED
   OPEN
   WAITING_SUPPORT
 }
 
-"""
-The settings of a private universe to change (changePrivateUniverse, since v78.0.0 in one input, P-5): a field
-not given stays. display: the display case of its name (the same name); joinMode; legalSpace (always refused:
-LEGAL_SPACE_NEVER_CHANGES); automaticAlt and automaticSubtitles (since v78.0.0, D-214): the automatic
-alternative texts (off: no suggested alternative text either) and the automatic subtitles of its posts.
-"""
 input PrivateUniverseChangeInput {
   automaticAlt: Boolean
   automaticSubtitles: Boolean
@@ -504,40 +167,17 @@ input PrivateUniverseChangeInput {
   legalSpace: String
 }
 
-"""
-The creation of a private universe: created, or waiting for the DNS proof of its own domain.
-"""
 type PrivateUniverseCreation {
-  """
-  The DNS record to publish for an own domain; null otherwise.
-  """
   dnsProof: DnsProof
-  """
-  The state of the private universe creation.
-  """
   status: PrivateUniverseCreationStatus!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: Universe
 }
 
-"""
-Whether a private universe is created, or waits for the DNS proof of its own domain.
-"""
 enum PrivateUniverseCreationStatus {
   CREATED
   DNS_PROOF_REQUIRED
 }
 
-"""
-A private universe to create (createPrivateUniverse): a hosted name (hostedName, created at once) or an own
-domain (domain: its token is valid 7 days, the universe created by checkDnsProof once its DNS TXT record is
-found); its legal space; its join mode; its member tier (required but for a universe joined by
-subscription, which gives its first tier in subscriptionTier); a declaration as an association or an
-open-source project (declarationKind, declarationReference). An own domain without a declaration:
-OWN_DOMAIN_NOT_FREE.
-"""
 input PrivateUniverseInput {
   hostedName: String
   domain: String
@@ -549,701 +189,176 @@ input PrivateUniverseInput {
   declarationReference: String
 }
 
-"""
-Private universes (features/universes/; docs/architecture.md § Private universes).
-SUBSCRIPTION since specs v68.3.0 (D-186): joined by paying a subscription tier.
-"""
 enum PrivateUniverseJoinMode {
   INVITATION
   REQUEST
   SUBSCRIPTION
 }
 
-"""
-Why a private universe is read-only for its members (since v56.0.0).
-"""
 enum PrivateUniverseReadOnly {
   ARCHIVED
   BEYOND_MEMBER_TIER
 }
 
-"""
-The reputation of a private universe (since v56.0.0, D-140; contracts/living-universes.md § The
-reputation of a private universe): turned on or off (off by default; "turnedOn": the contract's
-"on", a name AppSync's parser refuses), the moment it applies from once
-turned on (the next midnight UTC; null while off), the coefficient of its folding threshold set
-by its owner within the bounds of the social platform, and the threshold now (its members count
-as its residents).
-"""
 type PrivateUniverseReputation {
-  """
-  When a change applies; null when in force.
-  """
   appliesFrom: AWSDateTime
-  """
-  The coefficient of the folding threshold.
-  """
   foldingCoefficient: Float!
-  """
-  The highest coefficient the social platform allows.
-  """
   maxCoefficient: Float!
-  """
-  The lowest coefficient the social platform allows.
-  """
   minCoefficient: Float!
-  """
-  The threshold.
-  """
   threshold: Int!
-  """
-  Whether the reputation is on in the private universe.
-  """
   turnedOn: Boolean!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A sub-universe and its activity.
-"""
 type SubUniverse {
-  """
-  When its last post was written; null when none.
-  """
   lastPostAt: AWSDateTime
-  """
-  The name of the sub universe.
-  """
   name: String!
-  """
-  The number of its posts.
-  """
   postCount: Int!
 }
 
-"""
-The sub-universe map of a universe (sub-universe-map.feature): its direct sub-universes with posts in the last
-24 hours, the most first.
-"""
 type SubUniverseMap {
-  """
-  Its tiles, one per sub-universe.
-  """
   tiles: [SubUniverseTile!]!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  When it was last updated.
-  """
   updatedAt: AWSDateTime!
 }
 
-"""
-The order of a list of sub-universes. The values stay in lowercase, as stored.
-"""
 enum SubUniverseOrder {
   name
   posts
   recent
 }
 
-"""
-A page of sub-universes, in the order asked.
-"""
 type SubUniversePage {
-  """
-  The sub universe items of this page.
-  """
   items: [SubUniverse!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-A tile of a sub-universe map: a direct sub-universe and its posts of the last 24 hours (the size of its tile).
-"""
 type SubUniverseTile {
-  """
-  Its number of posts, which sizes its tile.
-  """
   posts: Int!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A summary written by a platform AI agent, with its time.
-"""
 type Summary {
-  """
-  When it was written.
-  """
   at: AWSDateTime!
-  """
-  The text as written.
-  """
   text: String!
 }
 
-"""
-The time column of a public universe (universe-page.feature, universe-layouts.feature, since
-v46.0.0): what is under way, each kind the closest deadline first, 3 at most, with how many there
-are in all; sorted by the apps (24 hours first, then the order of the kinds of the field). On the
-page of a sub-universe: the votes, the projects, the polls and the level goal of its first level,
-its own debates and universe events. "votes": the votes open on proposals ("result" the totals so
-far, "quorum" the share needed); "events": those under way or starting within 7 days; "projects":
-the projects in progress with a target date (past dates first); "levelGoal": below the governance
-level "federation" and below the threshold of the next level, null once above it.
-"""
 type TimeColumn {
-  """
-  The open debates.
-  """
   debates: [Debate!]!
-  """
-  The universe events to come.
-  """
   events: [UniverseEvent!]!
-  """
-  The collective goal of the next level; null at the federation.
-  """
   levelGoal: LevelGoal
-  """
-  The number of open debates.
-  """
   openDebates: Int!
-  """
-  The number of open polls.
-  """
   openPolls: Int!
-  """
-  The open votes.
-  """
   openVotes: Int!
-  """
-  The open polls.
-  """
   polls: [Poll!]!
-  """
-  The projects in progress.
-  """
   projects: [Proposal!]!
-  """
-  The number of projects in progress.
-  """
   projectsInProgress: Int!
-  """
-  The second round under way; null otherwise.
-  """
   secondRound: SecondRound
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  The number of universe events to come.
-  """
   upcomingEvents: Int!
-  """
-  The votes.
-  """
   votes: [Proposal!]!
 }
 
-"""
-Who applied the appearance of a universe and when (Universe.appearanceApplied, since v126.1.0;
-contracts/themes.md § Customize, Who applied the appearance). Public to every reader of the universe, as the creator
-of its theme already is in the theme catalog (Theme.creator).
-"""
 type AppliedAppearance {
-  """
-  When its universe theme became the universe theme: applied at once, adopted by a proposal, restored from the
-  appearance history, applied after a trial of 24 hours, or set by the social platform.
-  """
   appliedAt: AWSDateTime!
-  """
-  The account that applied it at once or restored it, or the author of the proposal adopted; null when the social
-  platform set it (a country theme).
-  """
   appliedBy: AccountRef
-  """
-  The proposal of kind APPEARANCE (or THEME) adopted that set it; null when applied at once or set by the social
-  platform.
-  """
   proposalId: ID
 }
 
-"""
-A universe: a place where posts are written, named by its address ("%paris"). themeRef: its universe theme,
-its own or of its nearest universe above that has one (themeOf), or Socle; imageOf, watermarkOf, bannerOf: the
-universe the image (its logo), the watermark and the banner come from; description and image: its own. A
-private universe (private): every account sees its name, description, image, join mode, conditions version
-and legal space (its applicable law); access says what the caller may do in it (MEMBER, the access of an
-exposed part, or NONE); the other fields are for its members only (null or empty otherwise); root is the
-private universe of the first level.
-"""
 type Universe {
-  """
-  Since D-463 (1): whether it is a frozen private universe (its owner banned from the social platform while it had
-  neither an admin nor a successor still a member): read-only for its members (UNIVERSE_FROZEN), who still leave it
-  and delete their own contents, its member subscriptions paused; false otherwise, and for a public universe.
-  """
   frozen: Boolean!
-  """
-  Whether it has a public long video (since v122.3.0, D-386): its long videos mode is offered from then.
-  """
   hasLongVideos: Boolean!
-  """
-  Since D-492: whether its leadership allows the tournament sponsors (true by default).
-  """
   tournamentSponsorsAllowed: Boolean!
-  """
-  Since D-498: the jury mode its leadership imposes on the judged contests of the universe and played in it; ANY: none.
-  """
   contestJuryMode: ContestJuryModeSetting!
-  """
-  Since v85.5.0 (contracts/advertising.md): whether ads are shown in this public universe (on by default once
-  its territory is open; turned off or on by a proposal ADVERTISING); false for a private universe, a universe
-  declared as an association or an open-source project, and an adult-only universe.
-  """
   adsEnabled: Boolean!
-  """
-  Agents forbidden for posts (since v81.8.0, D-232: universe-agent-posts.feature): whether delegated agents
-  are refused (UNIVERSE_AGENTS_FORBIDDEN) when they post, reply, quote or repost in this universe; the setting
-  of its universe of the first level (a public universe) or of its private universe, for the whole tree
-  (setUniverseAgentPosts). False by default, for the root universe and for a universe that does not exist. An
-  AI agent reads it before acting.
-  """
   agentPostsForbidden: Boolean!
-  """
-  Its address, with its sign.
-  """
   name: String!
-  """
-  False for an address where no universe was created yet.
-  """
   exists: Boolean!
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime
-  """
-  Its description; null when none.
-  """
   description: String
-  """
-  The number of residents of its first level; null for a private universe and the root universe.
-  """
   residentCount: Int
-  """
-  Its posts, newest first, by pages: after is the cursor of the previous page (its next), limit the
-  size of the page, from 1 to 50 (20 by default; LIMIT_INVALID otherwise). Counted by the usage step as
-  the posts of the universe; read for every universe of a request in one call. Null only with an error
-  (a navigable field is a root of its own call).
-  """
   posts(after: String, limit: Int): PostPage
-  """
-  What the caller may do in a private universe: MEMBER, the access of an exposed part, or NONE; null for a
-  public universe.
-  """
   access: UniverseAccess
-  """
-  The number of admins of a private universe (members only); null otherwise.
-  """
   adminCount: Int
-  """
-  Archived (members only): since when, and when it is deleted unless its owner reactivates it.
-  """
   archivedAt: AWSDateTime
-  """
-  When an archived private universe is deleted unless its owner reactivates it; null otherwise.
-  """
   archivedDeletionAt: AWSDateTime
-  """
-  The universe banner (universe-identity.feature: 3:1, at least 1,500 × 500) and its night variant: its own,
-  or of its nearest universe above ("bannerOf").
-  """
   banner: Image
-  """
-  The night variant of its banner: its own, or of its nearest universe above; null when none.
-  """
   bannerNight: Image
-  """
-  The universe its banner comes from; null when its own or none.
-  """
   bannerOf: String
-  """
-  A public universe, for a human who left it (its first level), or whose presence ended, less than 7 days ago:
-  when it can join again; null when it can join now.
-  """
   canJoinAt: AWSDateTime
-  """
-  Whether the caller accepted the current conditions of a private universe; false otherwise.
-  """
   conditionsAccepted: Boolean!
-  """
-  The version of the conditions of a private universe; null otherwise.
-  """
   conditionsVersion: Int
-  """
-  Whether the images of the posts of the universe get an automatic alternative text
-  (automatic-alternative-text.feature, since v78.0.0, D-214): always true for a public universe; for a private
-  universe, on by default, turned off or back on by its owner (changePrivateUniverse).
-  """
   automaticAlt: Boolean!
-  """
-  Whether the clips of the posts of the universe get automatic subtitles (automatic-subtitles.feature, since
-  v78.0.0, D-214): always true for a public universe; for a private universe, on by default, turned off or
-  back on by its owner (changePrivateUniverse).
-  """
   automaticSubtitles: Boolean!
-  """
-  A public universe of the first level below the governance level "village", other than the root universe: its
-  conversation starters on (the default) or turned off by a proposal (conversation-starters.feature, since
-  v77.1.0, D-213); null elsewhere.
-  """
   conversationStarters: Boolean
-  """
-  A public universe of the first level: its daily digest on (the default) or turned off by a proposal; null
-  elsewhere.
-  """
   dailyDigest: Boolean
-  """
-  A public universe: its proposal summaries and vote minutes on (the default) or turned off by a proposal
-  (proposal-summaries.feature, since v77.1.0, D-213), written from the governance level "village"; null for a
-  private universe.
-  """
   proposalSummaries: Boolean
-  """
-  Declared as an association or an open-source project (members only).
-  """
   declaration: UniverseDeclaration
-  """
-  Deleted (to its owner only): when, and when it is deleted for good unless cancelled.
-  """
   deletedAt: AWSDateTime
-  """
-  When it is deleted for good unless the deletion is cancelled; null otherwise.
-  """
   deletedForGoodAt: AWSDateTime
-  """
-  The DNS name of a private universe of an own domain; null otherwise.
-  """
   dnsName: String
-  """
-  What a non-member may do in this exposed part; null when not exposed.
-  """
   exposedAccess: ExposedAccess
-  """
-  The exposed parts of a private universe, to every reader but an account banned from it (they lead there; since
-  v186.7.0, D-868, a non-member on any of its levels too; since v189.0.0, D-891, TO-CONFIRM(D-891), a signed-in reader
-  only: a reader without an account gets nothing of a private universe outside its exposed parts); [] for a public
-  universe.
-  """
   exposedParts: [ExposedPart!]!
-  """
-  The field of its universe of the first level, set or suggested (fieldSuggested); null: none, a private
-  universe, the root universe.
-  """
   field: UniverseField
-  """
-  Whether its field is only suggested.
-  """
   fieldSuggested: Boolean!
-  """
-  Its first focus (universe-layouts.feature, since v46.0.0), set by the leadership with its
-  showcase, or of its nearest universe above that has one; null: the one of its field
-  (client configuration "universePages"), else POSTS. Null for a private universe and the root universe.
-  Since v79.0.0 (D-217), POSTS, CLIPS, MAP or DEBATES: a first focus stored with AGENDA, GOVERNANCE,
-  SHOWCASE or SUB_UNIVERSES is served null.
-  """
   firstFocus: UniverseFocus
-  """
-  The universe image, its logo (a square of at least 512 × 512): its own, or of its nearest universe above
-  ("imageOf").
-  """
   image: Image
-  """
-  The universe its image comes from; null when its own or none.
-  """
   imageOf: String
-  """
-  How a private universe is joined; null for a public universe.
-  """
   joinMode: PrivateUniverseJoinMode
-  """
-  The code joinUniverse answers now (REJOIN_TOO_SOON); null when the caller can join now.
-  """
   joinRefusal: String
-  """
-  The newest clip of the universe: the news badge of the focus clips (a dot, since v79.0.0) when it is later
-  than the last reading of the clips on the device; null when none.
-  """
   lastClipAt: AWSDateTime
-  """
-  The universe its default layout comes from; null when its own or none.
-  """
   layoutOf: String
-  """
-  The layout of its governance page its leadership chose in Pages (since v101.16.0, D-318, governance-page.feature;
-  the owner and the admins in a private universe; setUniverseProfile governanceLayoutRef); null: the platform layout
-  "governance", "governance-private" in a private universe.
-  """
   governanceLayoutRef: LayoutRef
-  """
-  Its default layout: its own or of its nearest universe above that has one (layoutOf); version read with the
-  universe: the apps read appliedLayout again when it changed. G-8: defaultLayout is gone.
-  """
   layoutRef: LayoutRef
-  """
-  The editors of its pages its leadership named (since v101.16.0, D-318, pages.feature; setPageEditor), in the order
-  they were named, 10 at most; empty when none.
-  """
   pageEditors: [AccountRef!]!
-  """
-  The legal space of a private universe (its applicable law); null otherwise.
-  """
   legalSpace: String
-  """
-  The number of members.
-  """
   memberCount: Int
-  """
-  The member tier of a private universe (members only); null otherwise.
-  """
   memberTier: Int
-  """
-  After a declaration found false (members only): the end of the 30 days to choose a member tier; no new
-  member until a choice.
-  """
   memberTierChoiceUntil: AWSDateTime
-  """
-  The draft preview of the caller on this universe (since v54.0.0), while it runs; null otherwise. Read by
-  universe(name) only.
-  """
   myDraftPreview: DraftPreview
-  """
-  The gallery trial of the caller on this universe (since v81.11.0, D-244), while it runs; null otherwise.
-  """
   myGalleryTrial: GalleryTrial
-  """
-  Since v81.11.0 (D-244): the version its universe theme is frozen at after restoreUniverseTheme (the apps show
-  "Frozen version · Follow updates"); null: it follows the latest version of its theme (followThemeUpdates, since
-  v83.0.0, or setting the theme again, clears it).
-  """
   themeHeldVersion: Int
-  """
-  Since v85.7.0: the version its default layout is frozen at after restoreUniverseLayout; null: it follows the
-  latest version of its default layout (followLayoutUpdates, or setting the default layout again, clears it).
-  """
   layoutHeldVersion: Int
-  """
-  The caller's join request waiting (a non-member), or null.
-  """
   myJoinRequest: MyJoinRequest
-  """
-  The reader's last visit (since v69.0.0, D-188): its landing in the universe before the current visit, on any
-  device (markLanding); null before a second visit. Read by universe(name) only. Read in the cell of the
-  caller (its own data); phase 1 of the cells: null for a universe of another cell.
-  """
   myLastVisitAt: AWSDateTime
-  """
-  The caller's role on the page of a public universe other than the root universe (since
-  v46.0.0): the highest of its roles in its first level (LEADERSHIP: its president, a member of
-  its college or its interim, not suspended, or, on the pages of a sub-universe, the account its
-  governance was given to; MODERATOR; RESIDENT; else VISITOR); a delegated agent: its human's.
-  Null for a private universe and the root universe.
-  """
   myReaderRole: UniverseReaderRole
-  """
-  The role of the caller; null when none.
-  """
   myRole: UniverseRole
-  """
-  The tier subscription of the caller; null when none.
-  """
   myTierSubscription: TierSubscription
-  """
-  The members who do not pay (the owner and the admins); null otherwise.
-  """
   nonPayingMemberCount: Int
-  """
-  The owner of a private universe; null otherwise.
-  """
   ownerId: ID
-  """
-  Since v49.10.0 (universe-pages.feature): its pages in the order of the main menu (the base pages
-  first, then the custom pages by their order; the hidden ones, with hidden true, to its governance
-  only; a non-member of a private universe: its page of a universe only), and the version of its
-  pages, which grows at each change of a page, of their order or of their hiding (read
-  pagesOfUniverse again when it changed).
-  """
   pages: [PageOfUniverse!]!
-  """
-  The version of its pages, which grows at each change of a page, of their order or of their hiding.
-  """
   pagesVersion: Int!
-  """
-  The paying members (members); null otherwise.
-  """
   payingMemberCount: Int
-  """
-  A public universe: its pinned announcements (announcements.feature), those of its first level,
-  the most recent first (3 at most), then, for a sub-universe whose governance has the power
-  ANNOUNCEMENTS, its own (3 at most); [] for a private universe.
-  """
   pinnedAnnouncements: [Post!]!
-  """
-  The pinned channels of a private universe, in the order set (at most 5), to its members, each with its
-  unread (a joined channel) and its last message; [] for the others. A public universe: those of its first
-  level, to everyone, "&general" (first, from "village") to its residents and moderators only (since
-  v81.6.0, D-226).
-  """
   pinnedChannels: [Channel!]!
-  """
-  Its pinned posts in the order chosen, 5 at most: a private universe, to its members ([] to the
-  others); a public universe, to everyone (its showcase, pinned by its leadership; a sub-universe
-  shows its own only, when its governance has the power PINNED_POSTS).
-  """
   pinnedPosts: [Post!]!
-  """
-  Its platform search words (since v63.2.0, D-170, D-171: contracts/search.md): given by the social
-  platform, never by the universe — a country universe: the names of its country in the 20
-  languages of the app; a universe territory that is a city, a region or a department: the names of
-  the place, 25 at most. Empty when none. The apps take the one in the language of the app as the
-  name in the language of the reader.
-  """
   platformSearchWords: [PlatformSearchWord!]!
-  """
-  Whether it is a private universe.
-  """
   private: Boolean!
-  """
-  The proposals waiting for support of a public universe (its first level's); null for a private universe and
-  the root universe.
-  """
   proposalsWaitingSupport: Int
-  """
-  A private universe read-only for its members (members only; since v56.0.0): ARCHIVED (inactive
-  12 months; its owner reactivates it, reactivateUniverse), BEYOND_MEMBER_TIER (more than 10
-  members on the free member tier of a team: until 10 members or fewer, or a paid member tier;
-  the owner and the admins still ban); null otherwise.
-  """
   readOnly: PrivateUniverseReadOnly
-  """
-  Whether its readers may retouch the layout (true by default).
-  """
   readerRetouches: Boolean!
-  """
-  The private universe of the first level it belongs to; null for a public universe.
-  """
   root: String
-  """
-  The rules post of its first level, shown first on its page (rules-post.feature); null for a private
-  universe, or before it is written.
-  """
   rulesPost: Post
-  """
-  Its universe search words (since v63.2.0): at most 10, set like its description (setUniverseSearchWords, a
-  proposal of kind SHOWCASE). Empty when none.
-  """
   searchWords: [String!]!
-  """
-  The seller identity of its owner, for a universe joined by subscription; null otherwise.
-  """
   seller: SellerIdentity
-  """
-  The end of the 30 days without payment (members); null otherwise.
-  """
   subscriptionFreeUntil: AWSDateTime
-  """
-  Its subscription tiers, joined by subscription (since v68.3.0, D-186): to any account, in the order offered;
-  [] unless joined by subscription.
-  """
   subscriptionTiers: [SubscriptionTier!]!
-  """
-  The successors of the owner of a private universe, in order (owner only).
-  """
   successors: [ID!]!
-  """
-  Its switcher layouts (4 at most).
-  """
   switcherLayouts: [LayoutRef!]!
-  """
-  The tag conventions of its showcase (since v101.1.0, universe-tags.feature): at most 10 free tags in their
-  canonical form, in their order, set by setUniverseTagConventions or a proposal of kind SHOWCASE; empty when
-  none, and always for a private universe.
-  """
   tagConventions: [String!]!
-  """
-  Its universe territory (contracts/map.md § The universe territory, since v49.8.0): a boundary or
-  a circle of a public universe of the first level, of any field; null for a private universe and
-  the root universe, and for a sub-universe but one of the field "places" that had it before v49.4.0.
-  """
   territory: Territory
-  """
-  The universe its theme comes from; null when its own. Since v126.1.0, written as the contract: null when the
-  universe has a universe theme of its own (applied, adopted, or a country theme), and when it shows Socle or the
-  field theme because no universe above it has a universe theme; never the address of the universe itself.
-  """
   themeOf: String
-  """
-  Since v126.1.0: who applied the appearance of the universe and when (AppliedAppearance); null when the universe has
-  no universe theme of its own (themeOf not null, Socle or the field theme). Readable by every reader of the universe
-  (its members only for a private universe, as its other fields).
-  """
   appearanceApplied: AppliedAppearance
-  """
-  The theme, as a reference (a removed theme: Socle).
-  """
   themeRef: ThemeRef!
-  """
-  Its universe theme trial (since v54.0.0): its own, or of the universe above whose theme it takes,
-  while it runs; null otherwise. "themeRef" keeps the universe theme that comes back after it.
-  """
   themeTrial: UniverseThemeTrial
-  """
-  The member a transfer waits for; null otherwise.
-  """
   transferTo: ID
-  """
-  Whether its posts carry the universe strip (universe-strip.feature): its universe of the first level's, true
-  by default.
-  """
   universeStrip: Boolean!
-  """
-  Its canonical web URL (contracts/urls.md): copying its link copies it as it is.
-  """
   url: AWSURL
-  """
-  The watermark (universe-identity.feature): its own, or of its nearest universe above ("watermarkOf"); null:
-  none.
-  """
   watermark: Watermark
-  """
-  The universe its watermark comes from; null when its own or none.
-  """
   watermarkOf: String
-  """
-  Its universe playlists the caller can read (since v86.0.0, playlists.feature), the pinned first (3 at most; since
-  v186.0.0 on the first page only), then the most recently changed. limit: from 1 to 50 (20 by default; LIMIT_INVALID otherwise); after: the next
-  of the page before.
-  """
   playlists(after: String, limit: Int): PlaylistPage
 }
 
-"""
-What the caller may do in a private universe: a member, the access of an exposed part, or nothing.
-"""
 enum UniverseAccess {
   MEMBER
   NONE
@@ -1252,418 +367,114 @@ enum UniverseAccess {
   REPLY
 }
 
-"""
-The activity of a universe (universe-layouts.feature, since v46.0.0), what the live line tells
-when nothing is under way: its posts of the last hour, counted as the pulse counts them (its
-sub-universes' included; reposts, AI agents and the system account not counted), computed every
-5 minutes; the humans who joined its first level in the last 24 hours (0 for a private universe
-and the root universe). A sub-universe tells the activity of its first level.
-"""
 type UniverseActivity {
-  """
-  Its new residents of the last 24 hours.
-  """
   newResidents24h: Int!
-  """
-  Its posts of the last hour, counted as the pulse counts them.
-  """
   postsLastHour: Int!
 }
 
-"""
-The declaration of a private universe as an association (its registration number) or an open-source project
-(its public repository), and its state.
-"""
 type UniverseDeclaration {
-  """
-  When it was declared.
-  """
   declaredAt: AWSDateTime!
-  """
-  The kind of the universe declaration.
-  """
   kind: UniverseDeclarationKind!
-  """
-  The reference given (a registration number, a repository).
-  """
   reference: String!
-  """
-  Found false by the platform team (since v56.0.0).
-  """
   rejectedAt: AWSDateTime
-  """
-  The state of the universe declaration.
-  """
   status: UniverseDeclarationStatus!
 }
 
-"""
-What a private universe is declared as: an association or an open-source project.
-"""
 enum UniverseDeclarationKind {
   ASSOCIATION
   OPEN_SOURCE
 }
 
-"""
-The state of the declaration of a private universe.
-"""
 enum UniverseDeclarationStatus {
   DECLARED
   REJECTED
 }
 
-"""
-A private universe deleted ("deletedAt", null once cancelled), deleted for good at "deletedForGoodAt" unless
-cancelled.
-"""
 type UniverseDeletion {
-  """
-  When it was deleted; null otherwise.
-  """
   deletedAt: AWSDateTime
-  """
-  When it is deleted for good unless the deletion is cancelled; null otherwise.
-  """
   deletedForGoodAt: AWSDateTime
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A universe event: its title, time, place or zone, route, attendees; since v117.0.0 (D-376), its event type, event
-facts, event state, participation modes, event cover and event interest count.
-"""
 type UniverseEvent {
-  """
-  Through which relay it is read (since v122.2.0, D-385): read by universeEvents of a universe that relays it,
-  the relay of that universe; null when it is read in its own universe or elsewhere.
-  """
   relay: EventRelay
-  """
-  The public universes that relay it now (since v122.2.0, D-385), without "%", the oldest relay first; a relay
-  hidden (the access of the event is not "public") or waiting for its supports is not listed.
-  """
   relayedIn: [String!]!
-  """
-  Its number of attendees.
-  """
   attendeeCount: Int!
-  """
-  Since D-927 (ai-steward-tasks.feature): whether the AI steward proposed it; it is then its event organizer and
-  changes nothing of it once created.
-  """
   bySteward: Boolean!
-  """
-  Its first attendees; universeEventAttendees reads them all. Since v117.0.0 (D-376), for a sensitive event type, only
-  those who show their attending (attendeeCount counts them all).
-  """
   attendees: AccountRefPage
-  """
-  Since v52.0.0 (D-128, D-137 (15); contracts/map.md): 3 attendees at most, for a resident reader, those it
-  follows first, then the first who said they attend; null otherwise (attendeeCount as before). Since v117.0.0
-  (D-376), for a sensitive event type, only among those who show their attending.
-  """
   attendeesPreview: [AccountRef!]
-  """
-  Whether the caller attends it.
-  """
   attending: Boolean!
-  """
-  Whether the leadership created it (at once, without support).
-  """
   byLeadership: Boolean!
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  Who created it or proposed it, as shown.
-  """
   createdBy: AccountRef!
-  """
-  The identifier of the universe event.
-  """
   id: ID!
-  """
-  Its link; null when none.
-  """
   link: AWSURL
-  """
-  How long it lasts, in minutes.
-  """
   minutes: Int!
-  """
-  Whether it is drawn on the map of Explore (since v122.0.0, D-382, D-383): it has a place, a zone or a route,
-  its format is not "online", its access is "public" or not given, its event state is not "cancelled", and
-  either its event type is on the map of Explore and it starts within 7 days (exploreMapChoice BY_TYPE), or its
-  event organizer asked for it (SHOWN) and it starts within 30 days; never with KEPT.
-  """
   onExploreMap: Boolean!
-  """
-  The place.
-  """
   place: String
-  """
-  Since v47.1.0 (contracts/map.md): the point of its place ("place" stays its name); with a zone,
-  "place" and "point" are null until the place is revealed to the reader (at its time, or at
-  once to the attendees when it is revealed to them; to its creator always), "zone" shown until
-  then; its route.
-  """
   point: Point
-  """
-  Its route; null when none.
-  """
   route: Route
-  """
-  The route object it carries (since v92.1.0, routes.feature), whose line is "route"; null when its route was drawn
-  for it, or none.
-  """
   routeId: ID
-  """
-  What its event organizer chose for the map of Explore (since v122.0.0, D-383): SHOWN, beyond its universe;
-  KEPT, in its universe only; BY_TYPE, as its event type says (EventType.onExploreMap), the default.
-  """
   exploreMapChoice: ExploreMapChoice!
-  """
-  When it starts.
-  """
   startsAt: AWSDateTime!
-  """
-  The state of the universe event.
-  """
   status: UniverseEventStatus!
-  """
-  Its support while it waits for it; null otherwise.
-  """
   support: ProposalSupport
-  """
-  The caller supports this request (WAITING_SUPPORT); false for an event created by the leadership.
-  """
   supportedByMe: Boolean!
-  """
-  Its title.
-  """
   title: String!
-  """
-  Its language (ISO 639-1), detected as the language of a post from its title and its conditions of participation
-  together, when it is created and when either is changed (since D-409, the source of its translation, UNIVERSE_EVENT);
-  null when none was detected.
-  """
   language: String
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  Its zone, its point hidden until revealed; null when it has a point or none.
-  """
   zone: Zone
-  """
-  Its free tags, 1 to 5 (since v101.0.0, D-300, universe-tags.feature), in their canonical form; empty for an
-  event created before v101.0.0.
-  """
   tags: [String!]!
-  """
-  Its event discussion (since v101.0.0, D-300): from 48 hours before its start, while open and once closed; null
-  before it opens, and when its author turned it off.
-  """
   discussion: UniverseDiscussion
-  """
-  Whether its author turned its event discussion off (since v101.0.0); false by default.
-  """
   discussionOff: Boolean!
-  """
-  The address of the universe discussion it was proposed from with "/event" (since v101.0.0,
-  slash-commands.feature), where its creation is told; null otherwise.
-  """
   fromDiscussion: String
-  """
-  Since v117.0.0 (D-376, event-types.feature): the key of its event type in the event catalog (eventCatalog);
-  "other" for a universe event created before v117.0.0 and, since v118.0.0 (D-377), when its event organizer chose it.
-  """
   eventType: String!
-  """
-  Since v117.0.0 (D-376): the key of the event family of its event type; null for the event type "other", which
-  belongs to no event family.
-  """
   eventFamily: String
-  """
-  Since v117.0.0 (D-376): whether its event type is a sensitive event type: the attending of each person is then
-  counted, and named only when that person shows it (setUniverseEventShown); since v118.0.0 (D-377), the event interest
-  is named to nobody, whatever the event type.
-  """
   sensitive: Boolean!
-  """
-  Since v117.0.0 (D-376): its event cover, the photo of its event organizer or a picture of the event cover library
-  of its event type.
-  """
   cover: UniverseEventCover!
-  """
-  Since v117.0.0 (D-376): its event state, set by its event organizer; SCHEDULED for a universe event created before
-  v117.0.0.
-  """
   state: UniverseEventState!
-  """
-  Since v117.0.0 (D-376): its event facts, all optional, for information only.
-  """
   facts: UniverseEventFacts!
-  """
-  Since v117.0.0 (D-376): its participation modes: its conditions of participation and the actions offered.
-  """
   participation: UniverseEventParticipation!
-  """
-  Since v117.0.0 (D-376): its event interest count, public, the people who said "Interested" (setUniverseEventInterest);
-  since v118.0.0 (D-377), their handles are served to nobody.
-  """
   interestCount: Int!
-  """
-  Since v117.0.0 (D-376): whether the caller said "Interested"; false for a visitor not signed in.
-  """
   interested: Boolean!
-  """
-  Since v117.0.0 (D-376): for a sensitive event type, whether the caller shows its attending (setUniverseEventShown);
-  false otherwise (since v118.0.0, D-377, the event interest is never shown).
-  """
   shownByMe: Boolean!
-  """
-  Since v117.0.0 (D-376, later: README.md § Operations not served yet): the experience kind it links, by its name in
-  the registry of experience kinds; null when none. Since v118.0.0 (D-377): deferred while no experience kind produces
-  experience feats.
-  """
   experienceKind: String
 }
 
-"""
-Since v117.0.0 (D-376, event-types.feature): the event cover of a universe event: the photo of its event organizer
-(photo set, scanned as every media), else a picture of the event cover library of its event type (libraryUrl set), the
-same variant at every read of that universe event.
-"""
 type UniverseEventCover {
-  """
-  The photo its event organizer gave; null when the event cover comes from the event cover library.
-  """
   photo: Image
-  """
-  The picture of the event cover library; null when the event cover is the photo of its event organizer.
-  """
   libraryUrl: AWSURL
 }
 
-"""
-Since v117.0.0 (D-376, event-types.feature): the event facts of a universe event, each null (or empty, or false) when
-its event organizer did not give it; for information only, the social platform checks nothing of them and refuses no
-attending for them.
-"""
 type UniverseEventFacts {
-  """
-  The number of places its event organizer declares, from 1 to 100,000 (since v118.0.0, D-377); null when none.
-  """
   places: Int
-  """
-  Its price; null when not given.
-  """
   price: UniverseEventPrice
-  """
-  The length of its course, in metres (shown in the units of the language of the app of the reader, since v118.0.0,
-  D-377); null when not given.
-  """
   courseMetres: Int
-  """
-  Its difficulty; null when not given.
-  """
   difficulty: UniverseEventDifficulty
-  """
-  Its languages, 3 at most, sign languages included, as BCP 47 tags; empty when not given.
-  """
   languages: [String!]!
-  """
-  Its access; null when not given.
-  """
   access: UniverseEventAccess
-  """
-  Its equipment; null when not given.
-  """
   equipment: UniverseEventEquipment
-  """
-  Its format; null when not given.
-  """
   format: UniverseEventFormat
-  """
-  Whether its event organizer says it has a step-free access; false when not said.
-  """
   stepFree: Boolean!
-  """
-  The number of players wanted; null when not given.
-  """
   playersWanted: Int
-  """
-  The number of volunteers wanted; null when not given.
-  """
   volunteersWanted: Int
-  """
-  Its sport format, at most 12 visible characters ("5 × 5"); null when not given.
-  """
   sportFormat: String
-  """
-  The progress of its fundraising, a percentage from 0 its event organizer updates; above 100, shown as "100 %" (since
-  v118.0.0, D-377); null when not given.
-  """
   fundraisingPercent: Int
 }
 
-"""
-Since v117.0.0 (D-376): the price of a universe event: FREE (amount and currency null), AMOUNT (an amount with its
-currency) or FROM (from an amount with its currency).
-"""
 type UniverseEventPrice {
-  """
-  FREE, AMOUNT or FROM.
-  """
   kind: UniverseEventPriceKind!
-  """
-  The amount, in the smallest unit of its currency (cents); null for FREE.
-  """
   amount: Int
-  """
-  Its currency (ISO 4217); null for FREE.
-  """
   currency: String
 }
 
-"""
-Since v117.0.0 (D-376, event-types.feature): the participation modes of a universe event; the social platform manages
-no reservation and sells no ticket.
-"""
 type UniverseEventParticipation {
-  """
-  Its conditions of participation, at most 280 visible characters; null when none.
-  """
   conditions: String
-  """
-  The external registration link of its conditions of participation, an https link; null when none.
-  """
   registrationLink: AWSURL
-  """
-  Whether "Interested" is offered (setUniverseEventInterest); true by default.
-  """
   offersInterested: Boolean!
-  """
-  Whether "Going" is offered (attendUniverseEvent); true by default; never refused for its places nor for the event
-  state FULL.
-  """
   offersGoing: Boolean!
 }
 
-"""
-Since v117.0.0 (D-376): the event facts of a universe event to set (createUniverseEvent, changeUniverseEvent): given,
-they replace all its event facts, a field not given being removed. languages: 3 at most; sportFormat: at most 12
-visible characters; fundraisingPercent: from 0 (above 100 accepted, shown as "100 %"); places: from 1 to 100,000
-(since v118.0.0, D-377); courseMetres, playersWanted and volunteersWanted: from 1 (EVENT_FACT_INVALID otherwise,
-errorInfo.fact).
-"""
 input UniverseEventFactsInput {
   places: Int
   price: UniverseEventPriceInput
@@ -1680,21 +491,12 @@ input UniverseEventFactsInput {
   fundraisingPercent: Int
 }
 
-"""
-Since v117.0.0 (D-376): a price to set: kind FREE without amount nor currency; AMOUNT or FROM with an amount (from 0, in
-the smallest unit of the currency) and a currency (ISO 4217) (EVENT_FACT_INVALID otherwise).
-"""
 input UniverseEventPriceInput {
   kind: UniverseEventPriceKind!
   amount: Int
   currency: String
 }
 
-"""
-Since v117.0.0 (D-376): the participation modes to set: given, they replace them; conditions at most 280 visible
-characters (EVENT_CONDITIONS_TOO_LONG); registrationLink an https link (EVENT_LINK_INVALID); at least one of
-offersInterested and offersGoing true (EVENT_ACTIONS_REQUIRED).
-"""
 input UniverseEventParticipationInput {
   conditions: String
   registrationLink: String
@@ -1702,18 +504,12 @@ input UniverseEventParticipationInput {
   offersGoing: Boolean!
 }
 
-"""
-Since v117.0.0 (D-376): the kind of a price: FREE, AMOUNT (an amount), FROM (from an amount).
-"""
 enum UniverseEventPriceKind {
   AMOUNT
   FREE
   FROM
 }
 
-"""
-Since v117.0.0 (D-376): the difficulty of a universe event: BEGINNERS, ALL_LEVELS, or LEVEL_1 to LEVEL_4.
-"""
 enum UniverseEventDifficulty {
   ALL_LEVELS
   BEGINNERS
@@ -1723,27 +519,17 @@ enum UniverseEventDifficulty {
   LEVEL_4
 }
 
-"""
-Since v117.0.0 (D-376): the access a universe event tells, for information only: PUBLIC, MEMBERS or INVITATION (on
-invitation).
-"""
 enum UniverseEventAccess {
   INVITATION
   MEMBERS
   PUBLIC
 }
 
-"""
-Since v117.0.0 (D-376): the equipment of a universe event: PROVIDED or TO_BRING.
-"""
 enum UniverseEventEquipment {
   PROVIDED
   TO_BRING
 }
 
-"""
-Since v117.0.0 (D-376): the format of a universe event: OUTDOOR, INDOOR, ONLINE or HYBRID.
-"""
 enum UniverseEventFormat {
   HYBRID
   INDOOR
@@ -1751,10 +537,6 @@ enum UniverseEventFormat {
   OUTDOOR
 }
 
-"""
-Since v117.0.0 (D-376, event-types.feature): the event state of a universe event, set by its event organizer, never by
-the social platform: SCHEDULED (by default), POSTPONED, CANCELLED or FULL. Not its status (UniverseEventStatus).
-"""
 enum UniverseEventState {
   CANCELLED
   FULL
@@ -1762,9 +544,6 @@ enum UniverseEventState {
   SCHEDULED
 }
 
-"""
-Since v117.0.0 (D-376): an event fact an event type suggests (EventType.suggestedFacts).
-"""
 enum UniverseEventFactKind {
   ACCESS
   COURSE_LENGTH
@@ -1781,94 +560,30 @@ enum UniverseEventFactKind {
   VOLUNTEERS_WANTED
 }
 
-"""
-Since v117.0.0 (D-376, event-types.feature): the event catalog, a setting of the platform changed by the platform team
-without a new version of the apps: its event families and their event types, in the language asked.
-"""
 type EventCatalog {
-  """
-  Its event families, in the order of the event catalog.
-  """
   families: [EventFamily!]!
-  """
-  When the platform team last changed it.
-  """
   updatedAt: AWSDateTime!
 }
 
-"""
-Since v117.0.0 (D-376): an event family of the event catalog, by which the maps and the agenda page filter.
-"""
 type EventFamily {
-  """
-  Its key ("sport", "outdoors", "civic-life"…), the value of UniverseEvent.eventFamily.
-  """
   key: String!
-  """
-  Its name in the language asked.
-  """
   name: String!
-  """
-  Its icon, drawn on the event tile; never one of the reserved icons of the information badges.
-  """
   iconUrl: AWSURL!
-  """
-  Its event types, in the order of the event catalog; since v179.0.0 (D-868), the retired ones included.
-  """
   types: [EventType!]!
 }
 
-"""
-Since v117.0.0 (D-376): an event type of the event catalog.
-"""
 type EventType {
-  """
-  Its key ("quiz", "running"…), the value of UniverseEvent.eventType.
-  """
   key: String!
-  """
-  Its name in the language asked.
-  """
   name: String!
-  """
-  Its icon.
-  """
   iconUrl: AWSURL!
-  """
-  Whether a universe event of this event type is drawn on the map of Explore without its event organizer
-  asking for it (since v122.0.0, D-382): a setting of the event catalog.
-  """
   onExploreMap: Boolean!
-  """
-  Since v179.0.0 (D-868): retired, no longer offered; its universe events keep its name.
-  """
   retired: Boolean!
-  """
-  Whether it is a sensitive event type.
-  """
   sensitive: Boolean!
-  """
-  The event facts it suggests, offered first to its event organizer.
-  """
   suggestedFacts: [UniverseEventFactKind!]!
 }
 
-"""
-A universe event to change (changeUniverseEvent): a field not given stays; an empty place or link removes
-it (link is a String so that "" can be sent; a link that is not an https URL: EVENT_LINK_INVALID); a zone
-replaces the point, a point the zone (EVENT_POINT_AND_ZONE when both); clear removes a part. Since v117.0.0 (D-376),
-the event cover is given or cleared until the universe event ends (EVENT_COVER_ENDED after).
-"""
 input UniverseEventChangeInput {
   eventId: ID!
-  """
-  Since v122.0.0 (D-383): SHOWN shows the universe event on the map of Explore beyond its universe, KEPT keeps
-  it in its universe, BY_TYPE follows its event type; left out, nothing changes (at its creation: BY_TYPE).
-  SHOWN is refused without a place, a zone or a route, with the format "online", with an access other than
-  "public" (EVENT_EXPLORE_MAP_NOT_ALLOWED), and beyond 3 upcoming universe events of the universe shown that
-  way (EVENT_EXPLORE_MAP_LIMIT). Since v179.0.0 (D-868), checked at the choice only
-  (event-types.feature).
-  """
   exploreMapChoice: ExploreMapChoice
   title: String
   startsAt: AWSDateTime
@@ -1878,60 +593,19 @@ input UniverseEventChangeInput {
   point: PointInput
   zone: ZoneInput
   route: RouteInput
-  """
-  Since v92.1.0: a route of its universe or of its creator, readable by its attendees, in place of route
-  (ROUTE_NOT_FOUND; both: INVALID_REQUEST).
-  """
   routeId: ID
   clear: [UniverseEventPart!]
-  """
-  Since v101.0.0: its free tags, 1 to 5, replacing them (FREE_TAGS_REQUIRED, FREE_TAGS_TOO_MANY, TAG_INVALID).
-  """
   tags: [String!]
-  """
-  Since v101.0.0: false turns its event discussion off, true back on, until it opens (EVENT_DISCUSSION_OPEN after).
-  """
   discussion: Boolean
-  """
-  Since v117.0.0 (D-376): the key of its event type in the event catalog, or "other" since v118.0.0 (D-377)
-  (EVENT_TYPE_REQUIRED when not in it).
-  """
   eventType: String
-  """
-  Since v117.0.0 (D-376): its event state, set by its event organizer.
-  """
   state: UniverseEventState
-  """
-  Since v117.0.0 (D-376): its event facts, replacing them all.
-  """
   facts: UniverseEventFactsInput
-  """
-  Since v117.0.0 (D-376): its participation modes, replacing them (both actions offered when never given).
-  """
   participation: UniverseEventParticipationInput
-  """
-  Since v117.0.0 (D-376): the photo of its event organizer as its event cover, scanned as every media.
-  """
   cover: ImageAttachmentInput
-  """
-  Since v117.0.0 (D-376, later): the experience kind it links, by its name in the registry of experience kinds.
-  """
   experienceKind: String
 }
 
-"""
-A universe event to create (createUniverseEvent): point or zone (EVENT_POINT_AND_ZONE when both), and a
-route.
-"""
 input UniverseEventInput {
-  """
-  Since v122.0.0 (D-383): SHOWN shows the universe event on the map of Explore beyond its universe, KEPT keeps
-  it in its universe, BY_TYPE follows its event type; left out, nothing changes (at its creation: BY_TYPE).
-  SHOWN is refused without a place, a zone or a route, with the format "online", with an access other than
-  "public" (EVENT_EXPLORE_MAP_NOT_ALLOWED), and beyond 3 upcoming universe events of the universe shown that
-  way (EVENT_EXPLORE_MAP_LIMIT). Since v179.0.0 (D-868), checked at the choice only
-  (event-types.feature).
-  """
   exploreMapChoice: ExploreMapChoice
   universe: String!
   title: String!
@@ -1942,53 +616,17 @@ input UniverseEventInput {
   point: PointInput
   zone: ZoneInput
   route: RouteInput
-  """
-  Since v92.1.0: a route of its universe or of its creator, readable by its attendees, in place of route
-  (ROUTE_NOT_FOUND; both: INVALID_REQUEST).
-  """
   routeId: ID
-  """
-  Since v101.0.0 (D-300): its free tags, 1 to 5, required (FREE_TAGS_REQUIRED, FREE_TAGS_TOO_MANY, TAG_INVALID).
-  """
   tags: [String!]
-  """
-  Since v101.0.0: false turns its event discussion off (true when not given).
-  """
   discussion: Boolean
-  """
-  Since v101.0.0: the id of the universe discussion of the same universe it is proposed from with "/event", where its
-  creation is told (CHANNEL_NOT_FOUND).
-  """
   fromDiscussion: ID
-  """
-  Since v117.0.0 (D-376): the key of its event type in the event catalog, required for a new universe event; since
-  v118.0.0 (D-377), "other" too, the event type of no event family (EVENT_TYPE_REQUIRED when missing, or neither
-  "other" nor in the event catalog).
-  """
   eventType: String
-  """
-  Since v117.0.0 (D-376): its event facts, replacing them all.
-  """
   facts: UniverseEventFactsInput
-  """
-  Since v117.0.0 (D-376): its participation modes, replacing them (both actions offered when never given).
-  """
   participation: UniverseEventParticipationInput
-  """
-  Since v117.0.0 (D-376): the photo of its event organizer as its event cover, scanned as every media.
-  """
   cover: ImageAttachmentInput
-  """
-  Since v117.0.0 (D-376, later): the experience kind it links, by its name in the registry of experience kinds.
-  """
   experienceKind: String
 }
 
-"""
-A part of a universe event to remove (changeUniverseEvent clear): its point, its zone (and what it hides),
-its route; since v117.0.0 (D-376), COVER, the photo of its event cover (the picture of the event cover library comes
-back), FACTS, all its event facts, and EXPERIENCE_KIND, the experience kind it links.
-"""
 enum UniverseEventPart {
   POINT
   ZONE
@@ -1998,22 +636,11 @@ enum UniverseEventPart {
   EXPERIENCE_KIND
 }
 
-"""
-A universe event (universe-events.feature; contracts/living-universes.md § Universe events):
-"startsAt" in UTC (the apps show it in the reader's time zone), "minutes" at most 1,440;
-WAITING_SUPPORT: asked for by a resident ("support": the 5 supporters needed; the request
-expires 7 days later, or at the event's start when it is sooner, "support.endsAt", since v177.2.0), SCHEDULED: created; "attendeeCount" public, "attending" the caller's,
-"attendees" (a first page) to the residents only, null for others.
-"""
 enum UniverseEventStatus {
   SCHEDULED
   WAITING_SUPPORT
 }
 
-"""
-The 10 fields of the social platform (universe-fields.feature): the domain of a public universe of the first
-level.
-"""
 enum UniverseField {
   CULTURE
   ENTERTAINMENT
@@ -2027,14 +654,6 @@ enum UniverseField {
   WORK
 }
 
-"""
-The focus of the page of a public universe (universe-layouts.feature): what its center shows; its first focus
-is where the page opens (since v46.0.0); MAP since v69.0.0 (the map of the universe at the center). Since
-v79.0.0 (D-217), the focus are POSTS, CLIPS, MAP and DEBATES: AGENDA, GOVERNANCE, SHOWCASE and SUB_UNIVERSES
-are no longer focus (the agenda page, the governance page, the about page, the identity bar menu), refused
-as a first focus (UNIVERSE_FOCUS_NOT_OFFERED) and never served; they leave the enum once no app reads them
-(contracts/layouts.md § The universe frame).
-"""
 enum UniverseFocus {
   AGENDA
   CLIPS
@@ -2046,98 +665,28 @@ enum UniverseFocus {
   SUB_UNIVERSES
 }
 
-"""
-The governance of a public universe (public): its level and the next change when a threshold
-is crossed ("nextLevel" at "nextLevelAt"), its residents and those who can vote ("voters": its
-votes), its leadership (none below the village: the residents decide by proposals), a second
-round under way, its moderators and their maximum, its voting method, the texts adopted.
-"""
 type UniverseGovernance {
-  """
-  Its charter; null before one is adopted.
-  """
   charter: GovernanceText
-  """
-  The folding threshold of its posts.
-  """
   folding: UniverseFolding!
-  """
-  The leadership.
-  """
   leadership: Leadership
-  """
-  The governance level.
-  """
   level: GovernanceLevel!
-  """
-  Its manifesto; null before one is adopted.
-  """
   manifesto: GovernanceText
-  """
-  The most moderators the universe may have.
-  """
   maxModerators: Int!
-  """
-  Its moderation rules; null before they are adopted.
-  """
   moderationRules: GovernanceText
-  """
-  Its number of moderators.
-  """
   moderators: Int!
-  """
-  The next governance level; null at the federation.
-  """
   nextLevel: GovernanceLevel
-  """
-  When it reaches the next level; null when not under way.
-  """
   nextLevelAt: AWSDateTime
-  """
-  The number of residents the next level needs (since v88.0.0, D-273: the governance level gauge, "village → town
-  at 1,000 residents"): 50, 1,000, 10,000 or 100,000; null at the federation. Once the residents reach it,
-  nextLevelAt tells the date of the passage.
-  """
   nextLevelThreshold: Int
-  """
-  The number of residents.
-  """
   residents: Int!
-  """
-  The second round under way; null otherwise.
-  """
   secondRound: SecondRound
-  """
-  The governances given to its sub-universes.
-  """
   subUniverses: [SubUniverseGovernance!]!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  The residents who can vote.
-  """
   voters: Int!
-  """
-  The voting method.
-  """
   votingMethod: VotingMethod!
-  """
-  Since D-927 (ai-stewardship.feature): its governance regime; null for the root universe.
-  """
   regime: GovernanceRegime
-  """
-  Since D-927: its AI stewardship, in force or not (taken back, or under a leadership with its steward secretary);
-  null while the client-config switch of the AI stewardship is off, and for the root universe.
-  """
   stewardship: Stewardship
 }
 
-"""
-The identity of a universe to change (setUniverseIdentity): images uploaded with requestMediaUpload (IMAGE);
-a field not given stays; clear removes a part.
-"""
 input UniverseIdentityInput {
   banner: ImageAttachmentInput
   bannerNight: ImageAttachmentInput
@@ -2146,13 +695,6 @@ input UniverseIdentityInput {
   clear: [UniverseIdentityPart!]
 }
 
-"""
-A part of a universe to remove (P-5: clear instead of removeX): its banner, the night variant of its
-banner, its image (the logo), its watermark (setUniverseIdentity, a proposal of kind SHOWCASE), its
-universe territory (setUniverseTerritory, a proposal of kind TERRITORY), since v126.0.0 (D-401) the image of an
-appearance (UniverseAppearanceInput.clear only, in applyUniverseAppearance, buildUniverseAppearance and a proposal of kind
-APPEARANCE: "No image", which keeps a theme started from quick start; ignored elsewhere).
-"""
 enum UniverseIdentityPart {
   BANNER
   BANNER_NIGHT
@@ -2162,57 +704,21 @@ enum UniverseIdentityPart {
   APPEARANCE_IMAGE
 }
 
-"""
-An invitation: to an account ("invitee") or an email address ("email", to the inviter only).
-"""
 type UniverseInvitation {
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  The email address.
-  """
   email: String
-  """
-  When it expires.
-  """
   expiresAt: AWSDateTime!
-  """
-  Who is invited, as shown; null for an email address.
-  """
   invitee: AccountRef
-  """
-  Who invited, as shown.
-  """
   inviter: AccountRef!
-  """
-  The state of the universe invitation.
-  """
   status: UniverseInvitationStatus!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-A page of invitations to private universes, the most recent first.
-"""
 type UniverseInvitationPage {
-  """
-  The universe invitation items of this page.
-  """
   items: [UniverseInvitation!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-An invitation declined silently at once (a block) stays WAITING for its inviter.
-"""
 enum UniverseInvitationStatus {
   ACCEPTED
   DECLINED
@@ -2220,169 +726,47 @@ enum UniverseInvitationStatus {
   WAITING
 }
 
-"""
-The landing page of a universe read signed out (since v69.0.0, D-188): its name, its universe theme, its
-governance level (a public universe; null for a private one).
-"""
 type UniverseLanding {
-  """
-  False for an address where no universe was created yet.
-  """
   exists: Boolean!
-  """
-  Its governance level (a public universe); null for a private one.
-  """
   governanceLevel: GovernanceLevel
-  """
-  The name of the universe landing.
-  """
   name: String!
-  """
-  Whether it is a private universe.
-  """
   private: Boolean!
-  """
-  The universe its theme comes from; null when its own.
-  """
   themeOf: String
-  """
-  The theme, as a reference (a removed theme: Socle).
-  """
   themeRef: ThemeRef!
-  """
-  Since v186.7.0 (D-868): the id of the exposed part this landing names (its posts read signed out on
-  `/public/feed?u=<id>`); null for any other universe.
-  """
   exposedPartId: ID
-  """
-  Since v186.7.0 (D-868): what a non-member may do in the exposed part this landing names; null otherwise.
-  """
   exposedAccess: ExposedAccess
-  """
-  Since v186.7.0 (D-868): the exposed parts of the private universe of the first level this landing names (they lead
-  there); [] otherwise, and to an account banned from it.
-  """
   exposedParts: [ExposedPart!]!
 }
 
-"""
-A member of a private universe and its role.
-"""
 type UniverseMember {
-  """
-  The account, as shown.
-  """
   account: AccountRef!
-  """
-  When it joined.
-  """
   joinedAt: AWSDateTime!
-  """
-  Its role.
-  """
   role: UniverseRole!
-  """
-  Its rank among the successors of the owner; null when not a successor.
-  """
   successorRank: Int
 }
 
-"""
-A page of the members of a private universe.
-"""
 type UniverseMemberPage {
-  """
-  The universe member items of this page.
-  """
   items: [UniverseMember!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-The news of a universe for its reader (since v69.0.0, D-188; a private universe for its members
-since v70.0.0, D-189): "since" the reader's last visit (null: nothing counted as new); its posts and
-its clips since then, of the universe itself (at most 100, shown "99+"); its pinned announcements
-and pinned posts since then; its proposals decided since then (the most recent first, at most 20;
-none in a private universe); its new residents since then and of the last 7 days (its new members
-in a private universe); the messages of its channels of the last 10 minutes and its channels
-active then (at most 10, the most messages first; the public channels of a public universe since
-v50.1.0); the open votes the reader can vote on and has not voted on, and all
-its open votes (the second round included); the questions to the leadership waiting for an answer
-(the live content of Who governs); "toHandle": for the leadership the questions waiting, for a
-moderator the reported posts waiting, null for anyone else and in a private universe.
-"""
 type UniverseNews {
-  """
-  The channels most active since the last visit.
-  """
   activeChannels: [ChannelActivity!]!
-  """
-  The channel messages since the last visit.
-  """
   channelMessages: Int!
-  """
-  The clips since the last visit.
-  """
   clips: Int!
-  """
-  The proposals decided since the last visit.
-  """
   decisions: [Proposal!]!
-  """
-  The new residents.
-  """
   newResidents: Int!
-  """
-  The new residents since the last visit.
-  """
   newResidentsSince: Int!
-  """
-  The open votes.
-  """
   openVotes: Int!
-  """
-  The pinned posts and announcements new since the last visit.
-  """
   pinned: Int!
-  """
-  The posts since the last visit.
-  """
   posts: Int!
-  """
-  The questions to the leadership waiting for its answer.
-  """
   questionsWaiting: Int!
-  """
-  The last visit of the reader the news count from; null at the first visit.
-  """
   since: AWSDateTime
-  """
-  What waits for the moderation of the caller; null when it does not moderate.
-  """
   toHandle: Int
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  The open votes the caller can vote on and has not voted on.
-  """
   votesToCast: Int!
 }
 
-"""
-The profile of a universe to change (setUniverseProfile); a field not given stays. image: uploaded with
-requestMediaUpload. theme: a theme of the theme catalog the universe can read. layoutRef: the default layout
-(a layout of the catalog the universe can read); switcherLayouts: at most 4 (an empty list removes them).
-firstFocus: a public universe only, and since v79.0.0 POSTS, CLIPS, MAP or DEBATES (UNIVERSE_FOCUS_NOT_OFFERED
-otherwise). governanceLayoutRef (since v101.16.0, D-318): a layout of the governance page of the catalog the universe
-can read, set by the leadership (the owner and the admins in a private universe), with the invariants of the
-governance page (contracts/layouts.md § The governance page; LAYOUT_PAGE_INVALID for a layout of another page);
-clear GOVERNANCE_LAYOUT goes back to the platform layout.
-"""
 input UniverseProfileInput {
   description: String
   image: ImageAttachmentInput
@@ -2396,11 +780,6 @@ input UniverseProfileInput {
   clear: [UniverseProfilePart!]
 }
 
-"""
-A part of the profile of a universe to remove (setUniverseProfile clear): its image, its first focus (back
-to the one of its field), its default layout (none), the layout of its governance page (since v101.16.0: the
-platform layout).
-"""
 enum UniverseProfilePart {
   IMAGE
   FIRST_FOCUS
@@ -2408,47 +787,16 @@ enum UniverseProfilePart {
   LAYOUT
 }
 
-"""
-The pulse of a public universe (universe-pulse.feature): its posts of the last 24 hours (its
-sub-universes' included, reposts, AI agents and the system account not counted), its new
-residents of the last 7 days, and the votes cast in its last vote closed (a share of its votes)
-against the quorum; computed every 5 minutes ("updatedAt").
-"""
 type UniversePulse {
-  """
-  The last vote; null when none.
-  """
   lastVoteId: ID
-  """
-  The participation of the last vote; null when none.
-  """
   lastVoteParticipation: Float
-  """
-  The quorum of the last vote; null when none.
-  """
   lastVoteQuorum: Float
-  """
-  The new residents.
-  """
   newResidents: Int!
-  """
-  Its posts of the last hour.
-  """
   posts: Int!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  When it was last updated.
-  """
   updatedAt: AWSDateTime!
 }
 
-"""
-The reader's role on the page of a public universe (universe-page.feature, since v46.0.0): the highest of its
-roles in the first level.
-"""
 enum UniverseReaderRole {
   LEADERSHIP
   MODERATOR
@@ -2456,98 +804,34 @@ enum UniverseReaderRole {
   VISITOR
 }
 
-"""
-The members page of a public universe (since v52.0.0, D-133 (d), D-137 (1), (11); contracts/layouts.md, the
-widget "residents").
-A resident on the members page: its public role (the leadership, a moderator), when it joined (null: a role
-holder no longer a resident), whether it is locatable (null: the reader is no resident).
-"""
 type UniverseResident {
-  """
-  The account, as shown.
-  """
   account: AccountRef!
-  """
-  When it joined.
-  """
   joinedAt: AWSDateTime
-  """
-  Whether the resident is locatable now.
-  """
   locatable: Boolean
-  """
-  Its role.
-  """
   role: PostAuthorRole
 }
 
-"""
-A page of the residents of a public universe, the leadership first, then the moderators, then by recent
-activity.
-"""
 type UniverseResidentPage {
-  """
-  The universe resident items of this page.
-  """
   items: [UniverseResident!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-The role of a member of a private universe.
-"""
 enum UniverseRole {
   ADMIN
   MEMBER
   OWNER
 }
 
-"""
-Where the caller stands in a universe (myStandingIn, G-6): its residence, its votes, its reputation,
-whether it is listed on the members page, whether it landed there before. One read instead of five when a
-universe opens; served by the cell of the caller (its own data, P-16).
-"""
 type UniverseStanding {
-  """
-  Who sees the caller by name among the present residents of the universe discussions of this universe
-  (since v122.0.0, D-384): what the caller chose for this universe, else what they chose everywhere, else
-  EVERYONE for a member of its leadership or one of its moderators and CONNECTIONS for anyone else.
-  """
   presenceVisibility: PresenceVisibility!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  Its residence in a public universe of the first level; null when it is not a resident.
-  """
   residence: Residence
-  """
-  Its votes there; null when it is not a resident.
-  """
   vote: MyVote
-  """
-  Its reputation in a public universe; null elsewhere.
-  """
   reputation: UniverseReputation
-  """
-  Whether it is listed on the members page of the universe.
-  """
   listedOnMembersPage: Boolean!
-  """
-  Whether it landed in the universe before (markLanding), on any device.
-  """
   landedBefore: Boolean!
 }
 
-"""
-The universe territory to set (setUniverseTerritory): a boundary or a circle (territory), or the boundary
-chosen among the places found (boundaryId, with its name and kind); or clear true, which removes it (also
-the one a sub-universe of the field "places" kept from before v49.4.0).
-"""
 input UniverseTerritoryInput {
   territory: TerritoryChoiceInput
   boundaryId: String
@@ -2556,339 +840,88 @@ input UniverseTerritoryInput {
   clear: Boolean
 }
 
-"""
-A version of the manifesto or of the conditions ("text" null in a list of versions; "by" null: the default).
-"""
 type UniverseText {
-  """
-  When this version was set.
-  """
   at: AWSDateTime!
-  """
-  Who set it, as shown; null for the default text of the platform.
-  """
   by: AccountRef
-  """
-  Whether it is the default text of the platform.
-  """
   isDefault: Boolean!
-  """
-  The text as written.
-  """
   text: String
-  """
-  Its version, which grows at each publication.
-  """
   version: Int!
 }
 
-"""
-A page of the versions of a text of a universe, the most recent first.
-"""
 type UniverseTextPage {
-  """
-  The universe text items of this page.
-  """
   items: [UniverseText!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-The welcome wall of a public universe (welcome-wall.feature): its new residents of the last 7 days ("count"),
-the most recent first.
-"""
 type WelcomeWall {
-  """
-  The new residents on the wall.
-  """
   count: Int!
-  """
-  The welcome wall items of this page.
-  """
   items: [NewResident!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
-  """
-  Since D-927 (ai-steward-tasks.feature): the steward welcome of the day, at the head of the wall; null when none.
-  """
   stewardWelcome: StewardWelcome
 }
 
-"""
-The limits of the universe discussions of a universe (since v81.0.0, D-218 revised, D-221), computed and
-enforced by the server.
-"""
 type UniverseDiscussionLimits {
-  """
-  The cap of open temporary universe discussions: 10 by default, raised by the governance up to 50.
-  """
   maxOpenTemporary: Int!
-  """
-  The caller's proposal waiting for support; null if none (one at a time).
-  """
   myPendingProposal: UniverseDiscussion
-  """
-  The number of open temporary universe discussions.
-  """
   openTemporary: Int!
-  """
-  The support a proposal needs now: 5, or 1 percent of the active residents when that is more, at most 50.
-  """
   supportNeeded: Int!
 }
 
-"""
-A universe discussion (since v81.0.0, D-218 revised, D-221, D-222): a channel of a universe; the public channel,
-the debate and the channel of a private universe (always PERMANENT) in one type. PERMANENT: opened by the governance ("&general" by the social platform), with no
-end; TEMPORARY: opened by the governance for 1 to 168 hours (origin GOVERNANCE), or proposed by a resident and
-opened at its support (origin RESIDENT_PROPOSAL). Its messages: the operations of the channels with its address.
-"""
 type UniverseDiscussion {
-  """
-  Its address, with its signs ("%paris&general").
-  """
   address: String!
-  """
-  Who writes in it (since v101.16.0, D-318, public-channels.feature; setUniverseDiscussionWriters): RESIDENTS by
-  default; VOTERS, the residents who can vote; LEADERSHIP_AND_MODERATORS. Always RESIDENTS for a temporary universe
-  discussion and for a channel of a private universe (its members write there).
-  """
   writers: ChannelWriters!
-  """
-  Whether delegated agents are forbidden to write in it (since v81.2.0).
-  """
   agentsForbidden: Boolean!
-  """
-  Whether it is archived: read only (since v81.3.0).
-  """
   archived: Boolean!
-  """
-  Whether it closes by itself when it has no message left: true for origin RESIDENT_PROPOSAL, after
-  "minOpenUntil".
-  """
   closesWhenEmpty: Boolean!
-  """
-  What closed it, once CLOSED (TEMPORARY, and GONE after it was open); null while it waits for support or is
-  open, and for PERMANENT (since v85.6.0, as the deprecated Debate.closedBy).
-  """
   closedBy: UniverseDiscussionClosedBy
-  """
-  When it ends at the latest: its duration for origin GOVERNANCE, 7 days after it opened for origin
-  RESIDENT_PROPOSAL (earlier when it has no message left); null for PERMANENT.
-  """
   endsAt: AWSDateTime
-  """
-  Whether it was extended (once at most; origin GOVERNANCE only).
-  """
   extended: Boolean!
-  """
-  Whether it is the general channel of its universe, which stays: in a private universe it is offered to each
-  new member, joined by none until they choose (since D-590); in a public universe (since v76.0.0, D-208) it is offered to each new resident (since v81.2.0).
-  """
   general: Boolean!
-  """
-  The identifier of the universe discussion.
-  """
   id: ID!
-  """
-  Whether the caller joined it.
-  """
   joinedByMe: Boolean!
-  """
-  Whether the caller subscribed to it (since v178.4.0, D-865: setUniverseDiscussionSubscribed).
-  """
   subscribedByMe: Boolean!
-  """
-  PERMANENT or TEMPORARY.
-  """
   lifetime: UniverseDiscussionLifetime!
-  """
-  Whether an unread message of it mentions the caller (since v83.0.0, D-245): its handle, or "@channel" in a
-  private universe; false once read.
-  """
   mentionedMe: Boolean!
-  """
-  Whether the caller muted its mentions too (since v81.2.0).
-  """
   mentionsMuted: Boolean!
-  """
-  Its number of messages.
-  """
   messageCount: Int!
-  """
-  How long each message is kept, in seconds: 3,600 for origin RESIDENT_PROPOSAL; chosen by the governance for
-  origin GOVERNANCE (from 3,600 to its duration, 3,600 by default). Since v83.0.0 (D-245), filled for PERMANENT
-  too: "&general" of a public universe by the number of residents of its universe now (D-225: 604,800 below 50,
-  259,200 below 1,000, 86,400 below 100,000, 21,600 from 100,000; a message keeps the lifetime of its sending);
-  another public channel 604,800; a channel of a private universe its channel message retention. Since v101.0.0,
-  origin EVENT and PROPOSAL: 604,800, as a public channel. Null only while it waits for support.
-  """
   messageTtlSeconds: Int
-  """
-  Until when it stays open even without a message (its opening + 1 hour, origin RESIDENT_PROPOSAL); null
-  otherwise.
-  """
   minOpenUntil: AWSDateTime
-  """
-  Whether the caller moderates it (a channel moderator, the owner, an admin; a moderator of a public
-  universe) (since v81.3.0).
-  """
   moderates: Boolean!
-  """
-  Whether the caller is a channel moderator of it (since v81.3.0).
-  """
   moderator: Boolean!
-  """
-  Whether the caller muted it (since v81.2.0).
-  """
   muted: Boolean!
-  """
-  The approximate number of residents (members, in a private universe) reading it now (since v83.0.0, D-245):
-  the live readers of its watch leases, counted per 5-minute window and rounded (exact to 10, then to 2
-  significant digits); refreshed at most every 30 seconds, live by the event discussion.presence
-  (contracts/realtime.md). 0 when nobody reads it.
-  """
   presentCount: Int!
-  """
-  Its name ("general").
-  """
   name: String!
-  """
-  Who opened or proposed it, as shown; null for "&general".
-  """
   openedBy: AccountRef
-  """
-  When it opened; null while it waits for support.
-  """
   opensAt: AWSDateTime
-  """
-  GOVERNANCE, RESIDENT_PROPOSAL, EVENT or PROPOSAL (since v101.0.0) for TEMPORARY; null for PERMANENT.
-  """
   origin: UniverseDiscussionOrigin
-  """
-  The running summary while it is open (TEMPORARY, from "village"), written progressively before its messages
-  expire.
-  """
   runningSummary: Summary
-  """
-  The silence of the caller on it (since v83.0.0, D-245; "/silence", setDiscussionSilence); null when not silenced.
-  """
   silence: DiscussionSilence
-  """
-  The slow mode: the seconds a member waits between two messages; 0 when off (since v81.2.0).
-  """
   slowModeSeconds: Int!
-  """
-  The state.
-  """
   status: UniverseDiscussionStatus!
-  """
-  The subject (TEMPORARY); null otherwise.
-  """
   subject: String
-  """
-  Its summary once posted (TEMPORARY); null otherwise.
-  """
   summary: Post
-  """
-  The answer of the leadership to its summary (answerUniverseDiscussionSummary); null before (since v85.6.0, as
-  the deprecated Debate.summaryAnswer).
-  """
   summaryAnswer: DebateSummaryAnswer
-  """
-  Its final summary before it is posted, to the leadership of its universe only (null for others): from the end
-  until the leadership answers it (answerUniverseDiscussionSummary) or it is posted 24 hours after the end; null
-  without a summary (below "village", no message) (since v85.6.0, as the deprecated Debate.summaryDraft).
-  """
   summaryDraft: Summary
-  """
-  Its support while it waits for it ("needed" computed by the server); null otherwise.
-  """
   support: ProposalSupport
-  """
-  Whether the caller supports it.
-  """
   supportedByMe: Boolean!
-  """
-  The address of the universe ("%paris").
-  """
   universe: String!
-  """
-  The unread messages or items (since v81.3.0).
-  """
   unread: Int!
-  """
-  Its stance gauge (since v88.0.0, D-276, TEMPORARY): null for PERMANENT, and while fewer than 5 residents (the
-  default, set by the platform team) have a latest stance FOR or AGAINST in it; kept, read only, once CLOSED.
-  Live by the event discussion.scores (contracts/realtime.md).
-  """
   stanceGauge: StanceGauge
-  """
-  The most recent proposal filed from it ("Propose a decision", since v88.1.0, TEMPORARY): shown "became a vote"
-  once its vote is open, with its result once decided; null when none, and while its vote is not open.
-  """
   decisionProposal: Proposal
-  """
-  Its last message the caller may read (since v101.0.0, D-300, discussion-activity.feature), joined or not,
-  permanent or temporary: a message of an account the caller blocked, or that blocked the caller, passed over for
-  the one before; null when it has none the caller may read.
-  """
   lastMessage: Message
-  """
-  The universe event of an event discussion (origin EVENT, since v101.0.0, D-300); null otherwise.
-  """
   event: UniverseEvent
-  """
-  The proposal of a proposal discussion (origin PROPOSAL, since v101.0.0, D-300); null otherwise.
-  """
   proposal: Proposal
-  """
-  The place of a placed channel (since v101.0.0, D-300, public-channels.feature): a point or a zone, set by the
-  leadership (setUniverseDiscussionPlace) or by a channel proposal (ChannelProposalAction PLACE); null when it has
-  none, and always for a channel of a private universe and a temporary universe discussion. Since D-470
-  (public-channels.feature), its name is shown beside the channel in the list of the universe discussions.
-  """
   place: ChannelPlace
-  """
-  Whether the caller pinned it for itself (since v101.0.0, D-302, setUniverseDiscussionPinnedByMe).
-  """
   pinnedByMe: Boolean!
 }
 
-"""
-The place of a placed channel (since v101.0.0, D-300): its name, and a point or a zone (a zone of a channel hides
-no place: its point is never set).
-"""
 type ChannelPlace {
-  """
-  The name of the place, 1 to 100 visible characters.
-  """
   name: String!
-  """
-  Its point; null with a zone.
-  """
   point: Point
-  """
-  Its zone; null with a point.
-  """
   zone: Zone
 }
 
-"""
-What closed a temporary universe discussion (since v85.6.0): END (its duration came, or 7 days for origin
-RESIDENT_PROPOSAL), EMPTY (origin RESIDENT_PROPOSAL, no message left after "minOpenUntil"), LEADERSHIP (closed
-early by the leadership), OPENER (closed early by the resident who proposed it), LEVEL (its universe went below
-the village).
-"""
 enum UniverseDiscussionClosedBy {
   EMPTY
   END
@@ -2897,22 +930,11 @@ enum UniverseDiscussionClosedBy {
   OPENER
 }
 
-"""
-PERMANENT: until archived or deleted; TEMPORARY: ends by its duration, an early closing or, for a resident's
-proposal, when it has no message left.
-"""
 enum UniverseDiscussionLifetime {
   PERMANENT
   TEMPORARY
 }
 
-"""
-Who started a temporary universe discussion: GOVERNANCE (opened at once), RESIDENT_PROPOSAL (a topic proposal,
-opened at its support), since v101.0.0 (D-300) EVENT (an event discussion, opened by the social platform 48 hours
-before the start of its universe event, closed 24 hours after its end) and PROPOSAL (a proposal discussion, opened
-by the social platform when its proposal is filed, closed when its vote ends, or when it is withdrawn or expires);
-EVENT and PROPOSAL do not count toward the cap of open temporary universe discussions.
-"""
 enum UniverseDiscussionOrigin {
   EVENT
   GOVERNANCE
@@ -2920,10 +942,6 @@ enum UniverseDiscussionOrigin {
   RESIDENT_PROPOSAL
 }
 
-"""
-WAITING_SUPPORT (a proposal, 24 hours), OPEN, ARCHIVED (PERMANENT, read-only), CLOSED (TEMPORARY, read-only),
-GONE (without its messages).
-"""
 enum UniverseDiscussionStatus {
   ARCHIVED
   CLOSED
@@ -2932,229 +950,84 @@ enum UniverseDiscussionStatus {
   WAITING_SUPPORT
 }
 
-"""
-A page of universe discussions (myUnreadDiscussions, since v83.0.0).
-"""
 type UniverseDiscussionPage {
-  """
-  The universe discussions of this page.
-  """
   items: [UniverseDiscussion!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-A silence of a discussion for the caller (since v83.0.0, D-245): until a date (1, 8 or 24 hours), or always.
-"""
 type DiscussionSilence {
-  """
-  When it ends; null when always.
-  """
   until: AWSDateTime
-  """
-  Whether it lasts until the caller ends it.
-  """
   always: Boolean!
 }
 
-"""
-An entry of the universe visit history of an account (since v83.0.0, D-247).
-"""
 type RecentUniverse {
-  """
-  The address of the universe ("%paris/velo").
-  """
   universe: String!
-  """
-  Its universe of the first level for a sub-universe ("%paris"); null otherwise.
-  """
   parent: String
-  """
-  Whether it is a private universe.
-  """
   private: Boolean!
-  """
-  Its most recent visit: a landing (markLanding) or a visit of more than 10 seconds (recordUniverseVisit).
-  """
   visitedAt: AWSDateTime!
 }
 
-"""
-The universe discussions of a universe with its setting of creation (since v81.0.0, D-222), as ChannelList.
-"""
 type UniverseDiscussionList {
-  """
-  The universe discussions, archived ones included.
-  """
   items: [UniverseDiscussion!]!
-  """
-  Whether the members of a private universe may create universe discussions (false by default; always false in
-  a public universe).
-  """
   membersCreate: Boolean!
 }
 
-"""
-An object of the view of a universe and a tag (since v101.1.0, universeTagView): one of its universe event, its
-proposal or its universe route, the two others null, each served as its own read serves it.
-"""
 type UniverseTagObject {
-  """
-  When the object was created; orders the view, the newest first.
-  """
   createdAt: AWSDateTime!
-  """
-  The universe route; null for another object.
-  """
   mapRoute: MapRoute
-  """
-  The proposal; null for another object.
-  """
   proposal: Proposal
-  """
-  The universe event; null for another object.
-  """
   universeEvent: UniverseEvent
 }
 
-"""
-A page of the view of a universe and a tag, the newest created first (since v101.1.0).
-"""
 type UniverseTagObjectPage {
-  """
-  The objects of the page.
-  """
   items: [UniverseTagObject!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-Who writes in a public channel (since v101.16.0, D-318, public-channels.feature): the residents of its universe
-(RESIDENTS, by default), the residents who can vote (VOTERS), or its leadership and its moderators only
-(LEADERSHIP_AND_MODERATORS); a message of anyone else: CHANNEL_WRITERS_ONLY.
-"""
 enum ChannelWriters {
   LEADERSHIP_AND_MODERATORS
   RESIDENTS
   VOTERS
 }
 
-"""
-Who sees a resident by name among the present residents of a universe discussion (since v122.0.0, D-384):
-HIDDEN, nobody; CONNECTIONS, the accounts connected with them; EVERYONE, every reader of the discussion.
-"""
 enum PresenceVisibility {
   CONNECTIONS
   EVERYONE
   HIDDEN
 }
 
-"""
-A present resident of a universe discussion the reader may see by name (since v122.0.0, D-384).
-"""
 type PresentAccount {
-  """
-  The account.
-  """
   account: AccountRef!
-  """
-  Whether the reader is connected with it.
-  """
   connected: Boolean!
-  """
-  Its role in the universe now, a member of its leadership or one of its moderators; null otherwise.
-  """
   role: PostAuthorRole
 }
 
-"""
-What the event organizer of a universe event chose for the map of Explore (since v122.0.0, D-383): BY_TYPE, as
-its event type says; SHOWN, beyond its universe; KEPT, in its universe only.
-"""
 enum ExploreMapChoice {
   BY_TYPE
   KEPT
   SHOWN
 }
 
-"""
-The relay of a universe event of a public universe in another public universe (since v122.2.0, D-383, D-385):
-made at once by the leadership of the universe that relays it, or proposed by one of its residents who can vote
-and made at the support of 5 of its residents who can vote within 7 days, or before the start of the universe event
-when that is sooner (since v187.1.0, D-855).
-"""
 type EventRelay {
-  """
-  Whether the caller supports it while it is PROPOSED.
-  """
   mySupport: Boolean!
-  """
-  The end of the proposal while it is PROPOSED: 7 days after it, or the start of the universe event when that is
-  sooner (since v187.1.0, D-855: nobody supports relaying a universe event that has begun); null once ACTIVE.
-  """
   expiresAt: AWSDateTime
-  """
-  The universe event relayed.
-  """
   event: UniverseEvent!
-  """
-  Its id.
-  """
   id: ID!
-  """
-  When it was made ACTIVE; null while PROPOSED.
-  """
   madeAt: AWSDateTime
-  """
-  The resident who proposed it; null when the leadership relayed it at once.
-  """
   proposedBy: AccountRef
-  """
-  ACTIVE, the universe event is relayed; PROPOSED, the proposal waits for its supports.
-  """
   status: EventRelayStatus!
-  """
-  The supports it has, while it is PROPOSED.
-  """
   supports: Int!
-  """
-  The supports it needs (5).
-  """
   supportsNeeded: Int!
-  """
-  The universe that relays it, without "%".
-  """
   universe: String!
-  """
-  Whether it is shown: false while the access of the universe event is not "public".
-  """
   visible: Boolean!
 }
 
-"""
-The status of a relay of a universe event (since v122.2.0, D-385).
-"""
 enum EventRelayStatus {
   ACTIVE
   PROPOSED
 }
 
-"""
-A page of relays of universe events (since v122.2.0, D-385).
-"""
 type EventRelayPage {
-  """
-  The relays of the page.
-  """
   items: [EventRelay!]!
-  """
-  The cursor of the next page; null after the last.
-  """
   next: String
 }

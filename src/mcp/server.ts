@@ -77,7 +77,7 @@ function failure(error: unknown) {
 const answerOf = async (io: Io, base: ServerFlags, command: string) => (await callCommand(io, base, findCommand(command.split(' '))!.command, {})).content[0].text;
 
 /**
- * The account prompts (D-235): whoami (who acts), agents (the local agents) and login (how a person
+ * The account prompts: whoami (who acts), agents (the local agents) and login (how a person
  * signs in: never done in the MCP server, which opens no session for another account).
  */
 export const ACCOUNT_PROMPTS = [

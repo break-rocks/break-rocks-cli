@@ -1,4 +1,4 @@
-// The session of a person on native-sulfur (Q-6 of the client port plan): no device key in Node, so the session is
+// The session of a person on the server: no device key in Node, so the session is
 // untrusted (24 hours idle, 7 days at most: sign in again then) or, signed in by a device code, fixed 7 days and content
 // only. Its two tokens are secrets: kept in the system keychain when there is one (account `sulfur:<profile>`), else in a
 // file of the configuration folder for the user alone (0600); what is not secret (the account, the cell, the dates) in
@@ -61,7 +61,7 @@ const keychainAccount = (ctx: Context, profile = ctx.profileName) => {
 };
 const keychainOf = (ctx: Context) => ctx.io.keychain ?? systemKeychain(ctx.env);
 
-/** The session of the profile on native-sulfur, or none. */
+/** The session of the profile on the server, or none. */
 export function readSulfurSession(ctx: Context): SulfurSession | undefined {
   const meta = readJson<SulfurMeta>(metaFile(ctx));
   if (!meta || meta.backend !== 'sulfur' || !meta.accountId) return undefined;
@@ -107,7 +107,7 @@ export function sessionFromTokens(ctx: Context, tokens: Record<string, unknown>,
 
 const sessionEnded = (ctx: Context, why: string) => {
   forgetSulfurSession(ctx);
-  return new CliError('SESSION_EXPIRED', `The session on native-sulfur ended (${why}): sign in again (breakrocks login)`, EXIT.NETWORK, {}, 'platform');
+  return new CliError('SESSION_EXPIRED', `The session on the server ended (${why}): sign in again (breakrocks login)`, EXIT.NETWORK, {}, 'platform');
 };
 
 /** The renewals in flight in this process, by profile (single-flight). */
@@ -168,7 +168,7 @@ export async function ensureSulfurSession(ctx: Context, options: { renew?: boole
   const profile = ctx.profile();
   const current = readSulfurSession(ctx);
   if (current && current.env !== profile.env) {
-    throw usageError('ENV_MISMATCH', `The session of the profile "${ctx.profileName}" on native-sulfur is of ${current.env}, not ${profile.env}: use another profile for ${profile.env} (breakrocks config add <name> --env ${profile.env}), or sign out first`, { profile: ctx.profileName, env: current.env, requested: profile.env });
+    throw usageError('ENV_MISMATCH', `The session of the profile "${ctx.profileName}" on the server is of ${current.env}, not ${profile.env}: use another profile for ${profile.env} (breakrocks config add <name> --env ${profile.env}), or sign out first`, { profile: ctx.profileName, env: current.env, requested: profile.env });
   }
   const { agentCredentials, agentSignIn, mayActAsAgent, refuseAgentIntoHuman } = await import('./agent.js');
   if (mayActAsAgent(ctx, profile)) {
@@ -182,7 +182,7 @@ export async function ensureSulfurSession(ctx: Context, options: { renew?: boole
       return current;
     }
   }
-  if (!current) throw networkError('SIGN_IN_REQUIRED', `The profile "${ctx.profileName}" is not signed in on native-sulfur: breakrocks login`, { profile: ctx.profileName });
+  if (!current) throw networkError('SIGN_IN_REQUIRED', `The profile "${ctx.profileName}" is not signed in on the server: breakrocks login`, { profile: ctx.profileName });
   if (!options.renew && Date.parse(current.accessExpiresAt) - ctx.now() > RENEW_BEFORE_MS) return current;
   // An agent's session without its key here: used until its token ends, never renewed (no refresh token).
   if (current.method === 'agent') throw networkError('SIGN_IN_REQUIRED', `The agent session of the profile "${ctx.profileName}" ended and its key is not here: --agent <name>, or the BREAKROCKS_* variables`, { profile: ctx.profileName });
@@ -200,7 +200,7 @@ export function sulfurActorOf(session: SulfurSession): { actor: 'human' | 'deleg
 /**
  * A GraphQL request with the profile's session; a token refused renews the session once and tries again. [partial]: an
  * answer with its data and refusals beside it (`extensions.partial`: createGroupChat's GROUP_INVITATIONS_REFUSED) gives
- * the data, the refusals under `_errors` (talc's shape: errorType, errorInfo, path).
+ * the data, the refusals under `_errors` (the former API's shape: errorType, errorInfo, path).
  */
 export async function sulfurApi<T>(ctx: Context, query: string, variables: Record<string, unknown> = {}, options: { partial?: boolean } = {}): Promise<T> {
   const session = await ensureSulfurSession(ctx);

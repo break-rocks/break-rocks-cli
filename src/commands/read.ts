@@ -108,7 +108,7 @@ export function renderPosts(r: unknown): string {
   return [...page.items.map((p) => `@${p.author?.handle}${postMarks(p)} in ${p.universe}, ${p.createdAt}  [${p.id}]${postFacts(p)}\n${p.display}${p.images?.length ? `\n${p.images.map((i) => `[image] ${i.url}`).join('\n')}` : ''}${mediaLicenseOf(p) ? `\n[media license] ${mediaLicenseOf(p)}` : ''}`), ...(page.next ? [`next: ${page.next}`] : [])].join('\n\n');
 }
 
-/** The line of the media license of the video of a post (its clip or its long video; specs v101.8.0, D-309): "CC BY · Jane Doe"; none: undefined. */
+/** The line of the media license of the video of a post (its clip or its long video; specs v101.8.0): "CC BY · Jane Doe"; none: undefined. */
 export const mediaLicenseOf = (p: { clip?: MediaOfPost; longVideo?: MediaOfPost } | null | undefined) => licenseLine(p?.clip) ?? licenseLine(p?.longVideo);
 
 export const postsShow: Command<{ id: string; thread?: boolean; reposts?: boolean; replies?: boolean }, unknown> = {
@@ -157,7 +157,7 @@ const UNIVERSE = selection('Universe', 2).replace(`pages ${selection('PageOfUniv
   // The universe theme trial and the draft preview without their documents.
   .replace(`themeTrial ${selection('UniverseThemeTrial', 1)}`, 'themeTrial { draftId version startedAt endsAt startedBy { id handle } }')
   .replace(`myDraftPreview ${selection('DraftPreview', 1)}`, 'myDraftPreview { draftId version endsAt }')
-  // D-864: the whole statement of a declaration found false (its owner and admins), a field of native-sulfur's beyond API v2.
+  // The whole statement of a declaration found false (its owner and admins), a field of the server's beyond API v2.
   .replace(/}$/, ' declarationStatement }');
 
 type UniverseShow = { universe: Record<string, unknown>; theme?: unknown; governance?: unknown; members?: unknown };
@@ -203,7 +203,7 @@ export const universesShow: Command<{ universe: string; members?: boolean }, Uni
   },
 };
 
-/** D-864: where a private universe stands: its declaration, read-only, archived, the member tier to choose, the statement. */
+/** Where a private universe stands: its declaration, read-only, archived, the member tier to choose, the statement. */
 export function privateLifeLines(u: Record<string, unknown>): string[] {
   if (!u.private) return [];
   const d = u.declaration as { kind?: string; reference?: string; status?: string; declaredAt?: string; rejectedAt?: string | null } | null | undefined;
@@ -323,9 +323,9 @@ export const channelsList = apiCommand({
 });
 
 type Notification = { id: string; read: boolean; updatedAt: string; [k: string]: unknown };
-/** The notifications page: API v2's fields, and native-sulfur's facts (the reason of a declaration found false…). */
+/** The notifications page: API v2's fields, and the server's facts (the reason of a declaration found false…). */
 const NOTIFICATION_PAGE = selection('NotificationPage', 2).replace(/ } next unread }$/, ' facts { name value } } next unread }');
-/** What the private universes' kinds (D-864) tell, from the notification's universe and facts. */
+/** What the private universes' kinds tell, from the notification's universe and facts. */
 const UNIVERSE_KINDS: Record<string, (n: Notification, fact: (name: string) => string | undefined) => string> = {
   UNIVERSE_INVITATION: (n) => `invited to ${n.universe}`,
   UNIVERSE_JOIN_REQUEST: (n) => `a join request waits in ${n.universe}`,
@@ -335,7 +335,7 @@ const UNIVERSE_KINDS: Record<string, (n: Notification, fact: (name: string) => s
   UNIVERSE_SUCCESSOR: (n) => `named a successor of ${n.universe}`,
   UNIVERSE_DELETED: (n) => `${n.universe} is deleted: deleted for good in ${n.days ?? 30} days; export your posts until then (posts export)`,
   UNIVERSE_INACTIVE: (n) => `${n.universe} is archived in ${n.days ?? '?'} days without activity, unless its owner reactivates it (universes private reactivate)`,
-  // D-890: a followed broadcaster is live (its post in the link: lives watch <post>).
+  // A followed broadcaster is live (its post in the link: lives watch <post>).
   LIVE_STARTED: (n) => `a live video started${n.universe ? ` in ${n.universe}` : ''} (lives watch)`,
   UNIVERSE_DECLARATION_REJECTED: (n, fact) => `the declaration of ${n.universe} was found false: 30 days to choose a member tier, no new member meanwhile${fact('reason') ? ` — ${fact('reason')}` : ''}`,
 };

@@ -1,327 +1,94 @@
-"""
-An account. Every read of an account fills the same fields (contracts/api-v2/README.md, ambiguity 3):
-its profile and its public counts. What the reader did about it (followed, blocked, muted, connected) is
-not a field of the account but of connectionStates and isFollowing, read in the cell of the reader (P-16).
-"""
 type Account {
-  """
-  The stable identifier of the account. Its prefix is the cell where it was born; its current cell
-  may differ (contracts/cells.md).
-  """
   id: ID!
-  """
-  The kind of the account.
-  """
   kind: AccountKind!
-  """
-  The handle, without its sign.
-  """
   handle: String!
-  """
-  Since when the account has this handle.
-  """
   handleSince: AWSDateTime!
-  """
-  The display name.
-  """
   displayName: String!
-  """
-  Its bio; null when none.
-  """
   bio: String
-  """
-  Its avatar; null when it has none, and for a deleted account.
-  """
   avatar: Image
-  """
-  Its profile links, in its order (5 at most); empty when it has none.
-  """
   links: [ProfileLink!]!
-  """
-  Since D-892 (building: server): the tier of its subscriber sign, shown on its profile only; null when its holder
-  hides it (by default), without a paid tier of its own, during the free trial, or while billing.subscriberSign is off.
-  """
   subscriberSign: PaidTier
-  """
-  The AI agent description of an agent operator; null for another account.
-  """
   aiDescription: String
-  """
-  The organization name of an agent operator; null for another account.
-  """
   organizationName: String
-  """
-  The accounts that follow it.
-  """
   followerCount: Int!
-  """
-  The addresses it follows.
-  """
   followingCount: Int!
-  """
-  A deleted account: handle and display name empty, no avatar; the apps show "deleted account".
-  """
   deleted: Boolean!
-  """
-  When the interactions of a deleted account disappear (a human: 30 days after the deletion; an agent
-  operator: at once); null for an account that is not deleted.
-  """
   disappearsAt: AWSDateTime
-  """
-  The delegated agent that calls, read through me with its Agent JWT: its own restrictions. Null for a
-  human, an agent operator, and on every other read of an account.
-  """
   delegatedAgent: DelegatedAgentSelf
-  """
-  What only the account itself reads (C-8): null on the read of another account.
-  """
   own: AccountOwn
-  """
-  Its series (since v86.0.0, playlists.feature) and its account playlists (since v86.2.0, kind ACCOUNT), the most
-  recently changed first. limit: from 1 to 50 (20 by
-  default; LIMIT_INVALID otherwise); after: the next of the page before. Since v86.1.0: the PUBLIC ones only, but
-  for the account itself, which reads all of them with their visibility.
-  """
   playlists(after: String, limit: Int): PlaylistPage
 }
 
-"""
-The account deleted: at "deletedAt"; its interactions disappear at "disappearsAt" (30 days for a human, at
-once for an agent operator).
-"""
 type AccountDeletion {
-  """
-  When it was deleted.
-  """
   deletedAt: AWSDateTime!
-  """
-  When its interactions disappear (a human: 30 days after the deletion; an agent operator: at once).
-  """
   disappearsAt: AWSDateTime!
 }
 
-"""
-A deletion confirmation sent by email: its link works until "expiresAt" (24 hours).
-"""
 type AccountDeletionRequest {
-  """
-  When it expires.
-  """
   expiresAt: AWSDateTime!
 }
 
-"""
-The next owner of a private universe of an account being deleted.
-"""
 input AccountDeletionSuccessorInput {
-  """
-  The identifier of the account.
-  """
   accountId: ID!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String!
 }
 
-"""
-The kind of an account.
-"""
 enum AccountKind {
   human
   operator
   system
 }
 
-"""
-The part of an account that only the account itself reads (Account.own).
-"""
 type AccountOwn {
-  """
-  The paid tier in force; null: the free tier.
-  """
   paidTier: PaidTier
-  """
-  The end of its paid period (a human's subscription, an agent operator's plan); null without one.
-  """
   paidUntil: AWSDateTime
-  """
-  The legal space of the country given at registration, when one is open ("fra", "usa";
-  contracts/accounts.md § Minimum age); null where no legal space is open, and before the check.
-  """
   legalSpace: String
-  """
-  The country given at registration (ISO 3166-1 alpha-2); null for an account registered before the
-  country was asked.
-  """
   country: String
-  """
-  The day a human's minimum age was checked at registration (never the date of birth); null before the
-  check.
-  """
   minimumAgeCheckedAt: AWSDate
-  """
-  The day the person who registered an agent operator confirmed being of full age; null for a human.
-  """
   fullAgeConfirmedAt: AWSDate
-  """
-  Whether the identity of the account as a seller was verified by the payment provider (a private
-  universe joined by subscription).
-  """
   identityVerified: Boolean!
-  """
-  The personal theme of the account and its settings.
-  """
   personalTheme: PersonalTheme
 }
 
-"""
-A page of accounts.
-"""
 type AccountPage {
-  """
-  The account items of this page.
-  """
   items: [Account!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-An account as shown next to what it wrote: enough to draw its name.
-"""
 type AccountRef {
-  """
-  The stable identifier of the account: links and copies use it, never the handle.
-  """
   id: ID!
-  """
-  The handle, without its sign.
-  """
   handle: String!
-  """
-  The display name.
-  """
   displayName: String!
-  """
-  The kind of the account ref.
-  """
   kind: AccountKind!
-  """
-  Its avatar (contracts/api-v2/migration.md: was avatarKey, a storage key); null when it has none, and for
-  a deleted account.
-  """
   avatar: Image
-  """
-  A deleted account: handle and display name empty, no avatar; the apps show "deleted account".
-  """
   deleted: Boolean!
-  """
-  When the interactions of a deleted account disappear (a human: 30 days after the deletion; an agent
-  operator: at once); null for an account that is not deleted.
-  """
   disappearsAt: AWSDateTime
 }
 
-"""
-Since D-474 (contracts/agents-acting-for-their-human.md): what a delegated agent of a human asked for an act confirmed
-at each act, sent to the trusted devices of its human. The act is shown in the words of the social platform (summary,
-details), made from the operation kept, never a text of the agent. One request is one act.
-"""
 type ActConfirmationRequest {
-  """
-  The identifier of the delegated agent that asked.
-  """
   agentId: ID!
-  """
-  The name of that delegated agent when it asked.
-  """
   agentName: String!
-  """
-  Whether that delegated agent was the personal agent of the human when it asked, shown on the trusted device.
-  """
   agentPersonal: Boolean!
-  """
-  When it was answered or expired; null while it waits.
-  """
   answeredAt: AWSDateTime
-  """
-  What the trusted device signs to confirm it, made for this request only, committing to the request, its operation
-  and contentHash; null to the delegated agent, and once answered.
-  """
   challenge: String
-  """
-  The hash of summary and details as shown (contracts/agents-acting-for-their-human.md § Act confirmation requests):
-  at run time they are built again, and a difference fails the act (ACT_CONFIRMATION_STALE); null to the delegated
-  agent.
-  """
   contentHash: String
-  """
-  When it was made.
-  """
   createdAt: AWSDateTime!
-  """
-  The details of the act in the words of the social platform, in the language of the human, in full (the choice, the
-  amount and its currency, the text of a consent, every element of a text to publish, the new handle…); once a request
-  of the kind VOTE is answered or expired, never the choice.
-  """
   details: [String!]!
-  """
-  The trusted device that confirmed it; null otherwise, and to the delegated agent.
-  """
   deviceId: ID
-  """
-  When it expires, 10 minutes after it was made.
-  """
   expiresAt: AWSDateTime!
-  """
-  The code the act answered when it was run (ACT_CONFIRMATION_STALE when what would be done is no longer what was
-  shown; a right lost meanwhile, a vote closed…), with status FAILED; null otherwise.
-  """
   failure: String
-  """
-  The identifier of the act confirmation request.
-  """
   id: ID!
-  """
-  The kind of the act.
-  """
   kind: ConfirmedActKind!
-  """
-  The identifier of what the act made or changed (a vote, a payment, a post…), with status DONE; null otherwise.
-  """
   resultId: ID
-  """
-  Where it stands.
-  """
   status: ActConfirmationStatus!
-  """
-  The act in one sentence, in the words of the social platform, in the language of the human.
-  """
   summary: String!
 }
 
-"""
-The waiting ones first, then the newest; "next": the cursor of the next page, null at the end.
-"""
 type ActConfirmationRequestPage {
-  """
-  The act confirmation requests of this page.
-  """
   items: [ActConfirmationRequest!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-Where an act confirmation request stands: WAITING its answer; REFUSED by the human; EXPIRED after 10 minutes without an
-answer; WITHDRAWN (agents.actForHuman turned off while it waited, or the requests of its agent paused); DONE (confirmed and run); FAILED (confirmed, the act
-refused when run: failure).
-"""
 enum ActConfirmationStatus {
   DONE
   EXPIRED
@@ -331,122 +98,42 @@ enum ActConfirmationStatus {
   WITHDRAWN
 }
 
-"""
-Since D-474: the agent act class of an act of the record of agent acts: under an agent mandate (MANDATE), or confirmed
-at each act (CONFIRMED_EACH_ACT). The free acts are in the activity of a delegated agent.
-"""
 enum AgentActClass {
   CONFIRMED_EACH_ACT
   MANDATE
 }
 
-"""
-Since D-474: one act of the record of agent acts. mandateKind for an act under an agent mandate, confirmedKind and
-confirmationId for an act confirmed at each act.
-"""
 type AgentActRecordEntry {
-  """
-  The agent act class ("class" is a reserved word of Dart, Swift and Kotlin).
-  """
   actClass: AgentActClass!
-  """
-  The identifier of the delegated agent that did it.
-  """
   agentId: ID!
-  """
-  The name of that delegated agent then.
-  """
   agentName: String!
-  """
-  When it was done.
-  """
   at: AWSDateTime!
-  """
-  The act confirmation request, for an act confirmed at each act; null otherwise.
-  """
   confirmationId: ID
-  """
-  The kind of an act confirmed at each act; null otherwise.
-  """
   confirmedKind: ConfirmedActKind
-  """
-  The trusted device that confirmed it; null for an act under an agent mandate.
-  """
   deviceId: ID
-  """
-  The identifier of the record of agent acts entry.
-  """
   id: ID!
-  """
-  The kind of agent act of an act under an agent mandate; null otherwise.
-  """
   mandateKind: AgentMandateKind
-  """
-  The act in one sentence, in the words of the social platform.
-  """
   summary: String!
 }
 
-"""
-The newest first; "next": the cursor of the next page, null at the end.
-"""
 type AgentActRecordPage {
-  """
-  The record of agent acts entries of this page.
-  """
   items: [AgentActRecordEntry!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-Since D-474: how the personal agent of a human says it publishes or changes a text (createPost, replyTo, quote, repost,
-changePost, publishPostDraft, schedulePostDraft, SendMessageInput.authorship, changeMessage; a personal agent only,
-INVALID_REQUEST for another caller, required from a personal agent: PERSONAL_AGENT_AUTHORSHIP_REQUIRED). Only a hint.
-DICTATED: published at once, with the Automated mark, under the bans on agents as any delegated agent.
-DICTATED_CONFIRMED and COMPOSED: an act confirmation request of the kind PUBLICATION (ACT_CONFIRMATION_REQUIRED); the
-trusted device, not the agent, asks the human "dictated by me" or "written by the agent": dictated, published without
-the Automated mark; written by the agent, with it; either way exempt from the bans on agents. A change of a text so
-confirmed needs a new confirmation, or it is published with the Automated mark, under the bans.
-"""
 enum AgentAuthorship {
   COMPOSED
   DICTATED
   DICTATED_CONFIRMED
 }
 
-"""
-Since D-474: an agent mandate in force: the kind of agent act it covers, when and from which trusted device it was
-given.
-"""
 type AgentMandate {
-  """
-  The trusted device it was given from.
-  """
   deviceId: ID!
-  """
-  When it was given.
-  """
   givenAt: AWSDateTime!
-  """
-  The kind of agent act.
-  """
   kind: AgentMandateKind!
-  """
-  Whether it is suspended (its delegated agent suspended, deactivated, no longer the personal agent, or its credentials
-  regenerated) until the human gives it again on a trusted device.
-  """
   suspended: Boolean!
 }
 
-"""
-Since D-474: what setAgentMandate changes. given true gives the agent mandate of kind to the delegated agent agentId
-(or gives a suspended one again), with proof (an active trusted device's signature over a challenge of
-startTrustedDeviceChallenge of purpose GIVE_MANDATE naming that agent and that kind: TRUSTED_DEVICE_CHALLENGE_MISMATCH
-otherwise); false withdraws it, proof not needed.
-"""
 input AgentMandateInput {
   agentId: ID!
   kind: AgentMandateKind!
@@ -454,15 +141,6 @@ input AgentMandateInput {
   proof: TrustedDeviceProofInput
 }
 
-"""
-Since D-474: the kinds of agent act an agent mandate covers (contracts/agents-acting-for-their-human.md § The kinds of
-agent act; since D-540, no kind covers a credential act, contracts/auth.md): APPEALS, CONSENTS (the private analysis
-consent, translation.privateByPlatform), DATA_REQUESTS (My data, but a bulk erasure and downloading a data copy),
-DELEGATED_AGENTS (reading the delegated agents of its human; since D-540, suspending and narrowing are credential acts), EXPERIENCES (taking part, making
-public, the experience feats), JOINING_UNIVERSES (joining; leaving is confirmed at each act), MEET_UPS (the message
-meet-ups), NEARBY (answering, the nearby label, leaving), SHARING_MY_PLACES, SHARING_POSITION (starting and stopping a
-live share, the map presence, a route group session; the positions from the human's own device only).
-"""
 enum AgentMandateKind {
   APPEALS
   CONSENTS
@@ -476,11 +154,6 @@ enum AgentMandateKind {
   SHARING_POSITION
 }
 
-"""
-What a bulk erasure erases (contracts/accounts.md § My data); LOCATION since v84.3.0; HEALTH_MEASURES since D-461 (the
-experience results measured by the steps of the health data); AFFINITIES since D-476 (the expressed affinities, the
-affinity scores and the affinity consent, contracts/affinity.md § Erasure).
-"""
 enum BulkErasureScope {
   AFFINITIES
   CLIP_PLAYS
@@ -492,15 +165,6 @@ enum BulkErasureScope {
   SENT_MESSAGES
 }
 
-"""
-Since D-474: the kind of an act confirmed at each act: VOTE (every act that counts in a governance or moderation count:
-a vote, leaving a universe, a proposal, an appeal jury duty, a sanction, a contribution vote, a poll, a feed removal review, an
-experience opinion, a proof, a tournament match), LEADERSHIP (the acts of the leadership and of the owner of a
-universe), MONEY (any spending or commitment of money: buying AI credits, the daily AI credit cap, a scheduled AI task,
-a subscription, a campaign, an x402 payment of a delegated agent other than the personal agent), HEALTH (the health
-consent), HANDLE (a change of handle), ACCOUNT_DELETION, DELETION (a bulk erasure, a route version, the whole of My
-places, any irreversible deletion), PUBLICATION (a text of the personal agent to publish or change).
-"""
 enum ConfirmedActKind {
   ACCOUNT_DELETION
   DELETION
@@ -512,225 +176,69 @@ enum ConfirmedActKind {
   VOTE
 }
 
-"""
-Where the caller stands with an account (connectionStates): the reading that gathers the relation of the
-caller to other accounts, served by the cell of the caller (P-16). Phase 1 of the cells: an account of
-another cell is never connected nor requested (every field false, declinedReason null) but blockedByMe and
-mutedByMe, read in the cell of the caller.
-"""
 type ConnectionState {
-  """
-  The account the state is about.
-  """
   accountId: ID!
-  """
-  Whether the two accounts are connected.
-  """
   connected: Boolean!
-  """
-  Whether the caller can send it a connection request now.
-  """
   canRequest: Boolean!
-  """
-  Whether the caller can write to it at once, without a connection request (it accepts automatically).
-  """
   canWriteAtOnce: Boolean!
-  """
-  Whether the caller can invite it to a group chat (its invitePolicy and its exceptions).
-  """
   canInvite: Boolean!
-  """
-  A connection request of the caller waits for its answer.
-  """
   requestSent: Boolean!
-  """
-  A connection request of it waits for the caller's answer.
-  """
   requestReceived: Boolean!
-  """
-  Its last connection request of the caller was declined openly.
-  """
   declinedOpenly: Boolean!
-  """
-  The reason given with an open decline; null otherwise.
-  """
   declinedReason: String
-  """
-  The caller blocked it.
-  """
   blockedByMe: Boolean!
-  """
-  The caller muted it.
-  """
   mutedByMe: Boolean!
 }
 
-"""
-A token to connect with a person close by: by Nearby (createNearbyToken) or by NFC (createNfcToken). The
-two keep their own rules (contracts/nearby.md, contracts/invitations.md).
-"""
 type ConnectionToken {
-  """
-  The token to advertise or to write on the NFC tag.
-  """
   token: String!
-  """
-  When it expires.
-  """
   expiresAt: AWSDateTime!
 }
 
-"""
-The link to a part, valid 5 minutes, to the account of the request only (never sent by email).
-"""
 type DataCopyDownload {
-  """
-  When it expires.
-  """
   expiresAt: AWSDateTime!
-  """
-  Its URL.
-  """
   url: AWSURL!
 }
 
-"""
-A part of a data copy: its number (1, 2…) and its size, at most 2 GB (2,147,483,648 bytes).
-"""
 type DataCopyPart {
-  """
-  Its size, in bytes.
-  """
   bytes: Float!
-  """
-  The number of the part (from 1).
-  """
   number: Int!
 }
 
-"""
-A data request: "scope" for a bulk erasure only; "dueAt" requestedAt plus 1 calendar month;
-"cancellableUntil" a bulk erasure's 24 hours; "expiresAt" a data copy's 7 days once ready;
-"parts" a data copy READY only (500 at most); "kept" what a legal obligation keeps (empty: nothing);
-"rectification" (since specs v103.4.0) what a rectification request asks, served to its account only.
-Since D-394 (decided on 2026-11-16; contracts/accounts.md § My data): a data copy or a bulk erasure the platform team
-recorded from a contact message is AWAITING_CONFIRMATION until its account confirms it (confirmDataRequest), its
-requestedAt and dueAt counted from the receipt of the contact message; "confirmBy" the end of its 30 days.
-"""
 type DataRequest {
-  """
-  A bulk erasure: until when it can be cancelled (24 hours); null otherwise.
-  """
   cancellableUntil: AWSDateTime
-  """
-  When the platform must have answered it.
-  """
   dueAt: AWSDateTime!
-  """
-  Since D-394: for a data request AWAITING_CONFIRMATION, until when its account can confirm it (30 days after the
-  invitation); then it is NOT_CONFIRMED. Null otherwise.
-  """
   confirmBy: AWSDateTime
-  """
-  When it expires.
-  """
   expiresAt: AWSDateTime
-  """
-  When it was finished; null before.
-  """
   finishedAt: AWSDateTime
-  """
-  The identifier of the data request.
-  """
   id: ID!
-  """
-  What is kept after a bulk erasure, and why.
-  """
   kept: [KeptData!]!
-  """
-  The kind of the data request.
-  """
   kind: DataRequestKind!
-  """
-  The parts of a data copy ready; null otherwise.
-  """
   parts: [DataCopyPart!]
-  """
-  Since specs v103.4.0: what a rectification request asks (its field, the value asked, the text, the comment); null for
-  a data copy, a bulk erasure, and a rectification request answered before v103.4.0.
-  """
   rectification: DataRequestRectification
-  """
-  When it was asked.
-  """
   requestedAt: AWSDateTime!
-  """
-  The scope of a bulk erasure; null otherwise.
-  """
   scope: BulkErasureScope
-  """
-  The state of the data request.
-  """
   status: DataRequestStatus!
 }
 
-"""
-The kind of a data request of My data (contracts/accounts.md § My data): a data copy, a bulk erasure, a
-rectification.
-"""
 enum DataRequestKind {
   BULK_ERASURE
   DATA_COPY
   RECTIFICATION
 }
 
-"""
-A page of the data requests of the caller, the most recent first.
-"""
 type DataRequestPage {
-  """
-  The data request items of this page.
-  """
   items: [DataRequest!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-Since specs v103.4.0: what a rectification request asks, as its account sent it (RectificationInput), served to that
-account only (myDataRequests, requestRectification). field, the field to correct (OTHER for a request sent without one);
-value, the value asked of a named field, null for OTHER and always null for BIRTH_DATE (the date of birth is never kept, nor
-served back); text, the text of OTHER, null otherwise; comment, null without one. Kept with the request until it is
-answered: then value, text and comment are deleted (null), the field stays.
-"""
 type DataRequestRectification {
-  """
-  The comment sent with the request; null without one, and once the request is answered.
-  """
   comment: String
-  """
-  The field the request names.
-  """
   field: RectificationField!
-  """
-  The text of a request of another field (OTHER); null otherwise, and once the request is answered.
-  """
   text: String
-  """
-  The value asked for a named field; null for OTHER, for BIRTH_DATE, and once the request is answered.
-  """
   value: String
 }
 
-"""
-IN_PROGRESS (a data copy prepared, a rectification request waiting, a bulk erasure past its 24 hours being
-erased), CANCELLABLE (a bulk erasure within its 24 hours), READY (a data copy, 7 days), DONE, CANCELLED,
-EXPIRED (a data copy past its 7 days). Since D-394: AWAITING_CONFIRMATION (a data copy or a bulk erasure recorded by
-the platform team from a contact message, waiting for its account to confirm it: nothing runs), NOT_CONFIRMED (not
-confirmed within 30 days of the invitation: closed without running, kept in the register of data requests).
-"""
 enum DataRequestStatus {
   AWAITING_CONFIRMATION
   CANCELLABLE
@@ -742,207 +250,60 @@ enum DataRequestStatus {
   READY
 }
 
-"""
-A delegated agent as its operator sees it; interactions or universes null: no restriction.
-"""
 type DelegatedAgent {
-  """
-  Since D-474: whether its human paused its act confirmation requests (setAgentConfirmationsPaused).
-  """
   confirmationsPaused: Boolean!
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  When its credentials were last made.
-  """
   credentialsUpdatedAt: AWSDateTime!
-  """
-  When it was deactivated (beyond the allowance; since D-454, once the offer of the default limits of a delegated agent
-  of a human is on sale, a delegated agent of a human without a paid period in progress: its creation until its first
-  paid period, or the end of its paid period, never deleted for it); null otherwise.
-  """
   deactivatedAt: AWSDateTime
-  """
-  The identifier of the delegated agent.
-  """
   id: ID!
-  """
-  The kinds of interaction it is restricted to; null: no restriction.
-  """
   interactions: [DelegatedAgentInteraction!]
-  """
-  Since D-474: the agent mandates its human gave it, suspended ones included; empty without one, and while
-  agents.actForHuman is off.
-  """
   mandates: [AgentMandate!]!
-  """
-  The name of the delegated agent.
-  """
   name: String!
-  """
-  Since D-454: the end of the paid period in progress of a delegated agent of a human (its default limits or a paid
-  tier); null without one (before the offer of its default limits is on sale, during its year of grace, or unpaid:
-  then deactivated) and for a delegated agent of an agent operator, whose plan pays it (payments.md § Delegated agents
-  of humans).
-  """
   paidUntil: AWSDateTime
-  """
-  Since D-474: whether it is the personal agent of its human (free, within the limits of its human); false while
-  agents.actForHuman is off, and for a delegated agent of an agent operator.
-  """
   personal: Boolean!
-  """
-  The state of the delegated agent.
-  """
   status: DelegatedAgentStatus!
-  """
-  When its operator suspended it; null otherwise.
-  """
   suspendedAt: AWSDateTime
-  """
-  The addresses of the universes, with their sign.
-  """
   universes: [String!]
-  """
-  Since D-870 lot 3: whether it obtains agent attestations (false until its operator gives it).
-  """
   attestationPermission: Boolean!
-  """
-  Since D-870 lot 3: the external services it obtains them for (normalized domains); null: every one.
-  """
   attestationServices: [String!]
-  """
-  Since D-870 lot 3: the agent attestations it obtained in the last 30 days, newest first. limit: from 1 to 20 (20 by
-  default); after: the next of the page before.
-  """
   attestations(after: String, limit: Int): AgentAttestationPage!
 }
 
-"""
-Since D-870 lot 3: an agent attestation given (contracts/agent-attestations.md): the token (a compact JWT), its jti, its
-external service (the domain normalized: lower case, ASCII form), its end.
-"""
 type AgentAttestation {
-  """
-  Its end: given + 10 minutes (exp).
-  """
   expiresAt: AWSDateTime!
-  """
-  Its identifier, <cell>.<UUIDv7> (jti): what the validity check is asked about.
-  """
   jti: ID!
-  """
-  The external service it names (aud), its domain normalized.
-  """
   service: String!
-  """
-  The attestation itself: a compact JWT signed ES256, to hand to the external service.
-  """
   token: String!
 }
 
-"""
-Since D-870 lot 3: an agent attestation in the activity of a delegated agent.
-"""
 type AgentAttestationItem {
-  """
-  When it was given.
-  """
   at: AWSDateTime!
-  """
-  Its end.
-  """
   expiresAt: AWSDateTime!
-  """
-  Its identifier.
-  """
   jti: ID!
-  """
-  The external service it named.
-  """
   service: String!
 }
 
-"""
-The newest first; "next": the cursor of the next page, null at the end.
-"""
 type AgentAttestationPage {
-  """
-  The agent attestations of the page.
-  """
   items: [AgentAttestationItem!]!
-  """
-  The cursor of the next page; null at the end.
-  """
   next: String
 }
 
-"""
-An action of a delegated agent: postId the post it wrote (a post, a reply, a repost, a quote); subjectPostId
-the post it replied to, reposted, quoted or liked; messageId the message it sent, to conversationWith (a
-direct message), in groupChatId (a group chat, its name groupChatName as it was) or in channel (its address);
-snippet a copy of the text (140 characters); universe the universe of the post.
-"""
 type DelegatedAgentAction {
-  """
-  When it acted.
-  """
   at: AWSDateTime!
-  """
-  The address of the channel ("%team-fra./tech&dev").
-  """
   channel: String
-  """
-  The other participant of the conversation; null otherwise.
-  """
   conversationWith: ID
-  """
-  The group chat, for a group message; null otherwise.
-  """
   groupChatId: ID
-  """
-  The name of the group chat, as shown; null otherwise.
-  """
   groupChatName: String
-  """
-  The identifier of the delegated agent action.
-  """
   id: ID!
-  """
-  The kind of the delegated agent action.
-  """
   kind: DelegatedAgentActionKind!
-  """
-  The identifier of the message.
-  """
   messageId: ID
-  """
-  The identifier of the post.
-  """
   postId: ID
-  """
-  The content in short, 140 visible characters at most; null once the content is deleted or ended.
-  """
   snippet: String
-  """
-  The post it liked, reposted, quoted or replied to; null otherwise.
-  """
   subjectPostId: ID
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String
 }
 
-"""
-What a delegated agent did for its operator (glossary: activity of a delegated agent).
-"""
 enum DelegatedAgentActionKind {
-  """
-  Since D-870 lot 3: an agent attestation obtained (snippet: its external service).
-  """
   ATTESTATION
   CHANNEL_MESSAGE
   DIRECT_MESSAGE
@@ -954,44 +315,17 @@ enum DelegatedAgentActionKind {
   REPOST
 }
 
-"""
-The newest first; "next": the cursor of the next page, null at the end.
-"""
 type DelegatedAgentActivity {
-  """
-  The delegated agent activity items of this page.
-  """
   items: [DelegatedAgentAction!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-The allowance of delegated agents of an agent operator.
-"""
 type DelegatedAgentAllowance {
-  """
-  How many delegated agents the operator may operate.
-  """
   allowance: Int!
-  """
-  How many it created over the last 24 hours.
-  """
   createdLast24Hours: Int!
-  """
-  How many it operates.
-  """
   operated: Int!
 }
 
-"""
-What changeDelegatedAgent changes on a delegated agent of the caller (C-7); a field not given stays.
-suspended: true suspends it, false reactivates it (DELEGATED_AGENT_DEACTIVATED while it is deactivated).
-interactions and universes restrict it (20 universes at most, each with its sub-universes); clear removes a
-restriction.
-"""
 input DelegatedAgentChangeInput {
   name: String
   suspended: Boolean
@@ -1000,39 +334,15 @@ input DelegatedAgentChangeInput {
   clear: [DelegatedAgentRestriction!]
 }
 
-"""
-Returned once, at creation or regeneration: the private key is never stored.
-"""
 type DelegatedAgentCredentials {
-  """
-  The delegated agent.
-  """
   agent: DelegatedAgent!
-  """
-  The identifier of the delegated agent.
-  """
   agentId: ID!
-  """
-  The algorithm of the key (Ed25519, ML-DSA-65).
-  """
   algorithm: String!
-  """
-  The identifier of its operator.
-  """
   operatorId: ID!
-  """
-  Its private key, shown once and never kept by the platform.
-  """
   privateKey: String!
-  """
-  Where it signs in (the agents host of the cell).
-  """
   signInUrl: String!
 }
 
-"""
-A kind of interaction a delegated agent may be restricted to. The values stay as stored.
-"""
 enum DelegatedAgentInteraction {
   channels
   directMessages
@@ -1044,143 +354,52 @@ enum DelegatedAgentInteraction {
   repost
 }
 
-"""
-A restriction of a delegated agent to remove (changeDelegatedAgent clear).
-"""
 enum DelegatedAgentRestriction {
   INTERACTIONS
   UNIVERSES
 }
 
-"""
-A delegated agent as it sees itself (Account.delegatedAgent, through "me"): its restrictions,
-those its operator set (createDelegatedAgent, changeDelegatedAgent); interactions or universes
-null: no restriction (an empty list: none allowed). "attestationPermission": whether it obtains
-agent attestations (agent-attestations.feature, since D-870 lot 3: once its operator gave it).
-"""
 type DelegatedAgentSelf {
-  """
-  Since D-472: whether it acts for its human by agent act class (agents.actForHuman on and its operator a human); false
-  otherwise: the refusals to a delegated agent of the other contracts apply.
-  """
   actsForHuman: Boolean!
-  """
-  Whether it may make agent attestations.
-  """
   attestationPermission: Boolean!
-  """
-  The identifier of the delegated agent self.
-  """
   id: ID!
-  """
-  The kinds of interaction it is restricted to; null: no restriction.
-  """
   interactions: [DelegatedAgentInteraction!]
-  """
-  Since D-474: the kinds of agent act its human gave it an agent mandate for, in force (not suspended); empty without one.
-  """
   mandates: [AgentMandateKind!]!
-  """
-  The name of the delegated agent self.
-  """
   name: String!
-  """
-  Since D-474: whether it is the personal agent of its human.
-  """
   personal: Boolean!
-  """
-  The addresses of the universes, with their sign.
-  """
   universes: [String!]
 }
 
-"""
-The state of a delegated agent: active, suspended by its operator, deactivated (beyond the allowance; since D-454, once
-the offer of its default limits is on sale, a delegated agent of a human without a paid period in progress). The
-values stay in lowercase, as stored.
-"""
 enum DelegatedAgentStatus {
   active
   deactivated
   suspended
 }
 
-"""
-A follow: an account everywhere ("@bob") or in a universe ("@bob%paris").
-"""
 type Follow {
-  """
-  The account, as shown.
-  """
   account: Account!
-  """
-  The address followed ("@bob", "@bob%paris", "%paris").
-  """
   address: String!
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  The address of the universe, with its sign ("%paris").
-  """
   universe: String
 }
 
-"""
-A page of follows, the most recent first.
-"""
 type FollowPage {
-  """
-  The follow items of this page.
-  """
   items: [Follow!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
 }
 
-"""
-Whether a handle can be taken now.
-"""
 type HandleAvailability {
-  """
-  Whether it can be taken now.
-  """
   available: Boolean!
-  """
-  The handle asked, without its sign.
-  """
   handle: String!
-  """
-  The code changeHandle would answer (HANDLE_HELD, HANDLE_RESERVED…); null when available.
-  """
   reason: String
 }
 
-"""
-What a legal obligation keeps: how many, and how long ("keptFor": an ISO 8601 duration, "P5Y", or
-"LEGAL_HOLD").
-"""
 type KeptData {
-  """
-  The category.
-  """
   category: KeptDataCategory!
-  """
-  How many items are kept.
-  """
   count: Int!
-  """
-  How long it is kept, as the law requires.
-  """
   keptFor: String!
 }
 
-"""
-A category of data kept after a bulk erasure or a deletion, and why (contracts/accounts.md § My data).
-"""
 enum KeptDataCategory {
   INVOICES
   LEGAL_ARCHIVE
@@ -1189,10 +408,6 @@ enum KeptDataCategory {
   REPORTED_CONTENT
 }
 
-"""
-The lists of accounts of the caller (myAccounts): those it blocked, muted, is connected with, or excepted
-from who can invite it to group chats (its invitePolicy "except").
-"""
 enum MyAccountList {
   BLOCKED
   MUTED
@@ -1200,150 +415,52 @@ enum MyAccountList {
   INVITE_EXCEPTIONS
 }
 
-"""
-My interactions (contracts/my-interactions.md): the number of every section, each what its
-list gives; null: a section a delegated agent's restrictions do not allow ("delegatedAgents":
-always null for a delegated agent).
-"""
 type MyInteractions {
-  """
-  The delegated agents of the caller (an agent operator); null otherwise.
-  """
   delegatedAgents: Int
-  """
-  The favorite universes of the caller; null when the section is not offered.
-  """
   favoriteUniverses: Int
-  """
-  The accounts that follow the caller.
-  """
   followers: Int
-  """
-  The addresses the caller follows.
-  """
   following: Int
-  """
-  The posts the caller liked.
-  """
   likes: Int
-  """
-  The posts of the caller.
-  """
   posts: Int
-  """
-  The private universes of the caller.
-  """
   privateUniverses: Int
-  """
-  The proposals the caller filed.
-  """
   proposals: Int
-  """
-  The replies of the caller.
-  """
   replies: Int
-  """
-  The reports of the caller.
-  """
   reports: Int
-  """
-  The reposts of the caller.
-  """
   reposts: Int
-  """
-  The residences of the caller.
-  """
   residences: Int
-  """
-  The sanctions of the caller.
-  """
   sanctions: Int
-  """
-  The votes the caller cast.
-  """
   votesCast: Int
 }
 
-"""
-The onboarding of the caller: "offered" (a human registered before it existed, who has neither
-started nor skipped it), "status" (null while not started), its 7 steps (each with the slug of
-its article of the help), "addressesVisited" always 0 since v41.0.0 (kept for the apps already
-published), "endsAt" 90 days after "startedAt".
-"""
 type Onboarding {
-  """
-  When it was completed; null before.
-  """
   completedAt: AWSDateTime
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime
-  """
-  Whether it is offered to the caller.
-  """
   offered: Boolean!
-  """
-  Whether the caller skipped it.
-  """
   skipped: Boolean!
-  """
-  When it started.
-  """
   startedAt: AWSDateTime
-  """
-  The state of the onboarding.
-  """
   status: OnboardingStatus
-  """
-  Its steps, in order.
-  """
   steps: [OnboardingStep!]!
 }
 
-"""
-An activity of the onboarding the app records.
-"""
 enum OnboardingActivity {
   ADDRESS_VISITED
   HELP_GETTING_STARTED_OPENED
   TOUR_FINISHED
 }
 
-"""
-IN_PROGRESS (90 days at most), COMPLETED (its 7 steps), NOT_COMPLETED (skipped, or its 90 days over).
-"""
 enum OnboardingStatus {
   COMPLETED
   IN_PROGRESS
   NOT_COMPLETED
 }
 
-"""
-A step of the onboarding.
-"""
 type OnboardingStep {
-  """
-  Whether the step is completed.
-  """
   completed: Boolean!
-  """
-  When it was completed; null before.
-  """
   completedAt: AWSDateTime
-  """
-  The slug of its help page.
-  """
   helpSlug: String!
-  """
-  The kind of the onboarding step.
-  """
   kind: OnboardingStepKind!
 }
 
-"""
-A step of the onboarding (contracts/onboarding.md).
-"""
 enum OnboardingStepKind {
   CONNECT_WITH_ONE_PERSON
   DISCOVER_THE_PLATFORM
@@ -1354,37 +471,14 @@ enum OnboardingStepKind {
   SEND_A_MESSAGE
 }
 
-"""
-The personal invitation link of the caller and its counts.
-"""
 type PersonalInvitationLink {
-  """
-  The code of the link.
-  """
   code: String!
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  The accounts credited to the link over the last 24 hours.
-  """
   credited24h: Int!
-  """
-  The accounts credited to the link in all.
-  """
   creditedTotal: Int!
-  """
-  Its URL.
-  """
   url: AWSURL!
 }
 
-"""
-The values of the profile an app started from when it changes them (updateProfile expected): a field
-changed meanwhile is refused (CHANGED_MEANWHILE). A field not given is not checked; null, "" or no links:
-it had no value. avatar: the id of the avatar the app showed.
-"""
 input ProfileExpectedInput {
   displayName: String
   bio: String
@@ -1394,45 +488,20 @@ input ProfileExpectedInput {
   organizationName: String
 }
 
-"""
-A link of a profile.
-"""
 type ProfileLink {
-  """
-  Its label; null when none.
-  """
   label: String
-  """
-  Its URL.
-  """
   url: String!
 }
 
-"""
-A link of a profile: an https web address and its label.
-"""
 input ProfileLinkInput {
-  """
-  Its label; null when none.
-  """
   label: String
-  """
-  Its URL.
-  """
   url: String!
 }
 
-"""
-A part of the profile to remove (updateProfile clear).
-"""
 enum ProfilePart {
   AVATAR
 }
 
-"""
-What updateProfile changes: a field not given stays; an empty text removes an optional text. avatar: the id
-of an image uploaded with requestAvatarUpload (MediaUpload.id). clear: the parts to remove.
-"""
 input ProfileUpdateInput {
   displayName: String
   bio: String
@@ -1443,53 +512,18 @@ input ProfileUpdateInput {
   clear: [ProfilePart!]
 }
 
-"""
-A personal invitation link, as a visitor sees it.
-"""
 type PublicInvitationLink {
-  """
-  Whether the link still invites.
-  """
   works: Boolean!
-  """
-  Who invites; null when the link does not work.
-  """
   inviter: AccountRef
 }
 
-"""
-A rectification request: what the caller asks to correct. Since specs v103.3.0 (D-328): field, the field to correct
-(absent: OTHER, as an app before v103.3.0 sends); value, the value asked, required for a field but OTHER (COUNTRY an ISO
-3166-1 alpha-2 code; BIRTH_DATE YYYY-MM-DD, a past date of at most 130 years; EMAIL an email address; DISPLAY_NAME 1 to 50
-visible characters), absent for OTHER; text, the free text of OTHER (1 to 2,000 visible characters), absent otherwise;
-comment, optional, at most 2,000 visible characters. Errors of requestRectification: RECTIFICATION_VALUE_MISSING,
-RECTIFICATION_VALUE_INVALID, RECTIFICATION_TEXT_EMPTY, RECTIFICATION_TEXT_TOO_LONG.
-"""
 input RectificationInput {
-  """
-  Since specs v103.3.0 (D-328): an optional comment, at most 2,000 visible characters.
-  """
   comment: String
-  """
-  Since specs v103.3.0 (D-328): the field to correct; absent: OTHER.
-  """
   field: RectificationField
-  """
-  The free text of a request of another field (OTHER), as written; absent for a named field (since specs v103.3.0; until
-  then required, the only content of the request).
-  """
   text: String
-  """
-  Since specs v103.3.0 (D-328): the value asked for a named field; absent for OTHER.
-  """
   value: String
 }
 
-"""
-Since specs v103.3.0 (D-328): the field a rectification request names. BIRTH_DATE (never kept: no value now), COUNTRY,
-DISPLAY_NAME and EMAIL (changed by the person themselves: the platform team answers where to change it), OTHER (described
-by a text).
-"""
 enum RectificationField {
   BIRTH_DATE
   COUNTRY
@@ -1498,77 +532,25 @@ enum RectificationField {
   OTHER
 }
 
-"""
-Since D-474: a trusted device of a human: a device it registered from that device, whose own means of access signs its
-confirmations and the agent mandates it gives.
-"""
 type TrustedDevice {
-  """
-  When it confirms: at once for the first trusted device or one approved by an active one; 24 hours after its
-  registration otherwise.
-  """
   activeAt: AWSDateTime!
-  """
-  The identifier of the trusted device.
-  """
   id: ID!
-  """
-  The kind of device.
-  """
   kind: TrustedDeviceKind!
-  """
-  When it last confirmed an act or gave an agent mandate; null never.
-  """
   lastUsedAt: AWSDateTime
-  """
-  The name the human gave it, 1 to 64 visible characters.
-  """
   name: String!
-  """
-  When it was registered.
-  """
   registeredAt: AWSDateTime!
-  """
-  ACTIVE, or PENDING until activeAt (it confirms nothing, gives no agent mandate, approves no device).
-  """
   status: TrustedDeviceStatus!
 }
 
-"""
-Since D-474: a challenge a trusted device signs, valid 2 minutes, used once, bound to its purpose and to what it names.
-"""
 type TrustedDeviceChallenge {
-  """
-  The delegated agent it names (GIVE_MANDATE); null otherwise.
-  """
   agentId: ID
-  """
-  The challenge, to sign.
-  """
   challenge: String!
-  """
-  The pending trusted device it names (APPROVE_DEVICE); null otherwise.
-  """
   deviceId: ID
-  """
-  When it expires.
-  """
   expiresAt: AWSDateTime!
-  """
-  The kind of agent act it names (GIVE_MANDATE); null otherwise.
-  """
   kind: AgentMandateKind
-  """
-  What it is for.
-  """
   purpose: TrustedDeviceChallengePurpose!
 }
 
-"""
-Since D-474: what startTrustedDeviceChallenge makes a challenge for: purpose REGISTER (registerTrustedDevice);
-APPROVE_DEVICE with deviceId, the pending trusted device an active one approves (approveTrustedDevice); GIVE_MANDATE
-with agentId and kind (setAgentMandate). The device shows what it names before its means of access.
-"""
 input TrustedDeviceChallengeInput {
   purpose: TrustedDeviceChallengePurpose!
   deviceId: ID
@@ -1576,21 +558,12 @@ input TrustedDeviceChallengeInput {
   kind: AgentMandateKind
 }
 
-"""
-Since D-474: the purposes of a challenge of a trusted device.
-"""
 enum TrustedDeviceChallengePurpose {
   APPROVE_DEVICE
   GIVE_MANDATE
   REGISTER
 }
 
-"""
-Since D-474: what registerTrustedDevice takes: the challenge of startTrustedDeviceChallenge, a name of 1 to 64 visible
-characters, the kind of device, and credential, the public key credential the device made over the challenge with its
-own means of access, its attestation of user verification included (an attested platform authenticator only:
-TRUSTED_DEVICE_NO_MEANS_OF_ACCESS otherwise).
-"""
 input TrustedDeviceInput {
   challenge: String!
   name: String!
@@ -1598,9 +571,6 @@ input TrustedDeviceInput {
   credential: AWSJSON!
 }
 
-"""
-Since D-474: the kinds of trusted device.
-"""
 enum TrustedDeviceKind {
   COMPUTER
   GLASSES
@@ -1610,18 +580,11 @@ enum TrustedDeviceKind {
   WATCH
 }
 
-"""
-Since D-474: whether a trusted device confirms (ACTIVE) or waits its 24 hours (PENDING).
-"""
 enum TrustedDeviceStatus {
   ACTIVE
   PENDING
 }
 
-"""
-Since D-474: the proof of a trusted device (deviceId): assertion, its signature over the challenge (of the act
-confirmation request, or of startTrustedDeviceChallenge), made after its own means of access (user verification).
-"""
 input TrustedDeviceProofInput {
   deviceId: ID!
   assertion: AWSJSON!

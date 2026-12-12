@@ -13,7 +13,7 @@ options, outputs (`--json` included), output schemas (`breakrocks schema`, the M
 | `schema/api-v2/*.graphql` | 30,284 lines (21 files) | The copy of the former contract, frozen, shrinking |
 | `src/api/schema.generated.ts` | 224 KB (one line) | Its compact form (`npm run gen:schema`) |
 | `src/sulfur/fit.ts`, `src/api/tokens.ts` | 351 lines | Fits a document to the served schema, fills what it left out |
-| `src/sulfur/talc.ts` | 453 lines | The seam: sends fitted documents, 23 adapters, the proposal guards, the message id retry |
+| `src/sulfur/former-api.ts` | 453 lines | The seam: sends fitted documents, 23 adapters, the proposal guards, the message id retry |
 | `scripts/gen-schema.mjs` | 35 lines | Generates the compact form |
 | `scripts/sulfur-table.ts`, `scripts/sulfur-verified.ts`, `docs/sulfur.md` | 1,102 lines | The table of each command on the server |
 | `scripts/prune-former-contract.ts` | 116 lines | Shrinks the copy as commands move (below) |
@@ -82,7 +82,7 @@ Together: 3,791 lines of the copy (34,075 → 30,284) and 29 KB of generated cod
 3. Where a served type differs from the former one (a field more, another order, another type), read a view:
    `SERVED.view({ Type: [the former fields, in their order] })`, passed as `served`. Where an argument differs (its name,
    its type), rename or map it in the command: the translation did it before.
-4. A command with an adapter (`ADAPTERS` in `src/sulfur/talc.ts`) takes the adapter's requests into its own `run`, and
+4. A command with an adapter (`ADAPTERS` in `src/sulfur/former-api.ts`) takes the adapter's requests into its own `run`, and
    the adapter goes.
 5. Snapshot after: identical. Then tell the prune what left the translation: a source written against the served schema
    only goes in `SERVED_SOURCES` of `scripts/prune-former-contract.ts` (its words then keep nothing: checked, it imports
@@ -138,7 +138,7 @@ Then the end, once no command sends an operation of the former contract:
 
 - remove `schema/api-v2/` (what is left: the operations the server does not serve, counted by `doctor`, and nothing
   else), `src/api/schema.generated.ts`, `scripts/gen-schema.mjs`, `scripts/prune-former-contract.ts`, `src/sulfur/fit.ts`,
-  `src/api/tokens.ts`, the translation part of `src/sulfur/talc.ts` (its helpers used by commands move next to them),
+  `src/api/tokens.ts`, the translation part of `src/sulfur/former-api.ts` (its helpers used by commands move next to them),
   `api()` of `src/session.ts` (every command uses `sulfurApi`), `scripts/sulfur-table.ts`, `scripts/sulfur-verified.ts`
   and the table of `docs/sulfur.md`;
 - `doctor`'s check `operations` and its `missingOperations` and `replacedOperations` count the operations of the former

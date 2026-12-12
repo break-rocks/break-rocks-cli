@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `login --browser` on native-sulfur in dev (README § native-sulfur): the CLI is started with --no-open and waits on
+// `login --browser` on the server in dev (README § the server): the CLI is started with --no-open and waits on
 // 127.0.0.1; this script plays the web page: a web session by e-mail code (the dev e2e mailbox, as e2e-sulfur-dev.mjs),
 // `POST /auth/cli/authorize` with its token (client `cli`, loopback redirect `/cb`, the challenge of the page address), then
 // the browser's redirect to `http://127.0.0.1:<port>/cb?code=&state=`. Then whoami. Never run against prod.
@@ -59,7 +59,7 @@ check('web: authorization code', completed.status === 200 && completed.json.code
 const token = await post('/oauth/token', { grant_type: 'authorization_code', client_id: 'web', code: completed.json.code, code_verifier: webVerifier }, { form: true });
 check('web: access token', token.status === 200 && token.json.access_token, JSON.stringify(token));
 const handoff = await post('/auth/cli/authorize', { clientId: 'cli', redirectUri: `http://127.0.0.1:${port}/cb`, codeChallenge: challenge }, { token: token.json.access_token });
-check('/auth/cli/authorize', handoff.status === 200 && handoff.json.code, `${JSON.stringify(handoff)}${handoff.status === 403 ? ' (the edge blocked the loopback address: the WAF exception of D-595 is not deployed on this environment)' : ''}`);
+check('/auth/cli/authorize', handoff.status === 200 && handoff.json.code, `${JSON.stringify(handoff)}${handoff.status === 403 ? ' (the edge blocked the loopback address: the WAF exception for it is not deployed on this environment)' : ''}`);
 const bad = await fetch(`http://127.0.0.1:${port}/cb?${new URLSearchParams({ code: handoff.json.code, state: b64(randomBytes(32)) })}`);
 check('a wrong state is refused and the CLI waits on', bad.status === 400);
 const back = await fetch(`http://127.0.0.1:${port}/cb?${new URLSearchParams({ code: handoff.json.code, state })}`);

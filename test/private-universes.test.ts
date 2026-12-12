@@ -1,4 +1,4 @@
-// D-864 (lots B2, B3; the CLI lot C1): the private universes' declarations, own domains and lifetime on native-sulfur —
+// The private universes' declarations, own domains and lifetime on the server —
 // a creation waiting for its DNS proof, a universe read-only or archived, the declaration found false and the private
 // universes' notification kinds told.
 import { describe, expect, it } from 'vitest';

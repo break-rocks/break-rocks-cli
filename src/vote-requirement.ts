@@ -1,4 +1,4 @@
-// The vote requirement of a residence as a person reads it (D-659): in the largest whole unit (days, else hours, else
+// The vote requirement of a residence as a person reads it: in the largest whole unit (days, else hours, else
 // minutes) when the backend sends the minutes; in days otherwise (a backend without the minute fields: they come back
 // null). A requirement of 0 (none today) would be no condition: nothing is shown for it.
 // The refusals of the requirement (VOTE_ACCOUNT_TOO_RECENT, VOTE_JOINED_TOO_RECENTLY, contracts/errors.md) are told

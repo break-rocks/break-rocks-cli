@@ -1,4 +1,4 @@
-// An agent operator on native-sulfur: its keys made here, its registration proved and paid with x402 (the fake checks the
+// An agent operator on the server: its keys made here, its registration proved and paid with x402 (the fake checks the
 // proofs as the server does), renewal, recovery, a new recovery key, deletion; a delegated agent created; the private keys
 // never in an output.
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -20,7 +20,7 @@ async function keysOnPlatform() {
   return { h, platform };
 }
 
-/** An agent operator signed in on native-sulfur (its session), whose API answers each request by its first field. */
+/** An agent operator signed in on the server (its session), whose API answers each request by its first field. */
 function operatorOnSulfur(answers: Record<string, unknown>) {
   const calls: { field: string; variables: Record<string, unknown> }[] = [];
   const h = harness({
@@ -147,7 +147,7 @@ describe('agent attest', () => {
     expect(calls).toEqual([]);
   });
 
-  it('asks native-sulfur for an attestation of the ASCII domain; --quiet prints the token alone', async () => {
+  it('asks the server for an attestation of the ASCII domain; --quiet prints the token alone', async () => {
     const { h, calls } = operatorOnSulfur({ requestAgentAttestation: (v: Record<string, unknown>) => ({ token: 'eyJ.h.s', jti: 'eu.0193b0c4-0000-7000-8000-000000000000', service: v.s, expiresAt: '2026-12-04T10:10:00.000Z' }) });
     expect(await h.run('agent', 'attest', 'Bücher.example.', '--json'), h.all()).toBe(0);
     expect(last(h)).toMatchObject({ domain: 'bücher.example', ascii: 'xn--bcher-kva.example', token: 'eyJ.h.s', jti: 'eu.0193b0c4-0000-7000-8000-000000000000', expiresAt: '2026-12-04T10:10:00.000Z' });

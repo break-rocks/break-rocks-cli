@@ -1,4 +1,4 @@
-// My places (specs v129.1.0, D-411, map/my-places.feature, contracts/map.md § My places): what the account saved from the
+// My places (specs v129.1.0, map/my-places.feature, contracts/map.md § My places): what the account saved from the
 // map to its own private map: a place, an experience feat, a universe event or a route (never a post), 5,000 at most,
 // each with 0 to 5 My places tags (100 at most, "To try" and "Done" from the start) and a private note of 500 characters;
 // a tag or the whole of My places shared as a playlist of the form MAP (never the note), "In common" with a connected

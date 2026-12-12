@@ -1,61 +1,22 @@
-
-"""
-MORE, "more of this" (a positive affinity); LESS, "less of this" (a negative affinity).
-"""
 enum AffinityDirection {
   LESS
   MORE
 }
 
-"""
-The place of an item in a page read with the affinity mode (posts/affinity-mode.feature).
-"""
 type AffinityPlacement {
-  """
-  Behind the affinity fold: shown after "See" only, at the end of its page.
-  """
   folded: Boolean!
-  """
-  A discovery item; never folded.
-  """
   discovery: Boolean!
-  """
-  An affinity proposal (D-480).
-  """
   proposed: Boolean!
-  """
-  "Why I see this", the strongest first; empty when nothing moved it.
-  """
   reasons: [AffinityReason!]!
 }
 
-"""
-One thing that moved an item: EXPRESSED (an expressed affinity of the reader with the item, its author, its universe
-or a tag: target), SIGNAL (target and signal), RESEMBLANCE (a target the reader likes that resembles the item),
-TASTE_NEIGHBORHOOD and DISCOVERY (no target). Never another person's affinity nor a target the reader may not read.
-"""
 type AffinityReason {
-  """
-  What moved it.
-  """
   kind: AffinityReasonKind!
-  """
-  MORE raised it, LESS lowered it.
-  """
   direction: AffinityDirection!
-  """
-  The target named; null for TASTE_NEIGHBORHOOD and DISCOVERY.
-  """
   target: AffinityTargetRef
-  """
-  The affinity signal of SIGNAL; null otherwise.
-  """
   signal: AffinitySignal
 }
 
-"""
-The kinds of AffinityReason.
-"""
 enum AffinityReasonKind {
   DISCOVERY
   EXPRESSED
@@ -64,9 +25,6 @@ enum AffinityReasonKind {
   TASTE_NEIGHBORHOOD
 }
 
-"""
-An affinity signal (contracts/affinity.md § Signals and weights).
-"""
 enum AffinitySignal {
   ATTENDING
   EVENT_INTEREST
@@ -80,9 +38,6 @@ enum AffinitySignal {
   RESIDENCE
 }
 
-"""
-The kinds of affinity target (contracts/affinity.md § Affinity targets).
-"""
 enum AffinityTargetKind {
   ACCOUNT
   EXPERIENCE
@@ -95,52 +50,16 @@ enum AffinityTargetKind {
   UNIVERSE_EVENT
 }
 
-"""
-An affinity target as the API names it: the fields of AffinityTargetInput of its kind, and its title.
-"""
 type AffinityTargetRef {
-  """
-  Its kind.
-  """
   kind: AffinityTargetKind!
-  """
-  ACCOUNT, FEAT: the account; null otherwise.
-  """
   account: AccountRef
-  """
-  POST: the post; null otherwise.
-  """
   post: PostRef
-  """
-  UNIVERSE: its address; null otherwise.
-  """
   universe: String
-  """
-  TAG: the tag; null otherwise.
-  """
   tag: String
-  """
-  EXPERIENCE: the experience; null otherwise.
-  """
   experienceId: ID
-  """
-  UNIVERSE_EVENT: the universe event; null otherwise.
-  """
   eventId: ID
-  """
-  FEAT: the experience instance; null otherwise.
-  """
   runId: ID
-  """
-  PLAYLIST: the playlist; null otherwise.
-  """
   playlistId: ID
-  """
-  ROUTE: the route; null otherwise.
-  """
   routeId: ID
-  """
-  The title of an experience, a universe event, a playlist or a route, as now; null otherwise.
-  """
   title: String
 }

@@ -1,5 +1,5 @@
-// The post sources (specs v81.8.0, D-230): --source "<url>[=title]" on post, reply, quote and posts edit; and
-// agents forbidden for posts (D-232): universes agent-posts. Both exposed as MCP tools.
+// The post sources (specs v81.8.0): --source "<url>[=title]" on post, reply, quote and posts edit; and
+// agents forbidden for posts: universes agent-posts. Both exposed as MCP tools.
 import { describe, expect, it } from 'vitest';
 import { parseSource, sourcesOf } from '../src/commands/publish.js';
 import { tools } from '../src/mcp/server.js';

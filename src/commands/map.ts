@@ -1,4 +1,4 @@
-// The people on the map (specs v84.0.0, D-248, map-presence.feature and map-safety.feature): the map presence of a
+// The people on the map (specs v84.0.0, map-presence.feature and map-safety.feature): the map presence of a
 // human (its audience, its duration, the ghost mode), the map presences and groups of an area; the live shares of a
 // conversation or a group chat (C-13; since v94.0.0 a minor sharer is read at the center of its map cell, and since
 // v101.4.0 its real-time position carries that map cell); the locatable residents of a public universe; the

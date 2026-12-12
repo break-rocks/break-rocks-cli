@@ -1,4 +1,4 @@
-// Local agents (D-235): kept in the keychain (a fake one) or a 0600 file, used with --agent or
+// Local agents: kept in the keychain (a fake one) or a 0600 file, used with --agent or
 // BREAKROCKS_AGENT, signed in and renewed on their own; agents local, import, forget; the
 // configuration folder migrated once; doctor; the private keys never in an output.
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';

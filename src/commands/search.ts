@@ -1,4 +1,4 @@
-// Search, clips and what the recommendations know (D-92, D-303: the operations of before specs v83.1.0 still without a
+// Search, clips and what the recommendations know (the operations of before specs v83.1.0 still without a
 // command): the search, the clip feed and its tabs, the interest profile (shown, added to, fields chosen, forgotten),
 // the tags engaged with, what one is not interested in; and the reading left: a thread, the reposts of a post, the
 // replies of an account, a link preview, whether one follows an address, who may reply to a post, one's map avatar.
@@ -9,7 +9,7 @@ import type { JsonSchema } from '../schema.js';
 import { listText, pageText } from './shared.js';
 
 type PostLine = { id: string; createdAt?: string; author?: { handle?: string } | null; text?: string | null; universe?: string | null; meme?: { id: string; removed?: boolean } | null };
-/** A reply with a meme (D-921 lot 2) tells it after its text: meme: <id>, or meme removed. */
+/** A reply with a meme tells it after its text: meme: <id>, or meme removed. */
 const postLine = (p: PostLine) => `${p.id}  ${p.createdAt ?? ''}  ${p.author?.handle ? `@${p.author.handle}` : '(deleted)'}${p.universe ? `  ${p.universe}` : ''}  ${(p.text ?? '').replace(/\s+/g, ' ').slice(0, 80)}${p.meme ? (p.meme.removed ? '  meme removed' : `  meme: ${p.meme.id}`) : ''}`;
 
 type Results = { text?: string | null; postsStatus?: string; addresses?: string[]; tags?: string[]; accounts?: { handle?: string }[]; universeResults?: { universes?: { name?: string }[] }[]; posts?: PostLine[]; next?: string | null };

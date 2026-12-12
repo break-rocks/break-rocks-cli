@@ -106,7 +106,7 @@ or in the MCP server, never with `--no-color`, `NO_COLOR` (not empty, even with 
 the top-level help magenta, addresses (`%paris`, `@R2D2`) cyan, ids, timestamps and the profile line of `whoami` dim,
 `Error CODE:` red with the code bold, warnings yellow, confirmations (`done`, `Signed in`) green. A colour only wraps
 the text, which stays the same; an id or a link is at most dim. Written by hand (`src/colour.ts`, a few ANSI
-sequences) rather than with a package: no runtime dependency outside D-91.
+sequences) rather than with a package: no runtime dependency beyond the few the CLI needs.
 
 The colors of a theme palette (`look themes gallery`, `look themes list`, `look themes show`, 0.29.0) are drawn as
 swatches when stdout is coloured and the terminal draws 24-bit colours (`COLORTERM=truecolor` or `24bit`, or
@@ -120,7 +120,7 @@ The text stays the same.
 - A profile = one environment, one cell, at most one account: a human (`login`), an
   operator or one of its delegated agents (signed in with their keys), and the location of its keys. `--profile <name>`, else
   `BREAKROCKS_PROFILE`, else the current profile (`config use`), else `default`.
-- Configuration folder (D-235, 0.14.0), in order of precedence: `BREAKROCKS_CONFIG_DIR` or `BREAKROCKS_HOME`,
+- Configuration folder (0.14.0), in order of precedence: `BREAKROCKS_CONFIG_DIR` or `BREAKROCKS_HOME`,
   then `$XDG_CONFIG_HOME/breakrocks` when `XDG_CONFIG_HOME` is set, then the default: `~/.breakrocks` (macOS, Linux),
   `%APPDATA%\breakrocks` (Windows). The old `~/.config/breakrocks` is copied once (a
   new folder renamed, all or nothing), then kept with a `MIGRATED` note. Contents: `agents/<name>/agent.json` (local
@@ -129,9 +129,9 @@ The text stays the same.
   key), `payments/<profile>.json` (log of signed payments), `cache/` (themes and layouts published by
   the profile), `history.json` (universes and accounts
   recently used, for completion): all in 0600.
-- The backend is **native-sulfur** (the former one, talc, was retired on 2026-11-28): one host per cell,
+- The backend is **the server** (the former one was retired on 2026-11-28): one host per cell,
   `https://<cell>.api.<site>` (`eu.api.dev.break.rocks`, `eu.api.staging.break.rocks`, `eu.api.break.rocks`), serving
-  `/graphql`, `/auth/*` and `/oauth/*`; `BREAKROCKS_SULFUR_URL` replaces it. § The backend, native-sulfur.
+  `/graphql`, `/auth/*` and `/oauth/*`; `BREAKROCKS_SULFUR_URL` replaces it. § The backend, the server.
 
 | Variable | Role |
 |---|---|
@@ -148,7 +148,7 @@ The text stays the same.
 
 ## Commands
 
-The commands are organized in 12 domains (D-390, 0.25.0). `breakrocks help` shows them in about 25 lines:
+The commands are organized in 12 domains (0.25.0). `breakrocks help` shows them in about 25 lines:
 
 ```text
 Usage: breakrocks <command> [options]
@@ -963,10 +963,10 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `links resolve` | The URL a short link stands for | `breakrocks links resolve 7Hk2pQa9xT` |
 | `share` | The link to share of a post, universe, event or profile | `breakrocks share %paris/velo` |
 
-### The backend, native-sulfur (0.40.0; the only one since 0.49.0)
+### The backend, the server (0.40.0; the only one since 0.49.0)
 
-native-sulfur, its own OAuth endpoints and GraphQL runtime per cell, is the only backend: the former one (talc, `legacy`:
-Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (talc removal, phase B, 0.49.0), with its sign-in
+The server, its own OAuth endpoints and GraphQL runtime per cell, is the only backend: the former one (`legacy`:
+Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (the removal of the former backend, 0.49.0), with its sign-in
 (password and SRP, the browser code of the user pool), its sessions, its agents host and its real time. `--backend sulfur` and
 `BREAKROCKS_BACKEND=sulfur` are still taken (deprecated); `legacy` is refused (`BACKEND_REMOVED`, exit 2). `src/sulfur/`.
 
@@ -991,7 +991,7 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (talc remova
   - **E-mail code** (`login --email <address>`) in the terminal (`/auth/email/start`, `/auth/email/verify`, `/auth/complete`
     at the home cell with PKCE S256, `/oauth/token`): asked in a terminal, else the first run sends it and
     `login --email <address> --code "1234 5678"` finishes within its 5 minutes (the flow kept 0600 meanwhile); `--sign-up`
-    creates the account. No device key in Node (Q-6): the session is untrusted, renewed on its own, ended after 24 hours unused
+    creates the account. No device key in Node: the session is untrusted, renewed on its own, ended after 24 hours unused
     or 7 days. Passwords: `NO_PASSWORD`.
     `--handle <name>` (with the code) takes that handle once signed in (`changeHandle`: a sign-up gets a handle of its own
     first). For automation the code also comes from the standard input (`--code -`) or `BREAKROCKS_EMAIL_CODE` (used only for
@@ -1005,8 +1005,8 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (talc remova
   one promise per profile in a process, a lock file (`sessions/<profile>.sulfur.lock`, stale after 30 s) across processes,
   the waiting process taking the tokens the other one saved. A renewal refused: the session forgotten, `SESSION_EXPIRED`
   (exit 3).
-- **The commands there** (0.41.0): native-sulfur serves the talc schema, API v2, as its starting point (D-612), so the
-  CLI's own commands run there, their requests going through a seam (`src/session.ts` `api()` → `src/sulfur/talc.ts`): each
+- **The commands there** (0.41.0): the server serves the former schema, API v2, as its starting point, so the
+  CLI's own commands run there, their requests going through a seam (`src/session.ts` `api()` → `src/sulfur/former-api.ts`): each
   document is fitted to the server's schema (`src/sulfur/fit.ts`, the schema in `schema/sulfur/server.graphql`, compact in
   `src/sulfur/schema.generated.ts`: `npm run update:sulfur-schema`): a field the server lacks is left out and answered `null`
   (`[]` for a list), an argument it does not take is left out when empty and refused when given, the variables take the
@@ -1014,15 +1014,15 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (talc remova
   `isFollowing`, `setBlock`, `setMute`); an operation it does not serve answers `NOT_AVAILABLE` (exit 1) with the
   operation named. Media go through `requestUpload` (`src/sulfur/media.ts`: the SHA-256 declared, a clip's or a long video's
   duration and orientation read from its MP4 header, `src/mp4.ts`; in parts of 64 MiB above 500 MB, resumable). `login`,
-  `logout`, `whoami`, `doctor`, `me session`, `agents login`, `operator login` are native-sulfur's own (agents sign in with
-  their key, RFC 7523: `src/sulfur/agent.ts`). The operator's own acts are native-sulfur's REST routes (0.50.0,
-  `src/sulfur/operators.ts`, D-651): `operator register` (`POST /v1/operators/registrations` with both public keys and a
+  `logout`, `whoami`, `doctor`, `me session`, `agents login`, `operator login` are the server's own (agents sign in with
+  their key, RFC 7523: `src/sulfur/agent.ts`). The operator's own acts are the server's REST routes (0.50.0,
+  `src/sulfur/operators.ts`): `operator register` (`POST /v1/operators/registrations` with both public keys and a
   proof, then its payment with x402), `operator renew` (x402), `operator recover` (a proof signed with the recovery key),
   `operator recovery-key set` (a proof signed with the former recovery key) and `operator delete`; each request carries a JWT
   proof (`EdDSA`, `kid` the SHA-256 of the raw public key, `iss` = `sub` the operator's id or `registration`, `aud` the
-  route's URL on the cell's domain, 2 minutes, a `jti`); Ed25519 keys only (D-542: `KEY_INVALID` before anything is sent);
+  route's URL on the cell's domain, 2 minutes, a `jti`); Ed25519 keys only (`KEY_INVALID` before anything is sent);
   a refusal keeps its code and status (`RECOVERY_KEY_REQUIRED`, `REGISTRATION_ABANDONED`, `PROVIDER_NOT_AVAILABLE`…).
-  `agents tier` is kept and answers `NOT_AVAILABLE` (exit 1): native-sulfur does not sell it. **[docs/sulfur.md](docs/sulfur.md)**: every command, served, adapted or not available, and the server
+  `agents tier` is kept and answers `NOT_AVAILABLE` (exit 1): the server does not sell it. **[docs/sulfur.md](docs/sulfur.md)**: every command, served, adapted or not available, and the server
   findings.
 - **Guards** (0.44.0): a session is of one environment: `login` keeps the profile as a person's with its environment, and a
   session of another environment than the one asked is refused before any request (`ENV_MISMATCH`, exit 2). An agent is
@@ -1058,32 +1058,32 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (talc remova
   `Universe` fields in `universes show`, `REJOIN_WAIT` told with its date; the author role, views and moment of a post in
   `posts list`; `events create|change --route-points` (a drawn route); `events support` answering the event; `me tips`.
   [docs/sulfur.md](docs/sulfur.md) § Universe direction and layouts, § Posts, events and settings.
-- **Private universes, D-864** (0.57.0, server 7b65f050: lots B2 and B3): the declarations, own domains and lifetime are
+- **Private universes** (0.57.0, server 7b65f050): the declarations, own domains and lifetime are
   served for real. `universes private create --domain <d> --declaration-kind … --declaration-reference …` answers
   `DNS_PROOF_REQUIRED` and prints the TXT record to publish (`_breakrocks.<domain>`, 7 days), `universes private domains
   check <d>` creates the universe once it is found; a hosted name takes a declaration too (1,000 members, free). The
   commands answering a universe tell where a private one stands (read-only beyond its member tier, archived and its deletion
   date, the member tier to choose until a date); `universes show` adds its declaration, the statement of the platform team
-  when found false (`declarationStatement`, a field of native-sulfur beyond API v2) and its archive or deletion.
+  when found false (`declarationStatement`, a field of the server beyond API v2) and its archive or deletion.
   `me notifications` prints one line a notification and tells the private universes' kinds (`UNIVERSE_INVITATION`,
   `_JOIN_REQUEST`, `_JOIN_ACCEPTED`, `_TRANSFER`, `_TRANSFER_DECLINED`, `_SUCCESSOR`, `_DELETED`, `_INACTIVE`,
-  `_DECLARATION_REJECTED` with its reason, from native-sulfur's `facts`); `--json` is unchanged but for `facts`.
+  `_DECLARATION_REJECTED` with its reason, from the server's `facts`); `--json` is unchanged but for `facts`.
 - **Journey on dev**: `npm run e2e:sulfur` (`scripts/e2e-sulfur-dev.mjs`): a headless sign-up (the code on stdin, the handle
   taken), `whoami`, the profile with its avatar, posts (two images in the first post of a new universe's sub-level, a vertical clip when
   `BREAKROCKS_E2E_CLIP` names an MP4), a reply with an image, a quote and a repost into `%root`, a like, the thread, the
   universe feed, join and leave (the reader's role read back), follow and unfollow (read back), a group with an account not
   connected, a quick poll and a message in it, its changes (the catch-up), delete (read back), another environment refused, the timeline (written asynchronously:
   read again for up to 30 s), a command not served, sign-out, sign-in again. The codes come from the dev e2e mailbox (`*@inbox.dev.break.rocks`)
-  through the server's `tools/e2e-mailbox` (`BREAKROCKS_SERVER_DIR`, default `../server`; `AWS_PROFILE`, default
+  through the server's `tools/e2e-mailbox` (`BREAKROCKS_SERVER_DIR`, default a sibling checkout named `server`; `AWS_PROFILE`, default
   `breakrocks-dev`). Passed on 2026-11-26 (0.45.0) against `eu.api.dev.break.rocks`. The device code is not in it: its approval needs
   the web page `/signin/device`. `npm run e2e:sulfur-browser` (`scripts/e2e-sulfur-browser-dev.mjs`) plays the web page of
   `login --browser` through the API (web session by e-mail code, `/auth/cli/authorize`, the redirect to `/cb`) and needs the
-  edge exception of D-595 (the loopback address in a request body) to be deployed.
+  edge exception for the loopback address in a request body to be deployed.
 
 ### The app tour (0.39.0, specs v158.0.0)
 
-`specs/common` pinned on **v158.0.0** (v157.0.0, the app tour, D-514 and D-515; v158.0.0, the permanent capital and domain
-universes, D-516) and `schema/api-v2` regenerated (272 queries, 439 mutations: no new operation).
+`specs/common` pinned on **v158.0.0** (v157.0.0, the app tour; v158.0.0, the permanent capital and domain
+universes) and `schema/api-v2` regenerated (272 queries, 439 mutations: no new operation).
 
 - **The app tour** (`contracts/onboarding.md` § The app tour, `Settings.tour`) is played by the mobile apps, in a window below
   600 pixels; the CLI reads and writes what a terminal can do honestly. `me tour` shows the state (`NOT_STARTED`,
@@ -1094,15 +1094,15 @@ universes, D-516) and `schema/api-v2` regenerated (272 queries, 439 mutations: n
   writes the three preferences. `--dry-run` on the writes.
 - **Not in the CLI**: starting, resuming, replaying or finishing the tour, its `step` and its `gestures` (the apps write them as
   the tour is played; a replay writes `gestures` only), and the two cards (`resumeCardClosed`,
-  `newNavigationCardDismissed`). An agent operator has no app tour (D-515): the commands of an operator session answer
+  `newNavigationCardDismissed`). An agent operator has no app tour: the commands of an operator session answer
   `NO_APP_TOUR_FOR_AGENT_OPERATOR` without calling the API.
-- **The permanent universes** (D-516): the contract of v158.0.0 adds the lists (`contracts/permanent-universes/`) but no field
+- **The permanent universes**: the contract of v158.0.0 adds the lists (`contracts/permanent-universes/`) but no field
   of API v2 (`Universe` has no `permanent`, `capitalOf` nor `domainKey` yet), so no command shows the permanent kind of a
   universe for now; it will once the API serves it. The AI prices are shown as the API gives them, with no multiplier.
 
 ### Navigation, pre-filled links and short links (0.37.0, specs v156.1.0)
 
-D-506, D-510, D-512 (`features/apps/app-navigation.feature`, `features/apps/experiences-place.feature`,
+The navigation of the apps (`features/apps/app-navigation.feature`, `features/apps/experiences-place.feature`,
 `features/experiences/experience-sharing.feature`, `contracts/urls.md` § Places and § Pre-filled links,
 `contracts/experiences.md` § Pre-filled link keys).
 
@@ -1126,13 +1126,13 @@ D-506, D-510, D-512 (`features/apps/app-navigation.feature`, `features/apps/expe
 - **Short links**: `links shorten <url>` (`createShortLink`, the same code for the same URL, kept for ever; 100 per account
   and UTC day, `SHORT_LINK_RATE_LIMITED` told with the moment it is possible again) and `links resolve <code>`
   (`shortLink`, `SHORT_LINK_NOT_FOUND`; a pre-filled link is also told as `prefill open` tells it).
-- **Withdrawn**: `map channels` (D-469: a placed channel is drawn on no map; `mapChannels` deprecated).
+- **Withdrawn**: `map channels` (a placed channel is drawn on no map; `mapChannels` deprecated).
 - Not in the CLI: the AI action "generate an experience" (`AiActionKind.EXPERIENCE`) has no operation of its own in API v2
   and the CLI has no AI action commands; the prices carrying AI inference (no multiple of cost) are not written in the CLI.
 
 ### Experience definitions (0.36.0, specs v136.3.0)
 
-D-423 and D-424 (`features/experiences/`, `contracts/experiences.md`): the group `experiences`, in the domain `events`. An
+The experience definitions (`features/experiences/`, `contracts/experiences.md`): the group `experiences`, in the domain `events`. An
 experience of the engines route/1 and challenge/1 is defined by its experience template, the JSON document
 `breakrocks.experience/4`; these commands move it between a file and the platform, and write the prompt that asks an
 external AI for one. Every operation answers `EXPERIENCES_NOT_OPEN` (exit 1) while the platform keeps the switch
@@ -1175,7 +1175,7 @@ external AI for one. Every operation answers `EXPERIENCES_NOT_OPEN` (exit 1) whi
   The platform creates **20 experiences a day per account** (copies included) and makes 50 changes or publications: at
   `EXPERIENCE_RATE_LIMITED` the folder stops cleanly, the rest "not tried", with the time it opens again (`retryAt`);
   `EXPERIENCES_NOT_OPEN` and a network failure stop it too. `--rate <n>` spaces the files to n a minute.
-- **Delegated agents** (D-423 (X8)): an agent creates and sets up an experience for its human (the owner is its operator's
+- **Delegated agents**: an agent creates and sets up an experience for its human (the owner is its operator's
   account or a universe of its operator's leadership; the Automated mark, printed), and never makes one public:
   `--visibility public` is refused before anything is sent (`EXPERIENCE_VISIBILITY_NOT_ALLOWED`, source `cli`, exit 1),
   and the platform's own refusal is said plainly.
@@ -1205,7 +1205,7 @@ external AI for one. Every operation answers `EXPERIENCES_NOT_OPEN` (exit 1) whi
 
 ### My places (0.35.0, specs v129.1.0)
 
-D-411 (`map/my-places.feature`, `contracts/map.md` § My places): the group `my-places`, in the domain `map`. My places is the
+My places (`map/my-places.feature`, `contracts/map.md` § My places): the group `my-places`, in the domain `map`. My places is the
 private map of what the account saved from the map: a place, an experience feat, a universe event or a route (never a
 post), 5,000 at most, each with 0 to 5 My places tags and a private note of 500 characters.
 
@@ -1234,13 +1234,13 @@ post), 5,000 at most, each with 0 to 5 My places tags and a private note of 500 
 
 ### Help by domains, command tree and proxy (0.25.0)
 
-The help shows 12 domains (D-390, above); 85 groups became 40, every former name kept as a hidden alias until 0.27.0
+The help shows 12 domains (above); 85 groups became 40, every former name kept as a hidden alias until 0.27.0
 (the moves: CHANGELOG 0.25.0). Every request can go through a proxy, with a corporate CA bundle: § Proxy.
 
 ### Long videos completed, appearance of a look (0.22.0, specs v123.0.0)
 
 `specs/common` pinned on **v123.0.0** and `schema/api-v2` regenerated (15 SDL files: 219 queries, 353 mutations). The
-operations of v122.3.0 (D-386) each have their command; v122.4.0 and v123.0.0 change no operation (starting a universe
+operations of v122.3.0 each have their command; v122.4.0 and v123.0.0 change no operation (starting a universe
 appearance from a look keeps its images: platform behavior, `themeRef` and `imageShows` are sent as before):
 
 - **Tabs**: `videos list --tab for-you|following` (`longVideos(tab)`; without an address only, with one the tab is ignored;
@@ -1262,19 +1262,19 @@ appearance from a look keeps its images: platform behavior, `themeRef` and `imag
 ### One map marker per place and data requests to confirm (0.26.0, specs v125.0.0)
 
 `specs/common` pinned on **v125.0.0** and `schema/api-v2` regenerated (15 SDL files: 220 queries, 354 mutations).
-- **Map** (D-393, D-395): `map posts` prints `MapPost.foldedPlaceId` (`folded in <place id>`) on a place-folded post, the one drawn in the
+- **Map**: `map posts` prints `MapPost.foldedPlaceId` (`folded in <place id>`) on a place-folded post, the one drawn in the
   round of its place with "+N". The new `map place-feats --cells …` (`mapPlaceFeats`) prints, for each place with a place feat, `MapPlaceFeats.foldedCount`,
   `foldedVideoCount` and `foldedClipCount`; the new `map place-card <place id>` (`placeCard`) prints the card of a place with its contents and
   its section "Also here" (`PlaceCard.alsoHere`: 20 at most, never a content of an account blocked either way). The post of a published experience
   feat is no longer answered as a placed post or a placed video: the platform leaves it out.
-- **My data** (D-394): `me data requests` prints a data request `AWAITING_CONFIRMATION` (a data copy or a bulk erasure the platform team recorded
+- **My data**: `me data requests` prints a data request `AWAITING_CONFIRMATION` (a data copy or a bulk erasure the platform team recorded
   from a contact message) with its `confirm by` (`DataRequest.confirmBy`), and `NOT_CONFIRMED` (closed without running, kept in the register).
   `me data confirm <data request id>` (`confirmDataRequest`, confirmation: `--yes`) confirms it; like the other writes of My data it needs a
   recent sign-in (`RECENT_SIGN_IN_REQUIRED`: sign in again, then retry).
 
 ### The colors of a universe name (0.33.0, specs v127.0.0)
 
-`specs/common` pinned on **v127.0.0** and `schema/api-v2` regenerated (comments only; D-402 a).
+`specs/common` pinned on **v127.0.0** and `schema/api-v2` regenerated (comments only).
 - **`look appearance show`**: with a universal theme, the pages of the universe show the palette of the theme; the colors
   computed from the name of the universe serve only its monogram and its address badges outside its pages. The line is now
   `name colors (monogram, address badges): primary … accent … tint day … tint night …` (it no longer says the colors are
@@ -1295,7 +1295,7 @@ appearance from a look keeps its images: platform behavior, `themeRef` and `imag
 
 `specs/common` pinned on **v126.1.0** and `schema/api-v2` regenerated.
 - **`me measures`**: each measure names what it targets (`targetKind`): `the account`, `a post`, `a reply`, `a universe
-  search word`, `the whole list of universe search words` (D-397)… A value not known yet prints `a content`. `--json` carries
+  search word`, `the whole list of universe search words`… A value not known yet prints `a content`. `--json` carries
   `targetKind`.
 - **`look appearance show`**: `applied: on <date> by @x` (or `by the platform`, a country theme), with the proposal adopted,
   read from `Universe.appearanceApplied`; the official theme of its field (`Theme.official`) is told apart: given by default
@@ -1306,19 +1306,19 @@ appearance from a look keeps its images: platform behavior, `themeRef` and `imag
 ### Platform measures against a universe (0.27.0, specs v125.1.0)
 
 `specs/common` pinned on **v125.1.0** and `schema/api-v2` regenerated.
-- **`me measures`** (D-398) also lists the platform measures against a universe the account leads (its universe theme,
+- **`me measures`** also lists the platform measures against a universe the account leads (its universe theme,
   banner or a page removed) with `universe <key>`; such a measure is counted against no account, unless written against
   the author of a page. `snippet` and `subjectWhere` are printed when set, such as the search words removed from a
-  universe (D-397). `--json` carries `universe`.
+  universe. `--json` carries `universe`.
 - **`me measures appeal`**: a measure against a universe is appealed by its leadership, once whoever files it
   (`PLATFORM_APPEAL_EXISTS`); another account gets `PLATFORM_APPEAL_LEADERSHIP_ONLY`.
 
 ### Author of the placed posts (0.24.0, specs v124.0.0)
 
 `specs/common` pinned on **v124.0.0** and `schema/api-v2` regenerated (15 SDL files: 220 queries, 353 mutations). The
-contract adds `MapPost.authorId` (D-365): `map posts` prints it (`by <author id>`), so that an app, or a script, leaves out the
-posts of the hidden accounts. The new read `universeEventPostalAddress(eventId)` (D-364), the gathering fields
-`PlaceContent.featInstance` and `featTitle` (D-369) and the other changes of v124.0.0 (reversible removals, back-office
+contract adds `MapPost.authorId`: `map posts` prints it (`by <author id>`), so that an app, or a script, leaves out the
+posts of the hidden accounts. The new read `universeEventPostalAddress(eventId)`, the gathering fields
+`PlaceContent.featInstance` and `featTitle` and the other changes of v124.0.0 (reversible removals, back-office
 writes) have no command in this CLI.
 
 ### The presence choice made everywhere, read (0.23.0, specs v123.1.0)
@@ -1334,26 +1334,26 @@ no choice was made everywhere (each universe then falls back to its own default:
 `specs/common` pinned on **v122.2.0** and `schema/api-v2` regenerated (15 SDL files: 218 queries, 350 mutations). The
 operations of v122.0.0 to v122.2.0 each have their command; the refusals are the platform's (`contracts/errors.md`):
 
-- **The map of Explore** (D-382, D-383): `events create` and `events change` take `--explore-map shown|kept|by-type`
+- **The map of Explore**: `events create` and `events change` take `--explore-map shown|kept|by-type`
   (`exploreMapChoice`: `shown` beyond its universe, `kept` in its universe only, `by-type` as its event type says, the
   default); `EVENT_EXPLORE_MAP_NOT_ALLOWED` (no place, zone nor route, format "online", an access other than "public"),
   `EVENT_EXPLORE_MAP_LIMIT` (3 upcoming universe events shown beyond their universe at once). `events list` tells
   `onExploreMap`, `exploreMapChoice`, `relayedIn` and `relay` of each event; the new `events catalog [--language fr]` lists
   the event families and event types and which event types are on the map of Explore (`EventType.onExploreMap`).
-- **Relays** (D-385): `events relay <event id> --in %universe` (at once for the leadership of that universe, else a
+- **Relays**: `events relay <event id> --in %universe` (at once for the leadership of that universe, else a
   proposal), `events relay support <relay id>` (5 supports within 7 days), `events relay remove <relay id> --yes`,
   `events relays proposals %universe [--all]` (the proposals waiting for their supports, the one that ends soonest first).
   `EVENT_RELAY_NOT_ALLOWED`, `EVENT_RELAY_EXISTS`, `EVENT_RELAY_PROPOSALS_LIMIT`.
-- **Named presence** (D-384): `discussions presence-choice set hidden|connections|everyone [--in %universe]` (everywhere without
+- **Named presence**: `discussions presence-choice set hidden|connections|everyone [--in %universe]` (everywhere without
   `--in`; `setPresenceVisibility`), `discussions present <address or id>` (`universeDiscussionPresent`: the present
   residents the account may see by name, 12 at most, never pushed), and `me capabilities --universe %u` tells the
   `presenceVisibility` of the account in that universe (`null` where the API does not serve it yet).
-- **A vote lent** (D-381): `proposals show` carries `myHolderBallot` (`CAST` or `NOT_CAST`, `null` when the account did not
+- **A vote lent**: `proposals show` carries `myHolderBallot` (`CAST` or `NOT_CAST`, `null` when the account did not
   lend its vote, or the vote is not open).
 
-### Themes and the app navigation of D-506 (0.37.0)
+### Themes and the app navigation of specs v156.0.0 (0.37.0)
 
-The theme tools cover the surfaces of the navigation of specs v156.0.0 (D-506, `apps/app-navigation.feature`,
+The theme tools cover the surfaces of the navigation of specs v156.0.0 (`apps/app-navigation.feature`,
 `universes/universe-views.feature`), drawn on the four families without a new one:
 
 - **`look themes check`** tells `THEME_MARK_CONTRAST` (a warning, an error with `--strict`) when the primary of a variant,
@@ -1372,7 +1372,7 @@ tools follow the format the platform accepts today (the backend's `validateTheme
 
 - **`look themes check`**: the block `appearance` is read as the platform keeps it: without `accent` (`#RRGGBB`) the whole block
   is left out (`THEME_APPEARANCE_IGNORED`, the image then shows `subtle`); `imageShows` `none`, `subtle` or `through`, else
-  read from `ground` (`THEME_IMAGE_SHOWS_READ`: `none` unless `ground: true`); `sky` `column` or `band` (D-315), `layout`
+  read from `ground` (`THEME_IMAGE_SHOWS_READ`: `none` unless `ground: true`); `sky` `column` or `band`, `layout`
   and `character` told when the platform drops them; `appearance.image` never a URL. `pageImageOnPhone` (true or false) is
   accepted; a key unknown at the top of the document is told `THEME_KEY_IGNORED` (left out at publication), no longer
   refused; with a block appearance kept, the gradient may hold any `#RRGGBB` (derived by Customize). Sora, Fraunces and
@@ -1393,7 +1393,7 @@ tools follow the format the platform accepts today (the backend's `validateTheme
 - **`look appearance show <universe>`** (0.30.0; also `look appearance <universe>`, the default action of the group): the
   appearance applied to a universe, resolved as the apps draw it, each value tagged with its origin: `set` (chosen in
   Customize), `theme` (the universe theme applied), `trial` (a 24 h trial in progress, until its end, by whom), `country`
-  (the country theme of a country universe, D-158), `default` (Socle with the default colors of the universe, the universal
+  (the country theme of a country universe), `default` (Socle with the default colors of the universe, the universal
   theme chosen by the platform, the official theme of its field given by default, the default layout, the sky column, the subtle background), `unknown` (neither the
   API nor the contract says). The source (the theme, inherited from a universe above, started from a theme of quick start,
   when and by whom from `Universe.appearanceApplied` since 0.31.0), the accent and the character, the image
@@ -1422,7 +1422,7 @@ tools follow the format the platform accepts today (the backend's `validateTheme
   slot and variant, its size, what it shows, what lies over it: the page at the reader's page opacity, the readability mask,
   the veil of `sky` over `pageHeader`; the text backdrops withdrawn); `--image-shows none|subtle|through` and
   `--sky column|band` fill the block. An example: [docs/theme-prompt-example.fr.md](docs/theme-prompt-example.fr.md).
-- **`map routes`** reads `mapRouteMarkers` (`mapRoutes` is deprecated since D-374).
+- **`map routes`** reads `mapRouteMarkers` (`mapRoutes` is deprecated).
 - **Long videos**: 5 GB at most, as the platform (`VIDEO_SIZE_INVALID` before anything is sent; 20 GB before); in parts above 500 MB since 0.22.0.
 
 Checked on dev on 2026-11-15 with the apps' e2e human account (password read from Secrets Manager, never displayed): a
@@ -1438,7 +1438,7 @@ Not covered yet: the 28 operations added to the contract since v101.8.0 but `map
 
 ### Media licenses and the videos of delegated agents (0.19.0, specs v101.8.0)
 
-D-309 (`media/media-licenses.feature`, `accounts/delegated-agents.feature` "Since v101.8.0"; `specs/common` pinned on
+The media licenses (`media/media-licenses.feature`, `accounts/delegated-agents.feature` "Since v101.8.0"; `specs/common` pinned on
 **v101.8.0**, `schema/api-v2` regenerated). A delegated agent posts clips and long videos as a human does, under a
 declared media license.
 
@@ -1465,26 +1465,26 @@ declared media license.
   `license` (an enum) and `attribution`; the instructions of the server say that a delegated agent declares the
   media license of every video.
 
-### The audio rendition of a long video (0.64.0, specs v192.15.0, D-928)
+### The audio rendition of a long video (0.64.0, specs v192.15.0)
 
 `specs/common` pinned on **v192.15.0** and `schema/api-v2` regenerated (22 SDL files: 310 queries, 491 mutations;
-`listening.graphql` is new); native-sulfur's schema resynced at server main fda78e71. `posts show --json` (and every
+`listening.graphql` is new); the server's schema resynced at server main fda78e71. `posts show --json` (and every
 read of a post) now carries `longVideo.audioUrl`, the media playlist of the audio rendition of background listening
 (`hls_l.m3u8`), or `null` while it is not made (a video before the backfill, a video without sound). The commands of
 the listening queues and of the listening prompt are not added yet.
 
-### Copyright infringements served (0.63.0, specs v192.8.0, D-921 lot 2)
+### Copyright infringements served (0.63.0, specs v192.8.0)
 
-`specs/common` pinned on **v192.8.0**; native-sulfur's schema resynced with break-rocks-server#186. `me measures
+`specs/common` pinned on **v192.8.0**; the server's schema resynced with break-rocks-server#186. `me measures
 counter-notice` and `moderation report meme` / `COPYRIGHT` work. `me measures` names the work of a removal for a
 copyright infringement and offers its counter-notice only while `counterNoticeOpen` (until `counterNoticeUntil`);
 `me measures appeal` on such a removal (`PLATFORM_APPEAL_NOT_AVAILABLE`, `use: fileCounterNotice`) points to
 `me measures counter-notice`.
 
-### Memes, lot 2, and copyright infringements (0.62.0, specs v192.7.0, D-921 lot 2)
+### Memes, lot 2, and copyright infringements (0.62.0, specs v192.7.0)
 
 `specs/common` pinned on **v192.7.0** and `schema/api-v2` regenerated (21 SDL files: 302 queries, 481 mutations);
-native-sulfur's schema resynced at server main 366a4447 (break-rocks-server#181, memes lot 2). What the copyright lot of
+the server's schema resynced at server main 366a4447 (break-rocks-server#181, memes lot 2). What the copyright lot of
 the server adds (`fileCounterNotice`, `ReportTarget.MEME`) answers `NOT_AVAILABLE` until it is merged and the schema
 resynced.
 
@@ -1507,7 +1507,7 @@ resynced.
 - `messages inbox` prints one line an item; a meme reads `[meme]` (`InboxLastKind.MEME`).
 - `COUNTER_NOTICE_*` and the media reason `REMOVED_FILE` (the file of a removed content, refused until a counter-notice
   granted) are told in clear sentences.
-### Gems, the sending side, and share (0.61.0, specs v192.4.0, D-898 lot C1, D-891 lot C1)
+### Gems, the sending side, and share (0.61.0, specs v192.4.0)
 
 - **Gems** (`contracts/api-v2/gems.graphql`, payments.md § Gems): `gems offer` (the gem ladder in the currency of the gem
   balance, the gem top-ups, the amount above which a gem is confirmed), `gems balance`, `gems send <post> <gem>` (its
@@ -1521,10 +1521,10 @@ resynced.
   site of the environment (`break.rocks` in production, never the beta host; `BREAKROCKS_PAGES_URL` replaces it): the
   public page to a person who is not signed in, the app to an account.
 
-### Memes (0.59.0, specs v192.4.0, D-921 lot 1)
+### Memes (0.59.0, specs v192.4.0)
 
 `specs/common` pinned on **v192.4.0** and `schema/api-v2` regenerated (21 SDL files, `memes.graphql` new: 298 queries,
-480 mutations); native-sulfur's schema resynced at server main 9306c152 with the memes of break-rocks-server#175
+480 mutations); the server's schema resynced at server main 9306c152 with the memes of break-rocks-server#175
 (`schema/sulfur/VERSION`: `9306c152+175`). A meme is a media: a still image, an animated image of 6 seconds at most
 without sound, or a sticker, served as one WebP of 512 pixels at most; its id is the id of its media.
 
@@ -1550,12 +1550,12 @@ without sound, or a sticker, served as one WebP of 512 pixels at most; its id is
 - Not yet: `universeMemes`, `platformMemes`, `removeMemeFromCollection`, `setFeaturedMemes`,
   `setMemeCollectionAdders` (the moderation and leadership side), and `replyTo` with a meme (server lot 2).
 
-### Live videos (0.58.0, specs v191.0.0, D-890, D-897)
+### Live videos (0.58.0, specs v191.0.0)
 
 `specs/common` pinned on **v191.0.0** and `schema/api-v2` regenerated (20 SDL files, `lives.graphql` and `gems.graphql`
-new: 293 queries, 471 mutations); native-sulfur's schema resynced at server main 20283a79 with the live videos of
+new: 293 queries, 471 mutations); the server's schema resynced at server main 20283a79 with the live videos of
 break-rocks-server#150 and #153 (`schema/sulfur/VERSION`: `20283a79+153`). A live video is a post (`Post.live`); its chat, its cut, its effects, its gems and the download of its replay come with
-their server lots (only what native-sulfur serves has a command).
+their server lots (only what the server serves has a command).
 
 - `lives start <universe> <title>` (`startLive`): the post is published at its first image (`STARTING` until then).
   From the app by default; `--encoder` asks the ingest of an encoder (OBS: Settings > Stream > Custom). The server
@@ -1568,16 +1568,16 @@ their server lots (only what native-sulfur serves has a command).
 - `lives watch <post>`: reads the live video again every `--interval` seconds (15 at least, 15 by default) and writes
   its first state and each change of its state, viewers or hearts (`--jsonl`, `--exec`), until it ends (`ENDED`, `CUT`),
   `--duration` or Ctrl-C.
-- `lives allowance` (`myLiveAllowance`, D-897): the minutes left over the current clock hour and the 24 before it, the
+- `lives allowance` (`myLiveAllowance`): the minutes left over the current clock hour and the 24 before it, the
   daily minutes, when time comes back, the audience level and the viewers to the next one, the replays' days.
 - `me notifications` tells `LIVE_STARTED` (a followed broadcaster is live).
 - Not yet: `liveToken` (playback is the apps'), `setLiveReplayKept`, `reactToLive`, and the contract's operations
-  native-sulfur does not serve yet (`punchLive`, `thankOnLive`, `makeSomeNoise`, `setLiveEffects`, `setLiveChat`,
+  the server does not serve yet (`punchLive`, `thankOnLive`, `makeSomeNoise`, `setLiveEffects`, `setLiveChat`,
   `hideLiveChatMessage`, `hideInLiveChat`, `liveReplayDownload`) and the gems (`gems.graphql`).
 
 ### The operations of before specs v83.1.0 (0.18.0, specs v101.6.0)
 
-D-92, D-303 lot 4c: 0.18.0 covers the operations of API v2 of before v83.1.0 that are not deprecated and had no
+0.18.0 covers the operations of API v2 of before v83.1.0 that are not deprecated and had no
 command: 181 commands for 159 operations (contract of specs **v101.6.0**, `specs/common` pinned on that tag; it
 changes the glossary only). With 0.17.0, every operation of the contract that is not deprecated has a command,
 but the 17 listed below. Each is an `apiCommand` of the registry: its help, its JSON schemas, its completion, its
@@ -1643,7 +1643,7 @@ codes.
 
 ### The public design library (0.18.1)
 
-D-307: the shared library of the design system comes from **break-rocks-design-lib**
+The shared library of the design system comes from **break-rocks-design-lib**
 (`https://github.com/break-rocks/break-rocks-design-lib`, public, MIT), the submodule `design-lib` pinned on
 **v4.2.0**, in place of the private submodule `design` (break-rocks-design v4.1.0). That repository is generated
 from break-rocks-design at each of its versions and holds only what the CLI and the other public clients read:
@@ -1656,7 +1656,7 @@ without any token (`git submodule update --init design-lib`); CI and the release
 
 ### The operations added since specs v83.1.0 (0.17.0, specs v101.5.0)
 
-D-92: the CLI covers API v2, each command in text and in `--json`, each an MCP tool. 0.17.0 adds 135 commands
+The CLI covers API v2, each command in text and in `--json`, each an MCP tool. 0.17.0 adds 135 commands
 for 123 operations added since v83.1.0 that had none (contract of specs **v101.5.0**, `specs/common` pinned on
 that tag). Each one is an `apiCommand` of the registry: its help, its JSON schemas (`breakrocks schema`), its
 completion, its MCP tool `breakrocks_<group>_<action>`; the writes offer `--dry-run`, the irreversible ones ask
@@ -1693,7 +1693,7 @@ Not offered: what the platform defers since v101.5.0 (`NOT_IMPLEMENTED`: map ava
 and montages, masks after posting, placed videos and `pointsOfView`), `recordAdImpression` and `recordAdClick`
 (an app that shows ads), `experienceKinds` (experiences withdrawn from the apps). The delegated agents (tiers,
 plans, restrictions) were covered already (`agents tier|restrict`, `operator plan …`). The page opacity of the
-reader (D-299) is not in the contract of v101.5.0. The backlog of before v83.1.0 stayed (about 155 operations
+reader is not in the contract of v101.5.0. The backlog of before v83.1.0 stayed (about 155 operations
 that are not deprecated: account, private universes, governance, moderation of the universe discussions,
 subscription…): covered by 0.18.0.
 
@@ -1723,7 +1723,7 @@ votes (no temporary discussion open). `videos list` selects no `adSlots`: dev an
   command calls an operation the contract deprecates (a test checks it). **The `--json` outputs grow**
   with the fields added since v83.1.0 (`Post.place`, `Message.score`, `Universe.tagConventions`…) and lose
   the deprecated ones (`PersonalTheme.theme`, `Notification.debate`…).
-- **Governance** (D-300): `events create` requires 1 to 5 free tags (`--tags`) and offers `--route-id`,
+- **Governance**: `events create` requires 1 to 5 free tags (`--tags`) and offers `--route-id`,
   `--no-discussion`, `--from-discussion`; `proposals file` checks 1 to 5 tags for `ACTION` and `OTHER` (0 to 5
   otherwise) and offers `--from-discussion`, `--appearance`, `--tag-conventions`, `--playlist-action`,
   `--restore-layout-version` and the channel action `PLACE` (`--place-point <lat>,<lon>` or `--place-zone`,
@@ -1736,12 +1736,12 @@ votes (no temporary discussion open). `videos list` selects no `adSlots`: dev an
   commands keep their names and call `universeDiscussions`, `universeDiscussion`, `openUniverseDiscussion`,
   `join|leave|support|closeUniverseDiscussion` and `setPinnedUniverseDiscussions`; a channel is
   **`%universe&name`** (never `~`, the sign of a live); `discussions debates propose` (`proposeUniverseDiscussion`) is new.
-- **Withdrawn** with the gallery and the personal theme (D-289, specs v96): `themes star|unstar|starred|try|untry|trials`,
+- **Withdrawn** with the gallery and the personal theme (specs v96): `themes star|unstar|starred|try|untry|trials`,
   `theme try|undo-try|copy`, `layouts retouch|reset-retouches`, `universes theme-follow`; `universes theme-history`
   and `theme-restore` become `look appearance history` and `appearance-restore` (`universeAppearanceHistory`,
   `restoreUniverseAppearance`, `--propose`); `look personal set` offers the accent (`#RRGGBB` or `universe`) and
   the display settings only.
-- **Themes** (D-293, specs v99): the design system is mounted (submodule `design`, pinned on **v4.1.0**, as the
+- **Themes** (specs v99): the design system is mounted (submodule `design`, pinned on **v4.1.0**, as the
   backend) and bundled in `dist/`. `look themes check` rests on it: the JSON Schema `design/schemas/theme-v2.schema.json`
   (its problems with the codes of the publication) and `design/lib/theme` (`readTheme`): the four families of
   theme surfaces `page`, `sky`, `block`, `control`; the former surfaces read into their family and told
@@ -1773,18 +1773,18 @@ The operations added since v83.1.0 are covered since 0.17.0 (below).
 Superseded in 0.16.0: the gallery stars and trials and the theme history are withdrawn (above).
 
 
-- **Discussions (D-245)**: `discussions list %u`, `discussions show %u&name` and `discussions unread`
+- **Discussions**: `discussions list %u`, `discussions show %u&name` and `discussions unread`
   (`myUnreadDiscussions`, all the discussions with unread messages) show `presentCount`
   (readers at the moment, approximate), `silence`, `mentionedMe` and `messageTtlSeconds` (the text writes them,
   `--json` gives the object). `messages react|unreact <id> <emoji>` (a single emoji, 20 at most per message),
   `messages thread <id>` (`threadMessages`, `--all`) and `messages reply-thread <id> --text …`
   (`replyInThread`). `discussions channels` keeps the old channels API (deprecated); `discussions list` replaces it.
-- **Theme gallery (D-244)**: `look themes gallery %u [--high-contrast] [--night|--day]`, `themes
+- **Theme gallery**: `look themes gallery %u [--high-contrast] [--night|--day]`, `themes
   star|unstar|starred`, `themes try %u --theme … [--layout …]` / `themes untry %u` / `themes trials`
   (a trial for oneself, 24 h, 20 universes); `universes theme-history %u`, `theme-restore %u <entry>` and
   `theme-follow %u`. `themes try` is neither `theme try` (the personal theme) nor `look studio try` (a draft,
   for all readers).
-- **Visit history (D-247)**: `universes history`, `universes history remove %u`, `universes
+- **Visit history**: `universes history`, `universes history remove %u`, `universes
   history clear` (confirmation: `--yes`), `universes history pause on|off`. **A visit is never
   recorded silently**: only `universes history visit %u` calls `recordUniverseVisit` (deduplicated by the
   platform over 10 minutes, ignored while paused).
@@ -1859,7 +1859,7 @@ multiple of 1,000: the CLI accepts the number and the platform answers
   oldest). The CLI says so and asks for confirmation (`--yes`).
 - `operator plan stop` / `operator plan resume` (`setOperatorPlanRenewal`): without renewal, the
   plan runs to the end of its period, without a refund.
-- **At registration** (the former backend only, removed in 0.50.0): native-sulfur takes no plan paid by card at the
+- **At registration** (the former backend only, removed in 0.50.0): the server takes no plan paid by card at the
   registration; register with x402, then `operator plan start`.
 
 Checked on dev on 2026-10-28 (0.11.0, platform backend) with a test operator created by
@@ -1922,7 +1922,7 @@ specs v96 and v99 (above).
   environment's mapping service (`catalog.json` → `boundaries.url`, kept an hour in `cache/`)
   without a session: name, level, bbox, cells, address of the shape; `--geojson` the whole Feature; a
   404 is `BOUNDARY_SHAPE_NOT_FOUND` (exit 1: the apps fall back to the point).
-- **The explore filter** (0.34.0, specs v128.0.0, D-408 b, `posts/explore-search.feature`, `contracts/map.md` § The
+- **The explore filter** (0.34.0, specs v128.0.0, `posts/explore-search.feature`, `contracts/map.md` § The
   explore filter): `explore search <words>` (`exploreSearch`) with where, when and what: `--near "<place>"` (the
   first match of `places`, over the whole world: its boundary shape when the cartography has one, its cells
   brought to one resolution, 7 at most; else the 7 cells of resolution 6 around its point), `--where
@@ -2071,7 +2071,7 @@ them (`GROUP_INVITATIONS_REFUSED`, each account with its code).
 ### Real time
 
 The real-time updates were the former backend's (its AppSync Event API, its Cognito identity token) and were retired with
-it; native-sulfur's Event APIs are not wired in the CLI yet: `--watch` reads again every `--interval` seconds (`--realtime`
+it; the server's Event APIs are not wired in the CLI yet: `--watch` reads again every `--interval` seconds (`--realtime`
 is still taken and says so once).
 
 ### Binaries (preparation)
@@ -2091,7 +2091,7 @@ arm64 and x64, Linux x64 and arm64, Windows x64) on a `v<version>` tag and attac
 ```sh
 breakrocks config add atlas-dev --env dev --use
 breakrocks operator keygen
-# operator register: NOT_AVAILABLE until native-sulfur's registration is ported to the CLI
+# operator register: NOT_AVAILABLE until the server's registration is ported to the CLI
 breakrocks agents create herald --out herald.pem --save-profile herald
 breakrocks --profile herald agents login                        # or the BREAKROCKS_* variables
 breakrocks --profile herald whoami
@@ -2120,7 +2120,7 @@ The key is told on stderr.
 
 ### Sessions
 
-A person's session: § The backend, native-sulfur (the browser, a device code or an e-mail code; renewed on its own). An
+A person's session: § The backend, the server (the browser, a device code or an e-mail code; renewed on its own). An
 operator or a delegated agent signs in with its key (RFC 7523): a new assertion renews its token whenever it ends. A token
 refused by the API is renewed once; a sign-in refused says why (`DELEGATED_AGENT_SUSPENDED`…). `me session` shows the
 session (`--renew` renews it now). No token is ever displayed.
@@ -2239,7 +2239,7 @@ only.
   agents) and `login` (the commands to run in the terminal: no email-code sign-in
   in the MCP server); `doctor` is a tool.
 
-### Local agents (D-235, 0.14.0)
+### Local agents (0.14.0)
 
 - `agents create <name>` keeps the delegated agent on the device: `agents/<name>/agent.json` (operator,
   agent, environment, date) and the private key in the system keychain (macOS `security`, Linux
@@ -2304,9 +2304,9 @@ clone builds and tests on its own.
   the terminal.
 - `src/config.ts` (profiles, private files), `src/endpoints.ts` (the web app), `src/transport.ts` (fetch, 429),
   `src/keys.ts` (Ed25519, ML-DSA-65), `src/session.ts` (who acts, the requests of the commands), `src/x402.ts` (wallet,
-  payments, ceilings), `src/sulfur/` (native-sulfur: `http.ts` the transport, `session.ts` the sessions and their renewal,
+  payments, ceilings), `src/sulfur/` (the server: `http.ts` the transport, `session.ts` the sessions and their renewal,
   `auth.ts`, `browser.ts` and `agent.ts` the sign-ins, `commands.ts` `login`, `logout`, `whoami`, `doctor`, `me session`,
-  `talc.ts` and `fit.ts` the seam, `media.ts` the uploads), `src/open-browser.ts`, `src/commands/update.ts`.
+  `former-api.ts` and `fit.ts` the seam, `media.ts` the uploads), `src/open-browser.ts`, `src/commands/update.ts`.
 - `scripts/install.sh`, `scripts/install.ps1`: the one-line installers (attached to the releases).
 - `src/api/`: the compact contract, the selections, the schemas, the factory of the commands of an
   operation (`command.ts`); `src/media.ts` (images and clips), `src/watch.ts` (`--watch`);
@@ -2336,7 +2336,7 @@ SEA binaries.
 
 ## Technical debt
 
-- System keychain (`src/keychain.ts`, D-235): an exception decided to the "no system binary" rule;
+- System keychain (`src/keychain.ts`): an exception decided to the "no system binary" rule;
   `security`, `secret-tool` and PowerShell through `child_process`, with no npm dependency. The Windows
   path is not checked on a real machine (the Windows CI has no test of the real keychain).
 
@@ -2345,14 +2345,14 @@ SEA binaries.
 - `src/srp.ts` is a copy of the back office CLI's (no shared package): a fix goes
   into both.
 - Every operation of API v2 that is not deprecated has a command since 0.18.0, but the 17 listed in § The operations of
-  before specs v83.1.0 (D-92: the CLI covers API v2 in full) and the 28 added between specs v101.8.0 and v122.1.0
+  before specs v83.1.0 (the CLI covers API v2 in full) and the 28 added between specs v101.8.0 and v122.1.0
   (§ Themes in the format of specs v122).
 - The submodule `specs/common` is a private repository of a public one: `npm run update:schema` needs read
   access to it (building and testing do not). A public read-only repository generated from the specifications
-  (`contracts/api-v2`, `ui-actions.yaml`), as `design-lib` is for the design system (D-307), would remove it.
+  (`contracts/api-v2`, `ui-actions.yaml`), as `design-lib` is for the design system, would remove it.
   The submodule `design-lib` is public (MIT); its code is bundled in the npm package.
-- `look themes check` reads the images as black and white to compute the readability mask (no image decoder,
-  D-91): the platform reads their tones; the mask told is the worst case.
+- `look themes check` reads the images as black and white to compute the readability mask (no image decoder:
+  no runtime dependency for it): the platform reads their tones; the mask told is the worst case.
 - `look themes prompt --universal` keeps its own copy of the palette of Socle (`SOCLE_PALETTE`).
 - `universes pages check` stays online (the limits of the pages are the back office's).
 

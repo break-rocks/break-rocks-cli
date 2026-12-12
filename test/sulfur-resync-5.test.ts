@@ -1,4 +1,4 @@
-// The server branch of the posts, the events and the settings served on the new backend (native-sulfur, server 0c747737):
+// The server branch of the posts, the events and the settings served on the new backend (the server, server 0c747737):
 // the author role, the views and the moment of a post printed, a universe event with a drawn route, the support answers, the
 // gesture tips and the app tour.
 import { describe, expect, it } from 'vitest';

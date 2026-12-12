@@ -1,4 +1,4 @@
-// The server's scalability audit of 2026-11-26 as the CLI sees it on the new backend (docs/talc-deviations.md, the "Client
+// The server's scalability audit of 2026-11-26 as the CLI sees it on the new backend (the server's documented deviations, the "Client
 // change" column): the refusals of the cells and the limits told for people, a message sent again with a new id when the
 // platform dates it too far, the catch-up followed to its end, a post's media sent with its posting address.
 import { writeFileSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// The browser sign-in on native-sulfur (client `cli`, RFC 8252 loopback + PKCE S256; server core/auth/cli-handoff.ts):
+// The browser sign-in on the server (client `cli`, RFC 8252 loopback + PKCE S256; server core/auth/cli-handoff.ts):
 // the CLI listens on 127.0.0.1 (a random port), opens the web page `/cli/login?port=&state=&challenge=` of the environment;
 // the person confirms there, the page asks `POST /auth/cli/authorize` for an authorization code and sends the browser to
 // `http://127.0.0.1:<port>/cb?code=&state=` (the path is exactly `/cb`); the CLI checks the state and exchanges the code at

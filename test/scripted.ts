@@ -1,6 +1,6 @@
-// A scripted API (no network): each request to native-sulfur's /graphql answered by the field of its operation from
+// A scripted API (no network): each request to the server's /graphql answered by the field of its operation from
 // [answers] ({ id: "x" } by default), every request kept (its operation, its document as sent, its variables), the profile
-// signed in as a delegated agent (a session of native-sulfur whose token acts for its operator).
+// signed in as a delegated agent (a session of the server whose token acts for its operator).
 import { Context, NO_FLAGS } from '../src/context.js';
 import { saveSulfurSession } from '../src/sulfur/session.js';
 import { harness } from './helpers.js';

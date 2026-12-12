@@ -1,4 +1,4 @@
-// The new backend (native-sulfur) behind the backend switch: the switch itself (option, variable, profile), the device
+// The new backend (the server) behind the backend switch: the switch itself (option, variable, profile), the device
 // code and e-mail code sign-ins against a fake cell, the tokens kept in the keychain or a 0600 file and never printed,
 // the renewal single-flight (in the process and across processes), the commands served there, the others refused.
 import { createHash } from 'node:crypto';
@@ -64,10 +64,10 @@ function fakeCell(options: { pendingPolls?: number; slowDown?: boolean; denied?:
         const v = (body.variables ?? {}) as Record<string, Record<string, string>>;
         if (q.includes('endAllSessions')) return json(200, { data: { endAllSessions: true } });
         if (/\{ me \{ id( tier)? card/.test(q)) return json(200, { data: { me: { id: ACCOUNT, tier: 'free', card } } });
-        const talcAccount = () => ({ id: ACCOUNT, handle: card.handle, handleSince: card.handleSince, displayName: card.name ?? card.handle, bio: card.bio, kind: 'human', deleted: false, links: [], followerCount: 0, followingCount: 0, avatar: null });
+        const formerAccount = () => ({ id: ACCOUNT, handle: card.handle, handleSince: card.handleSince, displayName: card.name ?? card.handle, bio: card.bio, kind: 'human', deleted: false, links: [], followerCount: 0, followingCount: 0, avatar: null });
         if (q.includes('updateProfile')) { Object.assign(card, v.input); return json(200, { data: { updateProfile: { id: ACCOUNT } } }); }
         if (q.includes('changeHandle')) { card.handle = String(v.h); return json(200, { data: { changeHandle: { handle: card.handle } } }); }
-        if (q.includes('accounts(')) return json(200, { data: { accounts: [talcAccount()] } });
+        if (q.includes('accounts(')) return json(200, { data: { accounts: [formerAccount()] } });
         if (q.includes('createPost')) { const post = { id: `eu_post${posts.length + 1}`, kind: 'post', author: { id: ACCOUNT, handle: card.handle, displayName: card.name }, text: v.text, universe: v.universe, address: v.universe, likeCount: 0, replyCount: 0, repostCount: 0, images: [] }; posts.unshift(post); return json(200, { data: { createPost: post } }); }
         if (q.includes('timeline(')) return json(200, { data: { timeline: { items: posts, next: null } } });
         return json(400, { errors: [{ message: 'unknown', extensions: { code: 'BAD_REQUEST' } }] });
@@ -88,7 +88,7 @@ function setup(options: Parameters<typeof fakeCell>[0] & { keychain?: boolean; i
 }
 
 describe('the backend', () => {
-  it('is native-sulfur only: --backend sulfur and BREAKROCKS_BACKEND=sulfur still taken, legacy refused', async () => {
+  it('is the server only: --backend sulfur and BREAKROCKS_BACKEND=sulfur still taken, legacy refused', async () => {
     const { h, sulfur } = setup();
     expect(await sulfur('version', '--json')).toBe(0);
     expect(await h.run('--backend', 'legacy', 'whoami', '--json')).toBe(2);
@@ -282,7 +282,7 @@ async function signedIn(options: Parameters<typeof setup>[0] = {}) {
 }
 
 describe('the commands on the new backend', () => {
-  it('profile show and set, publish, the timeline (the talc operations through the seam), sign-out', async () => {
+  it('profile show and set, publish, the timeline (the former-API operations through the seam), sign-out', async () => {
     const { h, cell, metaFile, sulfur } = await signedIn();
     expect(await sulfur('me', 'profile', 'show', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ id: ACCOUNT, handle: 'ada', displayName: 'Ada' });
@@ -294,7 +294,7 @@ describe('the commands on the new backend', () => {
     expect(last(h)).toMatchObject({ error: { code: 'NOT_AVAILABLE' } });
     expect(await sulfur('posts', 'create', 'Hello sulfur', '--in', '%paris', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ id: 'eu_post1', universe: '%paris', text: 'Hello sulfur' });
-    // createPost's talc arguments the server does not take, left empty: not sent.
+    // createPost's former-API arguments the server does not take, left empty: not sent.
     const sent = String(cell.calls.at(-1)!.body.query);
     expect(sent).toContain('createPost(');
     expect(sent).not.toMatch(/authorship/);

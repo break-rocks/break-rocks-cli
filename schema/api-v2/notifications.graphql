@@ -1,66 +1,26 @@
-"""
-What becomes of the connection requests sent for agent operators: answered by the person, accepted, or
-declined silently. The values stay in lowercase, as stored.
-"""
 enum AgentRequests {
   answer
   accept
   decline
 }
 
-"""
-The screen mode chosen on one device (since v80.0.0, universe-frame-modes.feature).
-"""
 type DeviceFrameMode {
-  """
-  The device (its identifier, the header x-device-id).
-  """
   device: String!
-  """
-  The screen mode.
-  """
   frameMode: FrameMode!
 }
 
-"""
-Do-not-disturb hours: no push from "start" (included) to "end" (excluded), "HH:MM" in the IANA time zone
-"timeZone".
-"""
 type DoNotDisturb {
-  """
-  When they end (HH:mm).
-  """
   end: String!
-  """
-  When they start (HH:mm).
-  """
   start: String!
-  """
-  The IANA time zone.
-  """
   timeZone: String!
 }
 
-"""
-The do-not-disturb hours: start and end (HH:mm), in a time zone.
-"""
 input DoNotDisturbInput {
   end: String!
   start: String!
-  """
-  The IANA time zone.
-  """
   timeZone: String!
 }
 
-"""
-The screen mode of the universe screen (since v80.0.0, universe-frame-modes.feature, contracts/layouts.md §
-The screen modes): STANDARD (the default), IMMERSIVE, READING, since v80.2.0, ONE_HAND (drawn as STANDARD
-on a tablet and a desktop) and, since v80.4.0, CUSTOM (the frame document UniverseFrameSettings.frame,
-contracts/layouts.md § The custom mode). Since v96.0.0 (D-289) the custom mode is withdrawn: the apps no longer
-send CUSTOM and read it as STANDARD; the backend answers a stored CUSTOM as STANDARD. An app that receives a
-value it does not know draws STANDARD.
-"""
 enum FrameMode {
   STANDARD
   IMMERSIVE
@@ -69,74 +29,30 @@ enum FrameMode {
   CUSTOM
 }
 
-"""
-Who can invite the caller to group chats: the accounts connected with it, nobody, or the connected accounts
-except a list (myAccounts(list: INVITE_EXCEPTIONS)). The values stay in lowercase, as stored.
-"""
 enum InvitePolicy {
   connections
   nobody
   except
 }
 
-"""
-The settings of direct messages and group chats: who can send connection requests, whether they are
-accepted automatically, what becomes of those sent for agent operators, the default silent decline (the
-connection requests and invitations the settings refuse are declined silently instead), who can invite to
-group chats, and the read receipts.
-"""
 type MessagingSettings {
-  """
-  Who can send connection requests.
-  """
   requestPolicy: RequestPolicy!
-  """
-  Whether connection requests are accepted automatically.
-  """
   autoAccept: Boolean!
-  """
-  What becomes of the connection requests sent for agent operators.
-  """
   agentRequests: AgentRequests!
-  """
-  Whether the requests and invitations the settings refuse are declined silently.
-  """
   silentDecline: Boolean!
-  """
-  Who can invite to group chats.
-  """
   invitePolicy: InvitePolicy!
-  """
-  Read receipts, for direct messages and group chats: on by default; off, neither sent nor seen.
-  """
   readReceipts: Boolean!
-  """
-  "Universe discussions in Messages" (since v101.0.0, D-302): ALL (by default), SOME (the universes of
-  universesInMessages) or NONE.
-  """
   universeDiscussions: UniverseDiscussionsInMessages!
-  """
-  The universes whose universe discussions are in Messages with SOME (since v101.0.0); empty otherwise.
-  """
   universesInMessages: [String!]!
-  """
-  The universes the caller blocked in Messages (since v101.0.0, setUniverseBlockedInMessages), the most recent first.
-  """
   blockedUniverses: [String!]!
 }
 
-"""
-Which universes have their universe discussions in the Universes section of Messages (since v101.0.0, D-302).
-"""
 enum UniverseDiscussionsInMessages {
   ALL
   NONE
   SOME
 }
 
-"""
-The settings of direct messages and group chats to change; a field not given stays.
-"""
 input MessagingSettingsInput {
   requestPolicy: RequestPolicy
   autoAccept: Boolean
@@ -145,303 +61,76 @@ input MessagingSettingsInput {
   invitePolicy: InvitePolicy
   readReceipts: Boolean
   universeDiscussions: UniverseDiscussionsInMessages
-  """
-  Since v101.0.0: the universes kept with SOME, replacing them; its bound is not written yet (README.md § To settle).
-  """
   universesInMessages: [String!]
 }
 
-"""
-A notice to the account. "actors": who did it, the latest first (3 at most), "count" of them
-in all (likes, reposts and new followers grouped within 1 hour; 1 otherwise; none for account
-security). "post": the post the actor wrote (the reply, the quote, the post that mentions);
-"subject": the account's own post concerned (liked, reposted, quoted, replied to);
-"message": a direct or group chat message, or the first message of a connection request;
-"link": the path the notification opens in the apps. "mandatory": kept even when its category
-is turned off.
-"""
 type Notification {
-  """
-  For an answer (a join request, a repost request, a transfer): whether it was accepted; null for the other
-  kinds.
-  """
   accepted: Boolean
-  """
-  FOLLOW: whether the account follows the latest actor (to follow back); false for the other kinds.
-  """
   actorFollowedByMe: Boolean!
-  """
-  The accounts that acted, as shown, the most recent first.
-  """
   actors: [AccountRef!]!
-  """
-  Since D-460 (contracts/notifications.md § AI for the people of the social platform): the scheduled AI task or model
-  agent copy of AI_TASK_RESULT, AI_AGENT_DRAFT and AI_TASKS_PAUSED; null for the other kinds.
-  """
   aiTask: NotificationAiTask
-  """
-  The category.
-  """
   category: NotificationCategory!
-  """
-  Since D-474: the act confirmation request (ACT_CONFIRMATION_REQUEST); null otherwise.
-  """
   confirmationId: ID
-  """
-  CHANNEL_MESSAGE, CHANNEL_MENTION: the channel, its address as shown ("%team-fra./tech&dev").
-  """
   channel: String
-  """
-  Since v178.4.0 (D-865): CHANNEL_MESSAGE, the messages sent since the previous push of the channel; null otherwise.
-  """
   messageCount: Int
-  """
-  The other participant of the conversation; null otherwise.
-  """
   conversationWith: ID
-  """
-  How many events it groups.
-  """
   count: Int!
-  """
-  When it was created.
-  """
   createdAt: AWSDateTime!
-  """
-  DATA_COPY_READY, BULK_ERASURE_DONE, DATA_REQUEST_ANSWERED (since v68.1.0), DATA_REQUEST_CONFIRMATION_ASKED (since
-  D-394): the data request.
-  """
   dataRequest: NotificationDataRequest
-  """
-  Days left: before a deleted private universe is deleted for good, before an inactive one is
-  deleted; SUBSCRIPTION_ENDS_SOON: before the due date of the subscription (7 or 1).
-  """
   days: Int
-  """
-  POST_DRAFT_EXPIRES_SOON, SCHEDULED_POST_FAILED (since v85.1.0): the post draft.
-  """
   draftId: ID
-  """
-  SCHEDULED_POST_FAILED (since v85.1.0): the error code of the failure (PostDraft.failure.code).
-  """
   draftFailure: String
-  """
-  UNIVERSE_DEBATE_OPENED: the debate, its address ("%paris&quiet-nights"; its subject is "subject").
-  """
-  debate: String @deprecated(reason: "Use discussion (since v84.4.0, D-222).")
-  """
-  UNIVERSE_DEBATE_OPENED (since v84.4.0, D-222): the temporary universe discussion opened, its address
-  ("%paris&quiet-nights"; its subject is "subject"); the same value as debate.
-  """
+  debate: String @deprecated(reason: "Use discussion (since v84.4.0).")
   discussion: String
-  """
-  EVENT_REMINDER, EVENT_CHANGED, EVENT_CANCELLED: the universe event (its title is "subject"; none once
-  cancelled); EVENT_CHANGED: its start and place now.
-  """
   eventId: ID
-  """
-  The place of the universe event; null otherwise.
-  """
   eventPlace: String
-  """
-  When the universe event starts; null otherwise.
-  """
   eventStartsAt: AWSDateTime
-  """
-  EVENT_CHANGED (since v47.1.0): the zone of the event while it hides its place (never the hidden place);
-  EVENT_PLACE_REVEALED: the place revealed is "eventPlace".
-  """
   eventZone: Zone
-  """
-  Since v186.2.0 (D-870): the facts the client shows, by name, as the new backend serves them for every kind
-  (contracts/notifications.md, the facts column); PERSONAL_REMINDER_DELETED carries `why` (EVENT_CANCELLED,
-  VOTE_WITHDRAWN, VOTE_ENDED, POST_REMOVED). Empty when it has none; a client ignores a fact it does not know.
-  """
   facts: [NotificationFact!]!
-  """
-  The group chat, as shown; null otherwise.
-  """
   group: GroupRef
-  """
-  The identifier of the notification.
-  """
   id: ID!
-  """
-  The kind of the notification.
-  """
   kind: NotificationKind!
-  """
-  The governance level.
-  """
   level: GovernanceLevel
-  """
-  Where it leads in the app (a path).
-  """
   link: String!
-  """
-  Whether it cannot be turned off (account security, moderation).
-  """
   mandatory: Boolean!
-  """
-  PLATFORM_MEASURE (since v49.8.0): the measure and its statement of reasons ("universe" its universe,
-  "subject" what it concerned).
-  PLATFORM_APPEAL_DECIDED (since v85.0.0, D-250): the measure appealed (measureId, kind), the outcome and its
-  reasons (appealOutcome, appealReasons).
-  PLATFORM_APPEAL_OVERDUE (since v99.1.0, M-12): the measure appealed (measureId, kind), when it was appealed
-  (appealedAt) and since when its platform appeal has waited 14 days without a decision (overdueSince).
-  """
   measure: NotificationMeasure
-  """
-  Since v49.16.0: MEET_UP_SOON, the message meet-up (its title, or its place, is "message"); a
-  DIRECT_MESSAGE or GROUP_MESSAGE of a message meet-up sent, changed or cancelled, the same.
-  """
   meetUp: NotificationMeetUp
-  """
-  The message it tells about; null otherwise.
-  """
   message: NotificationSnippet
-  """
-  The note; null when none.
-  """
   note: String
-  "Since v182.0.0: PLATFORM_TEAM_QUESTION, the question asked; null otherwise."
   platformTeamQuestionId: ID
-  """
-  Since D-927: STEWARD_ANSWER, the question answered; null otherwise.
-  """
   questionId: ID
-  """
-  Since D-927: STEWARD_DRAFT, the draft of the steward secretary; null otherwise.
-  """
   stewardDraftId: ID
-  """
-  Since D-927: POSTING_BAN_REQUEST, the posting ban request; null otherwise.
-  """
   postingBanRequestId: ID
-  """
-  Since D-892: PURCHASE_HELD and PURCHASE_DECIDED, the held purchase (its decision on PURCHASE_DECIDED); null
-  otherwise.
-  """
   heldPurchase: HeldPurchase
-  """
-  Since D-898: GEMS_RECEIVED, GEM_PAYOUT, GEM_STATEMENT_READY, GEMS_CONDITIONS_CHANGED, GEM_EARNINGS_WITHHELD,
-  GEM_REFUNDED and, since D-909, GEM_AGREEMENT_ANNOUNCED, their facts (notifications.md § Gems); null for the other kinds.
-  """
   gems: NotificationGems
-  """
-  The post.
-  """
   post: NotificationSnippet
-  """
-  MESSAGE_PUBLICATION_FAILED (since v136.0.0, D-422): the code its message failed with (Message.publicationFailure),
-  carried here since its author may no longer read the discussion (a member removed from a group chat); null
-  otherwise.
-  """
   publicationFailure: String
-  """
-  UNIVERSE_ANNOUNCEMENT: the announcement (its start is "subject", its author the actor).
-  """
   postId: ID
-  """
-  A universe alert: the proposal (its vote, its second round, its result), the new governance level.
-  """
   proposalId: ID
-  """
-  The rank reached (a vote, a milestone); null otherwise.
-  """
   rank: Int
-  """
-  Whether the caller read it.
-  """
   read: Boolean!
-  """
-  REPORT_DECIDED (since v99.1.0, M-09): the decision of the platform team on a report of the reader ("subject"
-  the content as reported); since D-463 (8), also REPORTER_APPEAL_OVERDUE; null otherwise.
-  """
   report: NotificationReport
-  """
-  SANCTION_POST_REMOVAL, SANCTION_POSTING_BAN and, since v92.0.0, SANCTION_MEDIA_MASK: the sanction (the removed
-  or masked post is "subject"; the universe is "universe").
-  """
   sanction: NotificationSanction
-  """
-  MASK_REQUESTED (since v92.0.0, D-284): the mask request to answer (answerMaskRequest); since D-869 lot 3,
-  MASK_REQUEST_CLOSED too (the request ended, maskRequest); null otherwise.
-  """
   maskRequestId: ID
-  """
-  PROJECT_NOTE (since v46.0.0): the status the leadership set and its note ("subject": the title of the
-  project, "proposalId" its proposal).
-  """
   status: ProjectStatus
-  """
-  ROUTE_LINKED, LINKED_ROUTE_CHANGED and LINKED_ROUTE_DETACHED (since D-451): the route (mapRoute reads it); null
-  otherwise.
-  """
   routeId: ID
-  """
-  The subject.
-  """
   subject: NotificationSnippet
-  """
-  TIER_PRICE_CHANGE (since v68.3.0): the tier, its new price, when it applies ("universe" its universe).
-  """
   tierPrice: NotificationTierPrice
-  """
-  Private universes: the universe (its display name; for PRIVATE_POST_REPOSTED, the public
-  universe of the repost), the rank of a successor, the answer to a repost request.
-  """
   universe: String
-  """
-  When it was last updated.
-  """
   updatedAt: AWSDateTime!
-  """
-  CONNECTION_REQUEST, GROUP_INVITATION: still waiting for the account's answer (it can accept it); false for
-  the other kinds.
-  """
   waiting: Boolean!
 }
 
-"""
-Since D-460: the scheduled AI task or model agent copy a notification is about.
-"""
 type NotificationAiTask {
-  """
-  The scheduled AI task (myAiTasks).
-  """
   id: ID!
-  """
-  Its name, as its human set it.
-  """
   name: String!
-  """
-  The AI action of the run (AI_TASK_RESULT); null otherwise.
-  """
   actionId: ID
-  """
-  Why it is paused (AI_TASKS_PAUSED); null otherwise.
-  """
   pausedReason: AiTaskPauseReason
-  """
-  The price of the run that did not happen, in AI credits (AI_TASKS_PAUSED for CREDITS); null otherwise.
-  """
   price: Int
-  """
-  AI_TASK_RESULT: why a run was not made (nothing taken); null for a run READY and the other kinds.
-  """
   skipped: AiTaskSkipReason
-  """
-  AI_AGENT_DRAFT: the post drafts of the human are full, nothing deposited, nothing taken; false otherwise.
-  """
   draftsFull: Boolean!
 }
 
-"""
-Since D-460 (contracts/ai.md § Package 3): why a run of a scheduled AI task or a model agent copy was not made, nothing
-taken: DAILY_BUDGET (its daily AI credit budget), FAILED (the run failed), NOTHING_NEW (fewer than 3 items to read),
-NOT_OPEN (a switch closed).
-"""
 enum AiTaskSkipReason {
   DAILY_BUDGET
   FAILED
@@ -449,13 +138,6 @@ enum AiTaskSkipReason {
   NOT_OPEN
 }
 
-"""
-Notifications (features/notifications/notifications.feature; docs/architecture.md § Notifications). Since D-460
-(contracts/notifications.md § AI for the people of the social platform): AI, the results of the scheduled AI tasks and
-the model agent copies and their pauses (AI_TASKS_PAUSED mandatory), on by default; REMINDERS, the personal reminders,
-outside the AI, on by default. An app that does not know a category shows its notifications in the list, offers no
-setting for it, and keeps it on.
-"""
 enum NotificationCategory {
   ACCOUNT_SECURITY
   AI
@@ -479,95 +161,37 @@ enum NotificationCategory {
   UNIVERSES
 }
 
-"""
-The setting of one notification category.
-"""
 type NotificationCategorySetting {
-  """
-  The category.
-  """
   category: NotificationCategory!
-  """
-  On, off, or on without push.
-  """
   setting: NotificationCategorySettingValue!
 }
 
-"""
-The setting of one notification category.
-"""
 input NotificationCategorySettingInput {
-  """
-  The category.
-  """
   category: NotificationCategory!
   setting: NotificationCategorySettingValue!
 }
 
-"""
-ON (in the app and by push), PUSH_OFF (in the app only), OFF (none, except the mandatory ones, in the app).
-"""
 enum NotificationCategorySettingValue {
   OFF
   ON
   PUSH_OFF
 }
 
-"""
-Since v186.2.0 (D-870): a fact of a notification, by name ("why" of PERSONAL_REMINDER_DELETED).
-"""
 type NotificationFact {
-  """
-  Its name.
-  """
   name: String!
-  """
-  Its value, as text.
-  """
   value: String!
 }
 
-"""
-The data request of a notification of My data (since v68.1.0): DATA_COPY_READY its "expiresAt" and
-number of "parts"; BULK_ERASURE_DONE its "scope" and "kept"; DATA_REQUEST_ANSWERED the "answer" of
-the platform team to a rectification request.
-"""
 type NotificationDataRequest {
-  """
-  The answer of the platform team to a rectification; null otherwise.
-  """
   answer: String
-  """
-  When it expires.
-  """
   expiresAt: AWSDateTime
-  """
-  The identifier of the notification data request.
-  """
   id: ID!
-  """
-  What is kept after a bulk erasure, and why; null otherwise.
-  """
   kept: [KeptData!]
-  """
-  The kind of the notification data request.
-  """
   kind: DataRequestKind!
-  """
-  The number of parts of a data copy ready; null otherwise.
-  """
   parts: Int
-  """
-  The scope of a bulk erasure; null otherwise.
-  """
   scope: BulkErasureScope
 }
 
-"""
-The kind of a notification: its recipients, its category, whether it is mandatory, its fields and its link are written
-in contracts/notifications.md, one row per kind (MAP_STALKING_ALERT: contracts/map.md). An unknown kind is shown as a
-generic notification, so that new kinds can be added.
-"""
 enum NotificationKind {
   ACT_CONFIRMATION_REQUEST
   AD_CORRECTION_REQUESTED
@@ -700,258 +324,72 @@ enum NotificationKind {
   GEM_AGREEMENT_ANNOUNCED
 }
 
-"""
-A sanction received (SANCTION_POST_REMOVAL, SANCTION_POSTING_BAN): its id (mySanctions, where
-it is appealed), the articles of the charter it cites (none for an automatic posting ban
-without one), a posting ban's days and end, when its appeal closes.
-A platform measure received (PLATFORM_MEASURE, since v49.8.0): what was done ("action":
-UNIVERSE_TERRITORY_REMOVAL, the removal of the universe territory of "universe", named in
-"subject"), the article of the platform rules applied, the statement of reasons, and whether it
-was decided automatically (false: a human decided it).
-"""
 type NotificationMeasure {
-  """
-  The measure taken.
-  """
   action: String!
-  """
-  The article of the platform rules cited; null when none.
-  """
-  article: Int @deprecated(reason: "Use ruleNumber (since v103.0.0, D-327): the number of a platform rule is a label such as 6.2; 0 when it is not an integer.")
-  """
-  Since v103.0.0 (D-327): the number of the platform rule applied, a label such as "6.2"; null when none.
-  """
+  article: Int @deprecated(reason: "Use ruleNumber (since v103.0.0): the number of a platform rule is a label such as 6.2; 0 when it is not an integer.")
   ruleNumber: String
-  """
-  Since v103.0.0 (D-327): the title of the platform rule applied, in the language of the reader; null when none.
-  """
   ruleTitle: String
-  """
-  Whether the measure was taken by automated means.
-  """
   automated: Boolean!
-  """
-  The statement of reasons.
-  """
   statement: String!
-  """
-  Since v84.4.0: the measure in myPlatformMeasures, where its whole statement of reasons is read; null for a
-  measure on a universe territory.
-  """
   measureId: ID
-  """
-  Since v84.4.0: CONTENT_REMOVAL, POSTING_BAN, SUSPENSION, BAN or AGENT_SUSPENSION; null for a measure on a
-  universe territory.
-  """
   kind: PlatformMeasureKind
-  """
-  Since v84.4.0: when it ends; null for a removal and a ban.
-  """
   endsAt: AWSDateTime
-  """
-  Since v84.4.0: when a platform appeal can be filed until; null when none can.
-  """
   appealableUntil: AWSDateTime
-  """
-  Since v84.4.0: the counted platform measures of the account within 90 days, this one included; null when it
-  does not count.
-  """
   countedWithin90Days: Int
-  """
-  Since v85.0.0 (D-250): the outcome of the platform appeal (PLATFORM_APPEAL_DECIDED); null otherwise.
-  """
   appealOutcome: PlatformAppealOutcome
-  """
-  Since v85.0.0 (D-250): the reasons of the decision of the platform appeal (PLATFORM_APPEAL_DECIDED); null
-  otherwise.
-  """
   appealReasons: String
-  """
-  Since v99.1.0 (M-12): when the platform appeal was filed (PLATFORM_APPEAL_OVERDUE); null otherwise.
-  """
   appealedAt: AWSDateTime
-  """
-  Since v99.1.0 (M-12): when the platform appeal became overdue, 14 days after it was filed
-  (PLATFORM_APPEAL_OVERDUE); null otherwise.
-  """
   overdueSince: AWSDateTime
 }
 
-"""
-The decision of the platform team on a report of the reader (REPORT_DECIDED, since v99.1.0, M-09,
-contracts/reports.md § The decision told to the reporter): never the measure taken against the author. Since v101.12.0
-(D-296): only the decisions of the platform team; a decision of the moderators of a universe sends no notification.
-"""
 type NotificationReport {
-  """
-  The report, as myReports gives it.
-  """
   reportId: ID!
-  """
-  CONTENT_REMOVED or NO_ACTION.
-  """
   status: ReportStatus!
-  """
-  The article of the platform rules applied; null without one.
-  """
-  article: Int @deprecated(reason: "Use ruleNumber (since v103.0.0, D-327): the number of a platform rule is a label such as 6.2; 0 when it is not an integer.")
-  """
-  Since v103.0.0 (D-327): the number of the platform rule applied, a label such as "6.2"; null without one.
-  """
+  article: Int @deprecated(reason: "Use ruleNumber (since v103.0.0): the number of a platform rule is a label such as 6.2; 0 when it is not an integer.")
   ruleNumber: String
-  """
-  Since v103.0.0 (D-327): the title of the platform rule applied, in the language of the reader; null without one.
-  """
   ruleTitle: String
-  """
-  The reason written by the member of the platform team for NO_ACTION; null otherwise.
-  """
   reason: String
-  """
-  Whether the decision was taken by automated means.
-  """
   automatedDecision: Boolean!
-  """
-  Since D-463 (8): with a decision NO_ACTION, until when the reporter may file a reporter's platform appeal; null
-  otherwise.
-  """
   appealableUntil: AWSDateTime
-  """
-  Since D-463 (8): the outcome of the reporter's platform appeal (REPORT_DECIDED sent again at its decision); null
-  otherwise.
-  """
   appealOutcome: ReporterAppealOutcome
-  """
-  Since D-463 (8): the reasons of the decision of the reporter's platform appeal; null otherwise.
-  """
   appealReasons: String
-  """
-  Since D-463 (8): REPORTER_APPEAL_OVERDUE, when the reporter's platform appeal was filed; null otherwise.
-  """
   appealedAt: AWSDateTime
-  """
-  Since D-463 (8): REPORTER_APPEAL_OVERDUE, when the reporter's platform appeal became overdue, 14 days after it was
-  filed; null otherwise.
-  """
   overdueSince: AWSDateTime
 }
 
-"""
-A message meet-up where a notification tells it: its time, place and title; a change or a cancellation told as a
-message.
-"""
 type NotificationMeetUp {
-  """
-  The time of the message meet-up.
-  """
   at: AWSDateTime!
-  """
-  Whether it is cancelled.
-  """
   cancelled: Boolean!
-  """
-  Whether the message meet-up was changed.
-  """
   changed: Boolean!
-  """
-  The place of the message meet-up.
-  """
   place: Place!
-  """
-  Its title; null when none.
-  """
   title: String
 }
 
-"""
-The newest first; "unread": the notifications of the account not read.
-"""
 type NotificationPage {
-  """
-  The notification items of this page.
-  """
   items: [Notification!]!
-  """
-  The cursor of the next page (the argument after); null on the last page.
-  """
   next: String
-  """
-  The unread messages or items.
-  """
   unread: Int!
 }
 
-"""
-The sanction a notification tells about.
-"""
 type NotificationSanction {
-  """
-  APPEAL_DECIDED: what the appeal decided (the sanction as it is now: "days" and "endsAt" after a reduction).
-  """
   appealOutcome: AppealOutcome
-  """
-  Until when the sanction can be appealed.
-  """
   appealableUntil: AWSDateTime!
-  """
-  The articles of the charter cited, in increasing order.
-  """
   articles: [Int!]!
-  """
-  Whether the platform gave it automatically.
-  """
   automatic: Boolean!
-  """
-  The number of days.
-  """
   days: Int
-  """
-  When it ends.
-  """
   endsAt: AWSDateTime
-  """
-  Since v50.1.0: the hours of a writing ban in a public channel.
-  """
   hours: Int
-  """
-  The identifier of the notification sanction.
-  """
   id: ID!
-  """
-  The kind of the notification sanction.
-  """
   kind: SanctionKind!
 }
 
-"""
-The notification settings of the caller: its notification categories, the mentions and replies from followed
-accounts only, the do-not-disturb hours, the email fallback.
-"""
 type NotificationSettings {
-  """
-  The setting of each notification category.
-  """
   categories: [NotificationCategorySetting!]!
-  """
-  The do-not-disturb hours; null when none.
-  """
   doNotDisturb: DoNotDisturb
-  """
-  The email fallback (since specs v64.0.0, D-168): false by default; set by setSettings.
-  """
   emailFallback: Boolean!
-  """
-  Whether only the mentions and replies of the accounts the caller follows notify it.
-  """
   mentionsAndRepliesFromFollowedOnly: Boolean!
 }
 
-"""
-The notification settings to change; a field not given stays. Account security cannot be turned off
-(NOTIFICATION_CATEGORY_MANDATORY), only its push. emailFallback: the direct messages and the invitations no
-device received for 24 hours, summed up by email, 1 a day at most (a delegated agent:
-DELEGATED_AGENT_NOT_ALLOWED).
-"""
 input NotificationSettingsInput {
   categories: [NotificationCategorySettingInput!]
   mentionsAndRepliesFromFollowedOnly: Boolean
@@ -959,65 +397,26 @@ input NotificationSettingsInput {
   emailFallback: Boolean
 }
 
-"""
-A copy of a post or a message where a notification shows it (the first 140 characters);
-"media": a direct, group chat or channel message's images or clip (its text may be empty),
-null without (and on a notification written before 2026-10-15).
-"""
 type NotificationSnippet {
-  """
-  The text as shown, its signs resolved (contracts/text.md).
-  """
   display: String!
-  """
-  The identifier of the notification snippet.
-  """
   id: ID!
-  """
-  The media of the content, as counts; null when none.
-  """
   media: ContentMedia
 }
 
-"""
-TIER_PRICE_CHANGE: the subscription tier ("tier", its name), its new price and when it applies.
-"""
 type NotificationTierPrice {
-  """
-  When it applies.
-  """
   appliesAt: AWSDateTime!
-  """
-  The price.
-  """
   price: TierPrice!
-  """
-  The tier.
-  """
   tier: String!
 }
 
-"""
-The recommendations setting of the account, for every device: on by default ("enabled"; the
-contract's "on" is a name AppSync does not parse, as a field or an argument).
-"""
 type RecommendationSettings {
-  """
-  Whether the recommendations are on.
-  """
   enabled: Boolean!
 }
 
-"""
-The recommendations setting to change (a delegated agent: DELEGATED_AGENT_NOT_ALLOWED).
-"""
 input RecommendationSettingsInput {
   enabled: Boolean!
 }
 
-"""
-Who can send connection requests to the caller. The values stay in lowercase, as stored.
-"""
 enum RequestPolicy {
   everyone
   following
@@ -1025,180 +424,51 @@ enum RequestPolicy {
   nobody
 }
 
-"""
-Every personal setting of the caller, read at once (G-5).
-"""
 type Settings {
-  """
-  The settings of direct messages and group chats.
-  """
   messaging: MessagingSettings!
-  """
-  The notification settings.
-  """
   notifications: NotificationSettings!
-  """
-  The translation settings.
-  """
   translation: TranslationSettings!
-  """
-  The recommendations setting.
-  """
   recommendations: RecommendationSettings!
-  """
-  The nearby label the caller chose (contracts/nearby.md); null: its handle is shown.
-  """
   nearbyLabel: String
-  """
-  Who sees the caller by name among the present residents of the universe discussions everywhere (since v123.1.0,
-  D-384): its choice made with setPresenceVisibility without a universe; null: no choice everywhere (each universe
-  then falls back to its own default, UniverseStanding.presenceVisibility).
-  """
   presenceVisibility: PresenceVisibility
-  """
-  Whether the universe visit history is paused (since v83.0.0, D-247): nothing new is recorded, the entries kept
-  stay; false by default.
-  """
   universeHistoryPaused: Boolean!
-  """
-  Since D-892 (building: server): whether the caller chose to show its subscriber sign (setSubscriberSignShown); false
-  by default; kept without a paid tier.
-  """
   subscriberSignShown: Boolean!
-  """
-  Whether the history of the long videos is paused (since v122.3.0, D-386): nothing new is kept while paused.
-  """
   videoHistoryPaused: Boolean!
-  """
-  The subtitles setting (automatic-subtitles.feature, since v78.0.0, D-214): whether the subtitles of every clip
-  are shown as it plays, automatic or corrected; off by default; kept with the account, and on the device by
-  the apps.
-  """
   subtitles: Boolean!
-  """
-  The gesture tips already shown to the account (contracts/layouts.md § Gesture tips, since v78.2.0).
-  """
   tips: TipSettings!
-  """
-  The app tour (since D-514, contracts/onboarding.md § The app tour).
-  """
   tour: TourSettings!
-  """
-  The screen mode of the universe screen and the immersive offer (contracts/layouts.md § The screen modes,
-  since v80.0.0).
-  """
   universeFrame: UniverseFrameSettings!
-  """
-  The settings of the app camera (since v101.16.0, D-317, camera-filters.feature): the section Camera of Me.
-  """
   camera: CameraSettings!
-  """
-  Me › Navigation (since D-512 (8), apps/experiences-place.feature): what the center button opens.
-  """
   navigation: NavigationSettings!
-  """
-  "Share my activity with my close ones" of Me › Privacy (since D-512 (6), apps/experiences-place.feature); false by
-  default.
-  """
   shareActivityWithCloseOnes: Boolean!
-  """
-  The language of the slash commands (since v81.1.0, D-224), a language code; null: the language of the app.
-  The apps turn a localized name into its English name before any call; the API knows the English names only.
-  """
   commandLanguage: String
-  """
-  The private analysis consent (since v85.0.0, D-251; ai-analysis.feature): whether the AI analysis looks at the
-  private contents the caller writes; false by default, distinct from the terms of use; always false while the
-  platform switch moderation.privateAnalysis of client-config is off.
-  """
   privateAnalysisConsent: Boolean!
-  """
-  The autoplay setting (since v86.0.0, long-videos.feature): on by default; never applied for a minor nor
-  from 23:00 to 06:00 local time of the device, whatever its value.
-  """
   autoplay: Boolean!
-  """
-  The settings of the map of the reader (since D-350, map-markers.feature): the density mark display, the place name
-  display and the map thumbnails, the same on all the devices of the account; a person who is not signed in reads
-  the map with their default values.
-  """
   map: MapSettings!
 }
 
-"""
-The personal settings to change (setSettings), by section: a section or a field not given stays.
-"""
 input SettingsInput {
   messaging: MessagingSettingsInput
   notifications: NotificationSettingsInput
   translation: TranslationSettingsInput
   recommendations: RecommendationSettingsInput
-  """
-  The nearby label (1 to 30 visible characters, contracts/nearby.md); clear NEARBY_LABEL goes back to the
-  handle.
-  """
   nearbyLabel: String
-  """
-  Pauses (true) or resumes (false) the universe visit history (since v83.0.0, D-247).
-  """
   universeHistoryPaused: Boolean
-  """
-  Whether the history of the long videos is paused (since v122.3.0, D-386): nothing new is kept while paused.
-  """
   videoHistoryPaused: Boolean
-  """
-  The subtitles setting (since v78.0.0, D-214).
-  """
   subtitles: Boolean
-  """
-  The gesture tips shown (since v78.2.0): only true is written; a tip shown stays shown.
-  """
   tips: TipSettingsInput
-  """
-  The app tour (since D-514): a field not given stays.
-  """
   tour: TourSettingsInput
-  """
-  The screen mode of the account or of one device, and the immersive offer made (since v80.0.0); the frame
-  document of the custom mode (since v80.4.0).
-  """
   universeFrame: UniverseFrameSettingsInput
-  """
-  The settings of the app camera (since v101.16.0, D-317): a field not given stays.
-  """
   camera: CameraSettingsInput
-  """
-  Me › Navigation (since D-512 (8)): a field not given stays.
-  """
   navigation: NavigationSettingsInput
-  """
-  Turns "Share my activity with my close ones" on (true) or off (false) (since D-512 (6)).
-  """
   shareActivityWithCloseOnes: Boolean
-  """
-  The language of the slash commands (since v81.1.0, D-224); clear COMMAND_LANGUAGE goes back to the language
-  of the app.
-  """
   commandLanguage: String
-  """
-  Gives (true) or withdraws (false) the private analysis consent (since v85.0.0, D-251); true is refused
-  PRIVATE_ANALYSIS_NOT_OFFERED while the platform switch is off; never by a delegated agent.
-  """
   privateAnalysisConsent: Boolean
   clear: [SettingsPart!]
-  """
-  The autoplay setting (since v86.0.0).
-  """
   autoplay: Boolean
-  """
-  The settings of the map (since D-350): a field not given stays.
-  """
   map: MapSettingsInput
 }
 
-"""
-A personal setting to remove (setSettings clear): contracts/layouts.md § API v2 descriptions.
-"""
 enum SettingsPart {
   NEARBY_LABEL
   DO_NOT_DISTURB
@@ -1207,65 +477,23 @@ enum SettingsPart {
   COMMAND_LANGUAGE
 }
 
-"""
-The gesture tips already shown to the account, each false until shown (contracts/layouts.md § Gesture tips).
-"""
 type TipSettings {
-  """
-  Whether the gesture tip of the home was shown (the standard key tips.homeGestures).
-  """
   homeGestures: Boolean!
-  """
-  Whether the gesture tip of the universe was shown (the standard key tips.universeGestures).
-  """
   universeGestures: Boolean!
-  """
-  Whether the gesture tip of the clips and posts was shown (the standard key tips.authorSwipe).
-  """
   authorSwipe: Boolean!
 }
 
-"""
-The app tour of the account (contracts/onboarding.md § The app tour).
-"""
 type TourSettings {
-  """
-  The state of the app tour.
-  """
   state: TourState!
-  """
-  The app tour step where it was left, 1 to 8, while IN_PROGRESS; else null.
-  """
   step: Int
-  """
-  The outcome of each hidden gesture reached.
-  """
   gestures: [TourGestureOutcome!]!
-  """
-  The default tour mode; null: never chosen.
-  """
   mode: TourMode
-  """
-  The voice language (BCP 47, one of the 20 languages of the apps); null: the language of the app.
-  """
   voiceLanguage: String
-  """
-  "Move on alone after a successful gesture"; false by default.
-  """
   autoAdvance: Boolean!
-  """
-  Whether the tour resume card was closed.
-  """
   resumeCardClosed: Boolean!
-  """
-  Whether the new navigation card was opened or closed.
-  """
   newNavigationCardDismissed: Boolean!
 }
 
-"""
-The app tour to record (setSettings; TOUR_STATE_INVALID: contracts/onboarding.md § The transitions of state).
-"""
 input TourSettingsInput {
   state: TourState
   step: Int
@@ -1277,9 +505,6 @@ input TourSettingsInput {
   newNavigationCardDismissed: Boolean
 }
 
-"""
-NOT_STARTED, NEW_NAVIGATION (derived when read: an account created before the app tour), IN_PROGRESS, FINISHED, SKIPPED.
-"""
 enum TourState {
   NOT_STARTED
   NEW_NAVIGATION
@@ -1288,18 +513,12 @@ enum TourState {
   SKIPPED
 }
 
-"""
-READ, LISTEN or BOTH.
-"""
 enum TourMode {
   READ
   LISTEN
   BOTH
 }
 
-"""
-The six hidden gestures, in the order of the app tour steps 3 to 8.
-"""
 enum TourGesture {
   DOUBLE_TAP_PLACE
   LONG_PRESS_UNIVERSES
@@ -1309,9 +528,6 @@ enum TourGesture {
   UNIVERSE_NAME_MENU
 }
 
-"""
-TRIED, DONE_FOR_ME, SEEN ("Next" without trying) or SKIPPED.
-"""
 enum TourOutcome {
   TRIED
   DONE_FOR_ME
@@ -1319,137 +535,51 @@ enum TourOutcome {
   SKIPPED
 }
 
-"""
-The outcome of one hidden gesture.
-"""
 type TourGestureOutcome {
-  """
-  The hidden gesture.
-  """
   gesture: TourGesture!
-  """
-  Its last outcome.
-  """
   outcome: TourOutcome!
 }
 
-"""
-The outcome of one hidden gesture to record.
-"""
 input TourGestureOutcomeInput {
   gesture: TourGesture!
   outcome: TourOutcome!
 }
 
-"""
-The gesture tips shown, to record (setSettings, since v78.2.0); a field not given stays. The only change is from
-false to true: true marks the tip shown; false changes nothing (a tip shown is never shown again).
-"""
 input TipSettingsInput {
   homeGestures: Boolean
   universeGestures: Boolean
   authorSwipe: Boolean
 }
 
-"""
-The reader's settings of translation, kept with the account: the languages it added to the language
-of the app (any ISO 639-1 code), the automatic translation (off by default), and whether the social
-platform may translate its private messages when the device cannot (null: never asked).
-"""
 type TranslationSettings {
-  """
-  Whether the texts in other languages are translated automatically.
-  """
   auto: Boolean!
-  """
-  The languages of the caller (ISO 639-1), 20 at most.
-  """
   languages: [String!]!
-  """
-  Whether the reader agreed that the platform translates its direct and group messages when the device cannot
-  (asked once): null while not asked, true, false (contracts/translation.md).
-  """
   privateByPlatform: Boolean
 }
 
-"""
-The translation settings to change; a field not given stays (TRANSLATION_LANGUAGES_INVALID: more than 20
-languages, or a code that is not ISO 639-1).
-"""
 input TranslationSettingsInput {
   languages: [String!]
   auto: Boolean
   privateByPlatform: Boolean
 }
 
-"""
-The screen mode of the universe screen (universe-frame-modes.feature, contracts/layouts.md § The screen modes;
-since v80.0.0): "frameMode" the one of the account (STANDARD while never chosen), "deviceFrameMode" the one
-of the calling device (the header x-device-id; null: the screen mode of the account), "deviceFrameModes"
-all; "chosen" whether the account ever made an explicit choice of a screen mode, STANDARD included, for the
-account or for one device; "immersiveOffered" whether the immersive offer was
-made to the account, set to true by the app once it is shown, so that another device does not make it again;
-"oneHandLeft" (since v80.2.0) the option "left hand" of ONE_HAND, the same on all the devices of the account;
-"frame" (since v80.4.0) the frame document of CUSTOM, the same on all the devices of the account.
-"""
 type UniverseFrameSettings {
-  """
-  The screen mode of the account.
-  """
   frameMode: FrameMode!
-  """
-  The screen mode of the calling device; null: the screen mode of the account.
-  """
   deviceFrameMode: FrameMode
-  """
-  The screen mode of each device that has one.
-  """
   deviceFrameModes: [DeviceFrameMode!]!
-  """
-  Whether the account ever chose a screen mode, STANDARD included, for the account or for one device (the
-  immersive offer is made only while it is false).
-  """
   chosen: Boolean!
-  """
-  Whether the immersive offer was made to the account.
-  """
   immersiveOffered: Boolean!
-  """
-  The option "left hand" of the one-hand mode: its rows mirrored (since v80.2.0); false by default.
-  """
   oneHandLeft: Boolean!
-  """
-  The frame document of the custom mode, format break-rocks-frame/1 (contracts/frame.schema.json; since
-  v80.4.0); null while the account never saved one.
-  """
-  frame: AWSJSON @deprecated(reason: "The custom mode is withdrawn since v96.0.0 (D-289).")
-  """
-  The setting "Pages bar" of Me › Display, "universe.pagesBar" (since v96.0.0, D-289, bottom-bar-option.feature):
-  the pages bar drawn on a phone in the standard, immersive and reading modes; true by default; the same on all
-  the devices of the account.
-  """
+  frame: AWSJSON @deprecated(reason: "The custom mode is withdrawn since v96.0.0.")
   pagesBar: Boolean!
-  """
-  What a double tap on the page of the universe in the pages bar does (since v88.1.0, the setting
-  "universe.homeDoubleTap", bottom-bar-option.feature): TOP_OF_POSTS by default; the same on all the devices
-  of the account. Withdrawn since D-512 (1): the apps neither show nor read it.
-  """
-  homeDoubleTap: HomeDoubleTap! @deprecated(reason: "Withdrawn since D-512 (1): the page of the universe left the pages bar (D-506).")
+  homeDoubleTap: HomeDoubleTap! @deprecated(reason: "Withdrawn: the page of the universe left the pages bar.")
 }
 
-"""
-What a double tap on the page of the universe in the pages bar does (since v88.1.0): TOP_OF_POSTS, back to the
-top of the focus posts, both bars back (the default); KEEP_POSITION, both bars back, the feed where it was. An
-app that does not know a value reads TOP_OF_POSTS.
-"""
 enum HomeDoubleTap {
   KEEP_POSITION
   TOP_OF_POSTS
 }
 
-"""
-The screen mode to change (setSettings): contracts/layouts.md § API v2 descriptions.
-"""
 input UniverseFrameSettingsInput {
   frameMode: FrameMode
   device: String
@@ -1457,38 +587,18 @@ input UniverseFrameSettingsInput {
   immersiveOffered: Boolean
   oneHandLeft: Boolean
   frame: AWSJSON
-  """
-  Since v88.1.0: the setting "universe.homeDoubleTap"; withdrawn since D-512 (1), the apps no longer send it.
-  """
   homeDoubleTap: HomeDoubleTap
-  """
-  Since v96.0.0 (D-289): the setting "universe.pagesBar"; it does not mark the account as having chosen.
-  """
   pagesBar: Boolean
 }
 
-"""
-Me › Navigation (since D-512 (8), apps/experiences-place.feature), an account setting, the same on all the devices of
-the account: centerButtonOpens, the place view Experiences opens on, MAP by default.
-"""
 type NavigationSettings {
-  """
-  The place view Experiences opens on; MAP by default.
-  """
   centerButtonOpens: ExperiencesView!
 }
 
-"""
-Me › Navigation to change (since D-512 (8)); a field not given stays.
-"""
 input NavigationSettingsInput {
   centerButtonOpens: ExperiencesView
 }
 
-"""
-Since D-512 (8): the place view Experiences opens on: MAP (the Map view, Explore), NOW, MY_EXPERIENCES, or LAST_VIEW
-(the place view of Experiences last open on the device). An app that does not know a value reads MAP.
-"""
 enum ExperiencesView {
   MAP
   NOW
@@ -1496,99 +606,41 @@ enum ExperiencesView {
   LAST_VIEW
 }
 
-"""
-The settings of the app camera (since v101.16.0, D-317, camera-filters.feature), kept with the account: the default
-camera filter, a camera look of the camera filter catalog ("natural" by default); the default preset of the camera
-retouches (NATURAL by default); whether the app camera opens with the camera filters last used (true by default),
-which the app keeps on the device.
-"""
 type CameraSettings {
-  """
-  The id of the default camera look in the camera filter catalog; "natural" by default.
-  """
   defaultLook: ID!
-  """
-  The default preset of the camera retouches; NATURAL by default.
-  """
   defaultRetouchPreset: CameraRetouchPreset!
-  """
-  Whether the app camera opens with the camera filters last used on the device; true by default.
-  """
   rememberLast: Boolean!
 }
 
-"""
-The settings of the app camera to change (setSettings camera): defaultLook, a camera look of the camera filter
-catalog (CAMERA_FILTER_UNKNOWN otherwise, or not a camera look); defaultRetouchPreset; rememberLast.
-"""
 input CameraSettingsInput {
   defaultLook: ID
   defaultRetouchPreset: CameraRetouchPreset
   rememberLast: Boolean
 }
 
-"""
-The settings of the map of the reader (since D-350, map-markers.feature; Me › Privacy › the settings of the map), kept
-with the account, the same on all its devices: densityMarkDisplay, how the density marks are drawn (GLOW_AND_KINDS by
-default); placeNameDisplay, which places with a place experience show their name (BY_ZOOM by default); mapThumbnails, which
-map markers with a photo are drawn with it (WITH_PHOTO by default since D-356). A person who is not signed in reads the map with
-these defaults.
-"""
 type MapSettings {
-  """
-  How the density marks are drawn; GLOW_AND_KINDS by default.
-  """
   densityMarkDisplay: DensityMarkDisplay!
-  """
-  Which places with a place experience show their name; BY_ZOOM by default.
-  """
   placeNameDisplay: PlaceNameDisplay!
-  """
-  Which map markers with a photo are drawn with it; WITH_PHOTO by default since D-356 (a stored FIRST_ONES or ALL is
-  read as WITH_PHOTO).
-  """
   mapThumbnails: MapThumbnails!
 }
 
-"""
-The settings of the map to change (setSettings map, since D-350): a field not given stays.
-"""
 input MapSettingsInput {
   densityMarkDisplay: DensityMarkDisplay
   placeNameDisplay: PlaceNameDisplay
   mapThumbnails: MapThumbnails
 }
 
-"""
-The density mark display (since D-349, D-350; map-markers.feature): GLOW_AND_KINDS, the default, a density glow with
-the label of its kinds from the glow threshold, its number below it; NUMBER, the number of every density mark,
-without a density glow, whatever the glow threshold. An app that does not know a value reads GLOW_AND_KINDS.
-"""
 enum DensityMarkDisplay {
   GLOW_AND_KINDS
   NUMBER
 }
 
-"""
-The place name display (since D-349, D-350; map-markers.feature): BY_ZOOM, the default (under the zoom 9 the first 5
-places among the map highlights, from the zoom 9 to under 15 each map highlight with how lively it is, from the zoom
-15 every place with the stack of its authors); ALL_FROM_ZOOM_9, the name of every place drawn from the zoom 9; NONE,
-no name and no "very lively place" nor "lively place". An app that does not know a value reads BY_ZOOM.
-"""
 enum PlaceNameDisplay {
   ALL_FROM_ZOOM_9
   BY_ZOOM
   NONE
 }
 
-"""
-The map thumbnails (since D-349, D-350, D-356; map-markers.feature): since D-356, two choices: WITH_PHOTO, the
-default, each map marker the marker budget draws that has a photo drawn with it; NONE, each of them as a compact map
-marker. A universe event, a public universe and a route have no photo and keep their own map marker. FIRST_ONES and
-ALL, the choices before D-356, are deprecated (AppSync serves @deprecated on fields only) and kept until no app
-writes them: the social platform stores and returns WITH_PHOTO in their place. An app that does not know a value reads
-WITH_PHOTO.
-"""
 enum MapThumbnails {
   ALL
   FIRST_ONES
@@ -1596,59 +648,20 @@ enum MapThumbnails {
   WITH_PHOTO
 }
 
-"""
-A preset of the camera retouches (camera-filters.feature; skin smoothing, blemish removal, dark circle softening, eye
-and teeth brightening, face slimming, from 0 to 100): OFF, every slider at 0; NATURAL, the default, 35, 60, 30, 15
-and 0; GLOW, 50, 70, 40, 25 and 0 (contracts/media.md). Face slimming at most 15.
-"""
 enum CameraRetouchPreset {
   GLOW
   NATURAL
   OFF
 }
 
-
-"""
-Since D-898: the facts of a notification of the gems (notifications.md § Gems).
-"""
 type NotificationGems {
-  """
-  The gems it groups (GEMS_RECEIVED, GEM_REFUNDED); 0 for the others.
-  """
   count: Int!
-  """
-  Its amount: the gems as sent, a payout, a month sent, withheld or refunded; null without one.
-  """
   amount: Int
-  """
-  The currency of amount; null without one.
-  """
   currency: String
-  """
-  GEMS_CONDITIONS_CHANGED: the condition that changed (GemConditionKind), and whether the gems are back on; null for
-  the others.
-  """
   condition: GemConditionKind
-  """
-  GEMS_CONDITIONS_CHANGED: whether the gems are on after the change; false for the others.
-  """
   accepted: Boolean!
-  """
-  GEM_STATEMENT_READY: its month (YYYY-MM); null for the others.
-  """
   month: String
-  """
-  GEM_AGREEMENT_ANNOUNCED: the version of the gem recipient agreement announced; null for the others.
-  """
   agreementVersion: Int
-  """
-  GEM_AGREEMENT_ANNOUNCED: when it applies; GEM_EARNINGS_WITHHELD: when the earnings withheld are expected to become
-  available; null for the others.
-  """
   at: AWSDateTime
-  """
-  Since v192.11.0: GEM_PAYOUT, whether the payout was sent (PAID) or failed (FAILED, its amount back in the available
-  earnings); null for the others.
-  """
   payoutStatus: GemPayoutStatus
 }

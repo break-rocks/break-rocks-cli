@@ -1,4 +1,4 @@
-// The pre-filled links of the experiences (specs v156.0.0, D-510, D-512 (9), (10); contracts/urls.md § Pre-filled links,
+// The pre-filled links of the experiences (specs v156.0.0; contracts/urls.md § Pre-filled links,
 // contracts/experiences.md § Pre-filled link keys, experiences/experience-sharing.feature): /new/<template>/v/<key>=<value>;…
 // with ?after=<address>, the values of the choices of a creation template of the catalogue (creation-templates.json, a
 // copy in schema/experiences), never an owner, a place of discussion, a name nor an edition. The keys come from the

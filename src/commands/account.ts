@@ -50,7 +50,7 @@ export const usage: Command<Record<string, never>, UsageResult> = {
   input: object({}),
   output: openObject({ actor: str('human, operator or delegated-agent'), tier: { type: ['string', 'null'], description: 'Usage tier' }, minute: windowSchema, hour: windowSchema, quota: windowSchema, byCategory: list('Units by category', openObject({ category: str('Category'), hour: int('This hour'), quota: { type: ['integer', 'null'] } })), allowance: openObject({ allowance: int('Delegated agents allowed'), operated: int('Operated'), createdLast24Hours: int('Created in 24 hours') }) }),
   run: async (ctx) => {
-    // native-sulfur: the session of its own (src/sulfur/session.ts) tells who acts; the usage written against the schema
+    // The server: the session of its own (src/sulfur/session.ts) tells who acts; the usage written against the schema
     // the server serves, sent as it is.
     const { actor } = await sulfurActor(ctx);
     const { myUsage } = await sulfurApi<{ myUsage: Usage }>(ctx, USAGE);
@@ -89,7 +89,7 @@ export const capabilities: Command<{ universe?: string }, Capabilities> = {
     notes: list('What else to know'),
   }),
   run: async (ctx, { universe }) => {
-    // native-sulfur: the session of its own (src/sulfur/session.ts) tells who acts (a human, a delegated agent, an operator).
+    // The server: the session of its own (src/sulfur/session.ts) tells who acts (a human, a delegated agent, an operator).
     const { actor, session } = await sulfurActor(ctx);
     const at = { env: ctx.profile().env };
     const notes: string[] = [];
