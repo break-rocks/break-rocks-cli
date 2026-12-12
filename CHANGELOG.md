@@ -28,6 +28,18 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
   its arguments and the account, and kept locally for 24 hours while the payment has no answer (README § Idempotent gem
   payments).
 
+### Internal
+
+- The removal of the former API layer starts (docs/former-api-layer-removal.md); no command, option, output, output
+  schema nor exit code changes. The 132 operations of the former contract no command sends (the server serves them, so
+  `doctor` counts as before) and the 92 types only they used are gone from `schema/api-v2/` (3,282 lines,
+  `theme-versions.graphql` included) and from its generated form; `npm run update:schema` no longer copies the former
+  contract (still `schema/experiences/`), and `npm run prune:former-contract` shrinks the copy as commands
+  move.
+- The `memes` commands are written against the schema the server serves and sent as they are, with no translation
+  (`served` in `apiCommand`, a view of the served schema keeping their answers and output schemas as they were); their
+  14 operations are gone from the copy of the former contract.
+
 ## [0.64.0] - 2026-12-12
 
 `specs/common` pinned on v192.15.0 and the API v2 contract resynced (`LongVideo.audioUrl`, `listening.graphql`, the AI

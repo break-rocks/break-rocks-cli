@@ -2025,23 +2025,20 @@ which makes the next version of a theme of the same name (`--version` is kept fo
 
 ### The API contract
 
-`schema/api-v2/*.graphql` is a versioned copy of the platform's API v2 contract (15
-SDL files, one per domain, with their `"""…"""` descriptions; specs v136.3.0, `schema/api-v2/VERSION`), the
-contract the CLI is built against. `src/api/schema.generated.ts` is its compact form, written by `npm run gen:schema`
-(never edited by hand): `scripts/gen-schema-lib.mjs` reads the files in the order of their names
-with the `graphql` package (descriptions and comments are not fields) and declares the
-AppSync scalars that the contract does not declare. To follow a new version of the contract:
-move the submodule `specs/common` to its tag (`git -C specs/common checkout vX.Y.Z`), then `npm run update:schema`
-(or `npm run update:schema -- <path> [vX.Y.Z]`, a local folder of the platform's specifications or of the
-`.graphql` files); it copies them, records the tag in `schema/api-v2/VERSION`
-then regenerates the compact form, and `test/api.test.ts` checks that it is up to date. From a checkout of the specs,
-it also copies `contracts/experiences/engines.json` and `definition.schema.json` into `schema/experiences/` (byte for
-byte) and writes `schema/experiences/index.json` (the version, and per engine the first definition of its test vectors),
-which the `experiences` commands read (§ Experience definitions). The
-commands that are
-an operation of the API take their options, their JSON schemas (help, `schema`, MCP tools) and the
-selection of their answer from it. `test/api.test.ts` checks, with `graphql` (a development dependency),
-that every document sent by every command is valid against the contract.
+Two schemas are read. `schema/sulfur/server.graphql` is the schema the server serves (`npm run update:sulfur-schema`
+copies it from a server checkout; `src/sulfur/schema.generated.ts` is its compact form, `npm run gen:sulfur-schema`).
+`schema/api-v2/*.graphql` is a copy of the former API contract (specs v192.15.0, `schema/api-v2/VERSION`), frozen and
+shrinking: `src/api/schema.generated.ts` is its compact form, written by `npm run gen:schema` (never edited by hand;
+`test/api.test.ts` checks that it is up to date). The commands written against the former contract have their requests
+translated to the served schema at run time; the migrated ones are written against the served schema and sent as they
+are (`served` in `src/api/command.ts`), and their operations are removed from the copy of the former contract.
+[docs/former-api-layer-removal.md](docs/former-api-layer-removal.md) tracks what is migrated and what is left.
+`npm run update:schema` copies `contracts/experiences/engines.json` and `definition.schema.json` of a checkout of the
+specs into `schema/experiences/` (byte for byte) and writes `schema/experiences/index.json` (the version, and per engine
+the first definition of its test vectors), which the `experiences` commands read (§ Experience definitions); it no
+longer copies the API contract. The commands that are an operation of the API take their options, their JSON schemas
+(help, `schema`, MCP tools) and the selection of their answer from their schema. `test/api.test.ts` checks, with
+`graphql` (a development dependency), that every document sent by every command is valid against the served schema.
 
 **Compatibility with a backend behind this CLI.** The API of an environment may be pinned on an older minor
 version of the specs than the CLI (a CLI released before the backend is deployed). AppSync then refuses, before
