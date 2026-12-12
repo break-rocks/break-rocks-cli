@@ -1,6 +1,8 @@
 // The commands that are one operation of the API (most of them): their input schema derived from
-// the arguments of the operation in the contract (names, types, enums, required ones), their answer
-// selected from its type, their output schema likewise. An account is given by its id or its
+// the arguments of the operation in its schema (names, types, enums, required ones), their answer
+// selected from its type, their output schema likewise. A command is written against the former API contract
+// (its request translated at run time by src/sulfur/talc.ts) or, once migrated, against the served schema
+// (`served: true`: sent as it is, docs/former-api-layer-removal.md). An account is given by its id or its
 // @handle (resolved with accountByHandle); a theme or a layout by "%universe/name"; an input object
 // by its JSON; a page (items, next) is followed with --all, bounded by --max.
 import { readFileSync } from 'node:fs';
@@ -10,7 +12,8 @@ import type { Command } from '../registry.js';
 import { camel, kebab, type JsonSchema, type ObjectSchema } from '../schema.js';
 import { requestIdOf } from '../ids.js';
 import { api } from '../session.js';
-import { documentOf, fieldsOf, inputSchema, isInputType, operation, outputSchema, pageItemType, selection, typeRef, type Operation, type OperationKind } from './graphql.js';
+import { sulfurApi } from '../sulfur/session.js';
+import { FORMER, SERVED, typeRef, type Contract, type Operation, type OperationKind } from './graphql.js';
 import { localPath } from '../local-files.js';
 
 /** What the arguments of the contract mean, when their name says it. */
@@ -30,6 +33,11 @@ type ArgView = { property: string; arg: string; path: string[]; schema: JsonSche
 export type ApiDef<O = unknown> = {
   name: string; summary: string; description?: string; examples: string[];
   kind: OperationKind; op: string;
+  /**
+   * Written against the schema the server serves (true: SERVED; or a view of it, SERVED.view), and sent as it is (no
+   * translation): see docs/former-api-layer-removal.md.
+   */
+  served?: true | Contract;
   /** The properties given as positionals (names of the command, after the renames). */
   positionals?: string[];
   /** A GraphQL argument (or a field of a flattened input: "input.universe") under another name in the command ("universe" → "in"). */
@@ -92,8 +100,14 @@ export async function accountIdOf(ctx: Context, value: string): Promise<string> 
   return data.accountByHandle.id;
 }
 
+/** The schema a command is written against: the served one, or the former API contract. */
+const contractOfDef = (def: Pick<ApiDef, 'served'>): Contract => (def.served === true ? SERVED : def.served ?? FORMER);
+/** How a command's request is sent: as it is (served), or through the translation of the former API layer. */
+const senderOf = (def: Pick<ApiDef, 'served'>): typeof api => (def.served ? sulfurApi : api);
+
 /** The arguments of an operation (and the fields of its flattened inputs) as the properties of a command. */
-export function argViews(def: Pick<ApiDef, 'kind' | 'op' | 'rename' | 'descriptions' | 'fixed' | 'defaults' | 'hide' | 'flatten'>): ArgView[] {
+export function argViews(def: Pick<ApiDef, 'kind' | 'op' | 'rename' | 'descriptions' | 'fixed' | 'defaults' | 'hide' | 'flatten' | 'served'>): ArgView[] {
+  const { operation, isInputType, fieldsOf, inputSchema } = contractOfDef(def);
   const op = operation(def.kind, def.op);
   const flatten = new Set(def.flatten ?? ['input']);
   const views: ArgView[] = [];
@@ -119,12 +133,12 @@ export function argViews(def: Pick<ApiDef, 'kind' | 'op' | 'rename' | 'descripti
 }
 
 /** The answer of a page followed to its end ([max] pages), its items together. */
-export async function pages(ctx: Context, document: string, field: string, variables: Record<string, unknown>, max: number) {
+export async function pages(ctx: Context, document: string, field: string, variables: Record<string, unknown>, max: number, send: typeof api = api) {
   const items: unknown[] = [];
   let next: unknown = variables.after ?? null;
   let first: Record<string, unknown> | undefined;
   for (let page = 0; page < max; page++) {
-    const data = await api<Record<string, Record<string, unknown> | null>>(ctx, document, { ...variables, after: next });
+    const data = await send<Record<string, Record<string, unknown> | null>>(ctx, document, { ...variables, after: next });
     const answer = data[field];
     if (!answer) break;
     first ??= answer;
@@ -161,7 +175,7 @@ const SCHEMA_OBJECTS = new Set<string>();
 
 /** A command that is one operation of the API. */
 /** Whether [path] ("input.change.territory") names an argument of [op] or a field of its inputs. */
-function pathExists(op: Operation, path: string): boolean {
+function pathExists(op: Operation, path: string, fieldsOf: Contract['fieldsOf']): boolean {
   const [arg, ...rest] = path.split('.');
   let type = op.args[arg];
   for (const field of rest) {
@@ -173,12 +187,15 @@ function pathExists(op: Operation, path: string): boolean {
 
 /** A definition that names what its operation does not have is an error of the CLI, found at load time (and by the tests). */
 function checkDef(def: ApiDef<unknown>, op: Operation, properties: Record<string, JsonSchema>): void {
-  const wrong = [...Object.keys(def.rename ?? {}), ...Object.keys(def.defaults ?? {}), ...(def.hide ?? []), ...Object.keys(def.fixed ?? {}), ...(def.flatten ?? [])].filter((p) => !pathExists(op, p));
+  const { fieldsOf } = contractOfDef(def);
+  const wrong = [...Object.keys(def.rename ?? {}), ...Object.keys(def.defaults ?? {}), ...(def.hide ?? []), ...Object.keys(def.fixed ?? {}), ...(def.flatten ?? [])].filter((p) => !pathExists(op, p, fieldsOf));
   const positionals = (def.positionals ?? []).map((p) => def.rename?.[p] ?? p.split('.').pop()!).filter((p) => !(p in properties));
   if (wrong.length || positionals.length) throw new Error(`${def.name}: ${op.name} has no ${[...wrong, ...positionals.map((p) => `property ${p}`)].join(', ')}`);
 }
 
 export function apiCommand<O = unknown>(def: ApiDef<O>): Command<Record<string, unknown>, O> {
+  const { operation, inputSchema, pageItemType, outputSchema, documentOf, selection } = contractOfDef(def);
+  const send = senderOf(def);
   const op = operation(def.kind, def.op);
   const views = argViews(def);
   for (const v of views) if (inputSchema(v.type).type === 'object') SCHEMA_OBJECTS.add(typeRef(v.type).name);
@@ -212,8 +229,8 @@ export function apiCommand<O = unknown>(def: ApiDef<O>): Command<Record<string, 
       if (def.confirm) await ctx.confirm(def.confirm(given));
       const doc = documentOf(op, Object.keys(vars).concat(paged && given.all ? ['after'] : []), def.select ?? selection(typeRef(op.type).name, depth));
       const data = paged && given.all
-        ? { [op.name]: await pages(ctx, doc, op.name, vars, (given.max as number | undefined) ?? 10) }
-        : await api<Record<string, unknown>>(ctx, doc, vars);
+        ? { [op.name]: await pages(ctx, doc, op.name, vars, (given.max as number | undefined) ?? 10, send) }
+        : await send<Record<string, unknown>>(ctx, doc, vars);
       return (def.map ? def.map(data[op.name], given) : data[op.name]) as O;
     },
     ...(def.text ? { text: (r: O, input: Record<string, unknown>) => (def.dry && isObject(r) && r.dryRun === true ? dryRunText(r) : def.text!(r, input)) } : {}),
