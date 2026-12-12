@@ -1,8 +1,10 @@
 // theme prompt, check, pack, unpack, typefaces: offline, but
 // `theme typefaces --online` (approvedTypefaces).
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join } from 'node:path';
+import type { Context } from '../context.js';
 import { cliRefusal, usageError } from '../errors.js';
+import { localPath } from '../local-files.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
 import { api } from '../session.js';
@@ -12,17 +14,16 @@ import { APPROVED_TYPEFACES } from '../theme/typefaces.js';
 import { documentOf, isZipName, openArchive } from '../theme/bundle.js';
 import { isSystemFile, readZip, writeZip, zipEntryBytes } from '../theme/zip.js';
 
-const at = (cwd: string, path: string) => resolve(cwd, path);
 function readText(path: string): string {
   if (!existsSync(path) || !statSync(path).isFile()) throw usageError('FILE_NOT_FOUND', `No file ${path}`, { path });
   return readFileSync(path, 'utf8');
 }
 /** The image files of [paths]: files as they are, folders by their images (not recursive). */
-function imageFiles(cwd: string, paths: readonly string[] = []): string[] {
+function imageFiles(ctx: Context, paths: readonly string[] = []): string[] {
   return paths.flatMap((p) => {
-    const full = at(cwd, p);
+    const full = localPath(ctx, p);
     if (!existsSync(full)) throw usageError('FILE_NOT_FOUND', `No file or folder ${p}`, { path: p });
-    if (statSync(full).isDirectory()) return readdirSync(full).filter((n) => /\.(jpe?g|png|webp|gif|heic|avif)$/i.test(n) && !isSystemFile(n)).map((n) => join(full, n));
+    if (statSync(full).isDirectory()) return readdirSync(full).filter((n) => /\.(jpe?g|png|webp|gif|heic|avif)$/i.test(n) && !isSystemFile(n)).map((n) => localPath(ctx, join(full, n)));
     return [full];
   });
 }
@@ -68,13 +69,13 @@ export const themeCheck: Command<{ file: string; images?: string[]; strict?: boo
   }),
   args: { positionals: ['file', 'images'] }, offline: true,
   run: (ctx, { file, images, strict }) => {
-    const path = at(ctx.io.cwd, file);
-    if (!isZipName(path)) return checkTheme(path, readText(path), imageFiles(ctx.io.cwd, images), !!strict);
+    const path = localPath(ctx, file);
+    if (!isZipName(path)) return checkTheme(path, readText(path), imageFiles(ctx, images), !!strict);
     // The archive of a theme, as the import of the apps reads it: its theme document and its images.
     if (!existsSync(path)) throw usageError('FILE_NOT_FOUND', `No file ${file}`, { path: file });
     const archive = openArchive(path);
     try {
-      const report = checkTheme(archive.document, readText(archive.document), [...archive.images, ...imageFiles(ctx.io.cwd, images)], !!strict);
+      const report = checkTheme(archive.document, readText(archive.document), [...archive.images, ...imageFiles(ctx, images)], !!strict);
       return { ...report, file: path, images: report.images.map((i) => (i.file ? { ...i, file: basename(i.file) } : i)), unusedFiles: report.unusedFiles.map((f) => basename(f)) };
     } finally { archive.close(); }
   },
@@ -102,11 +103,11 @@ export const themePack: Command<{ file: string; images?: string[]; out?: string;
   output: openObject({ out: str('The archive'), bytes: int('Its size'), entries: list('Its files', openObject({ path: str('Name'), bytes: int('Size') })), missing: list('References without a file'), check: openObject({ ok: bool('No error'), errors: int('Errors'), warnings: int('Warnings') }, 'The result of theme check') }),
   args: { positionals: ['file', 'images'] }, offline: true,
   run: (ctx, { file, images, out, force, allowMissing, allowInvalid }) => {
-    const path = at(ctx.io.cwd, file);
+    const path = localPath(ctx, file);
     const text = readText(path);
     let doc: Record<string, unknown>;
     try { doc = JSON.parse(text); } catch { throw usageError('THEME_FORMAT_INVALID', `${file} is not JSON`); }
-    const given = imageFiles(ctx.io.cwd, images);
+    const given = imageFiles(ctx, images);
     const files = given.length ? given : imagesBeside(path);
     const report = checkTheme(path, text, given);
     const refused = report.problems.filter((p) => p.severity === 'error' && p.code !== 'IMAGE_FILE_MISSING');
@@ -117,10 +118,10 @@ export const themePack: Command<{ file: string; images?: string[]; out?: string;
       const found = fileFor(ref.ref, files);
       if (!found) { missing.push(ref.ref); continue; }
       const name = basename(found);
-      if (!entries.some((e) => e.path.toLowerCase() === name.toLowerCase())) entries.push({ path: name, bytes: new Uint8Array(readFileSync(found)) });
+      if (!entries.some((e) => e.path.toLowerCase() === name.toLowerCase())) entries.push({ path: name, bytes: new Uint8Array(readFileSync(localPath(ctx, found))) });
     }
     if (missing.length && !allowMissing) throw cliRefusal('IMAGE_FILE_MISSING', `No file for ${missing.join(', ')}: give them, or --allow-missing`, { missing });
-    const target = at(ctx.io.cwd, out ?? `${typeof doc.name === 'string' && doc.name ? doc.name : basename(file).replace(/\.json$/i, '')}.zip`);
+    const target = localPath(ctx, out ?? `${typeof doc.name === 'string' && doc.name ? doc.name : basename(file).replace(/\.json$/i, '')}.zip`);
     if (existsSync(target) && !force) throw usageError('FILE_EXISTS', `${target} exists: --force to replace it`, { path: target });
     const zip = writeZip(entries);
     mkdirSync(dirname(target), { recursive: true });
@@ -147,12 +148,12 @@ export const themeUnpack: Command<{ archive: string; out?: string; force?: boole
   output: openObject({ out: str('The folder'), entries: list('The files written', openObject({ path: str('Path'), bytes: int('Size') })), document: str('The theme document, as the import of the apps chooses it (theme.json, else the only JSON)') }),
   args: { positionals: ['archive'] }, offline: true,
   run: (ctx, { archive, out, force }) => {
-    const path = at(ctx.io.cwd, archive);
+    const path = localPath(ctx, archive);
     if (!existsSync(path)) throw usageError('FILE_NOT_FOUND', `No file ${archive}`, { path: archive });
     const bytes = new Uint8Array(readFileSync(path));
     const entries = readZip(bytes);
-    const folder = at(ctx.io.cwd, out ?? basename(archive).replace(/\.zip$/i, ''));
-    const plan = entries.map((e) => ({ entry: e, target: join(folder, ...safeEntryPath(e.path)) }));
+    const folder = localPath(ctx, out ?? basename(archive).replace(/\.zip$/i, ''));
+    const plan = entries.map((e) => ({ entry: e, target: localPath(ctx, join(folder, ...safeEntryPath(e.path))) }));
     if (!force) for (const p of plan) if (existsSync(p.target)) throw usageError('FILE_EXISTS', `${p.target} exists: --force to replace it`, { path: p.target });
     const written: { path: string; bytes: number }[] = [];
     for (const { entry, target } of plan) {

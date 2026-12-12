@@ -5,6 +5,29 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+### Changed (breaking, MCP)
+
+- The MCP tools never run a local program: `exec` (the program of `--watch`) is no longer in their input schemas and a
+  call that gives it is refused `EXEC_NOT_ALLOWED`. `--exec` is unchanged at a terminal.
+- The MCP tools read and write local files (a text given as `@path`, `--file`, `--out`, images, videos, keys, folders)
+  only inside the work folder given to the server, `breakrocks mcp --work-dir <folder>` or `BREAKROCKS_MCP_WORK_DIR`,
+  never in the configuration folder of the CLI, links resolved before the check; without a work folder they use no
+  local file (`LOCAL_FILE_NOT_ALLOWED`). Before, a tool could read or write any file of the user, the session tokens
+  included. A `batch` through MCP no longer runs the commands kept for the terminal. Nothing changes at a terminal.
+- Through MCP, `wallet set` only lowers: a lower cap of the day or `extraUsage: false`; a higher cap or
+  `extraUsage: true` is refused `WALLET_CAP_RAISE_NOT_ALLOWED`, a new key or `fromEnv` `WALLET_CHANGE_NOT_ALLOWED`.
+  Before, an agent could raise its own cap up to 10,000 US dollars a day.
+- At a terminal, raising the cap of the day (above the current one, or above 5 US dollars for a first wallet) asks a
+  person to confirm it at an interactive terminal; `--yes` no longer does, and without a terminal the raise is refused
+  `WALLET_CAP_RAISE_NOT_ALLOWED`. Lowering it is unchanged.
+
+### Fixed
+
+- `gems send`, `gems topup` and `gems limit` no longer draw a new idempotency key at each run: a run again after a
+  network failure could pay twice. `--idempotency-key <uuid>` gives the key; by default it is derived from the command,
+  its arguments and the account, and kept locally for 24 hours while the payment has no answer (README § Idempotent gem
+  payments).
+
 ## [0.64.0] - 2026-12-12
 
 `specs/common` pinned on v192.15.0 and the API v2 contract resynced (`LongVideo.audioUrl`, `listening.graphql`, the AI

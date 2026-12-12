@@ -4,7 +4,6 @@
 // @handle (resolved with accountByHandle); a theme or a layout by "%universe/name"; an input object
 // by its JSON; a page (items, next) is followed with --all, bounded by --max.
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import type { Context } from '../context.js';
 import { usageError } from '../errors.js';
 import type { Command } from '../registry.js';
@@ -12,6 +11,7 @@ import { camel, kebab, type JsonSchema, type ObjectSchema } from '../schema.js';
 import { requestIdOf } from '../ids.js';
 import { api } from '../session.js';
 import { documentOf, fieldsOf, inputSchema, isInputType, operation, outputSchema, pageItemType, selection, typeRef, type Operation, type OperationKind } from './graphql.js';
+import { localPath } from '../local-files.js';
 
 /** What the arguments of the contract mean, when their name says it. */
 export const ARG_DESCRIPTIONS: Record<string, string> = {
@@ -147,7 +147,7 @@ export async function variablesOf(ctx: Context, views: ArgView[], input: Record<
     else if (leaf === 'accountIds' && Array.isArray(value)) value = await Promise.all(value.map((a) => accountIdOf(ctx, String(a))));
     else if (named === 'ThemeRefInput' || named === 'LayoutRefInput') value = typeRef(v.type).list && Array.isArray(value) ? value.map((x) => refOf(x, v.property)) : refOf(value, v.property);
     else if (named === 'AWSJSON') {
-      if (typeof value === 'string' && value.startsWith('@')) value = readFileSync(resolve(ctx.io.cwd, value.slice(1)), 'utf8');
+      if (typeof value === 'string' && value.startsWith('@')) value = readFileSync(localPath(ctx, value.slice(1)), 'utf8');
       value = typeof value === 'string' ? value : JSON.stringify(value);
     }
     else if (typeRef(v.type).list === false && typeof value === 'string' && SCHEMA_OBJECTS.has(named)) {

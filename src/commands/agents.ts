@@ -3,7 +3,6 @@
 // device (D-235). A private key goes to the system keychain (or a 0600 file) and is never printed; a
 // delegated agent cannot manage agents, which the CLI says before calling.
 import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { checkProfileName, isEnvironment, writePrivate } from '../config.js';
 import { privateKeyFrom } from '../keys.js';
 import { checkLocalName, forgetLocalAgent, localAgents, readLocalAgent, requireLocalAgent, saveLocalAgent, type LocalAgent } from '../local-agents.js';
@@ -15,6 +14,7 @@ import { uuidv7 } from '../ids.js';
 import { api, requireOperator } from '../session.js';
 import { forgetSulfurSession } from '../sulfur/session.js';
 import type { Payment } from '../x402.js';
+import { localPath } from '../local-files.js';
 
 export const INTERACTIONS = ['channels', 'directMessages', 'follow', 'groupChats', 'joinPrivateUniverses', 'post', 'reply', 'repost'] as const;
 const AGENT_FIELDS = 'id name status interactions universes createdAt credentialsUpdatedAt suspendedAt deactivatedAt';
@@ -54,7 +54,7 @@ type CreatedResult = Omit<Credentials, 'privateKey'> & { localAgent: string; key
 function keep(ctx: Context, credentials: Credentials, local: string, out: string | undefined, saveProfile?: string, createdAt?: string): CreatedResult {
   const { privateKey, ...rest } = credentials;
   const operator = ctx.profile();
-  const file = out ? resolve(ctx.io.cwd, out) : undefined;
+  const file = out ? localPath(ctx, out) : undefined;
   if (file) writePrivate(file, privateKey.endsWith('\n') ? privateKey : `${privateKey}\n`);
   const stored = saveLocalAgent(ctx, { name: local, operatorId: credentials.operatorId, agentId: credentials.agentId, env: operator.env, ...(operator.cell ? { cell: operator.cell } : {}), createdAt: createdAt ?? new Date(ctx.now()).toISOString() }, privateKey, file);
   if (saveProfile) {
@@ -76,7 +76,7 @@ export const agentsCreate: Command<{ name: string; interactions?: string[]; univ
     const local = checkLocalName(localName ?? name);
     if (readLocalAgent(ctx.store, local)) throw usageError('LOCAL_AGENT_EXISTS', `A local agent "${local}" is on this device: breakrocks agents forget ${local}, or --local-name`, { agent: local });
     if (saveProfile) { checkProfileName(saveProfile); if (ctx.store.profile(saveProfile)) throw usageError('PROFILE_EXISTS', `The profile "${saveProfile}" exists`, { profile: saveProfile }); }
-    if (out && existsSync(resolve(ctx.io.cwd, out))) throw usageError('FILE_EXISTS', `${out} exists`, { path: out });
+    if (out && existsSync(localPath(ctx, out))) throw usageError('FILE_EXISTS', `${out} exists`, { path: out });
     // The answer holds a private key: never kept by the platform, a replay creates again (DELEGATED_AGENT_NAME_TAKEN).
     const vars: Record<string, unknown> = { name, ...(interactions ? { interactions } : {}), ...(universes ? { universes } : {}), requestId: uuidv7(ctx.now()) };
     const data = await api<{ createDelegatedAgent: Credentials }>(ctx, `mutation($name: String!, $interactions: [DelegatedAgentInteraction!], $universes: [String!], $requestId: ID!) { createDelegatedAgent(name: $name, interactions: $interactions, universes: $universes, requestId: $requestId) { agentId operatorId algorithm privateKey signInUrl agent { ${AGENT_FIELDS} } } }`, vars);
@@ -215,7 +215,7 @@ export const agentsImport: Command<{ name: string; operator: string; agent: stri
   run: async (ctx, { name, operator, agent, key, deleteFile }) => {
     checkLocalName(name);
     if (readLocalAgent(ctx.store, name)) throw usageError('LOCAL_AGENT_EXISTS', `A local agent "${name}" is on this device: breakrocks agents forget ${name} first`, { agent: name });
-    const file = resolve(ctx.io.cwd, key);
+    const file = localPath(ctx, key);
     if (!existsSync(file)) throw usageError('KEY_MISSING', `No key at ${key}`, { path: key });
     const pem = readFileSync(file, 'utf8');
     privateKeyFrom(pem, key);

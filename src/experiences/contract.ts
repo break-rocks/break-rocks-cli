@@ -6,12 +6,13 @@
 // Nothing about an engine is written in the code: an engine the registry and the template carry (visit/1 tomorrow)
 // works as soon as the copy holds it.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import type { Context } from '../context.js';
 import { usageError } from '../errors.js';
 import engines from '../../schema/experiences/engines.json' with { type: 'json' };
 import definition from '../../schema/experiences/definition.schema.json' with { type: 'json' };
 import index from '../../schema/experiences/index.json' with { type: 'json' };
+import { localPath } from '../local-files.js';
 
 export type Json = Record<string, unknown>;
 /** An engine of the registry (engines.json). */
@@ -42,24 +43,26 @@ function readJson(path: string): Json {
 /** The contract the CLI carries, or the one of [folder] (--contract): a checkout of the specs, its contracts/experiences, or a copy of schema/experiences. */
 export function loadContract(ctx: Context, folder?: string): Contract {
   if (!folder) return BUILT_IN;
-  const given = resolve(ctx.io.cwd, folder);
+  const given = localPath(ctx, folder);
+  // Every file of the folder through localPath too: in the MCP server, a name of the registry never leads outside the work folder.
+  const inside = (...parts: string[]) => localPath(ctx, join(...parts));
   const dir = [given, join(given, 'contracts', 'experiences')].find((d) => existsSync(join(d, 'engines.json')) && existsSync(join(d, 'definition.schema.json')));
   if (!dir) throw usageError('CONTRACT_NOT_FOUND', `${folder}: no engines.json and definition.schema.json (a checkout of the specs, its contracts/experiences folder, or a copy of schema/experiences)`, { path: folder });
-  const registry = readJson(join(dir, 'engines.json'));
+  const registry = readJson(inside(dir, 'engines.json'));
   if (!Array.isArray(registry.engines)) throw usageError('CONTRACT_INVALID', `${join(dir, 'engines.json')}: no "engines" list`, { path: folder });
   const list = registry.engines as Engine[];
   // The examples: from the test vectors the registry names, else from the index of a copy of schema/experiences.
-  const copied = existsSync(join(dir, 'index.json')) ? readJson(join(dir, 'index.json')) : {};
+  const copied = existsSync(join(dir, 'index.json')) ? readJson(inside(dir, 'index.json')) : {};
   const examples: Record<string, Example> = { ...(isObject(copied.examples) ? copied.examples as Record<string, Example> : {}) };
   for (const e of list) {
-    const file = e.vectors ? join(dir, e.vectors) : undefined;
+    const file = e.vectors ? inside(dir, e.vectors) : undefined;
     if (!file || !existsSync(file) || !statSync(file).isFile()) continue;
     const defs = readJson(file).definitions;
     const first = isObject(defs) ? Object.entries(defs)[0] : undefined;
     if (first && isObject(first[1])) examples[keyOf(e)] = { file: e.vectors!, key: first[0], document: first[1] };
   }
-  const version = typeof copied.version === 'string' ? copied.version : readdirSync(dir).includes('VERSION') ? readFileSync(join(dir, 'VERSION'), 'utf8').trim() : folder;
-  return { version, source: dir, engines: list, definition: readJson(join(dir, 'definition.schema.json')), examples };
+  const version = typeof copied.version === 'string' ? copied.version : readdirSync(dir).includes('VERSION') ? readFileSync(inside(dir, 'VERSION'), 'utf8').trim() : folder;
+  return { version, source: dir, engines: list, definition: readJson(inside(dir, 'definition.schema.json')), examples };
 }
 
 export const keyOf = (e: { name: string; version: number }) => `${e.name}/${e.version}`;
