@@ -14,6 +14,12 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
   never in the configuration folder of the CLI, links resolved before the check; without a work folder they use no
   local file (`LOCAL_FILE_NOT_ALLOWED`). Before, a tool could read or write any file of the user, the session tokens
   included. A `batch` through MCP no longer runs the commands kept for the terminal. Nothing changes at a terminal.
+- Through MCP, `wallet set` only lowers: a lower cap of the day or `extraUsage: false`; a higher cap or
+  `extraUsage: true` is refused `WALLET_CAP_RAISE_NOT_ALLOWED`, a new key or `fromEnv` `WALLET_CHANGE_NOT_ALLOWED`.
+  Before, an agent could raise its own cap up to 10,000 US dollars a day.
+- At a terminal, raising the cap of the day (above the current one, or above 5 US dollars for a first wallet) asks a
+  person to confirm it at an interactive terminal; `--yes` no longer does, and without a terminal the raise is refused
+  `WALLET_CAP_RAISE_NOT_ALLOWED`. Lowering it is unchanged.
 
 ### Fixed
 

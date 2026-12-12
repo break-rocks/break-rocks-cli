@@ -2106,7 +2106,8 @@ breakrocks --profile herald capabilities --json
 The CLI itself signs the transfer authorisation (`@x402/core`, `@x402/evm`, `exact` scheme) with the
 profile's wallet key: 402 → `PAYMENT-SIGNATURE` → `PAYMENT-RESPONSE` (`payments.md`). USDC
 on Base Sepolia in dev and staging, on Base in production. Safeguards: `--max-usd` per command
-($1 by default), `wallet set --max-usd-per-day` per profile and per UTC day ($5 by default), the
+($1 by default), `wallet set --max-usd-per-day` per profile and per UTC day ($5 by default; raised only by a person
+at an interactive terminal who confirms it, never with `--yes` alone: `WALLET_CAP_RAISE_NOT_ALLOWED`), the
 confirmation (`--yes`), the log `payments/<profile>.json` (a payment counts from its signature,
 unless the platform refuses). An unknown asset or network is never signed
 (`PAYMENT_ASSET_UNKNOWN`).
@@ -2226,6 +2227,9 @@ only.
   (relative paths from it), never in the configuration folder of the CLI (its sessions, keys and payments), every link
   followed before the check; without a work folder, no local file at all (`LOCAL_FILE_NOT_ALLOWED`). A `batch` through
   MCP runs no command kept for the terminal (`login`, `config set`, `update`…). At a terminal nothing changes;
+- **the cap of the wallet is only lowered**: through MCP, `wallet set` takes a lower `maxUsdPerDay` or
+  `extraUsage: false`, never a higher cap nor `extraUsage: true` (`WALLET_CAP_RAISE_NOT_ALLOWED`), nor a new key
+  (`WALLET_CHANGE_NOT_ALLOWED`): a person raises the cap at a terminal;
 - **media licenses** (0.19.0): a delegated agent declares the media license of every video it posts (`license`,
   `attribution` of `breakrocks_post`, `breakrocks_reply`, `breakrocks_quote`, `breakrocks_drafts_save`); its
   video quota is its own and never paid;
