@@ -198,7 +198,7 @@ deviations), which the command then reports with the server's code.
 | `logout` | works | yes | (own: auth, me) | native-sulfur's own auth |
 | `whoami` | works | yes | (own: auth, me) | native-sulfur's own auth |
 | `me session` | works |  | (own: auth, me) | native-sulfur's own auth |
-| `me capabilities` | adapted | yes | me, delegatedAgentAllowance, myUsage | adapted: me |
+| `me capabilities` | adapted | yes | universe, myStandingIn, me, delegatedAgentAllowance, myUsage | adapted: me |
 | `me measures` | works | yes | myPlatformMeasures |  |
 | `me measures appeal` | works |  | appealPlatformMeasure |  |
 | `me measures counter-notice` | works |  | fileCounterNotice |  |
@@ -433,8 +433,8 @@ deviations), which the command then reports with the server's code.
 | `lives end` | works |  | endLive |  |
 | `lives list` | works |  | livesNow |  |
 | `lives following` | works |  | myLivesNow |  |
-| `lives watch` | works |  | post |  |
-| `lives allowance` | works |  | myLiveAllowance, post |  |
+| `lives watch` | works |  | post | written against the served schema |
+| `lives allowance` | works |  | myLiveAllowance | written against the served schema |
 | `posts alt` | works |  | setImageAlt |  |
 | `posts mask` | works |  | maskPostMedia |  |
 | `posts suggested-alt` | works |  | suggestedAlt |  |
@@ -884,13 +884,13 @@ deviations), which the command then reports with the server's code.
 | `gift-codes buy` | works | yes | buyGiftCode |  |
 | `gift-codes redeem` | works |  | redeemGiftCode |  |
 | `gift-codes refund` | works |  | refundGiftCode |  |
-| `gems offer` | works |  | gemOffer |  |
-| `gems balance` | works |  | myGemBalance |  |
-| `gems send` | works |  | sendGem, startGemPayment |  |
-| `gems topup` | works |  | startGemPayment |  |
-| `gems sent` | works |  | myGemsSent |  |
-| `gems statement` | works |  | myGemStatement |  |
-| `gems limit` | works |  | setGemSpendingLimit |  |
+| `gems offer` | works |  | gemOffer | written against the served schema |
+| `gems balance` | works |  | myGemBalance | written against the served schema |
+| `gems send` | works |  | sendGem, startGemPayment | written against the served schema |
+| `gems topup` | works |  | startGemPayment | written against the served schema |
+| `gems sent` | works |  | myGemsSent | written against the served schema |
+| `gems statement` | works |  | myGemStatement | written against the served schema |
+| `gems limit` | works |  | setGemSpendingLimit | written against the served schema |
 | `ads campaigns` | works | yes | myAdCampaigns |  |
 | `ads show` | works |  | adCampaign |  |
 | `ads create` | works |  | createAdCampaign |  |
@@ -923,11 +923,11 @@ deviations), which the command then reports with the server's code.
 | `config remove` | offline |  |  | no platform request |
 | `config set` | offline |  |  | no platform request |
 | `config unset` | offline |  |  | no platform request |
-| `usage` | works | yes | universe, myStandingIn, delegatedAgentAllowance, myUsage |  |
+| `usage` | works | yes | delegatedAgentAllowance, myUsage | written against the served schema |
 | `doctor` | works | yes | (own: auth, me) | native-sulfur's own auth |
 | `share` | works |  |  | no API operation found by the scan: not checked |
-| `links shorten` | works | yes | createShortLink |  |
-| `links resolve` | works |  | shortLink |  |
+| `links shorten` | works | yes | createShortLink | written against the served schema |
+| `links resolve` | works |  | shortLink | written against the served schema |
 | `batch` | works |  |  | no API operation found by the scan: not checked |
 | `mcp` | offline | yes |  | no platform request |
 

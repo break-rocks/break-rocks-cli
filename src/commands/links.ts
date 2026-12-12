@@ -1,7 +1,8 @@
 // Short links and pre-filled experience links (specs v156.0.0, D-510, D-512 (9), (10); contracts/urls.md § Pre-filled
 // links, contracts/experiences.md § Pre-filled link keys, experiences/experience-sharing.feature).
 // - links shorten / links resolve: /go/<code>, a record of the platform kept for ever (createShortLink, shortLink), 100 per
-//   account and UTC day (SHORT_LINK_RATE_LIMITED, errorInfo.retryAt).
+//   account and UTC day (SHORT_LINK_RATE_LIMITED, errorInfo.retryAt). Written against the schema the server serves, sent
+//   as they are (experiences prefill build --short and open with them).
 // - experiences prefill keys / build / open: the link /new/<template>/v/<key>=<value>;…?after=<address> of a creation
 //   template, offline and from the catalogue the CLI carries; building or opening one creates nothing (the apps create at
 //   the confirmation of their guided sheet, which asks the owner, the place of discussion and the name the link never
@@ -12,8 +13,8 @@ import { acceptsText, buildLink, CATALOGUE, keysOf, MAX_LINK, openLink, prefille
 import { uuidv7 } from '../ids.js';
 import type { Command } from '../registry.js';
 import { bool, list, object, openObject, str } from '../schema.js';
-import { api } from '../session.js';
 import { webOrigin } from '../endpoints.js';
+import { sulfurApi } from '../sulfur/session.js';
 import { served } from './explore-map.js';
 
 const SINCE = 'v156.0.0';
@@ -45,13 +46,13 @@ function rateLimited(error: unknown): unknown {
 
 async function createShortLink(ctx: Context, url: string): Promise<ShortLink> {
   try {
-    const r = await served('the short links', async () => (await api<{ createShortLink: ShortLink | null }>(ctx, 'mutation($u: String!, $r: ID!) { createShortLink(url: $u, requestId: $r) { code url } }', { u: url, r: uuidv7(ctx.now()) })).createShortLink, SINCE);
+    const r = await served('the short links', async () => (await sulfurApi<{ createShortLink: ShortLink | null }>(ctx, 'mutation($u: String!, $r: ID!) { createShortLink(url: $u, requestId: $r) { code url } }', { u: url, r: uuidv7(ctx.now()) })).createShortLink, SINCE);
     if (!r) throw platformRefusal('SHORT_LINK_TARGET_INVALID', `No short link for ${url}`);
     return r;
   } catch (error) { throw rateLimited(error); }
 }
 async function readShortLink(ctx: Context, code: string): Promise<ShortLink> {
-  const r = await served('the short links', async () => (await api<{ shortLink: ShortLink | null }>(ctx, 'query($c: String!) { shortLink(code: $c) { code url } }', { c: code })).shortLink, SINCE);
+  const r = await served('the short links', async () => (await sulfurApi<{ shortLink: ShortLink | null }>(ctx, 'query($c: String!) { shortLink(code: $c) { code url } }', { c: code })).shortLink, SINCE);
   if (!r) throw platformRefusal('SHORT_LINK_NOT_FOUND', `No short link /go/${code}: the link is not found`, { shortCode: code });
   return r;
 }

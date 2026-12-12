@@ -6,7 +6,7 @@ import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
 import { api } from '../session.js';
 import { DEFAULT_MAX_USD_PER_DAY, formatUsdc, networkOf, spentToday } from '../x402.js';
-import { ensureSulfurSession, sulfurActorOf } from '../sulfur/session.js';
+import { ensureSulfurSession, sulfurActorOf, sulfurApi } from '../sulfur/session.js';
 
 // API v2 holds what only the account reads of itself in Account.own (null on the read of another account):
 // flattened here, so that whoami and capabilities answer as before.
@@ -50,11 +50,12 @@ export const usage: Command<Record<string, never>, UsageResult> = {
   input: object({}),
   output: openObject({ actor: str('human, operator or delegated-agent'), tier: { type: ['string', 'null'], description: 'Usage tier' }, minute: windowSchema, hour: windowSchema, quota: windowSchema, byCategory: list('Units by category', openObject({ category: str('Category'), hour: int('This hour'), quota: { type: ['integer', 'null'] } })), allowance: openObject({ allowance: int('Delegated agents allowed'), operated: int('Operated'), createdLast24Hours: int('Created in 24 hours') }) }),
   run: async (ctx) => {
-    // native-sulfur: the session of its own (src/sulfur/session.ts) tells who acts; the usage through the seam.
+    // native-sulfur: the session of its own (src/sulfur/session.ts) tells who acts; the usage written against the schema
+    // the server serves, sent as it is.
     const { actor } = await sulfurActor(ctx);
-    const { myUsage } = await api<{ myUsage: Usage }>(ctx, USAGE);
+    const { myUsage } = await sulfurApi<{ myUsage: Usage }>(ctx, USAGE);
     let allowance: Allowance | undefined;
-    if (actor === 'operator') allowance = (await api<{ delegatedAgentAllowance: Allowance | null }>(ctx, '{ delegatedAgentAllowance { allowance operated createdLast24Hours } }')).delegatedAgentAllowance ?? undefined;
+    if (actor === 'operator') allowance = (await sulfurApi<{ delegatedAgentAllowance: Allowance | null }>(ctx, '{ delegatedAgentAllowance { allowance operated createdLast24Hours } }')).delegatedAgentAllowance ?? undefined;
     return { actor, tier: myUsage.tier, minute: remaining(myUsage.minute), hour: remaining(myUsage.hour), quota: remaining(myUsage.quota), byCategory: myUsage.byCategory, ...(allowance ? { allowance } : {}) };
   },
 };
@@ -70,23 +71,6 @@ type Capabilities = {
   universe?: { name: string; [k: string]: unknown };
   notes: string[];
 };
-
-/** What the API tells the reader of a universe: its role, its residence, why it may not join (the moderation and the governance follow the role). */
-async function inUniverse(ctx: Context, universe: string): Promise<Capabilities['universe']> {
-  const out: { name: string; [k: string]: unknown } = { name: universe };
-  try {
-    const u = (await api<{ universe: Record<string, unknown> | null }>(ctx, 'query($n: String!) { universe(name: $n) { name exists private myRole myReaderRole joinMode joinRefusal canJoinAt conditionsAccepted conditionsVersion residentCount memberCount } }', { n: universe })).universe;
-    Object.assign(out, u ?? { exists: false });
-  } catch (error) { out.error = error instanceof CliError ? error.code : String(error); }
-  try {
-    out.residence = (await api<{ myStandingIn: { residence: unknown } | null }>(ctx, `query($u: String!) { myStandingIn(universe: $u) { residence ${selection('Residence', 1)} } }`, { u: universe })).myStandingIn?.residence ?? null;
-  } catch (error) { out.residence = { error: error instanceof CliError ? error.code : String(error) }; }
-  // Who sees the reader by name among the present residents of the universe discussions (specs v122.0.0): null where the API does not serve it yet.
-  try {
-    out.presenceVisibility = (await api<{ myStandingIn: { presenceVisibility: string } | null }>(ctx, 'query($u: String!) { myStandingIn(universe: $u) { presenceVisibility } }', { u: universe })).myStandingIn?.presenceVisibility ?? null;
-  } catch { out.presenceVisibility = null; }
-  return out;
-}
 
 export const capabilities: Command<{ universe?: string }, Capabilities> = {
   name: 'capabilities', summary: 'What the profile may do now: its restrictions, its limits left, the state of its operator',
@@ -159,3 +143,20 @@ export const capabilities: Command<{ universe?: string }, Capabilities> = {
     };
   },
 };
+
+/** What the API tells the reader of a universe: its role, its residence, why it may not join (the moderation and the governance follow the role). */
+async function inUniverse(ctx: Context, universe: string): Promise<Capabilities['universe']> {
+  const out: { name: string; [k: string]: unknown } = { name: universe };
+  try {
+    const u = (await api<{ universe: Record<string, unknown> | null }>(ctx, 'query($n: String!) { universe(name: $n) { name exists private myRole myReaderRole joinMode joinRefusal canJoinAt conditionsAccepted conditionsVersion residentCount memberCount } }', { n: universe })).universe;
+    Object.assign(out, u ?? { exists: false });
+  } catch (error) { out.error = error instanceof CliError ? error.code : String(error); }
+  try {
+    out.residence = (await api<{ myStandingIn: { residence: unknown } | null }>(ctx, `query($u: String!) { myStandingIn(universe: $u) { residence ${selection('Residence', 1)} } }`, { u: universe })).myStandingIn?.residence ?? null;
+  } catch (error) { out.residence = { error: error instanceof CliError ? error.code : String(error) }; }
+  // Who sees the reader by name among the present residents of the universe discussions (specs v122.0.0): null where the API does not serve it yet.
+  try {
+    out.presenceVisibility = (await api<{ myStandingIn: { presenceVisibility: string } | null }>(ctx, 'query($u: String!) { myStandingIn(universe: $u) { presenceVisibility } }', { u: universe })).myStandingIn?.presenceVisibility ?? null;
+  } catch { out.presenceVisibility = null; }
+  return out;
+}

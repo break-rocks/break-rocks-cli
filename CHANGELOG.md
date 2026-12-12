@@ -39,6 +39,13 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 - The `memes` commands are written against the schema the server serves and sent as they are, with no translation
   (`served` in `apiCommand`, a view of the served schema keeping their answers and output schemas as they were); their
   14 operations are gone from the copy of the former contract.
+- The `gems` commands, `lives watch`, `lives allowance`, `links shorten`, `links resolve` and `usage` are written against
+  the schema the server serves and sent as they are (the short links of `experiences prefill build --short` and
+  `experiences prefill open` with them); their documents, answers and output schemas are byte for byte the same. Their
+  10 operations and the 18 types only they used are gone from the copy of the former contract (509 lines);
+  `npm run prune:former-contract` learns the sources and operations written against the served schema. `lives start`,
+  `lives end`, `lives list`, `lives following` and `search` stay translated: their former answer has fields the server
+  does not serve (docs/former-api-layer-removal.md § Blocked).
 
 ## [0.64.0] - 2026-12-12
 

@@ -3054,16 +3054,3 @@ input ContestHighlightInput {
   allowed: Boolean!
 }
 
-"""
-Since D-510 (contracts/urls.md § Pre-filled links): a short link, /go/<code>, a record of the platform kept for ever.
-"""
-type ShortLink {
-  """
-  The 10 letters and digits after /go/.
-  """
-  code: String!
-  """
-  The path and query of the URL it stands for.
-  """
-  url: String!
-}
