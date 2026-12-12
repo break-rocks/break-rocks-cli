@@ -1,5 +1,5 @@
 // The commands of the sign-in and the sessions (the server's own auth): login, logout, whoami, doctor, operator login and
-// agent login. Every other command sends its requests through the seam of src/sulfur/former-api.ts (src/session.ts api()).
+// agent login.
 import { paint } from '../colour.js';
 import type { Environment } from '../config.js';
 import { usageError } from '../errors.js';
@@ -10,13 +10,11 @@ import { codeMissing, deviceSignIn, emailFinish, emailStart, forgetPendingEmail,
 import { ensureSulfurSession, forgetSulfurSession, readSulfurSession, saveSulfurSession, sulfurActorOf, sulfurApi, type SulfurSession } from './session.js';
 import { agentFromEnv } from '../session.js';
 import type { Context } from '../context.js';
-import { CONTRACT } from '../api/graphql.js';
 import { VERSION } from '../version.js';
 import { sulfurBase } from './http.js';
 import { describeNetwork, proxyFor, redactUrl, type NetworkSettings } from '../network.js';
 import { apiRequest } from '../transport.js';
 import { SERVER } from './schema.generated.js';
-import { ADAPTERS, REPLACED_BY_DESIGN } from './former-api.js';
 
 
 type SessionView = { kind: string; method: string; signedInAt: string; accessExpiresAt: string; storage: string; note: string };
@@ -209,25 +207,13 @@ const agentLogin = (name: 'operator login' | 'agent login'): Command<Record<stri
 // ---- doctor ----
 
 type Check = { name: string; status: 'ok' | 'warn' | 'fail' | 'skip'; detail: string; code?: string };
-type DoctorResult = { ok: boolean; version: string; backend: 'sulfur'; serverSchema?: string; profile: string; env: string; checks: Check[]; missingFields: string[]; missingDeprecatedFields: string[]; missingOperations: string[]; replacedOperations: { operation: string; by: string }[] };
-
-/**
- * The operations of the API v2 contract the server neither serves nor adapts: those not served yet (their commands answer
- * NOT_AVAILABLE), and apart those it replaced by design or the contract marks deprecated (their replacement served).
- */
-export function unservedOperations(): { missing: string[]; replaced: { operation: string; by: string }[] } {
-  const deprecated = new Set(CONTRACT.deprecated ?? []);
-  const all = [...Object.keys(CONTRACT.query).filter((q) => !SERVER.query[q] && !ADAPTERS[q]).map((q) => `Query.${q}`), ...Object.keys(CONTRACT.mutation).filter((m) => !SERVER.mutation[m] && !ADAPTERS[m]).map((m) => `Mutation.${m}`)];
-  const replaced = all.flatMap((o) => (REPLACED_BY_DESIGN[o] ? [{ operation: o, by: REPLACED_BY_DESIGN[o] }] : deprecated.has(o) ? [{ operation: o, by: 'deprecated by the contract' }] : []));
-  const apart = new Set(replaced.map((r) => r.operation));
-  return { missing: all.filter((o) => !apart.has(o)), replaced };
-}
+type DoctorResult = { ok: boolean; version: string; backend: 'sulfur'; serverSchema?: string; profile: string; env: string; checks: Check[] };
 
 export const doctor: Command<Record<string, never>, DoctorResult> = {
-  name: 'doctor', summary: 'Check what keeps the CLI from working: the profile, the network, the session, the API, the operations it serves',
+  name: 'doctor', summary: 'Check what keeps the CLI from working: the profile, the network, the session, the API',
   examples: ['breakrocks doctor', 'breakrocks doctor --json'],
   input: object({}),
-  output: openObject({ ok: bool('Nothing fails'), version: str('The CLI'), backend: str('sulfur'), serverSchema: str('The server commit of the schema the CLI fits its requests to'), profile: str('The profile'), env: str('Environment'), checks: { type: 'array', items: openObject({ name: str('What'), status: str('ok, warn, fail or skip'), detail: str('Why') }) }, missingOperations: { type: 'array', items: { type: 'string' }, description: 'Operations of the API v2 contract the server does not serve yet (NOT_AVAILABLE)' }, replacedOperations: { type: 'array', items: openObject({ operation: str('Query.<field> or Mutation.<field>'), by: str('What replaces it, or "deprecated by the contract"') }), description: 'Operations of the API v2 contract the server replaced by design or that the contract marks deprecated' } }),
+  output: openObject({ ok: bool('Nothing fails'), version: str('The CLI'), backend: str('sulfur'), serverSchema: str('The server commit of the schema the CLI is built on'), profile: str('The profile'), env: str('Environment'), checks: { type: 'array', items: openObject({ name: str('What'), status: str('ok, warn, fail or skip'), detail: str('Why') }) }}),
   run: async (ctx) => {
     const checks: Check[] = [];
     const profile = ctx.profile();
@@ -274,9 +260,7 @@ export const doctor: Command<Record<string, never>, DoctorResult> = {
         checks.push({ name: 'api', status: 'fail', code: (e as { code?: string }).code, detail: (e as Error).message });
       }
     } else checks.push({ name: 'api', status: 'skip', detail: 'no session' });
-    const { missing, replaced } = unservedOperations();
-    checks.push({ name: 'operations', status: missing.length ? 'warn' : 'ok', detail: `${missing.length} operations of the API v2 contract not served by the server yet (schema of ${SERVER.version ?? '?'}): their commands answer NOT_AVAILABLE; ${replaced.length} more replaced by design or deprecated by the contract (docs/sulfur.md; --json lists both)` });
-    return { ok: !checks.some((c) => c.status === 'fail'), version: VERSION, backend: 'sulfur', ...(SERVER.version ? { serverSchema: SERVER.version } : {}), profile: ctx.profileName, env, checks, missingFields: [], missingDeprecatedFields: [], missingOperations: missing, replacedOperations: replaced };
+    return { ok: !checks.some((c) => c.status === 'fail'), version: VERSION, backend: 'sulfur', ...(SERVER.version ? { serverSchema: SERVER.version } : {}), profile: ctx.profileName, env, checks };
   },
   text: (r) => [...r.checks.map((c) => `${c.status === 'ok' ? paint.ok('ok  ') : c.status === 'fail' ? paint.error('fail') : paint.dim(c.status.padEnd(4))} ${c.name}: ${c.detail}`), r.ok ? paint.ok('Nothing keeps the CLI from working on the server') : paint.error('Something keeps the CLI from working on the server')].join('\n'),
   quiet: (r) => (r.ok ? 'ok' : 'fail'),

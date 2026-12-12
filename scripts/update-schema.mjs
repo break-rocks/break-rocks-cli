@@ -4,9 +4,6 @@
 // validates with, copied with the references to the internal notes taken out of their descriptions, scripts/public-text.mjs),
 // and index.json, written here: the version of the specs and, per engine, the
 // first definition of its test vectors (contracts/experiences/vectors/*.json), the example of `experiences prompt`.
-// schema/api-v2/, the copy of the former API contract (v192.15.0), is no longer copied: it only shrinks, as the commands
-// move to the served schema (docs/former-api-layer-removal.md; npm run gen:schema regenerates src/api/schema.generated.ts
-// from it).
 // Usage: npm run update:schema [-- <path> [<vX.Y.Z>]]
 //   <path> (default: specs/common, the submodule of the specifications pinned on a tag) is a local checkout of the
 //   platform specifications. Nothing is fetched: the copy is the files given, committed with the CLI.

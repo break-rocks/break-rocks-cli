@@ -12,11 +12,12 @@ import { usageError } from '../errors.js';
 import { whileProcessing } from '../media.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
-import { api } from '../session.js';
 import { WATCH_PROPERTIES, watchItems, type WatchInput } from '../watch.js';
 import { pointOf } from './geo.js';
 import { composeProps, dryRunOf, plan, sendMedia, wait, type ComposeInput, type Plan } from './publish.js';
 import { accountChannel, instantOf, liveOf } from './read.js';
+import { sulfurApi } from '../sulfur/session.js';
+import { settingsBut } from './navigation.js';
 
 const MESSAGE = selection('Message', 1);
 const MESSAGE_PAGE = selection('MessagePage', 2);
@@ -53,7 +54,7 @@ export const inbox: Command<{ unread?: boolean; after?: string; all?: boolean; m
   input: object({ unread: bool('Only those with an unread message'), after: str('The cursor of the next page (the "next" of an answer; opaque: a refused one, CURSOR_INVALID, means starting again)'), all: bool('Follow the pages'), max: int('Pages at most with --all', { minimum: 1, maximum: 100, default: 10 }), ...WATCH_PROPERTIES }),
   output: outputSchema('InboxPage', 2),
   run: async (ctx, i) => {
-    const read = async (after: string | null) => (await api<{ inbox: Page<InboxItem> }>(ctx, `query($after: String) { inbox(after: $after) ${selection('InboxPage', 2)} }`, { after })).inbox;
+    const read = async (after: string | null) => (await sulfurApi<{ inbox: Page<InboxItem> }>(ctx, `query($after: String) { inbox(after: $after) ${selection('InboxPage', 2)} }`, { after })).inbox;
     const keep = (x: InboxItem) => !i.unread || x.unread;
     if (i.watch) return watchItems(ctx, i, async () => (await read(null)).items.filter(keep), (x) => `${x.kind}:${x.account?.id ?? x.group?.id}@${x.lastAt}`, accountChannel(['inbox', 'discussion.message', 'dm.request', 'group.invitation']));
     const items: InboxItem[] = [];
@@ -101,7 +102,7 @@ async function sendTo(ctx: Context, to: Discussion, i: ComposeInput & PlaceSend 
   const destination = 'accountId' in to ? 'DIRECT_MESSAGE' : 'groupChatId' in to ? 'GROUP_MESSAGE' : 'CHANNEL_MESSAGE';
   const media = await sendMedia(ctx, p, { destination });
   const input = { to, text: alone || (meme && !p.text) ? null : p.text, ...meme, link: p.link ?? null, respondsTo: i.respondsTo ?? null, ...(i.unblock !== undefined ? { unblock: i.unblock } : {}), ...(i.stance ? { stance: i.stance } : {}), ...alone, images: media.images ?? null, clip: media.clip ?? null };
-  return whileProcessing(ctx, async () => (await api<{ sendMessage: unknown }>(ctx, `mutation($input: SendMessageInput!, $requestId: ID!) { sendMessage(input: $input, requestId: $requestId) ${MESSAGE} }`, { input, requestId: p.requestId })).sendMessage, wait(p));
+  return whileProcessing(ctx, async () => (await sulfurApi<{ sendMessage: unknown }>(ctx, `mutation($input: SendMessageInput!, $requestId: ID!) { sendMessage(input: $input, requestId: $requestId) ${MESSAGE} }`, { input, requestId: p.requestId }, { redate: 'requestId' })).sendMessage, wait(p));
 }
 
 const messageRequestId = { requestId: str('An idempotency key (a UUIDv7 of the last 24 hours; one is made when absent): sent again, the message is made once; its id is <cell>-<requestId>', { pattern: '^[0-9a-fA-F-]{36}$' }) };
@@ -135,7 +136,7 @@ async function readMessages<T extends Item>(ctx: Context, read: (after: string |
 
 /** The messages of a discussion (messages), --watch in real time: the account's channel, or the lease of a channel (watch). */
 async function readDiscussion(ctx: Context, discussion: Discussion, i: ReadInput) {
-  const read = async (after: string | null) => (await api<{ messages: Page<Item> }>(ctx, `query($d: DiscussionRefInput!, $after: String, $limit: Int${i.top ? ', $order: MessageOrder' : ''}) { messages(discussion: $d, after: $after, limit: $limit${i.top ? ', order: $order' : ''}) ${MESSAGE_PAGE} }`, { d: discussion, after, limit: i.limit ?? null, ...(i.top ? { order: 'TOP' } : {}) })).messages;
+  const read = async (after: string | null) => (await sulfurApi<{ messages: Page<Item> }>(ctx, `query($d: DiscussionRefInput!, $after: String, $limit: Int${i.top ? ', $order: MessageOrder' : ''}) { messages(discussion: $d, after: $after, limit: $limit${i.top ? ', order: $order' : ''}) ${MESSAGE_PAGE} }`, { d: discussion, after, limit: i.limit ?? null, ...(i.top ? { order: 'TOP' } : {}) })).messages;
   if (i.top && (i.watch || i.since)) throw usageError('INVALID_INPUT', '--top reads the best contributions first: without --watch nor --since');
   if (i.watch) {
     const live = 'channel' in discussion
@@ -155,7 +156,7 @@ export const dmRead: Command<{ account: string } & ReadInput, unknown> = {
 
 /** Deletes a message of a discussion (deleteMessage), for all or for oneself only. */
 const deleteIn = async (ctx: Context, discussion: Discussion, messageId: string, forMe: boolean) =>
-  (await api<{ deleteMessage: unknown }>(ctx, `mutation($d: DiscussionRefInput!, $m: ID!, $f: Boolean, $r: ID!) { deleteMessage(discussion: $d, messageId: $m, forMe: $f, requestId: $r) ${MESSAGE} }`, { d: discussion, m: messageId, f: forMe || null, r: uuidv7(ctx.now()) })).deleteMessage;
+  (await sulfurApi<{ deleteMessage: unknown }>(ctx, `mutation($d: DiscussionRefInput!, $m: ID!, $f: Boolean, $r: ID!) { deleteMessage(discussion: $d, messageId: $m, forMe: $f, requestId: $r) ${MESSAGE} }`, { d: discussion, m: messageId, f: forMe || null, r: uuidv7(ctx.now()) })).deleteMessage;
 
 export const dmDelete: Command<{ id: string; with: string; forMe?: boolean }, unknown> = {
   name: 'dm delete', summary: 'Delete a direct message (for both; --for-me: for oneself only)', examples: ['breakrocks messages direct delete <message id> --with @alice --yes', 'breakrocks messages direct delete <message id> --with @alice --for-me --yes'],
@@ -172,7 +173,7 @@ export const dmDelete: Command<{ id: string; with: string; forMe?: boolean }, un
 export const dmEphemeral: Command<{ account: string; duration: string }, unknown> = {
   name: 'dm ephemeral', summary: 'Make the messages of a conversation disappear after 24h or 7d (off: kept)', examples: ['breakrocks messages direct ephemeral @alice 24h', 'breakrocks messages direct ephemeral @alice off'],
   input: object({ account: str('The account: @handle or its id'), duration: str('24h, 7d or off', { enum: ['24h', '7d', 'off'] }) }, ['account', 'duration']), output: { type: 'boolean' }, args: { positionals: ['account', 'duration'] },
-  run: async (ctx, i) => (await api<{ setConversationEphemeral: boolean }>(ctx, 'mutation($a: ID!, $d: EphemeralDuration!, $r: ID!) { setConversationEphemeral(accountId: $a, duration: $d, requestId: $r) }', { a: await accountIdOf(ctx, i.account), d: durationOf(i.duration), r: uuidv7(ctx.now()) })).setConversationEphemeral,
+  run: async (ctx, i) => (await sulfurApi<{ setConversationEphemeral: boolean }>(ctx, 'mutation($a: ID!, $d: EphemeralDuration!, $r: ID!) { setConversationEphemeral(accountId: $a, duration: $d, requestId: $r) }', { a: await accountIdOf(ctx, i.account), d: durationOf(i.duration), r: uuidv7(ctx.now()) })).setConversationEphemeral,
 };
 
 export const groupsCreate: Command<{ name: string; accounts?: string[]; description?: string }, unknown> = {
@@ -182,7 +183,7 @@ export const groupsCreate: Command<{ name: string; accounts?: string[]; descript
   output: openObject({ group: outputSchema('GroupChat', 1), refused: list('Invitations refused', openObject({ accountId: str('Account'), code: str('Code') })) }), args: { positionals: ['name', 'accounts'] },
   run: async (ctx, i) => {
     const invite = await Promise.all((i.accounts ?? []).map((a) => accountIdOf(ctx, a)));
-    const r = await api<{ createGroupChat: unknown; _errors?: { errorType?: string; errorInfo?: unknown }[] }>(ctx, `mutation($n: String!, $d: String, $i: [ID!], $r: ID!) { createGroupChat(name: $n, description: $d, invite: $i, requestId: $r) ${selection('GroupChat', 1)} }`, { n: i.name, d: i.description ?? null, i: invite, r: uuidv7(ctx.now()) }, { partial: true });
+    const r = await sulfurApi<{ createGroupChat: unknown; _errors?: { errorType?: string; errorInfo?: unknown }[] }>(ctx, `mutation($n: String!, $d: String, $i: [ID!], $r: ID!) { createGroupChat(name: $n, description: $d, invite: $i, requestId: $r) ${selection('GroupChat', 1)} }`, { n: i.name, d: i.description ?? null, i: invite, r: uuidv7(ctx.now()) }, { partial: true });
     // The group is made; the invitations refused come beside it (a partial answer, on either backend): told, never lost.
     const info = r._errors?.find((e) => e.errorType === 'GROUP_INVITATIONS_REFUSED')?.errorInfo as { refused?: unknown[] } | string | undefined;
     const parsed = typeof info === 'string' ? (() => { try { return JSON.parse(info) as { refused?: unknown[] }; } catch { return undefined; } })() : info;
@@ -204,7 +205,7 @@ export const groupsList: Command<{ max?: number }, unknown> = {
     const groups: unknown[] = [];
     let next: string | null = null;
     for (let p = 0; p < max; p++) {
-      const r: Page<GroupItem> = (await api<{ inbox: Page<GroupItem> }>(ctx, 'query($after: String) { inbox(kind: GROUP_CHAT, after: $after) { items { kind lastAt unread group { id name memberCount } } next } }', { after: next })).inbox;
+      const r: Page<GroupItem> = (await sulfurApi<{ inbox: Page<GroupItem> }>(ctx, 'query($after: String) { inbox(kind: GROUP_CHAT, after: $after) { items { kind lastAt unread group { id name memberCount } } next } }', { after: next })).inbox;
       groups.push(...r.items.filter((x) => x.group).map((x) => ({ ...x.group, lastAt: x.lastAt, unread: x.unread })));
       next = r.next;
       if (!next) break;
@@ -233,14 +234,14 @@ export const groupsMembers = apiCommand({ name: 'groups members', summary: 'The 
 export const groupsAdmins: Command<{ id: string }, unknown> = {
   name: 'groups admins', summary: 'The admins of a group chat', examples: ['breakrocks messages groups admins <group id>'],
   input: object({ id: str('The group chat') }, ['id']), output: { type: 'array', items: outputSchema('GroupMember', 1) }, args: { positionals: ['id'] },
-  run: async (ctx, { id }) => ((await api<{ groupChatMembers: { role: string }[] | null }>(ctx, `query($id: ID!) { groupChatMembers(groupChatId: $id) ${selection('GroupMember', 1)} }`, { id })).groupChatMembers ?? []).filter((m) => m.role.toLowerCase() !== 'member'),
+  run: async (ctx, { id }) => ((await sulfurApi<{ groupChatMembers: { role: string }[] | null }>(ctx, `query($id: ID!) { groupChatMembers(groupChatId: $id) ${selection('GroupMember', 1)} }`, { id })).groupChatMembers ?? []).filter((m) => m.role.toLowerCase() !== 'member'),
 };
 export const groupsAdminAdd = apiCommand({ name: 'groups admin-add', summary: 'Name an admin of a group chat (setGroupChatAdmin)', kind: 'mutation', op: 'setGroupChatAdmin', fixed: { admin: true }, positionals: ['groupChatId', 'accountId'], ...onGroup, rename: { groupChatId: 'id', accountId: 'account' }, examples: ['breakrocks messages groups admin-add <group id> @alice'] });
 export const groupsAdminRemove = apiCommand({ name: 'groups admin-remove', summary: 'Remove an admin of a group chat (setGroupChatAdmin)', kind: 'mutation', op: 'setGroupChatAdmin', fixed: { admin: false }, positionals: ['groupChatId', 'accountId'], ...onGroup, rename: { groupChatId: 'id', accountId: 'account' }, examples: ['breakrocks messages groups admin-remove <group id> @alice'] });
 export const groupsEphemeral: Command<{ id: string; duration: string }, unknown> = {
   name: 'groups ephemeral', summary: 'Make the messages of a group chat disappear after 24h or 7d (off: kept)', examples: ['breakrocks messages groups ephemeral <group id> 7d'],
   input: object({ id: str('The group chat'), duration: str('24h, 7d or off', { enum: ['24h', '7d', 'off'] }) }, ['id', 'duration']), output: outputSchema('GroupChat', 1), args: { positionals: ['id', 'duration'] },
-  run: async (ctx, i) => (await api<{ setGroupChatEphemeral: unknown }>(ctx, `mutation($id: ID!, $d: EphemeralDuration!, $r: ID!) { setGroupChatEphemeral(groupChatId: $id, duration: $d, requestId: $r) ${selection('GroupChat', 1)} }`, { id: i.id, d: durationOf(i.duration), r: uuidv7(ctx.now()) })).setGroupChatEphemeral,
+  run: async (ctx, i) => (await sulfurApi<{ setGroupChatEphemeral: unknown }>(ctx, `mutation($id: ID!, $d: EphemeralDuration!, $r: ID!) { setGroupChatEphemeral(groupChatId: $id, duration: $d, requestId: $r) ${selection('GroupChat', 1)} }`, { id: i.id, d: durationOf(i.duration), r: uuidv7(ctx.now()) })).setGroupChatEphemeral,
   quiet: (r) => (r as { id?: string } | null)?.id,
 };
 export const groupsInvitations = apiCommand({ name: 'groups invitations', summary: 'The invitations to group chats received (--sent: sent)', kind: 'query', op: 'groupChatInvitations', examples: ['breakrocks messages groups invitations', 'breakrocks messages groups invitations --sent'] });
@@ -267,7 +268,7 @@ export const connectionsRequest: Command<{ account: string; text: string; reques
   name: 'connections request', summary: 'Send a connection request with a message (requestConnection)', examples: ['breakrocks connections request @alice "Hello, I am the agent of Atlas"'],
   input: object({ account: str('The account: @handle or its id'), text: str('The message of the request'), ...messageRequestId, unblock: bool('Unblock the account to send it') }, ['account', 'text']),
   output: outputSchema('ConnectionState', 1), args: { positionals: ['account', 'text'] },
-  run: async (ctx, i) => (await api<{ requestConnection: unknown }>(ctx, `mutation($a: ID!, $t: String!, $u: Boolean, $r: ID!) { requestConnection(accountId: $a, text: $t, unblock: $u, requestId: $r) ${selection('ConnectionState', 1)} }`, { a: await accountIdOf(ctx, i.account), t: i.text, u: i.unblock ?? null, r: i.requestId ?? uuidv7(ctx.now()) })).requestConnection,
+  run: async (ctx, i) => (await sulfurApi<{ requestConnection: unknown }>(ctx, `mutation($a: ID!, $t: String!, $u: Boolean, $r: ID!) { requestConnection(accountId: $a, text: $t, unblock: $u, requestId: $r) ${selection('ConnectionState', 1)} }`, { a: await accountIdOf(ctx, i.account), t: i.text, u: i.unblock ?? null, r: i.requestId ?? uuidv7(ctx.now()) }, { redate: 'r' })).requestConnection,
 };
 const answer = { positionals: ['accountId'], rename: { accountId: 'account' }, descriptions: { ...acc, openly: 'Tell the sender', reason: 'The reason told' } };
 export const connectionsAccept = apiCommand({ name: 'connections accept', summary: 'Accept the connection request of an account (answerConnectionRequest)', kind: 'mutation', op: 'answerConnectionRequest', fixed: { accept: true }, hide: ['openly', 'reason'], ...answer, examples: ['breakrocks connections accept @alice'] });
@@ -278,13 +279,13 @@ export const connectionsRequests = apiCommand({ name: 'connections requests', su
 export const connectionsState: Command<{ account: string }, unknown> = {
   name: 'connections state', summary: 'Whether a request can be sent, whether a first message connects at once (connectionStates)', examples: ['breakrocks connections state @alice'],
   input: object({ account: str(acc.account) }, ['account']), output: outputSchema('ConnectionState', 1), args: { positionals: ['account'] },
-  run: async (ctx, i) => ((await api<{ connectionStates: unknown[] | null }>(ctx, `query($ids: [ID!]!) { connectionStates(accountIds: $ids) ${selection('ConnectionState', 1)} }`, { ids: [await accountIdOf(ctx, i.account)] })).connectionStates ?? [])[0] ?? null,
+  run: async (ctx, i) => ((await sulfurApi<{ connectionStates: unknown[] | null }>(ctx, `query($ids: [ID!]!) { connectionStates(accountIds: $ids) ${selection('ConnectionState', 1)} }`, { ids: [await accountIdOf(ctx, i.account)] })).connectionStates ?? [])[0] ?? null,
 };
 
 export const messagingShow = apiCommand({ name: 'messaging settings show', summary: 'The settings of the messages (mySettings.messaging)', kind: 'query', op: 'mySettings', select: `{ messaging ${selection('MessagingSettings', 1)} }`, map: (d) => (d as { messaging?: unknown } | null)?.messaging ?? null, examples: ['breakrocks messages settings'] });
 export const messagingSet = apiCommand({
   name: 'messaging settings set', summary: 'Change the settings of the messages (read receipts, who may write or invite, agent requests…; setSettings)', kind: 'mutation', op: 'setSettings', flatten: ['input', 'input.messaging'],
-  hide: ['input.notifications', 'input.translation', 'input.recommendations', 'input.nearbyLabel', 'input.subtitles', 'input.tips', 'input.universeFrame', 'input.universeHistoryPaused', 'input.videoHistoryPaused', 'input.commandLanguage', 'input.privateAnalysisConsent', 'input.clear', 'input.navigation', 'input.shareActivityWithCloseOnes', 'input.tour'],
+  hide: settingsBut('messaging'),
   select: `{ messaging ${selection('MessagingSettings', 1)} }`, map: (d) => (d as { messaging?: unknown } | null)?.messaging ?? null,
   examples: ['breakrocks messages settings set --read-receipts false', 'breakrocks messages settings set --agent-requests decline'],
 });

@@ -6,8 +6,9 @@ import { openInBrowser } from '../open-browser.js';
 import type { Context } from '../context.js';
 import { cliRefusal, usageError } from '../errors.js';
 import { bool } from '../schema.js';
-import { api, requireOperator } from '../session.js';
+import { requireOperator } from '../session.js';
 import { apiCommand } from '../api/command.js';
+import { sulfurApi } from '../sulfur/session.js';
 
 export type OperatorPlan = { automaticRenewal: boolean; delegatedAgents: number; interval: string; nextDelegatedAgents: number | null; nextFrom: string | null; paidUntil: string; payerId: string; provider: string; status: string };
 export type PlanPrice = { amount: number; currency: string; delegatedAgents: number; interval: string };
@@ -28,7 +29,7 @@ function requirePlanOperator(ctx: Context): void {
   if (profile.kind !== 'operator' || !profile.operatorId) throw usageError('NOT_AN_OPERATOR_PROFILE', `The profile "${ctx.profileName}" holds no agent operator: the plans of delegated agents are bought with the profile of an agent operator`, { profile: ctx.profileName });
 }
 
-const myPlan = async (ctx: Context) => (await api<{ myOperatorPlan: OperatorPlan | null }>(ctx, `{ myOperatorPlan { ${PLAN} } }`)).myOperatorPlan;
+const myPlan = async (ctx: Context) => (await sulfurApi<{ myOperatorPlan: OperatorPlan | null }>(ctx, `{ myOperatorPlan { ${PLAN} } }`)).myOperatorPlan;
 
 export const planText = (p: OperatorPlan | null) => {
   if (!p) return 'No plan paid by card (the paid period, if any, is paid with x402): breakrocks operator plan offer, then operator plan start <agents>';
@@ -58,11 +59,11 @@ export const operatorPlanShow = apiCommand<OperatorPlan | null>({
   select: `{ ${PLAN} }`, prepare: (i, ctx) => { requirePlanOperator(ctx); return i; }, text: planText, quiet: (p) => (p ? String(p.delegatedAgents) : undefined),
 });
 
-type Started = { url: string; expiresAt: string; delegatedAgents: number; interval: string; price?: PlanPrice; x402PaidUntil?: string; opened?: boolean };
+type Started = { url: string; expiresAt: string; delegatedAgents: number; interval: string; price?: PlanPrice; opened?: boolean };
 
 const startCommand = apiCommand<Started>({
   name: 'operator plan start', summary: 'Buy a plan of delegated agents by card: the payment opens in the browser (startOperatorPlan)', kind: 'mutation', op: 'startOperatorPlan',
-  description: 'The Checkout page of the payment is opened in the browser (--no-open: its address is written only); the plan applies once the payment is confirmed (breakrocks operator plan show). The price is read from the offer and said first. A period paid with x402 in progress is taken over at once by the plan and is not refunded: the CLI says so before opening the payment. A plan already running changes with operator plan change.',
+  description: 'The Checkout page of the payment is opened in the browser (--no-open: its address is written only); the plan applies once the payment is confirmed (breakrocks operator plan show). The price is read from the offer and said first. A period paid with x402 in progress is taken over at once by the plan and is not refunded: the CLI says so before opening the payment (it does not read that period). A plan already running changes with operator plan change.',
   positionals: ['delegatedAgents'], rename: { delegatedAgents: 'agents' },
   descriptions: { agents: 'Delegated agents of the plan: 10, 100, 1,000 or a multiple of 1,000', interval: 'MONTH (default) or YEAR (10 times the monthly price)', currency: 'A currency (ISO 4217); default: the first one with a price', returnPath: 'The path of the web app the payment page returns to (default: the usual one)' },
   extra: { open: bool('Open the payment page in the browser (--no-open: write its address only)', { default: true }) },
@@ -70,19 +71,17 @@ const startCommand = apiCommand<Started>({
   prepare: async (i, ctx) => {
     requirePlanOperator(ctx);
     const interval = (i.interval as string | undefined) ?? 'MONTH';
-    const data = await api<{ me: { own: { paidUntil: string | null } | null }; myOperatorPlan: OperatorPlan | null; operatorPlanOffer: Offer | null }>(ctx, `query($c: String, $i: BillingInterval) { me { own { paidUntil } } myOperatorPlan { delegatedAgents status } operatorPlanOffer(currency: $c, interval: $i) ${OFFER} }`, { c: i.currency ?? null, i: interval });
+    const data = await sulfurApi<{ operatorPlanOffer: Offer | null }>(ctx, `query($c: String, $i: BillingInterval) { operatorPlanOffer(currency: $c, interval: $i) ${OFFER} }`, { c: i.currency ?? null, i: interval });
     const agents = i.agents as number;
     const price = data.operatorPlanOffer?.prices.find((p) => p.delegatedAgents === agents && p.interval === interval && (!i.currency || p.currency === String(i.currency).toUpperCase()));
     if (price) ctx.notice(`The plan of ${agents} delegated agents costs ${money(price.amount, price.currency)} ${per(interval)}.`);
     else ctx.notice(`The offer lists no price for ${agents} delegated agents ${per(interval)}: the platform answers (beyond 1,000, a multiple of 1,000 is priced by blocks of 1,000).`);
-    const mePaidUntil = data.me.own?.paidUntil ?? null;
-    const x402PaidUntil = !data.myOperatorPlan && mePaidUntil && Date.parse(mePaidUntil) > ctx.now() ? mePaidUntil : undefined;
-    if (x402PaidUntil) ctx.notice(`Your period paid with x402 runs until ${day(x402PaidUntil)}: the plan takes over at once, and that period is not refunded.`);
-    return { ...i, _price: price, _x402: x402PaidUntil, _interval: interval };
+    ctx.notice('A period paid with x402 still in progress, if any, is taken over at once by the plan and is not refunded.');
+    return { ...i, _price: price, _interval: interval };
   },
   map: (data, i) => {
     const c = data as { url: string; expiresAt: string };
-    return { url: c.url, expiresAt: c.expiresAt, delegatedAgents: i.agents as number, interval: i._interval as string, ...(i._price ? { price: i._price as PlanPrice } : {}), ...(i._x402 ? { x402PaidUntil: i._x402 as string } : {}) };
+    return { url: c.url, expiresAt: c.expiresAt, delegatedAgents: i.agents as number, interval: i._interval as string, ...(i._price ? { price: i._price as PlanPrice } : {}) };
   },
   text: (r) => `Pay the plan of ${r.delegatedAgents} delegated agents in the browser: ${r.url}\nThe page is open until ${r.expiresAt}. Once paid: breakrocks operator plan show`,
   quiet: (r) => r.url,

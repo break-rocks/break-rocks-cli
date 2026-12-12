@@ -1,8 +1,6 @@
 // The commands that are one operation of the API (most of them): their input schema derived from
-// the arguments of the operation in its schema (names, types, enums, required ones), their answer
-// selected from its type, their output schema likewise. A command is written against the former API contract
-// (its request translated at run time by src/sulfur/former-api.ts) or, once migrated, against the served schema
-// (`served: true`: sent as it is, docs/former-api-layer-removal.md). An account is given by its id or its
+// the arguments of the operation in the schema the server serves (names, types, enums, required ones), their answer
+// selected from its type, their output schema likewise, their request sent as it is. An account is given by its id or its
 // @handle (resolved with accountByHandle); a theme or a layout by "%universe/name"; an input object
 // by its JSON; a page (items, next) is followed with --all, bounded by --max.
 import { readFileSync } from 'node:fs';
@@ -11,9 +9,8 @@ import { usageError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { camel, kebab, type JsonSchema, type ObjectSchema } from '../schema.js';
 import { requestIdOf } from '../ids.js';
-import { api } from '../session.js';
-import { sulfurApi } from '../sulfur/session.js';
-import { FORMER, SERVED, typeRef, type Contract, type Operation, type OperationKind } from './graphql.js';
+import { MESSAGE_SENDS, sulfurApi } from '../sulfur/session.js';
+import { SERVED, typeRef, type Contract, type Operation, type OperationKind } from './graphql.js';
 import { localPath } from '../local-files.js';
 
 /** What the arguments of the contract mean, when their name says it. */
@@ -34,10 +31,10 @@ export type ApiDef<O = unknown> = {
   name: string; summary: string; description?: string; examples: string[];
   kind: OperationKind; op: string;
   /**
-   * Written against the schema the server serves (true: SERVED; or a view of it, SERVED.view), and sent as it is (no
-   * translation): see docs/former-api-layer-removal.md.
+   * A view of the served schema (SERVED.view) that keeps the fields the command shows of some types, in their order;
+   * default: SERVED.
    */
-  served?: true | Contract;
+  schema?: Contract;
   /** The properties given as positionals (names of the command, after the renames). */
   positionals?: string[];
   /** A GraphQL argument (or a field of a flattened input: "input.universe") under another name in the command ("universe" → "in"). */
@@ -95,18 +92,16 @@ export function refOf(value: unknown, what: string): unknown {
 export async function accountIdOf(ctx: Context, value: string): Promise<string> {
   const v = value.trim();
   if (!v.startsWith('@')) return v;
-  const data = await api<{ accountByHandle: { id: string } | null }>(ctx, 'query($h: String!) { accountByHandle(handle: $h) { id } }', { h: v.slice(1) });
+  const data = await sulfurApi<{ accountByHandle: { id: string } | null }>(ctx, 'query($h: String!) { accountByHandle(handle: $h) { id } }', { h: v.slice(1) });
   if (!data.accountByHandle) throw usageError('ACCOUNT_NOT_FOUND', `No account ${v}`, { handle: v });
   return data.accountByHandle.id;
 }
 
-/** The schema a command is written against: the served one, or the former API contract. */
-const contractOfDef = (def: Pick<ApiDef, 'served'>): Contract => (def.served === true ? SERVED : def.served ?? FORMER);
-/** How a command's request is sent: as it is (served), or through the translation of the former API layer. */
-const senderOf = (def: Pick<ApiDef, 'served'>): typeof api => (def.served ? sulfurApi : api);
+/** The schema a command reads: the served one, or a view of it. */
+const contractOfDef = (def: Pick<ApiDef, 'schema'>): Contract => def.schema ?? SERVED;
 
 /** The arguments of an operation (and the fields of its flattened inputs) as the properties of a command. */
-export function argViews(def: Pick<ApiDef, 'kind' | 'op' | 'rename' | 'descriptions' | 'fixed' | 'defaults' | 'hide' | 'flatten' | 'served'>): ArgView[] {
+export function argViews(def: Pick<ApiDef, 'kind' | 'op' | 'rename' | 'descriptions' | 'fixed' | 'defaults' | 'hide' | 'flatten' | 'schema'>): ArgView[] {
   const { operation, isInputType, fieldsOf, inputSchema } = contractOfDef(def);
   const op = operation(def.kind, def.op);
   const flatten = new Set(def.flatten ?? ['input']);
@@ -133,7 +128,7 @@ export function argViews(def: Pick<ApiDef, 'kind' | 'op' | 'rename' | 'descripti
 }
 
 /** The answer of a page followed to its end ([max] pages), its items together. */
-export async function pages(ctx: Context, document: string, field: string, variables: Record<string, unknown>, max: number, send: typeof api = api) {
+export async function pages(ctx: Context, document: string, field: string, variables: Record<string, unknown>, max: number, send: typeof sulfurApi = sulfurApi) {
   const items: unknown[] = [];
   let next: unknown = variables.after ?? null;
   let first: Record<string, unknown> | undefined;
@@ -195,7 +190,6 @@ function checkDef(def: ApiDef<unknown>, op: Operation, properties: Record<string
 
 export function apiCommand<O = unknown>(def: ApiDef<O>): Command<Record<string, unknown>, O> {
   const { operation, inputSchema, pageItemType, outputSchema, documentOf, selection } = contractOfDef(def);
-  const send = senderOf(def);
   const op = operation(def.kind, def.op);
   const views = argViews(def);
   for (const v of views) if (inputSchema(v.type).type === 'object') SCHEMA_OBJECTS.add(typeRef(v.type).name);
@@ -227,10 +221,13 @@ export function apiCommand<O = unknown>(def: ApiDef<O>): Command<Record<string, 
       if ('requestId' in op.args) vars.requestId = requestIdOf(vars.requestId as string | undefined, ctx.now());
       if (def.dry && given.dryRun) return { dryRun: true, operation: op.name, variables: vars } as O;
       if (def.confirm) await ctx.confirm(def.confirm(given));
-      const doc = documentOf(op, Object.keys(vars).concat(paged && given.all ? ['after'] : []), def.select ?? selection(typeRef(op.type).name, depth));
+      const names = Object.keys(vars).concat(paged && given.all && !('after' in vars) ? ['after'] : []);
+      const doc = documentOf(op, names, def.select ?? selection(typeRef(op.type).name, depth));
+      // A message's requestId is its id, dated by the server: sent again once with an id of now when refused as too old.
+      const options = MESSAGE_SENDS.has(op.name) && 'requestId' in op.args ? { redate: 'requestId' } : {};
       const data = paged && given.all
-        ? { [op.name]: await pages(ctx, doc, op.name, vars, (given.max as number | undefined) ?? 10, send) }
-        : await send<Record<string, unknown>>(ctx, doc, vars);
+        ? { [op.name]: await pages(ctx, doc, op.name, vars, (given.max as number | undefined) ?? 10) }
+        : await sulfurApi<Record<string, unknown>>(ctx, doc, vars, options);
       return (def.map ? def.map(data[op.name], given) : data[op.name]) as O;
     },
     ...(def.text ? { text: (r: O, input: Record<string, unknown>) => (def.dry && isObject(r) && r.dryRun === true ? dryRunText(r) : def.text!(r, input)) } : {}),

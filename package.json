@@ -1,6 +1,6 @@
 {
   "name": "breakrocks",
-  "version": "0.64.0",
+  "version": "0.65.0",
   "private": false,
   "type": "module",
   "description": "The command-line client of break.rocks: humans, agent operators and delegated agents, x402 payments, offline theme tools and an MCP server, for a terminal or an AI agent.",
@@ -46,9 +46,7 @@
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "start": "tsx src/index.ts",
-    "gen:schema": "node scripts/gen-schema.mjs",
     "update:schema": "node scripts/update-schema.mjs",
-    "prune:former-contract": "tsx scripts/prune-former-contract.ts",
     "gen:sulfur-schema": "node scripts/gen-sulfur-schema.mjs",
     "update:sulfur-schema": "node scripts/update-sulfur-schema.mjs",
     "build:sea": "node scripts/build-sea.mjs",

@@ -4,8 +4,9 @@
 import { readFileSync } from 'node:fs';
 import { paint } from '../colour.js';
 import type { Context } from '../context.js';
-import { usageError } from '../errors.js';
-import type { JsonSchema } from '../schema.js';
+import { notServed, usageError } from '../errors.js';
+import type { Command } from '../registry.js';
+import type { JsonSchema, ObjectSchema } from '../schema.js';
 import { pointOf } from './geo.js';
 import { localPath } from '../local-files.js';
 
@@ -43,7 +44,7 @@ export const cellsProperty: JsonSchema = { type: 'array', items: { type: 'string
 
 /** The discussion that holds a message: exactly one of --channel, --group or --with (DiscussionRefInput). */
 export const discussionTarget = {
-  flatten: ['discussion'],
+  flatten: ['discussion'], hide: ['discussion.id', 'discussion.livePostId'],
   rename: { 'discussion.groupChatId': 'group', 'discussion.accountId': 'with' },
   descriptions: { channel: 'The channel or universe discussion that holds it (%paris&general)', group: 'The group chat that holds it (its id)', with: 'The other account of the conversation that holds it: @handle or its id' },
 };
@@ -93,4 +94,16 @@ export function eventPrepare(input: Record<string, unknown>): Record<string, unk
 export function exploreMapPrepare(input: Record<string, unknown>): Record<string, unknown> {
   const { exploreMap, ...rest } = input;
   return exploreMap === undefined ? rest : { ...rest, 'input.exploreMapChoice': String(exploreMap).toUpperCase().replace(/-/g, '_') };
+}
+
+/**
+ * A command whose operation the server does not serve: it answers NOT_AVAILABLE ([what], and [detail] when given) and
+ * sends nothing. Its words, flags and positionals stay, so that a script calling it is told why.
+ */
+export function notServedCommand(def: { name: string; summary: string; description?: string; examples: string[]; input: ObjectSchema; positionals?: string[]; what: string; detail?: string }): Command {
+  return {
+    name: def.name, summary: def.summary, description: `Not available (NOT_AVAILABLE): the server does not serve ${def.what}${def.detail ? ` (${def.detail})` : ''}.${def.description ? ` ${def.description}` : ''}`,
+    examples: def.examples, input: def.input, output: { description: 'None: NOT_AVAILABLE' }, ...(def.positionals ? { args: { positionals: def.positionals } } : {}),
+    run: () => { throw notServed(def.what, def.detail); },
+  };
 }

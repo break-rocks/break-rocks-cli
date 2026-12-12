@@ -1,8 +1,7 @@
-// The review of the port onto the new backend: the former backend never asked for the fields only the new
-// one serves; a session of another environment refused; an agent never signed into a human's session; the MCP server and
-// batch on the backend of their run; the adapters (isFollowing by scope, a quick poll, the contribution votes, a theme
-// deleted by its id, a group made with invitations refused); the fit of documents (false and "" are values, the image of a
-// universe); the actor of usage and capabilities; uploads resumed after a network error; doctor for an agent.
+// The review of the port onto the server: a session of another environment refused; an agent never signed into a
+// human's session; the MCP server and batch on the backend of their run; the relation of an account, a quick poll, the
+// contribution votes, a theme deleted by its id, a group made with invitations refused; the actor of usage and
+// capabilities; uploads resumed after a network error; doctor for an agent.
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,12 +10,9 @@ import { Context, NO_FLAGS } from '../src/context.js';
 import { callCommand } from '../src/mcp/server.js';
 import { serverFlagsOf } from '../src/commands/mcp.js';
 import { findCommand } from '../src/registry.js';
-import { fillLeftOut, fitDocument } from '../src/sulfur/fit.js';
-import { followScope, pathKeyOf, splitFollowAddress } from '../src/sulfur/former-api.js';
 import { readSulfurSession, saveSulfurSession, type SulfurSession } from '../src/sulfur/session.js';
 import { sulfurUpload } from '../src/sulfur/media.js';
 import { checkLicense } from '../src/media.js';
-import { unservedOperations } from '../src/sulfur/commands.js';
 import { harness, last } from './helpers.js';
 
 const BASE = 'https://sulfur.test';
@@ -128,7 +124,7 @@ describe('an agent and a human on the new backend', () => {
     expect(sent.map((s) => s.path).slice(0, 2)).toEqual(['/graphql', '/oauth/token']);
   });
 
-  it('posts mask sends the former API\'s masks (maskPostMedia); playlists timeline reads the segments (playlistTimeline)', async () => {
+  it('posts mask sends the masks (maskPostMedia); playlists timeline reads the segments (playlistTimeline)', async () => {
     const { h, graphqls } = cell((q) => (q.includes('maskPostMedia') ? { maskPostMedia: { id: 'eu_post' } } : q.includes('playlistTimeline') ? { playlistTimeline: { durationMs: 630_000, segments: [{ position: 1, title: 'First', startMs: 0, endMs: 600_000, offsetMs: 0, post: { id: 'eu_p1' } }, { position: 2, title: 'Second', startMs: 0, endMs: 30_000, offsetMs: 600_000, post: { id: 'eu_p2' } }] } } : null));
     const code = await h.run('posts', 'mask', 'eu_post', 'eu_img', '--area', '0.1,0.2,0.3,0.3', '--area', '0,0.8,0.4,0.2', '--kind', 'PIXELATION', '--json'); expect(code).toBe(0);
     const mask = graphqls().find((s) => s.query?.includes('maskPostMedia'))!;
@@ -148,24 +144,12 @@ describe('an agent and a human on the new backend', () => {
     expect(last(h)).toMatchObject({ id: 'p.a.eu_bob', appeal: { status: 'OPEN' } });
   });
 
-  it('doctor counts apart the operations replaced by design or deprecated by the contract', async () => {
-    const { missing, replaced } = unservedOperations();
-    const apart = new Map(replaced.map((r) => [r.operation, r.by]));
-    // Replaced by design (the server's documented deviations): never counted as not served yet. Mutation.watch is served since the live
-    // chats (livePostId only), so it is neither.
-    for (const op of ['Mutation.requestAvatarUpload', 'Mutation.requestMediaUpload', 'Query.registrationOpen']) expect(apart.has(op), op).toBe(true);
-    // Deprecated by the contract (their replacement served): the channels, the debates, the withdrawn galleries.
-    for (const op of ['Query.channels', 'Mutation.openDebate', 'Mutation.starTheme']) expect(apart.get(op), op).toBe('deprecated by the contract');
-    // Still not served: the reputation (parked), the AI actions (deferred); a private universe's declaration is served since
-    // the server's schema of the agent attestations' snapshot.
-    for (const op of ['Query.privateUniverseReputation', 'Mutation.requestAiSummary']) expect(missing, op).toContain(op);
-    expect(missing.some((o) => apart.has(o))).toBe(false);
+  it('doctor checks the profile, the network, the session and the API, and counts no operation', async () => {
     const { h } = cell((q) => (q.includes('health') ? { health: { ok: true, cell: 'eu' } } : null));
     expect(await h.run('doctor', '--json')).toBe(0);
-    const r = last<{ checks: { name: string; detail: string }[]; missingOperations: string[]; replacedOperations: { operation: string }[] }>(h);
-    expect(r.missingOperations).toEqual(missing);
-    expect(r.replacedOperations).toHaveLength(replaced.length);
-    expect(r.checks.find((c) => c.name === 'operations')?.detail).toContain(`${missing.length} operations of the API v2 contract not served by the server yet`);
+    const r = last<Record<string, unknown> & { checks: { name: string }[] }>(h);
+    expect(r.checks.map((c) => c.name)).not.toContain('operations');
+    for (const gone of ['missingOperations', 'replacedOperations', 'missingFields', 'missingDeprecatedFields']) expect(r).not.toHaveProperty(gone);
   });
 
   it('a delegated agent posts a video without --license (none taken at upload there)', () => {
@@ -210,54 +194,33 @@ describe('batch on the new backend', () => {
   });
 });
 
-describe('isFollowing on the new backend (relations: follows, the path keys of the scoped follows)', () => {
-  it('reads the address and the path keys', () => {
-    expect(splitFollowAddress('@bob')).toEqual({ handle: 'bob', path: null });
-    expect(splitFollowAddress('@bob%Paris/Sport')).toEqual({ handle: 'bob', path: 'Paris/Sport' });
-    expect(splitFollowAddress('%paris@bob')).toEqual({ handle: 'bob', path: 'paris' });
-    expect(splitFollowAddress('@bob%root')).toEqual({ handle: 'bob', path: null });
-    expect(pathKeyOf('%Games/Chess10')).toBe('garnes/chesslo');
-    expect(pathKeyOf('café')).toBeUndefined();
-  });
-
-  it('answers by scope, null when the relation cannot tell', () => {
-    expect(followScope({ follows: false, universes: [] }, null)).toBe(false);
-    expect(followScope({ follows: true, universes: [] }, null)).toBe(true);
-    expect(followScope({ follows: true, universes: [] }, 'paris')).toBe(true);
-    expect(followScope({ follows: true, universes: ['paris'] }, 'Paris')).toBe(true);
-    expect(followScope({ follows: true, universes: ['paris'] }, null)).toBeNull();
-    expect(followScope({ follows: true, universes: ['paris'] }, 'lyon')).toBeNull();
-  });
-
-  it('asks the relation of the account, never with the % of the universe', async () => {
-    const { h, graphqls } = cell((q) => (q.includes('accountByHandle') ? { accountByHandle: { id: 'eu_b' } } : { relations: [{ follows: true, universes: ['paris/sport'] }] }));
-    expect(await h.run('accounts', 'is-following', '@bob%Paris/Sport', '--json')).toBe(0);
-    expect(last(h)).toBe(true);
+describe('accounts is-following (relations)', () => {
+  it('asks the relation of the account and answers it as the server serves it', async () => {
+    const relation = { accountId: 'eu_b', follows: true, universes: ['paris/sport'], blocked: false, blockedBy: false, muted: false, connected: false };
+    const { h, graphqls } = cell((q) => (q.includes('accountByHandle') ? { accountByHandle: { id: 'eu_b' } } : { relations: [relation] }));
+    expect(await h.run('accounts', 'is-following', '@bob', '--json')).toBe(0);
+    expect(last(h)).toEqual(relation);
     expect(graphqls().at(-1)!.variables).toEqual({ ids: ['eu_b'] });
+    expect(await h.run('accounts', 'is-following', '@bob')).toBe(0);
+    expect(h.lines.at(-1)).toBe('following in paris/sport');
   });
 });
 
-describe('the adapters of the review', () => {
-  it('a follow has no date of this device', async () => {
-    const { h } = cell((q) => (q.includes('follow(') ? { follow: { account: { id: 'eu_b' }, universes: [] } } : { accounts: [{ id: 'eu_b', handle: 'bob' }] }));
-    expect(await h.run('accounts', 'follow', '@bob', '--json')).toBe(0);
-    expect(last(h)).toMatchObject({ address: '@bob', createdAt: null });
-  });
-
+describe('the operations of the review', () => {
   it('a quick poll by the discussion id: a group chat, a conversation (dm.<ids sorted>), a universe discussion', async () => {
     const { h, graphqls } = cell((q) => (q.includes('universeDiscussion') ? { universeDiscussion: { id: 'eu_d9' } } : q.includes('accountByHandle') ? { accountByHandle: { id: 'eu_0' } } : { sendQuickPoll: { id: 'm1' } }));
     expect(await h.run('messages', 'quick-poll', 'Ride?', '--choices', 'yes,no', '--group', 'eu_g1', '--json')).toBe(0);
-    expect(graphqls().at(-1)!.variables).toMatchObject({ d: 'eu_g1', q: 'Ride?', c: ['yes', 'no'] });
+    expect(graphqls().at(-1)!.variables).toMatchObject({ discussionId: 'eu_g1', question: 'Ride?', choices: ['yes', 'no'] });
     expect(await h.run('messages', 'quick-poll', 'Ride?', '--choices', 'yes,no', '--with', 'eu_0', '--json')).toBe(0);
-    expect(graphqls().at(-1)!.variables).toMatchObject({ d: 'dm.eu_0.eu_a' });
+    expect(graphqls().at(-1)!.variables).toMatchObject({ discussionId: 'dm.eu_0.eu_a' });
     expect(await h.run('messages', 'quick-poll', 'Ride?', '--choices', 'yes,no', '--channel', '%paris&general', '--json')).toBe(0);
-    expect(graphqls().at(-1)!.variables).toMatchObject({ d: 'eu_d9' });
+    expect(graphqls().at(-1)!.variables).toMatchObject({ discussionId: 'eu_d9' });
   });
 
   it('the contribution votes take --discussion there', async () => {
     const { h, graphqls } = cell(() => ({ voteOnContribution: { id: 'm1', score: 1, myVote: 'UP' }, withdrawContributionVote: { id: 'm1', score: 0, myVote: null } }));
     expect(await h.run('messages', 'vote', 'm1', 'UP', '--json')).toBe(2);
-    expect(last(h)).toMatchObject({ error: { code: 'DISCUSSION_REQUIRED' } });
+    expect(last(h)).toMatchObject({ error: { code: 'INVALID_INPUT' } });
     expect(await h.run('messages', 'vote', 'm1', 'UP', '--discussion', 'eu_d1', '--json')).toBe(0);
     expect(graphqls().at(-1)!.variables).toMatchObject({ messageId: 'm1', discussionId: 'eu_d1', vote: 'UP' });
     expect(await h.run('messages', 'unvote', 'm1', '--discussion', 'eu_d1', '--json')).toBe(0);
@@ -277,26 +240,6 @@ describe('the adapters of the review', () => {
     expect(last(h)).toMatchObject({ group: { id: 'eu_g1' }, refused: [{ accountId: 'eu_c', code: 'NOT_CONNECTED' }] });
     expect(await h.run('messages', 'groups', 'create', 'Friends', 'eu_c')).toBe(0);
     expect(h.lines.join('\n')).toContain('invitation refused: eu_c (NOT_CONNECTED)');
-  });
-});
-
-describe('the fit of a document (review)', () => {
-  it('false and "" are values: refused where the server takes no such argument; null is none', () => {
-    // createPost's `authorship` (the former API's, not the server's: every Boolean argument the former API had is served since server b822c90a).
-    const doc = 'mutation($t: String!, $a: AgentAuthorship, $r: ID!) { createPost(text: $t, authorship: $a, requestId: $r) { id } }';
-    expect(() => fitDocument(doc, { t: 'x', a: false, r: 'r1' })).toThrow(expect.objectContaining({ code: 'NOT_AVAILABLE' }));
-    expect(() => fitDocument(doc, { t: 'x', a: '', r: 'r1' })).toThrow(expect.objectContaining({ code: 'NOT_AVAILABLE' }));
-    expect(fitDocument(doc, { t: 'x', a: null, r: 'r1' }).variables).toEqual({ t: 'x', r: 'r1' });
-    expect(() => fitDocument('mutation($t: String!, $r: ID!) { createPost(text: $t, authorship: false, requestId: $r) { id } }', { t: 'x', r: 'r1' })).toThrow(expect.objectContaining({ code: 'NOT_AVAILABLE' }));
-  });
-
-  it('a universe\'s image: its shown Image; my universe\'s: the Image of its media id', () => {
-    const f = fitDocument('query($n: String!) { universe(name: $n) { name image { id url widths } } }', { n: '%paris' });
-    expect(f.document).toContain('image: shownImage { id url widths }');
-    const m = fitDocument('{ myUniverses { items { universe image { id url widths } } } }', {});
-    expect(m.document.replace(/\s+/g, ' ')).toContain('items { universe image } }');
-    const data = fillLeftOut({ myUniverses: { items: [{ universe: '%paris', image: 'eu_m1' }, { universe: '%lyon', image: null }] } }, m.left);
-    expect(data.myUniverses.items).toEqual([{ universe: '%paris', image: { id: 'eu_m1', url: null, widths: [] } }, { universe: '%lyon', image: null }]);
   });
 });
 
@@ -332,22 +275,4 @@ describe('an upload in parts resumed', () => {
     await expect(sulfurUpload(ctx, file, 'document', 'playlist', 'pl1')).rejects.toMatchObject({ code: 'SERVER_BUSY' });
     expect(createHash('sha256').update('x').digest('hex')).toHaveLength(64);
   });
-});
-
-describe('docs/sulfur.md, its table of commands', () => {
-  it('an operation whose server arguments the former API lacks is never "works" without an adapter; the table is current', async () => {
-    const { serverRequiresBeyondFormer } = await import('../src/sulfur/fit.js');
-    const { ADAPTERS } = await import('../src/sulfur/former-api.js');
-    const { CONTRACT } = await import('../src/api/graphql.js');
-    expect(serverRequiresBeyondFormer('voteOnContribution', 'mutation')).toEqual(['discussionId']);
-    expect(serverRequiresBeyondFormer('deleteTheme', 'mutation')).toEqual(['id']);
-    expect(serverRequiresBeyondFormer('pickQuickPollChoice', 'mutation')).toEqual([]);
-    // Every former-API operation the server serves with an argument more is adapted.
-    for (const kind of ['query', 'mutation'] as const) {
-      for (const op of Object.keys(CONTRACT[kind])) if (serverRequiresBeyondFormer(op, kind).length) expect(ADAPTERS[op], `${kind} ${op}`).toBeDefined();
-    }
-    const { spawnSync } = await import('node:child_process');
-    const r = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/sulfur-table.ts', '--check'], { encoding: 'utf8' });
-    expect(r.status, r.stderr).toBe(0);
-  }, 30_000);
 });

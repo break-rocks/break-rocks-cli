@@ -1,17 +1,11 @@
-// The GraphQL schemas at run time: the type of an operation and of its arguments, the selection of an answer built from
-// its type (every field without a required argument nor @deprecated, the nested objects down to a depth, a type never
-// inside itself), the document of a request with the arguments given, and the JSON Schemas of the inputs and the outputs
-// of the commands, for --json, `breakrocks schema` and the MCP tools. Two schemas are read: the former API contract
-// (src/api/schema.generated.ts, API v2), which the commands not migrated yet are written against and which the seam of
-// src/sulfur/former-api.ts translates at run time, and the schema the server serves (src/sulfur/schema.generated.ts, SERVED),
-// which migrated commands are written against and sent as they are (docs/former-api-layer-removal.md).
+// The GraphQL schema the server serves (src/sulfur/schema.generated.ts) at run time: the type of an operation and of its
+// arguments, the selection of an answer built from its type (every field without a required argument nor @deprecated, the
+// nested objects down to a depth, a type never inside itself), the document of a request with the arguments given, and the
+// JSON Schemas of the inputs and the outputs of the commands, for --json, `breakrocks schema` and the MCP tools. Every
+// command is written against it and its requests are sent as they are.
 import type { JsonSchema } from '../schema.js';
-import { SCHEMA as GENERATED } from './schema.generated.js';
 import { SERVER } from '../sulfur/schema.generated.js';
 import type { Sdl, SdlField } from './sdl.js';
-
-/** The former API contract (the generated schema of API v2). */
-export const CONTRACT: Sdl = GENERATED;
 
 export type TypeRef = { name: string; list: boolean; nonNull: boolean; itemNonNull: boolean };
 
@@ -160,10 +154,8 @@ export type Contract = {
   documentOf: (op: Operation, given: readonly string[], select?: string) => string; inputSchema: (raw: string, depth?: number) => JsonSchema; outputSchema: (raw: string, depth?: number, path?: readonly string[]) => JsonSchema;
 };
 
-/** The former API contract's reader: the commands not migrated yet (their documents translated by src/sulfur/former-api.ts). */
-export const FORMER: Contract = contractOf(CONTRACT);
-/** The served schema's reader: the commands written against what the server serves, sent as they are. */
+/** The served schema's reader. */
 export const SERVED: Contract = contractOf(SERVER);
 
-export const { operation, isObjectType, isInputType, fieldsOf, enumValues, pageItemType, isDeprecated, selection, documentOf, inputSchema, outputSchema } = FORMER;
+export const { operation, isObjectType, isInputType, fieldsOf, enumValues, pageItemType, isDeprecated, selection, documentOf, inputSchema, outputSchema } = SERVED;
 

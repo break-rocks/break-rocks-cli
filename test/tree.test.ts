@@ -3,7 +3,6 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SCHEMA as GENERATED } from '../src/api/schema.generated.js';
 import { SERVER } from '../src/sulfur/schema.generated.js';
 import { DOMAIN_COLLISIONS, toolName } from '../src/commands/core.js';
 import { domainCollisions } from '../src/help.js';
@@ -41,7 +40,7 @@ describe('the top-level help', () => {
 });
 
 describe('the list descriptions', () => {
-  const operations = new Set([GENERATED, SERVER].flatMap((schema) => [...Object.keys(schema.query ?? {}), ...Object.keys(schema.mutation ?? {})]));
+  const operations = new Set([...Object.keys(SERVER.query), ...Object.keys(SERVER.mutation)]);
   it('are one line of 60 characters at most', () => {
     const long = commands().filter((c) => c.summary.length > 60 || c.summary.includes('\n')).map((c) => `${c.name}: ${c.summary}`);
     expect(long).toEqual([]);

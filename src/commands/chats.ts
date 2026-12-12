@@ -3,9 +3,12 @@
 // description, its members, its meeting point), the mute of a group chat, and what works in any discussion (a
 // conversation, a group chat, a universe discussion: --with, --group or --channel): edit a message, say one types,
 // catch up the changes, pin a message, silence the discussion, send a quick poll and pick one of its choices.
-import { apiCommand } from '../api/command.js';
+import { accountIdOf, apiCommand } from '../api/command.js';
 import { selection } from '../api/graphql.js';
-import { usageError } from '../errors.js';
+import type { Context } from '../context.js';
+import { platformRefusal, usageError } from '../errors.js';
+import { str } from '../schema.js';
+import { readSulfurSession, sulfurApi } from '../sulfur/session.js';
 import { instantOf } from './read.js';
 import { discussionTarget, doneText, listText, oneDiscussion, pageText, pointOf } from './shared.js';
 
@@ -124,10 +127,27 @@ const silence = (silenced: boolean) => apiCommand({
 });
 export const messagesSilence = silence(true);
 export const messagesUnsilence = silence(false);
+/**
+ * The id of the discussion named by --group (a group chat's id is its discussion's), --with (a conversation's is
+ * `dm.<the two account ids, sorted>`) or --channel (a universe discussion's, read by its address).
+ */
+async function discussionIdOfTarget(ctx: Context, i: Record<string, unknown>): Promise<string> {
+  if (typeof i.group === 'string' && i.group) return i.group;
+  if (typeof i.with === 'string' && i.with) {
+    const me = readSulfurSession(ctx)?.accountId;
+    if (!me) throw platformRefusal('SIGN_IN_REQUIRED', 'Not signed in on the server');
+    return ['dm', ...[me, await accountIdOf(ctx, i.with)].sort()].join('.');
+  }
+  const d = (await sulfurApi<{ universeDiscussion: { id: string } | null }>(ctx, 'query($a: String) { universeDiscussion(address: $a) { id } }', { a: i.channel })).universeDiscussion;
+  if (!d) throw platformRefusal('CHANNEL_NOT_FOUND', `No universe discussion ${String(i.channel)}`);
+  return d.id;
+}
 export const messagesQuickPoll = apiCommand({
   name: 'messages quick-poll', summary: 'Send a quick poll in a discussion: 2 to 10 choices, closed after 24 hours, not a poll of the governance (sendQuickPoll)', description: targetHelp,
-  kind: 'mutation', op: 'sendQuickPoll', positionals: ['question'], ...inDiscussion, select: MESSAGE, dry: true,
-  descriptions: { ...discussionTarget.descriptions, question: 'The question', choices: 'The choices, 2 to 10 (commas, or the flag repeated)' }, text: messageText,
+  kind: 'mutation', op: 'sendQuickPoll', positionals: ['question'], hide: ['discussionId'], select: MESSAGE, dry: true,
+  extra: { channel: str(discussionTarget.descriptions.channel), group: str(discussionTarget.descriptions.group), with: str(discussionTarget.descriptions.with) },
+  prepare: async (i, ctx) => { const { channel, group, with: other, ...rest } = oneDiscussion(i); return { ...rest, discussionId: await discussionIdOfTarget(ctx, { channel, group, with: other }) }; },
+  descriptions: { question: 'The question', choices: 'The choices, 2 to 10 (commas, or the flag repeated)' }, text: messageText,
   examples: ['breakrocks messages quick-poll "Ride on Sunday?" --choices yes,no --group <group id>'],
 });
 export const messagesQuickPollPick = apiCommand({

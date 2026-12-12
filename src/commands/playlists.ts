@@ -10,14 +10,14 @@ import type { Context } from '../context.js';
 import { usageError } from '../errors.js';
 import { checkDocument, licenseLine, uploadDocument } from '../media.js';
 import { str } from '../schema.js';
-import { api } from '../session.js';
 import { doneText, pageText } from './shared.js';
+import { sulfurApi } from '../sulfur/session.js';
 
 /** The id of a playlist given by its address (with ">") or by its id. */
 export async function playlistIdOf(ctx: Context, value: string): Promise<string> {
   const v = value.trim();
   if (!v.includes('>')) return v;
-  const p = (await api<{ playlist: { id: string } | null }>(ctx, 'query($a: String!) { playlist(address: $a) { id } }', { a: v })).playlist;
+  const p = (await sulfurApi<{ playlist: { id: string } | null }>(ctx, 'query($a: String!) { playlist(address: $a) { id } }', { a: v })).playlist;
   if (!p) throw usageError('PLAYLIST_NOT_FOUND', `No playlist ${v}`, { address: v });
   return p.id;
 }

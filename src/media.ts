@@ -8,10 +8,9 @@
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import type { Context } from './context.js';
-import { CliError, platformRefusal, usageError } from './errors.js';
+import { CliError, notServed, platformRefusal, usageError } from './errors.js';
 import { sessionKind } from './session.js';
 import { imageInfo } from './theme/images.js';
-import { notServed } from './sulfur/fit.js';
 import { sulfurUpload, universeIdOf, waitReady, type SulfurDestination, type SulfurKind } from './sulfur/media.js';
 import { localPath } from './local-files.js';
 

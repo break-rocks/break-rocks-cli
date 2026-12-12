@@ -10,7 +10,6 @@ import { cliRefusal } from './errors.js';
 import { privateKeyFrom, readPrivateKey } from './keys.js';
 import { localAgentKey, requireLocalAgent } from './local-agents.js';
 import { readSulfurSession, sulfurActorOf } from './sulfur/session.js';
-import { sulfurFormer } from './sulfur/former-api.js';
 
 /** What signs in the profile: the operator's key, or a delegated agent's (its file, or the BREAKROCKS_* variables). */
 export type Credentials =
@@ -48,15 +47,6 @@ export function sessionKind(ctx: Context): 'human' | 'operator' | 'agent' | unde
   if (!s) return undefined;
   const { actor } = sulfurActorOf(s);
   return actor === 'delegated-agent' ? 'agent' : actor;
-}
-
-/**
- * A GraphQL request of a command (API v2, under the operation names the server serves them) with the session of
- * the profile, through the seam of src/sulfur/former-api.ts: sent as is where the server serves the operation, adapted where it
- * deviates, NOT_AVAILABLE otherwise.
- */
-export function api<T = Record<string, unknown>>(ctx: Context, query: string, variables: Record<string, unknown> = {}, options: { partial?: boolean } = {}): Promise<T> {
-  return sulfurFormer<T>(ctx, query, variables, options);
 }
 
 /** The session of the profile must be an operator's (a delegated agent cannot manage agents; said before calling). */

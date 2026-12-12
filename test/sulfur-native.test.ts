@@ -1,6 +1,6 @@
-// The former-API operations the new backend serves otherwise and the CLI adapts (src/sulfur/former-api.ts ADAPTERS):
-// the e-mail change over the auth routes, the account deletion read back, a moderator's removal of a message, a page
-// published from a studio draft, the clips of the account and of an address.
+// The commands the server serves in several steps or by other routes: the e-mail change over the auth routes, the
+// account deletion read back, a moderator's removal of a message, a page published from a studio draft, the clips of the
+// account and of an address.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -63,8 +63,9 @@ describe('the account deletion (no e-mailed token on the new backend)', () => {
   it('me delete confirm reads the deletion asked back; none asked: refused', async () => {
     let deletion: unknown = { requestedAt: '2026-11-27T10:00:00.000Z', effectiveAt: '2026-12-27T10:00:00.000Z' };
     const { h, graphqls } = cell((q) => (q.includes('deletion') ? { me: { deletion } } : null));
-    expect(await h.run('me', 'delete', 'confirm', 'any-token', '--yes', '--json')).toBe(0);
-    expect(last(h)).toEqual({ deletedAt: '2026-12-27T10:00:00.000Z', disappearsAt: null });
+    expect(await h.run('me', 'delete', 'confirm', '--json')).toBe(0);
+    expect(last(h)).toEqual({ requestedAt: '2026-11-27T10:00:00.000Z', effectiveAt: '2026-12-27T10:00:00.000Z' });
+    expect(await h.run('me', 'delete', 'confirm', 'any-token', '--json')).toBe(0);
     expect(graphqls().some((s) => /mutation/.test(s.query ?? ''))).toBe(false);
     deletion = null;
     expect(await h.run('me', 'delete', 'confirm', 'any-token', '--yes', '--json')).toBe(1);
@@ -76,12 +77,12 @@ describe('a moderator removes a message (deleteMessage)', () => {
   it('names the discussion by its id (its address resolved) and the thread root when given', async () => {
     const { h, graphqls } = cell((q, v) => {
       if (q.includes('universeDiscussion(')) return { universeDiscussion: { id: 'eu_d1' } };
-      if (q.includes('deleteMessage')) return { deleteMessage: { id: v.m } };
+      if (q.includes('deleteMessage')) return { deleteMessage: { id: v.messageId } };
       return null;
     });
-    expect(await h.run('discussions', 'remove-message', '%paris&general', 'eu_m1', '--article', '3', '--thread-root', 'eu_m0', '--yes', '--json')).toBe(0);
-    expect(graphqls().at(-1)!.variables).toMatchObject({ d: { id: 'eu_d1' }, m: 'eu_m1', t: 'eu_m0' });
-    expect(last(h)).toMatchObject({ id: 'eu_d1:eu_m1', kind: 'CHANNEL_MESSAGE_REMOVAL', articles: [3] });
+    expect(await h.run('discussions', 'remove-message', '%paris&general', 'eu_m1', '--thread-root', 'eu_m0', '--yes', '--json')).toBe(0);
+    expect(graphqls().at(-1)!.variables).toMatchObject({ discussion: { id: 'eu_d1' }, messageId: 'eu_m1', threadRoot: 'eu_m0' });
+    expect(last(h)).toMatchObject({ id: 'eu_m1' });
   });
 });
 
@@ -115,7 +116,7 @@ describe('a page published from a studio draft', () => {
   });
 });
 
-describe('the clips (clipFeed)', () => {
+describe('the clips (posts feed --clips)', () => {
   it('the account\'s: For You\'s sequence, its items\' posts; an address\'s: its posts filtered CLIPS', async () => {
     const post = { id: 'eu_p1', kind: 'post', text: 'a clip', author: { id: 'eu_b', handle: 'bob' } };
     const { h, graphqls } = cell((q) => {

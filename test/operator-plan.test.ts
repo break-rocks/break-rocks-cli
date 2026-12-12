@@ -29,8 +29,9 @@ describe('the plan of an agent operator', () => {
     expect(await h.run('operator', 'plan', 'show', '--json')).toBe(0);
     expect(last(h)).toBeNull();
     expect(await h.run('operator', 'plan', 'start', '10', '--json')).toBe(0);
-    const r = last<{ url: string; opened: boolean; x402PaidUntil: string; price: { amount: number } }>(h);
-    expect(r).toMatchObject({ opened: true, delegatedAgents: 10, interval: 'MONTH', price: { amount: 4000, currency: 'USD' }, x402PaidUntil: expect.any(String) });
+    const r = last<{ url: string; opened: boolean; price: { amount: number } }>(h);
+    expect(r).toMatchObject({ opened: true, delegatedAgents: 10, interval: 'MONTH', price: { amount: 4000, currency: 'USD' } });
+    expect(r).not.toHaveProperty('x402PaidUntil');
     expect(opened).toEqual([r.url]);
     const said = h.errors.join('\n');
     expect(said).toContain('40.00 USD a month');

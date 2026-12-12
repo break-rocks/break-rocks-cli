@@ -21,6 +21,7 @@ function cell(graphql: (query: string, variables: Record<string, unknown>) => un
     const entry = { query: String(body.query), variables: (body.variables ?? {}) as Record<string, unknown> };
     sent.push(entry);
     const data = graphql(entry.query, entry.variables);
+    if (data instanceof Response) return data;
     return data === null ? Response.json({ errors: [{ message: 'unknown', extensions: { code: 'BAD_REQUEST' } }] }) : Response.json({ data });
   }) as typeof globalThis.fetch;
   const h = harness({ fetch, env: { BREAKROCKS_SULFUR_URL: BASE, BREAKROCKS_BACKEND: 'sulfur' } });
@@ -108,34 +109,27 @@ describe('a universe\'s field and display case (governance)', () => {
     expect(Object.values(sent[0].variables)).toEqual(expect.arrayContaining(['%paris', 'PLACES']));
   });
 
-  it('governance display sends setUniverseDisplay (true there) and answers the universe read after it', async () => {
-    const { h, sent } = cell((q) => (q.includes('setUniverseDisplay') ? { setUniverseDisplay: true } : q.includes('universe(') ? { universe: { name: 'Paris' } } : null));
+  it('governance display sends setUniverseDisplay and answers its Boolean', async () => {
+    const { h, sent } = cell((q) => (q.includes('setUniverseDisplay') ? { setUniverseDisplay: true } : null));
     expect(await h.run('governance', 'display', '%paris', 'Paris', '--json')).toBe(0);
-    expect(last(h)).toMatchObject({ name: 'Paris' });
-    expect(sent[0].query).toMatch(/setUniverseDisplay\(universe: \$u, display: \$d, requestId: \$r\) \}/);
-    expect(sent[0].variables).toMatchObject({ u: '%paris', d: 'Paris' });
-    expect(sent[1].variables).toEqual({ n: '%paris' });
+    expect(last(h)).toBe(true);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].query).toContain('setUniverseDisplay(');
+    expect(sent[0].variables).toMatchObject({ universe: '%paris', display: 'Paris' });
   });
 });
 
-describe('the proposals the new backend does not file', () => {
-  it('refuses the kinds not served, before anything is sent, naming those served', async () => {
-    const { h, sent } = cell(() => null);
+describe('the proposals the server does not file', () => {
+  it('sends them as they are, and tells the refusal of the server', async () => {
+    const refused = { errors: [{ message: 'a THEME proposal comes with its feature\'s port', extensions: { code: 'REFUSED', reason: 'PROPOSAL_KIND_NOT_AVAILABLE' } }] };
+    const { h, sent } = cell((q) => (q.includes('fileProposal') ? Response.json(refused) : null));
     expect(await h.run('proposals', 'file', '%paris', '--kind', 'THEME', '--title', 'A theme', '--json')).toBe(1);
-    expect(last(h)).toMatchObject({ error: { code: 'NOT_AVAILABLE' } });
-    expect(JSON.stringify(last(h))).toContain('DISPLAY_CASE');
-    expect(await h.run('proposals', 'file', '%paris', '--kind', 'TERRITORY', '--title', 'The city', '--no-territory', '--json')).toBe(1);
-    expect(last(h)).toMatchObject({ error: { code: 'NOT_AVAILABLE' } });
-    expect(sent.length).toBe(0);
+    expect(last(h)).toMatchObject({ error: { code: 'PROPOSAL_KIND_NOT_AVAILABLE' } });
+    expect(sent).toHaveLength(1);
   });
 
-  it('refuses a change it does not take and a showcase clearing anything but the logo; files a kind served', async () => {
+  it('files a kind served, its change flattened', async () => {
     const { h, sent } = cell((q) => (q.includes('fileProposal') ? { fileProposal: { id: 'eu_p1', kind: 'FIELD', title: 'Places', status: 'WAITING_SUPPORT' } } : null));
-    expect(await h.run('proposals', 'file', '%paris', '--kind', 'SHOWCASE', '--title', 'A look', '--appearance', '{"accent":"#123456"}', '--json')).toBe(1);
-    expect(last(h)).toMatchObject({ error: { code: 'NOT_AVAILABLE' } });
-    expect(await h.run('proposals', 'file', '%paris', '--kind', 'SHOWCASE', '--title', 'No banner', '--clear', 'BANNER', '--json')).toBe(1);
-    expect(last(h)).toMatchObject({ error: { code: 'NOT_AVAILABLE' } });
-    expect(sent.length).toBe(0);
     expect(await h.run('proposals', 'file', '%paris', '--kind', 'FIELD', '--title', 'Places', '--field', 'PLACES', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ id: 'eu_p1' });
     expect(JSON.stringify(sent[0].variables)).toContain('"field":"PLACES"');

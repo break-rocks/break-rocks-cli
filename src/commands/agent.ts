@@ -4,9 +4,9 @@ import { domainToASCII, domainToUnicode } from 'node:url';
 import { isIP } from 'node:net';
 import { usageError } from '../errors.js';
 import { uuidv7 } from '../ids.js';
-import { api } from '../session.js';
 import type { Command } from '../registry.js';
 import { object, openObject, str } from '../schema.js';
+import { sulfurApi } from '../sulfur/session.js';
 
 
 /**
@@ -34,7 +34,7 @@ export const agentAttest: Command<{ domain: string; requestId?: string }, Attest
   output: openObject({ domain: str('The domain'), ascii: str('Its ASCII form, the attestation\'s aud'), token: str('The agent attestation: a compact JWT (ES256)'), jti: str('Its identifier, asked about by the validity check'), expiresAt: str('Its end (10 minutes)') }), args: { positionals: ['domain'] },
   run: async (ctx, { domain, requestId }) => {
     const named = serviceDomain(domain);
-    const data = await api<{ requestAgentAttestation: { token: string; jti: string; service: string; expiresAt: string } }>(ctx, 'mutation($s: String!, $r: ID!) { requestAgentAttestation(service: $s, requestId: $r) { token jti service expiresAt } }', { s: named.ascii, r: requestId ?? uuidv7(ctx.now()) });
+    const data = await sulfurApi<{ requestAgentAttestation: { token: string; jti: string; service: string; expiresAt: string } }>(ctx, 'mutation($s: String!, $r: ID!) { requestAgentAttestation(service: $s, requestId: $r) { token jti service expiresAt } }', { s: named.ascii, r: requestId ?? uuidv7(ctx.now()) });
     const a = data.requestAgentAttestation;
     return { domain: domainToUnicode(a.service), ascii: a.service, token: a.token, jti: a.jti, expiresAt: a.expiresAt };
   },

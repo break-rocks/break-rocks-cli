@@ -1,33 +1,18 @@
-// The GraphQL documents of the CLI against the contract: the generated schema is the one of
-// schema/api-v2/*.graphql (API v2), every operation's document with its selection is valid,
-// and every command sends only documents the server's schema takes (schema/sulfur/server.graphql: a fake API validates
+// The GraphQL documents of the CLI against the schema the server serves (schema/sulfur/server.graphql): every operation's
+// document with its selection is valid, and every command sends only documents that schema takes (a fake API validates
 // them with graphql-js), or answers NOT_AVAILABLE before anything is sent.
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildSchema, execute as run, getNamedType, isEnumType, isListType, isNonNullType, isObjectType, isScalarType, parse, validate, type GraphQLFieldResolver, type GraphQLOutputType, type GraphQLSchema } from 'graphql';
 import { describe, expect, it } from 'vitest';
-import { CONTRACT as SCHEMA, documentOf, operation, selection } from '../src/api/graphql.js';
-import { SCHEMA as GENERATED } from '../src/api/schema.generated.js';
+import { documentOf, operation, selection } from '../src/api/graphql.js';
+import { SERVER as SCHEMA } from '../src/sulfur/schema.generated.js';
 import { Context, NO_FLAGS } from '../src/context.js';
 import { commands, execute } from '../src/registry.js';
 import type { JsonSchema } from '../src/schema.js';
 import { harness, sulfurSession } from './helpers.js';
 
-/** The SDL of the compact schema (the AWS scalars declared). */
-function sdlOf(): string {
-  const out: string[] = ['scalar AWSDateTime', 'scalar AWSDate', 'scalar AWSTime', 'scalar AWSURL', 'scalar AWSJSON', 'scalar AWSEmail', 'scalar AWSPhone', 'scalar AWSIPAddress', 'scalar AWSTimestamp'];
-  const field = (name: string, f: [string, Record<string, string>?]) => `  ${name}${f[1] && Object.keys(f[1]).length ? `(${Object.entries(f[1]).map(([a, t]) => `${a}: ${t}`).join(', ')})` : ''}: ${f[0]}`;
-  for (const [name, t] of Object.entries(SCHEMA.types)) {
-    if (t.k === 'e') out.push(`enum ${name} { ${t.v!.join(' ')} }`);
-    else if (t.k === 'u') out.push(`union ${name} = ${t.v!.join(' | ')}`);
-    else if (t.k === 's') { if (!out.includes(`scalar ${name}`)) out.push(`scalar ${name}`); } else out.push(`${t.k === 'i' ? 'input' : 'type'} ${name} {\n${Object.entries(t.f ?? {}).map(([n, f]) => field(n, f)).join('\n')}\n}`);
-  }
-  out.push(`type Query {\n${Object.entries(SCHEMA.query).map(([n, f]) => field(n, f)).join('\n')}\n}`, `type Mutation {\n${Object.entries(SCHEMA.mutation).map(([n, f]) => field(n, f)).join('\n')}\n}`);
-  return out.join('\n');
-}
-const schema: GraphQLSchema = buildSchema(sdlOf());
-const problems = (doc: string) => validate(schema, parse(doc)).map((e) => e.message);
-/** the server's schema, as the CLI fits its documents to it (src/sulfur/fit.ts). */
+/** The server's schema, as the CLI writes its documents against it. */
 const server: GraphQLSchema = buildSchema(readFileSync(join(import.meta.dirname, '..', 'schema', 'sulfur', 'server.graphql'), 'utf8'));
 const serverProblems = (doc: string) => validate(server, parse(doc)).map((e) => e.message);
 
@@ -48,29 +33,12 @@ function mock(type: GraphQLOutputType, field: string): unknown {
 const fieldResolver: GraphQLFieldResolver<unknown, unknown> = (_source, _args, _ctx, info) => mock(info.returnType, info.fieldName);
 const typeResolver = (_v: unknown, _c: unknown, info: { returnType: GraphQLOutputType; schema: GraphQLSchema }) => { const t = getNamedType(info.returnType); return isObjectType(t) ? t.name : (info.schema.getPossibleTypes(t as never)[0]?.name); };
 
-describe('the contract of the API', () => {
-  it('is generated from schema/api-v2/*.graphql (API v2), descriptions and all', async () => {
-    const source = join(import.meta.dirname, '..', 'schema', 'api-v2');
-    // @ts-expect-error the generator is a script without types
-    const { parse: parseSdl, readContract } = await import('../scripts/gen-schema-lib.mjs');
-    expect({ ...parseSdl(readContract(source)), version: readFileSync(join(source, 'VERSION'), 'utf8').trim() }).toEqual(JSON.parse(JSON.stringify(GENERATED)));
-    expect(GENERATED.version).toBe('v192.15.0');
-    // The descriptions ("""…""") are not fields: Query holds the 249 reads of API v2 left, Mutation its 396 writes (the
-    // operations no command sends are gone, and those of the commands written against the served schema since:
-    // docs/former-api-layer-removal.md).
-    expect(Object.keys(GENERATED.query).length).toBe(249);
-    expect(Object.keys(GENERATED.mutation).length).toBe(396);
-    expect(readdirSync(source).filter((f) => f.endsWith('.graphql')).length).toBe(21);
-  });
-  it('takes a requestId on every mutation but the four ephemeral signals', () => {
-    const without = Object.entries(GENERATED.mutation).filter(([, f]) => !f[1]?.requestId).map(([n]) => n).sort();
-    expect(without).toEqual(['recordClipPlays', 'sendLivePositions', 'typing', 'watch']);
-  });
+describe('the schema the server serves', () => {
   it('gives each operation a valid document and selection', () => {
     const invalid: string[] = [];
     for (const kind of ['query', 'mutation'] as const) for (const name of Object.keys(SCHEMA[kind])) {
       const op = operation(kind, name);
-      const errors = problems(documentOf(op, Object.keys(op.args)));
+      const errors = serverProblems(documentOf(op, Object.keys(op.args)));
       if (errors.length) invalid.push(`${name}: ${errors[0]}`);
     }
     expect(invalid).toEqual([]);
@@ -103,8 +71,8 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
   'messages groups meeting-point': { id: 'g', clear: true }, 'governance backup-delegate': { universe: '%x', clear: true }, 'interests add': { tags: ['x'] }, 'interests forget': { all: true },
   'posts create': { text: 'x', in: '%x' }, 'messages direct send': { account: '@x', text: 'x' }, 'messages groups send': { id: 'g', text: 'x' }, 'discussions send': { channel: '%x&a', text: 'x' }, 'posts reply': { id: 'p', text: 'x' }, 'posts quote': { id: 'p', text: 'x' }, 'proposals vote': { id: 'p', choice: 'for' }, 'proposals file': { universe: '%x', kind: 'ACTION', title: 'x', tags: ['x'] }, 'look layouts check': { document: '{}', in: '%x', online: true },
   'universes territory set': { universe: '%x', circle: '48.85,2.35', radius: '500', name: 'Place' }, 'explore area': { cells: ['851fb463fffffff'] },
-  'explore search': { words: 'jazz', near: 'Paris', when: 'tonight', kinds: ['posts', 'events'] }, 'explore random': { where: '%x#y', when: '7d' },
-  'messages reply-thread': { messageId: 'm', text: 'x' }, 'messages react': { messageId: 'm', emoji: '👍' }, 'messages delete': { messageId: 'm', channel: '%x&general' }, 'messages unreact': { messageId: 'm', emoji: '👍' }, 'map places search': { query: 'x', bounds: '48.8,2.2,48.9,2.4' }, 'governance pin': { universe: '%x', channels: ['%x&a'] },
+  'explore search': { words: 'jazz', near: 'Paris', when: 'tonight', kinds: ['posts', 'events'] }, 'explore random': { where: '%x#y', when: '7d' }, 'explore today': { country: 'FR' },
+  'messages reply-thread': { messageId: 'm', discussion: 'd', text: 'x' }, 'messages react': { messageId: 'm', discussion: 'd', emoji: '👍' }, 'messages delete': { messageId: 'm', channel: '%x&general' }, 'messages unreact': { messageId: 'm', discussion: 'd', emoji: '👍' }, 'map places search': { query: 'x', bounds: '48.8,2.2,48.9,2.4' }, 'governance pin': { universe: '%x', channels: ['%x&a'] },
   'drafts schedule': { draftId: 'd', at: '2026-11-10T08:00:00Z' }, 'videos chapters set': { postId: 'p', chapters: '0=Intro' }, 'look appearance palette': { media: 'u' }, 'universes tags conventions': { universe: '%x', tags: ['x'] }, 'universes tags view': { universe: '%x#y' }, 'discussions place set': { discussion: 'd', point: '48.85,2.35', name: 'x' },
   'map presence start': { point: '48.85,2.35', duration: 'ONE_HOUR', connections: true }, 'map presence update': { point: '48.85,2.35' }, 'map presence audience': { connections: true },
   'map live-share in': { group: 'g' }, 'map live-share start': { group: 'g', minutes: 60 }, 'map live-share send': { shareId: 's', positions: '48.85,2.35' },
@@ -164,14 +132,14 @@ describe('every command', () => {
     expect(sent.filter((s) => s.command.endsWith('(human)')).map((s) => s.doc)).toEqual(expect.arrayContaining([expect.stringContaining('endAllSessions')]));
     const invalid = sent.filter((s) => s.errors.length).map((s) => `${s.command}: ${s.errors[0]}`);
     expect(invalid).toEqual([]);
-    // No operation, nor field selected, that the contract marks @deprecated (migration.md: the clients move first).
-    const deprecated = (GENERATED.deprecated ?? []).filter((d) => /^(Query|Mutation)\./.test(d)).map((d) => d.split('.')[1]);
+    // No operation, nor field selected, that the server marks @deprecated.
+    const deprecated = (SCHEMA.deprecated ?? []).filter((d) => /^(Query|Mutation)\./.test(d)).map((d) => d.split('.')[1]);
     const calling = sent.map((s) => ({ command: s.command, op: /^\w+[^{]*\{\s*(\w+)/.exec(s.doc)?.[1] ?? '' })).filter((s) => deprecated.includes(s.op)).map((s) => `${s.command}: ${s.op}`);
     expect([...new Set(calling)]).toEqual([]);
     expect(ran).toBeGreaterThan(150);
     // Those that read a local file first (a document, a GPX file, an image); on the server, the e-mail change (its auth
-    // routes) and the messages named with their discussion (--discussion).
-    const quiet = new Set(['agents attest', 'wallet balance', 'look themes typefaces', 'look themes publish', 'map boundary', 'playlists add-doc', 'routes gpx import', 'me password', 'experiences check', 'experiences import', 'experiences prefill build', 'experiences prefill open', 'me email change', 'me email confirm', 'messages vote', 'messages unvote', 'messages react', 'messages unreact', 'messages thread', 'messages reply-thread', 'memes create', 'share']);
+    // routes).
+    const quiet = new Set(['agents attest', 'wallet balance', 'look themes typefaces', 'look themes publish', 'map boundary', 'playlists add-doc', 'routes gpx import', 'me password', 'experiences check', 'experiences import', 'experiences prefill build', 'experiences prefill open', 'me email change', 'me email confirm', 'memes create', 'share']);
     const silent = commands().filter((c) => !skipped.has(c.name) && !quiet.has(c.name) && !notAvailable.has(c.name) && !c.offline && !sent.some((s) => s.command === c.name)).map((c) => c.name);
     expect(silent).toEqual([]);
     expect(sent.length).toBeGreaterThan(150);

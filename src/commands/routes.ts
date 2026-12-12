@@ -7,12 +7,13 @@ import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { apiCommand } from '../api/command.js';
 import { selection } from '../api/graphql.js';
 import { usageError } from '../errors.js';
+import type { Context } from '../context.js';
 import type { Command } from '../registry.js';
 import { bool, object, str } from '../schema.js';
-import { api } from '../session.js';
 import { routeFigures, routeMarkerLine, served, type RouteMarker as Marker } from './explore-map.js';
 import { cellsProperty, doneText, listText, pageText, pointOf, pointsOf } from './shared.js';
 import { localPath } from '../local-files.js';
+import { sulfurApi } from '../sulfur/session.js';
 
 type MapRoute = { id: string; name: string; url?: string; universe?: string | null; visibility?: string; tags?: string[]; owner?: { handle?: string } | null; copiedFrom?: string | null; route?: { mode?: string; metres?: number | null; seconds?: number | null; estimatedSeconds?: number | null; ascent?: number | null; difficulty?: string | null; surfaces?: { surface: string; metres: number }[] | null; points?: unknown[]; snapped?: boolean; loop?: boolean; stages?: unknown[] | null } };
 const km = (m?: number | null) => (m == null ? '-' : `${(m / 1000).toFixed(1)} km`);
@@ -40,16 +41,16 @@ export const routesShow: Command<{ route: string }, unknown> = {
   input: object({ route: str('The route: its id, or its URL (/a/alice/w/canal-run, https://…)') }, ['route']), output: { description: 'The route (MapRoute)' }, args: { positionals: ['route'] },
   run: async (ctx, { route }) => {
     const byUrl = route.startsWith('/') || /^https?:\/\//.test(route);
-    const data = await api<Record<string, unknown>>(ctx, byUrl ? `query($v: String!) { mapRouteByUrl(url: $v) ${ROUTE_SHOWN} }` : `query($v: ID!) { mapRoute(id: $v) ${ROUTE_SHOWN} }`, { v: route });
+    const data = await sulfurApi<Record<string, unknown>>(ctx, byUrl ? `query($v: String!) { mapRouteByUrl(url: $v) ${ROUTE_SHOWN} }` : `query($v: ID!) { mapRoute(id: $v) ${ROUTE_SHOWN} }`, { v: route });
     return data[byUrl ? 'mapRouteByUrl' : 'mapRoute'] ?? null;
   },
   text: routeText, quiet: (r) => (r as { id?: string } | null)?.id,
 };
 
 /** The id of a route given by its id or its URL. */
-async function routeIdOf(ctx: Parameters<typeof api>[0], route: string): Promise<string> {
+async function routeIdOf(ctx: Context, route: string): Promise<string> {
   if (!(route.startsWith('/') || /^https?:\/\//.test(route))) return route;
-  const found = (await api<{ mapRouteByUrl: { id: string } | null }>(ctx, 'query($v: String!) { mapRouteByUrl(url: $v) { id } }', { v: route })).mapRouteByUrl;
+  const found = (await sulfurApi<{ mapRouteByUrl: { id: string } | null }>(ctx, 'query($v: String!) { mapRouteByUrl(url: $v) { id } }', { v: route })).mapRouteByUrl;
   if (!found) throw usageError('ROUTE_NOT_FOUND', `No route ${route}`, { route });
   return found.id;
 }
@@ -60,7 +61,7 @@ export const routesNearby: Command<{ route: string }, Marker[]> = {
   input: object({ route: str('The route: its id, or its URL (/a/alice/w/canal-run, https://…)') }, ['route']), output: { type: 'array', description: 'The nearby routes (MapRouteMarker)', items: { type: 'object' } }, args: { positionals: ['route'] },
   run: async (ctx, { route }) => {
     const routeId = await routeIdOf(ctx, route);
-    return served('the nearby routes', async () => (await api<{ nearbyRoutes: Marker[] | null }>(ctx, `query($r: ID!) { nearbyRoutes(routeId: $r) ${selection('MapRouteMarker', 2)} }`, { r: routeId })).nearbyRoutes ?? []);
+    return served('the nearby routes', async () => (await sulfurApi<{ nearbyRoutes: Marker[] | null }>(ctx, `query($r: ID!) { nearbyRoutes(routeId: $r) ${selection('MapRouteMarker', 2)} }`, { r: routeId })).nearbyRoutes ?? []);
   },
   text: (r) => (r.length ? r.map(routeMarkerLine).join('\n') : '(no nearby route)'), quiet: (r) => r[0]?.id,
 };
@@ -99,7 +100,7 @@ export const routesGpxExport: Command<{ id: string; out?: string; force?: boolea
   run: async (ctx, { id, out, force }) => {
     const path = out ? localPath(ctx, out) : undefined;
     if (path && !force && existsSync(path)) throw usageError('FILE_EXISTS', `${out} exists (--force replaces it)`, { path: out });
-    const gpx = (await api<{ mapRouteGpx: string | null }>(ctx, 'query($id: ID!) { mapRouteGpx(id: $id) }', { id })).mapRouteGpx;
+    const gpx = (await sulfurApi<{ mapRouteGpx: string | null }>(ctx, 'query($id: ID!) { mapRouteGpx(id: $id) }', { id })).mapRouteGpx;
     if (gpx == null || !path) return gpx;
     writeFileSync(path, gpx);
     return { out, bytes: Buffer.byteLength(gpx) };

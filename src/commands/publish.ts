@@ -14,12 +14,12 @@ import { MAX_ATTRIBUTION, MAX_POST_IMAGES, MEDIA_LICENSES, checkImage, checkLice
 import { MULTIPART_MIN_BYTES, uploadLongVideo } from '../multipart.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, str } from '../schema.js';
-import { api } from '../session.js';
 import { discussionAddress, discussionIdOf } from './discussions.js';
 import { BOUNDARY_ID, territoryChoice } from './geo.js';
-import { eventFlags, eventPrepare } from './shared.js';
+import { doneText, eventFlags, eventPrepare } from './shared.js';
 import { creationText } from './private-universes.js';
 import { localPath } from '../local-files.js';
+import { sulfurApi } from '../sulfur/session.js';
 
 const POST = selection('Post', 1);
 const REPLY_POLICIES = ['everyone', 'following', 'mentioned', 'nobody'];
@@ -128,7 +128,7 @@ export async function sendMedia(ctx: Context, p: Plan, target: MediaTarget): Pro
 /** The universe of a post (its media go there: a reply, a quote without --in). */
 async function universeOfPost(ctx: Context, p: Plan, postId: string): Promise<string | null> {
   if (!p.images.length && !p.video) return null;
-  return (await api<{ post: { universe: string } | null }>(ctx, 'query($id: ID!) { post(id: $id) { universe } }', { id: postId })).post?.universe ?? null;
+  return (await sulfurApi<{ post: { universe: string } | null }>(ctx, 'query($id: ID!) { post(id: $id) { universe } }', { id: postId })).post?.universe ?? null;
 }
 
 export const wait = (p: Plan) => (p.video ? { stepMs: 5000, maxMs: 10 * 60_000 } : { stepMs: 2000, maxMs: 2 * 60_000 });
@@ -158,12 +158,12 @@ export const post: Command<ComposeInput & LicenseInput & { in?: string; replyPol
     const longUpload = long ? await uploadLongVideo(ctx, long, { destination: 'POST', address: input.in ?? null }, license) : undefined;
     const longVideo = longUpload?.id ?? null;
     const vars = { text: p.text, universe: input.in ?? null, link: p.link ?? null, replyPolicy: input.replyPolicy ?? null, announcement: input.announcement ?? null, requestId: p.requestId, images: media.images ?? null, clip: media.clip ?? null, longVideo, sources: p.sources ?? null };
-    const created = await plainly(() => whileProcessing(ctx, async () => (await api<{ createPost: unknown }>(ctx, `mutation($text: String!, $universe: String, $link: String, $replyPolicy: ReplyPolicy, $announcement: Boolean, $requestId: ID!, $images: [ImageAttachmentInput!], $clip: ID, $longVideo: ID, $sources: [PostSourceInput!]) { createPost(text: $text, universe: $universe, link: $link, replyPolicy: $replyPolicy, announcement: $announcement, requestId: $requestId, images: $images, clip: $clip, longVideo: $longVideo, sources: $sources) ${POST} }`, vars)).createPost, long ? { stepMs: 10_000, maxMs: 30 * 60_000 } : wait(p)));
+    const created = await plainly(() => whileProcessing(ctx, async () => (await sulfurApi<{ createPost: unknown }>(ctx, `mutation($text: String!, $universe: String, $link: String, $replyPolicy: ReplyPolicy, $announcement: Boolean, $requestId: ID!, $images: [ImageAttachmentInput!], $clip: ID, $longVideo: ID, $sources: [PostSourceInput!]) { createPost(text: $text, universe: $universe, link: $link, replyPolicy: $replyPolicy, announcement: $announcement, requestId: $requestId, images: $images, clip: $clip, longVideo: $longVideo, sources: $sources) ${POST} }`, vars)).createPost, long ? { stepMs: 10_000, maxMs: 30 * 60_000 } : wait(p)));
     longUpload?.forget();
     // The place, once the post exists (setPostPlace): the same on both backends.
     if (input.point !== undefined || input.placeId !== undefined) {
       const place = input.point !== undefined ? { point: pointOf(String(input.point), '--point') } : { placeId: input.placeId };
-      return (await api<{ setPostPlace: unknown }>(ctx, `mutation($postId: ID!, $place: PostPlaceInput, $requestId: ID!) { setPostPlace(postId: $postId, place: $place, requestId: $requestId) ${POST} }`, { postId: (created as { id: string }).id, place, requestId: uuidv7(ctx.now()) })).setPostPlace;
+      return (await sulfurApi<{ setPostPlace: unknown }>(ctx, `mutation($postId: ID!, $place: PostPlaceInput, $requestId: ID!) { setPostPlace(postId: $postId, place: $place, requestId: $requestId) ${POST} }`, { postId: (created as { id: string }).id, place, requestId: uuidv7(ctx.now()) })).setPostPlace;
     }
     return created;
   },
@@ -201,7 +201,7 @@ export const reply: Command<ComposeInput & LicenseInput & { id: string; meme?: s
     if (input.dryRun) return { ...dryRunOf(p, { operation: 'replyTo', id: input.id }), ...(meme ? { meme } : {}) };
     const media = meme ? {} as Record<string, unknown> : await sendMedia(ctx, p, { destination: 'POST', address: await universeOfPost(ctx, p, input.id), post: 'reply' });
     const vars = { postId: input.id, text: p.text, link: p.link ?? null, requestId: p.requestId, images: media.images ?? null, clip: media.clip ?? null, meme: meme ?? null, sources: p.sources ?? null };
-    return whileProcessing(ctx, async () => (await api<{ replyTo: unknown }>(ctx, `mutation($postId: ID!, $text: String!, $link: String, $requestId: ID!, $images: [ImageAttachmentInput!], $clip: ID, $meme: ID, $sources: [PostSourceInput!]) { replyTo(postId: $postId, text: $text, link: $link, requestId: $requestId, images: $images, clip: $clip, meme: $meme, sources: $sources) ${POST} }`, vars)).replyTo, wait(p));
+    return whileProcessing(ctx, async () => (await sulfurApi<{ replyTo: unknown }>(ctx, `mutation($postId: ID!, $text: String!, $link: String, $requestId: ID!, $images: [ImageAttachmentInput!], $clip: ID, $meme: ID, $sources: [PostSourceInput!]) { replyTo(postId: $postId, text: $text, link: $link, requestId: $requestId, images: $images, clip: $clip, meme: $meme, sources: $sources) ${POST} }`, vars)).replyTo, wait(p));
   },
   quiet: (r) => (r as { id?: string }).id,
 };
@@ -216,7 +216,7 @@ export const quote: Command<ComposeInput & LicenseInput & { id: string; in?: str
     if (input.dryRun) return dryRunOf(p, { operation: 'quote', id: input.id, universe: input.in ?? null });
     const media = await sendMedia(ctx, p, { destination: 'POST', address: input.in ?? await universeOfPost(ctx, p, input.id), post: 'quote' });
     const vars = { postId: input.id, text: p.text, universe: input.in ?? null, link: p.link ?? null, replyPolicy: input.replyPolicy ?? null, requestId: p.requestId, images: media.images ?? null, clip: media.clip ?? null, sources: p.sources ?? null };
-    return whileProcessing(ctx, async () => (await api<{ quote: unknown }>(ctx, `mutation($postId: ID!, $text: String!, $universe: String, $link: String, $replyPolicy: ReplyPolicy, $requestId: ID!, $images: [ImageAttachmentInput!], $clip: ID, $sources: [PostSourceInput!]) { quote(postId: $postId, text: $text, universe: $universe, link: $link, replyPolicy: $replyPolicy, requestId: $requestId, images: $images, clip: $clip, sources: $sources) ${POST} }`, vars)).quote, wait(p));
+    return whileProcessing(ctx, async () => (await sulfurApi<{ quote: unknown }>(ctx, `mutation($postId: ID!, $text: String!, $universe: String, $link: String, $replyPolicy: ReplyPolicy, $requestId: ID!, $images: [ImageAttachmentInput!], $clip: ID, $sources: [PostSourceInput!]) { quote(postId: $postId, text: $text, universe: $universe, link: $link, replyPolicy: $replyPolicy, requestId: $requestId, images: $images, clip: $clip, sources: $sources) ${POST} }`, vars)).quote, wait(p));
   },
   quiet: (r) => (r as { id?: string }).id,
 };
@@ -247,13 +247,13 @@ export const postsDelete = apiCommand({ name: 'posts delete', summary: 'Delete o
 export const postsPin = apiCommand({ name: 'posts pin', summary: 'Pin a post in a universe (setPinnedPost)', kind: 'mutation', op: 'setPinnedPost', fixed: { pinned: true }, positionals: ['postId'], rename: { universe: 'in' }, descriptions: { in: 'The universe (%name)' }, examples: ['breakrocks posts pin <id> --in %paris'], depth: 1 });
 export const postsUnpin = apiCommand({ name: 'posts unpin', summary: 'Unpin a post (setPinnedPost)', kind: 'mutation', op: 'setPinnedPost', fixed: { pinned: false }, positionals: ['postId'], rename: { universe: 'in' }, descriptions: { in: 'The universe (%name)' }, examples: ['breakrocks posts unpin <id> --in %paris'], depth: 1 });
 
-export const follow = apiCommand({ name: 'follow', summary: 'Follow an address: an account, a universe, a tag (setFollow)', kind: 'mutation', op: 'setFollow', fixed: { following: true }, positionals: ['address'], examples: ['breakrocks accounts follow @alice', 'breakrocks accounts follow %paris#velo'] });
-export const unfollow = apiCommand({ name: 'unfollow', summary: 'Stop following an address (setFollow; null once stopped)', kind: 'mutation', op: 'setFollow', fixed: { following: false }, positionals: ['address'], examples: ['breakrocks accounts unfollow @alice'] });
-const account = (verb: string, op: string, fixed: Record<string, boolean>, summary: string) => apiCommand({ name: verb, summary, kind: 'mutation', op, fixed, positionals: ['accountId'], rename: { accountId: 'account' }, descriptions: { account: 'The account: @handle or its id' }, examples: [`breakrocks ${verb} @alice`], depth: 1 });
-export const block = account('block', 'setBlock', { blocked: true }, 'Block an account (setBlock)');
-export const unblock = account('unblock', 'setBlock', { blocked: false }, 'Unblock an account (setBlock)');
-export const mute = account('mute', 'setMute', { muted: true }, 'Mute an account (setMute)');
-export const unmute = account('unmute', 'setMute', { muted: false }, 'Unmute an account (setMute)');
+export const follow = apiCommand({ name: 'follow', summary: 'Follow an address: an account, everywhere or in a universe (@alice, @alice%paris), a universe, a tag (follow)', kind: 'mutation', op: 'follow', positionals: ['address'], examples: ['breakrocks accounts follow @alice', 'breakrocks accounts follow %paris#velo'] });
+export const unfollow = apiCommand({ name: 'unfollow', summary: 'Stop following an address (unfollow; --all: every follow of the account, scoped ones included)', kind: 'mutation', op: 'unfollow', positionals: ['address'], descriptions: { all: 'Every follow of the account, those scoped to universes included' }, text: doneText, examples: ['breakrocks accounts unfollow @alice'] });
+const account = (verb: string, summary: string) => apiCommand({ name: verb, summary, kind: 'mutation', op: verb, positionals: ['accountId'], rename: { accountId: 'account' }, descriptions: { account: 'The account: @handle or its id' }, text: doneText, examples: [`breakrocks ${verb} @alice`] });
+export const block = account('block', 'Block an account (block)');
+export const unblock = account('unblock', 'Unblock an account (unblock)');
+export const mute = account('mute', 'Mute an account (mute)');
+export const unmute = account('unmute', 'Unmute an account (unmute)');
 
 const u = { universe: 'The universe (%name)' };
 export const universesJoin = apiCommand({ name: 'universes join', summary: 'Become a resident of a universe (joinUniverse)', kind: 'mutation', op: 'joinUniverse', positionals: ['universe'], descriptions: u, examples: ['breakrocks universes join %paris'] });
@@ -359,7 +359,7 @@ export const proposalsVote: Command<{ id: string; choice?: 'for' | 'against'; ca
   run: async (ctx, { id, choice, candidate }) => {
     if (!!choice === !!candidate) throw usageError('INVALID_INPUT', 'for, against, or --candidate');
     const vars = { proposalId: id, yes: choice ? choice === 'for' : null, candidate: candidate ? await accountIdOf(ctx, candidate) : null, requestId: uuidv7(ctx.now()) };
-    return (await api<{ voteOnProposal: unknown }>(ctx, `mutation($proposalId: ID!, $yes: Boolean, $candidate: ID, $requestId: ID!) { voteOnProposal(proposalId: $proposalId, yes: $yes, candidate: $candidate, requestId: $requestId) ${selection('Proposal', 1)} }`, vars)).voteOnProposal;
+    return (await sulfurApi<{ voteOnProposal: unknown }>(ctx, `mutation($proposalId: ID!, $yes: Boolean, $candidate: ID, $requestId: ID!) { voteOnProposal(proposalId: $proposalId, yes: $yes, candidate: $candidate, requestId: $requestId) ${selection('Proposal', 1)} }`, vars)).voteOnProposal;
   },
   quiet: (r) => (r as { id?: string }).id,
 };
@@ -400,7 +400,7 @@ export const eventsCreate = apiCommand({
 export const eventsAttend: Command<{ id: string; no?: boolean }, unknown> = {
   name: 'events attend', summary: 'Attend an event (--no: no longer)', examples: ['breakrocks events attend <id>', 'breakrocks events attend <id> --no'],
   input: object({ id: str('The event'), no: bool('No longer attend') }, ['id']), output: outputSchema('UniverseEvent', 1), args: { positionals: ['id'] },
-  run: async (ctx, { id, no }) => (await api<{ attendUniverseEvent: unknown }>(ctx, `mutation($id: ID!, $a: Boolean!, $r: ID!) { attendUniverseEvent(eventId: $id, attending: $a, requestId: $r) ${selection('UniverseEvent', 1)} }`, { id, a: !no, r: uuidv7(ctx.now()) })).attendUniverseEvent,
+  run: async (ctx, { id, no }) => (await sulfurApi<{ attendUniverseEvent: unknown }>(ctx, `mutation($id: ID!, $a: Boolean!, $r: ID!) { attendUniverseEvent(eventId: $id, attending: $a, requestId: $r) ${selection('UniverseEvent', 1)} }`, { id, a: !no, r: uuidv7(ctx.now()) })).attendUniverseEvent,
   quiet: (r) => (r as { id?: string }).id,
 };
 
@@ -471,7 +471,7 @@ export const report: Command<ReportInput, unknown> = {
       case 'meme': target = { kind: 'MEME', memeId: i.id, ...(i.universe ? { universe: i.universe } : {}) }; break;
     }
     const vars = { t: target, reason: i.reason, article: i.article ?? null, details: i.details ?? null, goodFaith: i.goodFaith ?? null, r: uuidv7(ctx.now()) };
-    return (await api<{ report: unknown }>(ctx, `mutation($t: ReportTargetInput!, $reason: ReportReason!, $article: Int, $details: String, $goodFaith: Boolean, $r: ID!) { report(target: $t, reason: $reason, article: $article, details: $details, goodFaith: $goodFaith, requestId: $r) ${selection('Report', 1)} }`, vars)).report;
+    return (await sulfurApi<{ report: unknown }>(ctx, `mutation($t: ReportTargetInput!, $reason: ReportReason!, $article: Int, $details: String, $goodFaith: Boolean, $r: ID!) { report(target: $t, reason: $reason, article: $article, details: $details, goodFaith: $goodFaith, requestId: $r) ${selection('Report', 1)} }`, vars)).report;
   },
   quiet: (r) => (r as { id?: string }).id,
 };

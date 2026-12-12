@@ -17,8 +17,6 @@ import { memesAdd, memesCreated, memesDelete, memesForget, memesKeep, memesList,
 import { tools } from '../src/mcp/server.js';
 import { findCommand, type AnyCommand } from '../src/registry.js';
 import { scripted } from './scripted.js';
-import { SERVER } from '../src/sulfur/schema.generated.js';
-import { ADAPTERS } from '../src/sulfur/former-api.js';
 
 export const ADDED: AnyCommand[] = [...meCommands, ...chatCommands, ...privateUniverseCommands, ...civicCommands, ...civicGovernanceCommands, ...discussionModerationCommands, ...billingCommands, ...favoriteCommands, themePersonalSaved, ...searchCommands, ...readingCommands, livesStart, livesEnd, livesList, livesFollowing, livesAllowance, memesList, memesCreated, memesKeep, memesForget, memesDelete, memesAdd, memesPicker];
 
@@ -33,29 +31,27 @@ const opOf = (c: AnyCommand) => c.api;
 const pathOf = (c: AnyCommand) => findCommand(c.name.split(' '))!.command.name;
 /** The examples that need more than the command line (a file, the standard input): tested apart. */
 const APART = new Set(['breakrocks universes identity %club. --banner-file ./banner.jpg', 'breakrocks me profile set --avatar-file ./me.png']);
+/** The commands of the auth routes of the server (no GraphQL operation) and the deletion read back: tested apart (sulfur-native.test.ts). */
+const REST = new Set(['me email change', 'me email confirm', 'me delete confirm']);
 
 describe('the commands of the operations of before v83.1.0', () => {
   const titles = new Set(tools().map((t) => t.title));
-  for (const command of ADDED) {
-    it(`${command.name}: its examples send ${opOf(command)}`, async () => {
-      expect(opOf(command)).toBeTruthy();
+  for (const command of ADDED.filter((c) => !REST.has(c.name))) {
+    const op = opOf(command);
+    it(`${command.name}: its examples ${op ? `send ${op}` : 'answer NOT_AVAILABLE'}`, async () => {
       if (command.mcp !== false) expect(titles.has(`breakrocks ${pathOf(command)}`)).toBe(true);
       for (const example of command.examples.filter((e) => !APART.has(e))) {
         for (const json of [false, true]) {
           const { h, calls } = scripted();
           const code = await h.run('--yes', ...(json ? ['--json'] : []), ...words(example));
-          const op = opOf(command)!;
-          // The server serves the operation as is, through an adapter (another operation, maybe a precondition of its own),
-          // or not yet: NOT_AVAILABLE, nothing sent.
-          if (ADAPTERS[op]) continue;
-          if (SERVER.query[op] || SERVER.mutation[op]) {
-            // An argument it does not take yet is refused alone (NOT_AVAILABLE), the operation otherwise sent.
-            if (code === 1 && h.all().includes('NOT_AVAILABLE')) continue;
+          if (op) {
             expect(code, `${example}${json ? ' --json' : ''}: ${h.all()}`).toBe(0);
             expect(calls.map((c) => c.field)).toContain(op);
           } else {
+            // The server does not serve its operation: NOT_AVAILABLE, nothing sent.
             expect(code, `${example}: ${h.all()}`).toBe(1);
             expect(h.all()).toContain('NOT_AVAILABLE');
+            expect(calls).toEqual([]);
           }
         }
       }

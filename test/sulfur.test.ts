@@ -63,11 +63,9 @@ function fakeCell(options: { pendingPolls?: number; slowDown?: boolean; denied?:
         const q = String(body.query);
         const v = (body.variables ?? {}) as Record<string, Record<string, string>>;
         if (q.includes('endAllSessions')) return json(200, { data: { endAllSessions: true } });
-        if (/\{ me \{ id( tier)? card/.test(q)) return json(200, { data: { me: { id: ACCOUNT, tier: 'free', card } } });
-        const formerAccount = () => ({ id: ACCOUNT, handle: card.handle, handleSince: card.handleSince, displayName: card.name ?? card.handle, bio: card.bio, kind: 'human', deleted: false, links: [], followerCount: 0, followingCount: 0, avatar: null });
-        if (q.includes('updateProfile')) { Object.assign(card, v.input); return json(200, { data: { updateProfile: { id: ACCOUNT } } }); }
+        if (/\{ me \{ (id( tier)? )?card/.test(q)) return json(200, { data: { me: { id: ACCOUNT, tier: 'free', card: { ...card, links: [] } } } });
+        if (q.includes('updateProfile')) { Object.assign(card, v.input); return json(200, { data: { updateProfile: { ...card, links: [] } } }); }
         if (q.includes('changeHandle')) { card.handle = String(v.h); return json(200, { data: { changeHandle: { handle: card.handle } } }); }
-        if (q.includes('accounts(')) return json(200, { data: { accounts: [formerAccount()] } });
         if (q.includes('createPost')) { const post = { id: `eu_post${posts.length + 1}`, kind: 'post', author: { id: ACCOUNT, handle: card.handle, displayName: card.name }, text: v.text, universe: v.universe, address: v.universe, likeCount: 0, replyCount: 0, repostCount: 0, images: [] }; posts.unshift(post); return json(200, { data: { createPost: post } }); }
         if (q.includes('timeline(')) return json(200, { data: { timeline: { items: posts, next: null } } });
         return json(400, { errors: [{ message: 'unknown', extensions: { code: 'BAD_REQUEST' } }] });
@@ -282,22 +280,18 @@ async function signedIn(options: Parameters<typeof setup>[0] = {}) {
 }
 
 describe('the commands on the new backend', () => {
-  it('profile show and set, publish, the timeline (the former-API operations through the seam), sign-out', async () => {
+  it('profile show and set, publish, the timeline, sign-out', async () => {
     const { h, cell, metaFile, sulfur } = await signedIn();
     expect(await sulfur('me', 'profile', 'show', '--json')).toBe(0);
-    expect(last(h)).toMatchObject({ id: ACCOUNT, handle: 'ada', displayName: 'Ada' });
-    expect(cell.calls.at(-1)!.body).toMatchObject({ variables: { ids: [ACCOUNT] } });
+    expect(last(h)).toMatchObject({ id: ACCOUNT, handle: 'ada', name: 'Ada' });
     expect(await sulfur('me', 'profile', 'set', '--display-name', 'Ada L.', '--bio', 'Hi', '--json')).toBe(0);
-    expect(last(h)).toMatchObject({ displayName: 'Ada L.', bio: 'Hi' });
+    expect(last(h)).toMatchObject({ name: 'Ada L.', bio: 'Hi' });
     expect(cell.calls.find((c) => String(c.body.query).includes('updateProfile'))!.body).toMatchObject({ variables: { input: { name: 'Ada L.', bio: 'Hi' } } });
-    expect(await sulfur('me', 'profile', 'set', '--ai-description', 'x', '--json')).toBe(1);
-    expect(last(h)).toMatchObject({ error: { code: 'NOT_AVAILABLE' } });
+    // No AI description on the profile there: the flag is unknown.
+    expect(await sulfur('me', 'profile', 'set', '--ai-description', 'x', '--json')).toBe(2);
     expect(await sulfur('posts', 'create', 'Hello sulfur', '--in', '%paris', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ id: 'eu_post1', universe: '%paris', text: 'Hello sulfur' });
-    // createPost's former-API arguments the server does not take, left empty: not sent.
-    const sent = String(cell.calls.at(-1)!.body.query);
-    expect(sent).toContain('createPost(');
-    expect(sent).not.toMatch(/authorship/);
+    expect(String(cell.calls.at(-1)!.body.query)).toContain('createPost(');
     expect(await sulfur('posts', 'feed', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ items: [{ text: 'Hello sulfur', author: { handle: 'ada' } }], next: null });
     expect(cell.calls.every((c) => c.path !== '/graphql' || /^Bearer /.test(c.headers['x-authorization']))).toBe(true);

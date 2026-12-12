@@ -1,12 +1,8 @@
 // The vote requirement in minutes (the group of friends 1 day / 1 day everywhere): its display in the largest
-// whole unit, nothing for a requirement of 0, the days of a backend without the minute fields, the fields requested and
-// kept by the seam, `universes residences` in text and --json, and the refusals told from their errorInfo.
+// whole unit, nothing for a requirement of 0, the days of a backend without the minute fields, the fields requested, `universes residences` in text and --json, and the refusals told from their errorInfo.
 import { describe, expect, it } from 'vitest';
 import { Context, NO_FLAGS } from '../src/context.js';
 import { selection } from '../src/api/graphql.js';
-import { SCHEMA } from '../src/api/schema.generated.js';
-import { fitDocument } from '../src/sulfur/fit.js';
-import { SERVER } from '../src/sulfur/schema.generated.js';
 import { durationText, progressInMinutes, voteProgress, voteRefusalSentence } from '../src/vote-requirement.js';
 import { CliError } from '../src/errors.js';
 import { sulfurGraphql } from '../src/sulfur/http.js';
@@ -67,11 +63,9 @@ describe('the refusals of the vote requirement', () => {
 });
 
 describe('the minute fields requested', () => {
-  it('are in the selection of a residence and kept by the seam of the new backend', () => {
+  it('are in the selection of a residence', () => {
     const doc = `{ myPresences ${selection('ResidencePage', 2)} }`;
     for (const f of ['accountMinutes', 'presenceMinutes', 'accountMinutesDone', 'presenceMinutesDone', 'accountDays', 'presenceDaysDone']) expect(doc).toContain(f);
-    const fitted = fitDocument(doc, {}, SERVER, SCHEMA).document;
-    for (const f of ['accountMinutes', 'presenceMinutes', 'accountMinutesDone', 'presenceMinutesDone', 'accountDays', 'presenceDaysDone']) expect(fitted).toContain(f);
   });
 });
 
