@@ -356,6 +356,12 @@ type MyUniverse {
   """
   role: UniverseRole!
   """
+  Since v192.11.0 (D-926): deleted (deletedAt set), the tier subscription of the caller to it, PAUSED until
+  deletedForGoodAt (the universe itself is hidden meanwhile, so Universe.myTierSubscription cannot be read); null
+  otherwise, and when the caller pays no tier of it. One read per deleted universe of the page.
+  """
+  myTierSubscription: TierSubscription
+  """
   The address of the universe, with its sign ("%paris").
   """
   universe: String!
@@ -1346,6 +1352,11 @@ type UniverseEvent {
   """
   attendeeCount: Int!
   """
+  Since D-927 (ai-steward-tasks.feature): whether the AI steward proposed it; it is then its event organizer and
+  changes nothing of it once created.
+  """
+  bySteward: Boolean!
+  """
   Its first attendees; universeEventAttendees reads them all. Since v117.0.0 (D-376), for a sensitive event type, only
   those who show their attending (attendeeCount counts them all).
   """
@@ -2112,6 +2123,15 @@ type UniverseGovernance {
   The voting method.
   """
   votingMethod: VotingMethod!
+  """
+  Since D-927 (ai-stewardship.feature): its governance regime; null for the root universe.
+  """
+  regime: GovernanceRegime
+  """
+  Since D-927: its AI stewardship, in force or not (taken back, or under a leadership with its steward secretary);
+  null while the client-config switch of the AI stewardship is off, and for the root universe.
+  """
+  stewardship: Stewardship
 }
 
 """
@@ -2597,6 +2617,10 @@ type WelcomeWall {
   The address of the universe, with its sign ("%paris").
   """
   universe: String!
+  """
+  Since D-927 (ai-steward-tasks.feature): the steward welcome of the day, at the head of the wall; null when none.
+  """
+  stewardWelcome: StewardWelcome
 }
 
 """

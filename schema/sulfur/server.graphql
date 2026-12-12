@@ -550,6 +550,11 @@ type Query {
   myLiveAllowance: LiveAllowance
 
   """
+  D-897: a download link of the replay of the post, valid 15 minutes and asked again each time, to its broadcaster only (LIVE_BROADCASTER_ONLY; a delegated agent: LIVE_REPLAY_DOWNLOAD_HUMAN_ONLY); LIVE_NOT_FOUND once it is gone, cut, removed or held.
+  """
+  liveReplayDownload(postId: ID!): LiveReplayDownload
+
+  """
   My personal invitation link (made the first time it is asked); a human's only.
   """
   personalInvitationLink: PersonalInvitationLink
@@ -1003,6 +1008,11 @@ type Query {
   myPersonalReminders: [PersonalReminder!]
 
   """
+  D-928: a page of a generated listening queue for the caller, from exactly one listening queue source, 1 to 50 items (50 by default). LISTENING_NOT_OPEN, LISTENING_SOURCE_INVALID, LISTENING_SOURCE_OFF (errorInfo { reason }), UNIVERSE_NOT_FOUND, ACCOUNT_NOT_FOUND, SIGN_IN_REQUIRED.
+  """
+  listeningQueue(source: ListeningQueueInput!, after: String, limit: Int): ListeningQueuePage
+
+  """
   D-921: My memes of the caller, the most recently kept or created first (1 to 100 a page, 30 by default); created: the memes it created, the newest first, kept even once forgotten. Weight 2.
   """
   myMemes(after: String, limit: Int, created: Boolean): MemePage
@@ -1097,6 +1107,24 @@ type UsageHour {
 type UsageDayPage {
   items: [UsageDay!]!
   next: String
+}
+
+"""
+D-892 lot B4: a subscription tier offered (billing's offerSubscriptionTier, and the creation of a private universe joined by subscription).
+"""
+input SubscriptionTierOfferInput {
+  currency: String!
+  monthlyAmount: Int
+  name: String!
+  perks: [TierPerk!]!
+  yearlyAmount: Int
+}
+
+enum TierPerk {
+  EARLY_ACCESS_TO_POSTS
+  RESERVED_CHANNELS
+  RESERVED_POSTS
+  TIER_BADGE
 }
 
 """An ISO-8601 date and time (talc's AWSDateTime): a string on the wire."""
@@ -1965,6 +1993,26 @@ type Mutation {
   renewLiveIngest(postId: ID!, from: Int!, requestId: ID!): LiveIngest
 
   """
+  D-904: my one live punch to the live video of the post (LIVE_PUNCH_USED, LIVE_PUNCH_TO_SELF, LIVE_PUNCHES_OFF, LIVE_ENDED, LIVE_CUT).
+  """
+  punchLive(postId: ID!, requestId: ID!): Boolean
+
+  """
+  D-904: the broadcaster's thanks to a gem (gemId) or to the live punch of an account (punchAccountId), exactly one; a second thanks shows nothing more.
+  """
+  thankOnLive(postId: ID!, gemId: ID, punchAccountId: ID, requestId: ID!): Boolean
+
+  """
+  D-904: the live moment 'make some noise' for 10 seconds, by the broadcaster, once every 5 minutes at most (LIVE_MOMENT_TOO_SOON, errorInfo { retryAt }).
+  """
+  makeSomeNoise(postId: ID!, requestId: ID!): LiveVideo
+
+  """
+  D-904, D-907: the live reactions, the live punches, the gem hammer and the gem scenes on or off for everyone, by the broadcaster; a field not given is unchanged.
+  """
+  setLiveEffects(postId: ID!, input: LiveEffectsInput!, requestId: ID!): LiveVideo
+
+  """
   Renews my personal invitation link: a new code; the former one still lets people register, without credit.
   """
   renewPersonalInvitationLink(requestId: ID!): PersonalInvitationLink
@@ -2128,6 +2176,11 @@ type Mutation {
   D-898 lot G2: hides or shows again the message of a gem of the live video of the post postId, by its broadcaster (LIVE_BROADCASTER_ONLY); the gem still counts. GEM_NOT_FOUND.
   """
   hideLiveGemMessage(postId: ID!, gemId: ID!, hidden: Boolean!, requestId: ID!): Boolean
+
+  """
+  Specs v192.11.0: declines receiving gems from the summary of a live video; not offered there again for 30 days. GEMS_HUMANS_ONLY.
+  """
+  declineGemsOffer(requestId: ID!): Boolean
 
   """
   D-898 lot G1: sets the gem spending limit of the caller (null: none): lower at once, higher or none 24 hours later. GEM_SPENDING_LIMIT_INVALID.
@@ -2329,6 +2382,11 @@ type Mutation {
   D-875: replaces a personal reminder of the caller by a new one in one write (the former deleted, the new one set, the count unchanged); returns the new one. REMINDER_NOT_FOUND, REMINDER_INVALID.
   """
   replacePersonalReminder(id: ID!, input: PersonalReminderInput!, requestId: ID!): PersonalReminder
+
+  """
+  D-928: reads a listening prompt (1 to 280 visible characters) into listening criteria, an AI action LISTENING_CRITERIA at the AI level STANDARD; nothing is composed nor played. 20 a UTC day (AI_LIMIT_REACHED, errorInfo { reason: LISTENING_PROMPTS, limit, retryAt }). LISTENING_NOT_OPEN, LISTENING_PROMPTS_NOT_OPEN, AI_REQUEST_INVALID, AI_CREDITS_INSUFFICIENT, AI_UNAVAILABLE, SIGN_IN_REQUIRED.
+  """
+  requestListeningCriteria(prompt: String!, requestId: ID!): AiAction
 
   """
   The attestation permission of one of my delegated agents: enabled or not, for every external service (services null) or 1 to 20 domains.
@@ -3042,6 +3100,11 @@ type MyUniverse {
   deletedForGoodAt: String
   private: Boolean!
   at: String!
+
+  """
+  Specs v192.11.0 (D-926): deleted (deletedAt set), my tier subscription to it, PAUSED until its deletion for good; null otherwise.
+  """
+  myTierSubscription: TierSubscription
 }
 
 type Membership {
@@ -3164,6 +3227,11 @@ input PrivateUniverseInput {
   """
   declarationKind: UniverseDeclarationKind
   declarationReference: String
+
+  """
+  D-892 lot B4: joined by subscription — its first subscription tier (required then).
+  """
+  subscriptionTier: SubscriptionTierOfferInput
 }
 
 enum UniverseDeclarationKind {
@@ -8835,6 +8903,11 @@ type LongVideo {
   """
   url: String!
   posterUrl: String!
+
+  """
+  D-928 (contracts/media.md § Background listening): its audio rendition, its sound alone, as an HLS media playlist (one fragmented MP4 audio file read by byte ranges), also listed in the master — the CDN path, or for a private universe's the API path /media/long-videos/<postId>/audio.m3u8 (read with the session token, its file signed for the length of the video plus 1 hour). Null while it is being made and for a long video without a sound track.
+  """
+  audioUrl: String
   durationMs: Int!
   width: Int!
   height: Int!
@@ -8930,6 +9003,30 @@ type LiveVideo {
   heartCount: Int!
   replayKept: Boolean!
 
+  """
+  D-904: its live punches received, to its broadcaster only; null to another reader.
+  """
+  punchCount: Int
+
+  """D-904: whether the reader gave its live punch to it."""
+  myPunch: Boolean!
+
+  """D-904, D-907: what its broadcaster turned on."""
+  effects: LiveEffects!
+
+  """
+  D-897: the instant its replay goes, to its broadcaster only; null while it goes on, kept without limit, frozen, not kept or gone.
+  """
+  replayKeptUntil: AWSDateTime
+
+  """
+  D-897: to its broadcaster only, true while a report to the platform team or an appeal freezes the end of its replay.
+  """
+  replayFrozen: Boolean!
+
+  """D-897: true once its replay is no longer played."""
+  replayGone: Boolean!
+
   """D-898 lot G2: whether a gem may be sent on it now; never why not."""
   gemsAccepted: Boolean!
 
@@ -8937,6 +9034,11 @@ type LiveVideo {
   D-898 lot G3: whether its gems are paused (urgent review in the lives tray); never why.
   """
   gemsPaused: Boolean!
+
+  """
+  Specs v192.11.0: to its broadcaster only, whether its preparation or its summary offers receiving gems; false to another reader.
+  """
+  gemsOffered: Boolean!
 
   """
   D-898 lot G2: the number of its gems, to its broadcaster only; null to another reader.
@@ -9085,6 +9187,32 @@ type LiveAllowance {
   unwatchedMinutes: Int
   replaysKeptWithoutLimit: Boolean!
   replayDays: Int!
+}
+
+"""
+D-904, D-907: the switches of the live effects of a live video; all true by default.
+"""
+type LiveEffects {
+  reactions: Boolean!
+  punches: Boolean!
+  hammer: Boolean!
+  gemScenes: Boolean!
+}
+
+"""
+D-904, D-907: the switches setLiveEffects sets; a field not given is unchanged.
+"""
+input LiveEffectsInput {
+  reactions: Boolean
+  punches: Boolean
+  hammer: Boolean
+  gemScenes: Boolean
+}
+
+"""D-897: a download link of a replay, to its broadcaster only."""
+type LiveReplayDownload {
+  url: String!
+  expiresAt: AWSDateTime!
 }
 
 type PersonalInvitationLink {
@@ -9740,6 +9868,7 @@ enum SubscriptionStatus {
   ACTIVE
   ENDED
   PAST_DUE
+  PAUSED
 }
 
 enum NextPaidPeriodKind {
@@ -9771,23 +9900,34 @@ enum PaymentStore {
   GOOGLE
 }
 
-enum TierPerk {
-  EARLY_ACCESS_TO_POSTS
-  RESERVED_CHANNELS
-  RESERVED_POSTS
-  TIER_BADGE
-}
-
 type PaidSubscription {
   automaticRenewal: Boolean!
   billingDay: BillingDay
   interval: BillingInterval!
   next: NextPaidPeriod
+  nextPaymentAttemptAt: AWSDateTime
   paidUntil: AWSDateTime!
   payerId: ID!
+  paymentAttempts: [PaymentAttempt!]!
   provider: String!
   status: SubscriptionStatus!
   tier: PaidTier!
+}
+
+type PaymentAttempt {
+  number: Int!
+  at: AWSDateTime!
+  declineReason: PaymentDeclineReason!
+}
+
+enum PaymentDeclineReason {
+  INSUFFICIENT_FUNDS
+  EXPIRED_CARD
+  AUTHENTICATION_REQUIRED
+  INCORRECT_DETAILS
+  CARD_DECLINED
+  PROCESSING_ERROR
+  OTHER
 }
 
 type NextPaidPeriod {
@@ -9801,6 +9941,7 @@ type NextPaidPeriod {
 type SubscriptionOffer {
   prices: [SubscriptionPrice!]!
   providers: [String!]!
+  trialUsed: Boolean!
 }
 
 type SubscriptionPrice {
@@ -9886,14 +10027,6 @@ type SubscriptionTier {
   withdrawnAt: AWSDateTime
 }
 
-input SubscriptionTierOfferInput {
-  currency: String!
-  monthlyAmount: Int
-  name: String!
-  perks: [TierPerk!]!
-  yearlyAmount: Int
-}
-
 type TierSubscription {
   accessFrom: AWSDateTime!
   automaticRenewal: Boolean!
@@ -9901,6 +10034,11 @@ type TierSubscription {
   paidUntil: AWSDateTime!
   price: TierPrice!
   status: SubscriptionStatus!
+
+  """
+  Specs v192.11.0 (D-926): PAUSED, until when (its universe's deletion for good); null otherwise.
+  """
+  pausedUntil: AWSDateTime
   tier: SubscriptionTier!
   withdrawalWaivedAt: AWSDateTime
 }
@@ -10029,6 +10167,7 @@ type Gem {
   amount: Int!
   currency: String!
   from: AccountRef
+  to: AccountRef
   nameHidden: Boolean!
   message: String
 
@@ -10068,6 +10207,46 @@ type GemRecipient {
   verification: GemVerification!
   verificationDueBy: AWSDateTime
   bankAccountLast4: String
+
+  """
+  Specs v192.11.0: its country (its payout account's once verified, its billing country's before); null when none is known.
+  """
+  country: String
+
+  """
+  Specs v192.11.0: the terms of receiving gems in its payout currency, readable before it becomes a gem recipient (the settings).
+  """
+  terms: GemRecipientTerms!
+}
+
+"""
+Specs v192.11.0: the terms of receiving gems (payments.md § Gems, the settings).
+"""
+type GemRecipientTerms {
+  currency: String!
+  payoutMinimum: Int!
+  pendingDays: Int!
+  pendingDaysTrusted: Int!
+  trustedAfterPayouts: Int!
+  payoutFeeBasisPoints: Int!
+  payoutFeeFixed: Int!
+  currencyFeeBasisPoints: Int!
+  closeDay: Int!
+  shareTiers: [GemShareTierRule!]!
+}
+
+type GemShareTierRule {
+  rate: Int!
+  untilCostTimes: Int
+}
+
+"""
+Specs v192.11.0: one share tier of a month, in amounts brought in (until null: the last).
+"""
+type GemShareTier {
+  rate: Int!
+  from: Int!
+  until: Int
 }
 
 type GemCondition {
@@ -10117,6 +10296,23 @@ type GemEarningMonth {
   tierRate: Int!
   toNextTier: Int
   closed: Boolean!
+
+  """
+  Specs v192.11.0: what its gems brought in (net) and the commission of its paid memberships; null for a month closed before.
+  """
+  broughtInGems: Int
+  broughtInMemberships: Int
+
+  """
+  Specs v192.11.0: the minutes broadcast and watched that make its cost; null when not known.
+  """
+  minutesBroadcast: Int
+  minutesWatched: Int
+
+  """
+  Specs v192.11.0: its share tiers in amounts brought in (one, the flat share, while its cost is not known).
+  """
+  tiers: [GemShareTier!]!
 }
 
 type GemEarningMonthPage {
@@ -10230,6 +10426,11 @@ type NotificationGems {
   GEM_EARNINGS_WITHHELD: when the earnings withheld are expected to become available; null for the others.
   """
   at: AWSDateTime
+
+  """
+  Specs v192.11.0: GEM_PAYOUT, sent (PAID) or failed (FAILED); null for the others.
+  """
+  payoutStatus: GemPayoutStatus
 }
 
 enum GemConditionKind {
@@ -12404,6 +12605,127 @@ type PersonalReminder {
   D-875: its post's author, the card copied when set; null for another anchor.
   """
   anchorAuthor: AccountRef
+}
+
+enum ListeningQueueSourceKind {
+  UNIVERSE
+  ACCOUNT
+  RECOMMENDATIONS
+  AFFINITIES
+  DISCOVERY
+  MIX
+  CRITERIA
+}
+
+input ListeningQueueInput {
+  kind: ListeningQueueSourceKind!
+  universe: String
+  accountId: ID
+  criteria: ListeningCriteriaInput
+  minutes: Int
+}
+
+input ListeningCriteriaInput {
+  tags: [String!]
+  universes: [String!]
+  accountIds: [ID!]
+  languages: [String!]
+  minutes: Int
+  shortestMinutes: Int
+  longestMinutes: Int
+  postedWithinDays: Int
+}
+
+type ListeningCriteria {
+  tags: [String!]!
+  universes: [String!]!
+  accountIds: [ID!]!
+  languages: [String!]!
+  minutes: Int!
+  shortestMinutes: Int
+  longestMinutes: Int
+  postedWithinDays: Int
+}
+
+enum ListeningItemReason {
+  UNFINISHED
+  NEW_EPISODE
+  UNIVERSE
+  ACCOUNT
+  RECOMMENDED
+  AFFINITY
+  DISCOVERY
+  CRITERIA
+}
+
+type ListeningQueueItem {
+  post: Post!
+  reason: ListeningItemReason!
+  recommendation: Recommendation
+}
+
+type ListeningQueuePage {
+  items: [ListeningQueueItem!]!
+  next: String
+  totalSeconds: Int!
+}
+
+"""
+D-460 (contracts/api-v2/ai.graphql), the part this backend serves since D-928 lot S2: the listening prompt's AI action.
+"""
+enum AiLevel {
+  STANDARD
+  ADVANCED
+}
+
+enum AiActionKind {
+  SUMMARY
+  MISSED
+  WRITING_HELP
+  IMAGE
+  DIGEST
+  TASK_SUMMARY
+  POST_DRAFT
+  EXPERIENCE
+  LISTENING_CRITERIA
+}
+
+enum AiActionStatus {
+  RUNNING
+  READY
+  REFUSED
+  NOTHING_TO_SUMMARISE
+  FAILED
+}
+
+enum AiRefusalGround {
+  PLATFORM_RULES
+  LAW
+}
+
+type AiAction {
+  id: ID!
+  kind: AiActionKind!
+  level: AiLevel!
+  price: Int!
+  status: AiActionStatus!
+  ground: AiRefusalGround
+  result: AiResult
+  createdAt: AWSDateTime!
+  reported: Boolean!
+}
+
+type AiResult {
+  text: String
+  language: String
+  itemsRead: Int!
+  itemsLeftOut: Int!
+  truncated: Boolean!
+  from: AWSDateTime
+  to: AWSDateTime
+  draftId: ID
+  listeningCriteria: ListeningCriteria
+  availableUntil: AWSDateTime!
 }
 
 """

@@ -1465,6 +1465,14 @@ declared media license.
   `license` (an enum) and `attribution`; the instructions of the server say that a delegated agent declares the
   media license of every video.
 
+### The audio rendition of a long video (0.64.0, specs v192.15.0, D-928)
+
+`specs/common` pinned on **v192.15.0** and `schema/api-v2` regenerated (22 SDL files: 310 queries, 491 mutations;
+`listening.graphql` is new); native-sulfur's schema resynced at server main fda78e71. `posts show --json` (and every
+read of a post) now carries `longVideo.audioUrl`, the media playlist of the audio rendition of background listening
+(`hls_l.m3u8`), or `null` while it is not made (a video before the backfill, a video without sound). The commands of
+the listening queues and of the listening prompt are not added yet.
+
 ### Copyright infringements served (0.63.0, specs v192.8.0, D-921 lot 2)
 
 `specs/common` pinned on **v192.8.0**; native-sulfur's schema resynced with break-rocks-server#186. `me measures

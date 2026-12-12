@@ -844,6 +844,33 @@ the place experience (PLACE_FEAT, since D-409; PLACE_FEAT_NOT_FOUND); "container
   moderationLog(after: String, limit: Int, universe: String!): ModerationLogPage
 
   """
+  Since D-927 (ai-stewardship.feature): the public stewardship log of a universe, the newest first; never the author
+  of a content removed. STEWARDSHIP_NOT_OPEN while the client-config switch is off. limit: from 1 to 50 (20 by default;
+  LIMIT_INVALID otherwise); after: the next of the page before.
+  """
+  stewardshipLog(after: String, limit: Int, universe: String!): StewardActPage
+
+  """
+  Since D-927: the standard mandate, public: the version in force (version null) or a given one, in the language asked
+  when it is written in it, otherwise in English. STEWARDSHIP_NOT_OPEN while the client-config switch is off.
+  """
+  stewardMandate(version: Int, language: String): StewardMandate
+
+  """
+  Since D-927: the drafts of the steward secretary of a universe, to the members of its leadership (the drafts
+  REPORT_TRIAGE to its moderators too; LEADERSHIP_ONLY otherwise), the waiting ones first. limit: from 1 to 50 (20 by
+  default; LIMIT_INVALID otherwise); after: the next of the page before.
+  """
+  stewardDrafts(after: String, limit: Int, universe: String!): StewardDraftPage
+
+  """
+  Since D-927 (ai-steward-tasks.feature): the posting ban requests of the AI steward of a universe, to its moderators
+  (MODERATOR_ONLY otherwise), the open ones first. limit: from 1 to 50 (20 by default; LIMIT_INVALID otherwise); after:
+  the next of the page before.
+  """
+  postingBanRequests(after: String, limit: Int, universe: String!): PostingBanRequestPage
+
+  """
   Appeal juries (from the city): the caller's duties; accept or decline within 24 hours; withdraw; vote a
   decision (with its reasons) or the dismissal of the appeal jury.
   "universe" (since v49.9.0, My duties of the governance page): the duties of that universe only. limit: from
@@ -3709,7 +3736,8 @@ type Mutation {
 
   """
   The sanctioned account appeals a sanction (sanctionId) before appealableUntil, its name published with the
-  appeal or not (publishName). Returns the sanction with its appeal.
+  appeal or not (publishName). Since D-927, a STEWARD_REMOVAL too, decided by the moderators of the universe or,
+  without moderators, the platform team. Returns the sanction with its appeal.
   """
   appealSanction(sanctionId: ID!, publishName: Boolean, requestId: ID!): Sanction
 
@@ -3721,7 +3749,8 @@ type Mutation {
 
   """
   A resident asks the leadership of a public universe a question (QUESTIONS_NEED_LEADERSHIP without
-  leadership). Since v101.16.0 (D-318, governance-page.feature), any member of a private universe asks its owner;
+  leadership; since D-927, offered without leadership in a universe in AI stewardship with the steward power ANSWERS,
+  answered by its AI steward). Since v101.16.0 (D-318, governance-page.feature), any member of a private universe asks its owner;
   the owner answers (answerLeadershipQuestion). Returns the question.
   """
   askLeadership(text: String!, universe: String!, requestId: ID!): LeadershipQuestion
@@ -3791,10 +3820,34 @@ type Mutation {
   VOTE_MINUTES), or agentText, postId and imageId (AUTOMATIC_ALT). A conversation starter is a post:
   removePostAsModerator. The text is no longer shown (null in its field; a record PROPOSAL_REJECTED stays in the
   governance history), its reports are answered CONTENT_REMOVED, no account is sanctioned and nothing is
-  appealed. Not the caller's moderation: MODERATOR_ONLY; no such text, or already removed:
+  appealed. Since D-927: agentText and questionId (STEWARD_ANSWER), or agentText and universe (STEWARD_WELCOME, the one
+  of the day). Not the caller's moderation: MODERATOR_ONLY; no such text, or already removed:
   PLATFORM_AGENT_TEXT_NOT_FOUND. Returns the entry of the moderation log (PLATFORM_AGENT_TEXT_REMOVAL).
   """
-  removePlatformAgentText(agentText: PlatformAgentText!, proposalId: ID, postId: ID, imageId: ID, article: Int, requestId: ID!): ModerationLogEntry
+  removePlatformAgentText(agentText: PlatformAgentText!, proposalId: ID, postId: ID, imageId: ID, questionId: ID, universe: String, article: Int, requestId: ID!): ModerationLogEntry
+
+  """
+  Since D-927 (ai-stewardship.feature): a member of the leadership publishes a draft of the steward secretary, as
+  written (text null) or changed: an ANSWER as its answer to the question (answerLeadershipQuestion), a UNIVERSE_EVENT
+  as a universe event it creates, a WEEKLY_LETTER as its post; with the Written with AI mark when unchanged. LEADERSHIP_ONLY,
+  STEWARD_DRAFT_NOT_FOUND, STEWARD_DRAFT_CLOSED (published, discarded or expired), and the refusals of what it
+  publishes. Returns the draft.
+  """
+  publishStewardDraft(draftId: ID!, text: String, requestId: ID!): StewardDraft
+
+  """
+  Since D-927: a member of the leadership (a moderator for a REPORT_TRIAGE) discards a draft of the steward secretary.
+  LEADERSHIP_ONLY, STEWARD_DRAFT_NOT_FOUND, STEWARD_DRAFT_CLOSED. Returns the draft.
+  """
+  discardStewardDraft(draftId: ID!, requestId: ID!): StewardDraft
+
+  """
+  Since D-927 (ai-steward-tasks.feature): a moderator of the universe decides a posting ban request of its AI steward:
+  days 1, 7 or 30 gives the posting ban (givePostingBan, citing article, SANCTION_ARTICLE_REQUIRED), days null declines
+  it. MODERATOR_ONLY, POSTING_BAN_REQUEST_NOT_FOUND, POSTING_BAN_REQUEST_DECIDED. Without moderators, the platform team
+  decides it in the back office. Returns the request.
+  """
+  decidePostingBanRequest(banRequestId: ID!, days: Int, article: Int, requestId: ID!): PostingBanRequest
 
   """
   The author of an adopted action proposal declares its project done (G-18: was reportProjectDone; "report" is

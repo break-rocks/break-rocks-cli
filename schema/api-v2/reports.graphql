@@ -238,11 +238,14 @@ of a post (AUTOMATIC_ALT); no other text of a platform AI agent (a conversation 
 subtitles of a clip, automatic or corrected, transcribe what its author says and are reported with the POST;
 an alternative text is the text of the author, a POST); once removed, it is no longer shown and no account is
 sanctioned for it. Since v78.1.0, the moderation of the universe removes one off-charter, with or without a
-report, with removePlatformAgentText.
+report, with removePlatformAgentText. Since D-927, the texts of an AI steward: STEWARD_ANSWER (an answer to a question
+to the leadership) and STEWARD_WELCOME (a steward welcome); its weekly letter is a POST.
 """
 enum PlatformAgentText {
   AUTOMATIC_ALT
   PROPOSAL_SUMMARY
+  STEWARD_ANSWER
+  STEWARD_WELCOME
   VOTE_MINUTES
 }
 
@@ -749,12 +752,16 @@ enum PlatformAppealStatus {
 """
 The kind of a platform measure (contracts/platform-measures.md § The measures).
 Since v92.0.0 (D-284): CONTENT_MASK, an area of a media hidden by the platform team instead of a removal.
+Since v192.10.0 (D-921, reports.md § Copyright infringements): MEME_REMOVAL, a meme removed by the platform team
+(gone everywhere, its file refused afterwards), counted as a removal of a content. A client shows a kind it does not
+know as a generic measure, never an error.
 """
 enum PlatformMeasureKind {
   AGENT_SUSPENSION
   BAN
   CONTENT_MASK
   CONTENT_REMOVAL
+  MEME_REMOVAL
   POSTING_BAN
   SUSPENSION
 }

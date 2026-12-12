@@ -128,6 +128,12 @@ extend type Mutation {
   Weight 2.
   """
   hideLiveGemMessage(postId: ID!, gemId: ID!, hidden: Boolean!, requestId: ID!): Boolean
+  """
+  Since v192.11.0 (D-900, canvas Q12): declines receiving gems from the summary of a live video; the summaries do not
+  offer it again for 30 days (LiveVideo.gemsOffered); its settings and the preparation of a live video still offer it.
+  GEMS_HUMANS_ONLY. Weight 1.
+  """
+  declineGemsOffer(requestId: ID!): Boolean
 }
 
 """
@@ -357,6 +363,11 @@ type Gem {
   Its giver; null to a viewer when its name is hidden.
   """
   from: AccountRef
+  """
+  Since v192.9.0: its broadcaster, the account that receives it (in myGemsSent, to whom it was sent); null once that
+  account is erased.
+  """
+  to: AccountRef
   """
   Whether its giver hid its name from the viewers.
   """
@@ -622,6 +633,96 @@ type GemRecipient {
   The last four characters of its bank account; null before it is verified.
   """
   bankAccountLast4: String
+  """
+  Since v192.11.0: its country (ISO 3166-1 alpha-2): the country of its payout account once verified, its billing
+  country before (else the country of its request); null when none is known.
+  """
+  country: String
+  """
+  Since v192.11.0: the terms of receiving gems in the currency of its payout (that of its country before its payout
+  account), readable before it becomes a gem recipient: the payout minimum, the pending periods, the fees, the share
+  tiers (payments.md § Gems "The settings"). Read from the settings, never a read of its own.
+  """
+  terms: GemRecipientTerms!
+}
+
+"""
+Since v192.11.0: the terms of receiving gems, the settings of the platform team (payments.md § Gems).
+"""
+type GemRecipientTerms {
+  """
+  The currency of the amounts below (ISO 4217): the payout currency.
+  """
+  currency: String!
+  """
+  The payout minimum: what is available is paid out once it reaches it.
+  """
+  payoutMinimum: Int!
+  """
+  The days a gem stays pending (21).
+  """
+  pendingDays: Int!
+  """
+  The days a gem stays pending after trustedAfterPayouts payouts without a dispute (7).
+  """
+  pendingDaysTrusted: Int!
+  """
+  The payouts without a dispute after which pendingDaysTrusted applies (3).
+  """
+  trustedAfterPayouts: Int!
+  """
+  The rate of the payout fee, in basis points (25: 0.25 %).
+  """
+  payoutFeeBasisPoints: Int!
+  """
+  The fixed part of the payout fee, in the currency.
+  """
+  payoutFeeFixed: Int!
+  """
+  The currency fee on what was earned in another currency, in basis points (100: 1 %).
+  """
+  currencyFeeBasisPoints: Int!
+  """
+  The day of the next month a month closes (5).
+  """
+  closeDay: Int!
+  """
+  The share tiers, the first first: the rate of each while the share of the platform stays under untilCostTimes times
+  the cost of the month (null for the last).
+  """
+  shareTiers: [GemShareTierRule!]!
+}
+
+"""
+Since v192.11.0: one share tier of the settings.
+"""
+type GemShareTierRule {
+  """
+  Its rate, in percent (50, 70, 80).
+  """
+  rate: Int!
+  """
+  Until the share of the platform reaches this many times the cost of the month; null for the last.
+  """
+  untilCostTimes: Int
+}
+
+"""
+Since v192.11.0: one share tier of a month, in amounts brought in.
+"""
+type GemShareTier {
+  """
+  Its rate, in percent.
+  """
+  rate: Int!
+  """
+  What the month has brought in when it starts.
+  """
+  from: Int!
+  """
+  What the month has brought in when it ends; null for the last (and for the flat share, the cost unknown).
+  """
+  until: Int
 }
 
 """
@@ -781,6 +882,28 @@ type GemEarningMonth {
   Whether the month is closed (the 5th of the next month).
   """
   closed: Boolean!
+  """
+  Since v192.11.0: what its gems brought in (net), part of broughtIn; null for a month closed before.
+  """
+  broughtInGems: Int
+  """
+  Since v192.11.0: the commission of the paid memberships of its universes, part of broughtIn; null for a month closed
+  before.
+  """
+  broughtInMemberships: Int
+  """
+  Since v192.11.0: the minutes it broadcast in the month, which make its cost; null when not known.
+  """
+  minutesBroadcast: Int
+  """
+  Since v192.11.0: the minutes its live videos were watched in the month, which make its cost; null when not known.
+  """
+  minutesWatched: Int
+  """
+  Since v192.11.0: its share tiers in amounts brought in, the first first (one tier, the flat share, while the cost is
+  not known).
+  """
+  tiers: [GemShareTier!]!
 }
 
 """

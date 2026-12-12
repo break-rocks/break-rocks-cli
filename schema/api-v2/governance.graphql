@@ -34,11 +34,13 @@ type Appeal {
 }
 
 """
-Who decides an appeal: an appeal jury, the leadership, the platform team.
+Who decides an appeal: an appeal jury, the leadership, the platform team; since D-927, MODERATORS, the moderators of
+the universe, for the appeal of a steward removal and a posting ban request.
 """
 enum AppealDecider {
   JURY
   LEADERSHIP
+  MODERATORS
   PLATFORM
 }
 
@@ -561,9 +563,26 @@ type LeadershipQuestion {
   """
   answeredAt: AWSDateTime
   """
-  Who answered, as shown; null before.
+  Who answered, as shown; null before. Since D-927, the system account for an answer of the AI steward.
   """
   answeredBy: AccountRef
+  """
+  Since D-927: whether the AI steward answered it, signed as written by a platform AI agent in AI stewardship.
+  """
+  answeredBySteward: Boolean!
+  """
+  Since D-927: the sources an answer of the AI steward cites; [] otherwise.
+  """
+  answerSources: [StewardSource!]!
+  """
+  Since D-927: what the AI steward suggests when it does not know; null otherwise.
+  """
+  answerSuggests: StewardSuggestion
+  """
+  Since D-927: the Written with AI mark: a member of the leadership published it unchanged from a draft of the steward
+  secretary.
+  """
+  answerWrittenWithAi: Boolean!
   """
   When it is archived: 90 days after createdAt, or when the leadership ended.
   """
@@ -707,6 +726,10 @@ type ModerationLogEntry {
   The reasons given.
   """
   reasons: [ReportReason!]!
+  """
+  Since D-927: the steward act of a STEWARD_REMOVAL in the stewardship log; null otherwise.
+  """
+  stewardActId: ID
 }
 
 """
@@ -770,6 +793,10 @@ type MomentData {
   """
   residents: Int
   """
+  Since D-927: what a moment STEWARDSHIP_CHANGED tells; null otherwise.
+  """
+  stewardship: StewardshipEvent
+  """
   The second round under way; null otherwise.
   """
   secondRound: Boolean
@@ -784,7 +811,8 @@ type MomentData {
 }
 
 """
-The moments of a public universe (contracts/living-universes.md § Moments).
+The moments of a public universe (contracts/living-universes.md § Moments); since D-927, STEWARDSHIP_CHANGED
+(MomentData.stewardship).
 """
 enum MomentKind {
   CHARTER_ADOPTED
@@ -794,6 +822,7 @@ enum MomentKind {
   PROJECT_DONE
   PROPOSAL_ANNULLED
   RESIDENTS_MILESTONE
+  STEWARDSHIP_CHANGED
   VOTE_CLOSED
   VOTE_OPENED
 }
@@ -932,6 +961,11 @@ type Proposal {
   Whether the leadership created it (at once, without support).
   """
   byLeadership: Boolean!
+  """
+  Since D-927: whether the AI steward filed it (its author the system account); it needs the support of a proposal of
+  a resident without leadership.
+  """
+  bySteward: Boolean!
   """
   For a second round: the votes of each candidate, in the order of candidates; null otherwise.
   """
@@ -1173,6 +1207,14 @@ type ProposalChange {
   What it removes.
   """
   clear: [UniverseIdentityPart!]!
+  """
+  Since D-927: the change of a STEWARDSHIP proposal; null for another kind.
+  """
+  stewardship: StewardshipChange
+  """
+  Since D-927: the steward power a STEWARDSHIP proposal withdraws or gives back; null otherwise.
+  """
+  stewardPower: StewardPower
 }
 
 """
@@ -1197,6 +1239,10 @@ what it clears (contracts/themes.md § Customize); the theme is built at filing 
 adoption.
 - studioDraftId (PAGE, since v101.16.0, D-318): a studio draft of the caller holding the custom page proposed, for
 that universe (PROPOSAL_PAGE_REQUIRED without it).
+- stewardship (STEWARDSHIP, since D-927; PROPOSAL_STEWARDSHIP_REQUIRED without it), with stewardPower for
+WITHDRAW_POWER and GIVE_BACK_POWER (PROPOSAL_STEWARD_POWER_REQUIRED); PROPOSAL_STEWARDSHIP_NO_CHANGE when it changes
+nothing, STEWARD_SECRETARY_NEEDS_LEADERSHIP for SECRETARY_OFF or SECRETARY_ON without leadership, STEWARDSHIP_NOT_OPEN
+while the client-config switch is off.
 """
 input ProposalChangeInput {
   accountId: ID
@@ -1226,6 +1272,8 @@ input ProposalChangeInput {
   playlistAction: PlaylistActionInput
   appearance: UniverseAppearanceInput
   studioDraftId: ID
+  stewardship: StewardshipChange
+  stewardPower: StewardPower
 }
 
 """
@@ -1236,7 +1284,10 @@ built by the appearance editor (customize-universe.feature): its theme, its logo
 of the votes cast, no quorum). Since v101.16.0 (D-318, universe-pages.feature), PAGE publishes a custom page in a
 public universe of the first level without leadership (PAGE_PROPOSAL_NOT_OFFERED with a leadership,
 PAGE_FIRST_LEVEL_ONLY elsewhere): the studio draft of its author (ProposalChangeInput.studioDraftId), copied when it
-is filed and published as the custom page once adopted, with the checks of publishUniversePage.
+is filed and published as the custom page once adopted, with the checks of publishUniversePage. Since D-927
+(ai-stewardship.feature), STEWARDSHIP takes back or gives back the AI stewardship, withdraws or gives back a steward
+power, or turns the steward secretary off or back on (ProposalChangeInput.stewardship), at the majority of the votes
+cast without a quorum.
 """
 enum ProposalKind {
   ACTION
@@ -1262,6 +1313,7 @@ enum ProposalKind {
   RECALL
   SECOND_ROUND
   SHOWCASE
+  STEWARDSHIP
   SUB_UNIVERSE_GOVERNANCE_WITHDRAWAL
   TERRITORY
   THEME
@@ -2088,4 +2140,489 @@ Whether the resident who holds the vote a caller lent cast a ballot in an open v
 enum HolderBallot {
   CAST
   NOT_CAST
+}
+
+"""
+Since D-927 (ai-stewardship.feature): the governance regime of a public universe of the first level and of its
+sub-universes: LEADERSHIP (its leadership governs), AI_STEWARDSHIP (its AI steward manages it under the standard
+mandate), RESIDENTS (no leadership and no AI stewardship: the residents decide by proposals, the AI stewardship taken
+back or its client-config switch off). Null for the root universe and a private universe.
+"""
+enum GovernanceRegime {
+  AI_STEWARDSHIP
+  LEADERSHIP
+  RESIDENTS
+}
+
+"""
+Since D-927 (ai-stewardship.feature; contracts/living-universes.md § AI stewardship): the AI stewardship of a public
+universe of the first level, public.
+"""
+type Stewardship {
+  """
+  The texts its AI steward may still write today (UTC), within its steward budget.
+  """
+  budgetLeft: Int!
+  """
+  The tasks of its AI steward frozen now for a steward anomaly, until the platform team decides the case.
+  """
+  frozenTasks: [StewardTask!]!
+  """
+  Whether its AI stewardship is in force now.
+  """
+  inForce: Boolean!
+  """
+  The version of the standard mandate its AI steward follows now (stewardMandate).
+  """
+  mandateVersion: Int!
+  """
+  The steward powers in force, in the order of StewardPower; [] when the AI stewardship is not in force.
+  """
+  powers: [StewardPower!]!
+  """
+  Under a leadership: whether its steward secretary is on (on by default); false otherwise.
+  """
+  secretary: Boolean!
+  """
+  Since when it is in force, or since when it ended; null when it never was.
+  """
+  since: AWSDateTime
+  """
+  Whether its residents took it back by a proposal of kind STEWARDSHIP (TAKE_BACK): it then never comes back by itself.
+  """
+  takenBack: Boolean!
+  """
+  The steward powers its residents withdrew, kept when the AI stewardship comes back.
+  """
+  withdrawnPowers: [StewardPower!]!
+}
+
+"""
+Since D-927: a steward power of the AI steward (ai-steward-tasks.feature), withdrawn or given back one at a time by a
+proposal of kind STEWARDSHIP: ANSWERS (the questions to the leadership), WELCOME (the steward welcome),
+EVENT_PROPOSALS (at most 2 universe events a week), CHARTER_DRAFT (a proposal of kind CHARTER from 5 residents),
+MODERATION (the steward removals and the posting ban requests), DEMOCRATIC_LIFE (the weekly letter and the proposals
+that name no person).
+"""
+enum StewardPower {
+  ANSWERS
+  CHARTER_DRAFT
+  DEMOCRATIC_LIFE
+  EVENT_PROPOSALS
+  MODERATION
+  WELCOME
+}
+
+"""
+Since D-927: a task of the AI steward, limited and turned off by the platform team in the back office, and frozen for
+a steward anomaly: the tasks of the steward powers, LETTER (the weekly letter) and SECRETARY (the drafts of the steward
+secretary).
+"""
+enum StewardTask {
+  ANSWERS
+  CHARTER_DRAFT
+  EVENT_PROPOSALS
+  LETTER
+  MODERATION
+  SECRETARY
+  WELCOME
+}
+
+"""
+Since D-927: what a proposal of kind STEWARDSHIP changes: TAKE_BACK and GIVE_BACK the AI stewardship; WITHDRAW_POWER
+and GIVE_BACK_POWER one steward power (ProposalChange.stewardPower); SECRETARY_OFF and SECRETARY_ON the steward
+secretary of a leadership.
+"""
+enum StewardshipChange {
+  GIVE_BACK
+  GIVE_BACK_POWER
+  SECRETARY_OFF
+  SECRETARY_ON
+  TAKE_BACK
+  WITHDRAW_POWER
+}
+
+"""
+Since D-927: what a moment STEWARDSHIP_CHANGED tells: LEADERSHIP_TOOK_OVER (a leadership exists), TAKEN_BACK and
+GIVEN_BACK (a proposal of kind STEWARDSHIP adopted), CAME_BACK (the leadership ended).
+"""
+enum StewardshipEvent {
+  CAME_BACK
+  GIVEN_BACK
+  LEADERSHIP_TOOK_OVER
+  TAKEN_BACK
+}
+
+"""
+Since D-927: what the AI steward suggests when it does not know the answer to a question to the leadership.
+"""
+enum StewardSuggestion {
+  POLL
+  PROPOSAL
+}
+
+"""
+Since D-927 (ai-stewardship.feature): a version of the standard mandate, public, the same for every universe in AI
+stewardship.
+"""
+type StewardMandate {
+  """
+  The platform AI agent that carries it.
+  """
+  agent: String!
+  """
+  When it applies: 7 days after its publication.
+  """
+  appliesAt: AWSDateTime!
+  """
+  The language of its text: the one asked when it is written in it, otherwise "en".
+  """
+  language: String!
+  """
+  The version of the model of its texts (a language model; the decision models are named in its text).
+  """
+  modelVersion: String!
+  """
+  What the AI steward never does, one clause each, as written.
+  """
+  never: [String!]!
+  """
+  The version published after it, which applies later; null when none.
+  """
+  next: StewardMandate
+  """
+  The steward powers it gives.
+  """
+  powers: [StewardPower!]!
+  """
+  When it was published.
+  """
+  publishedAt: AWSDateTime!
+  """
+  Its text.
+  """
+  text: String!
+  """
+  Its version, from 1.
+  """
+  version: Int!
+}
+
+"""
+Since D-927 (ai-stewardship.feature): an act of an AI steward in the stewardship log of its universe, public; it never
+names the author of a content it removed.
+"""
+type StewardAct {
+  """
+  The article of the charter it applied; null when none.
+  """
+  article: Int
+  """
+  Always true: an act of the AI steward is an automated decision.
+  """
+  automated: Boolean!
+  """
+  The clause of the standard mandate it applied; null when none.
+  """
+  clause: String
+  """
+  When it was done.
+  """
+  createdAt: AWSDateTime!
+  """
+  The identifier of the steward act.
+  """
+  id: ID!
+  """
+  The kind of the steward act.
+  """
+  kind: StewardActKind!
+  """
+  The version of the standard mandate it followed.
+  """
+  mandateVersion: Int!
+  """
+  The version of the model that decided or wrote it.
+  """
+  modelVersion: String!
+  """
+  What it read, by reference.
+  """
+  read: [StewardSource!]!
+  """
+  Its reasons, in the language of the universe.
+  """
+  reasons: String!
+  """
+  What it acted on: the question, the post, the proposal, the universe event, the posting ban request; null when none.
+  """
+  targetId: ID
+  """
+  When it was undone: a steward removal cancelled on appeal; null otherwise.
+  """
+  undoneAt: AWSDateTime
+  """
+  The address of the universe, with its sign ("%paris").
+  """
+  universe: String!
+}
+
+"""
+Since D-927: the kind of a steward act.
+"""
+enum StewardActKind {
+  ANSWERED
+  CHARTER_PROPOSED
+  CONTENT_KEPT
+  CONTENT_REMOVED
+  DRAFTED
+  EVENT_PROPOSED
+  LETTER_POSTED
+  POSTING_BAN_REQUESTED
+  PROPOSAL_FILED
+  TASK_FROZEN
+  WELCOME_WRITTEN
+}
+
+"""
+A page of the stewardship log of a universe, the most recent first.
+"""
+type StewardActPage {
+  """
+  The steward act items of this page.
+  """
+  items: [StewardAct!]!
+  """
+  The cursor of the next page (the argument after); null on the last page.
+  """
+  next: String
+}
+
+"""
+Since D-927: what an AI steward read for an act or cited for an answer, by reference, never a private content.
+"""
+type StewardSource {
+  """
+  The identifier of what it read (a post, a question, a report, a poll, a moment, an event type); null for a whole
+  (the agenda, the charter, the platform rules).
+  """
+  id: ID
+  """
+  The kind of the steward source.
+  """
+  kind: StewardSourceKind!
+  """
+  Its title or its article, as shown ("Article 3"); null when none.
+  """
+  title: String
+}
+
+"""
+Since D-927: the kind of a steward source.
+"""
+enum StewardSourceKind {
+  AGENDA
+  CHARTER
+  DAILY_DIGEST
+  EVENT_CATALOG
+  GOVERNANCE_HISTORY
+  MOMENT
+  PLATFORM_RULES
+  POLL
+  POST
+  QUESTION
+  REPORT
+  RULES_POST
+}
+
+"""
+Since D-927 (ai-stewardship.feature): a draft of the steward secretary of a leadership, read by its members (a triage
+of the reports by the moderators of the universe too); published by a member, as written or changed, or discarded;
+expired 7 days after it was written.
+"""
+type StewardDraft {
+  """
+  When it was written.
+  """
+  createdAt: AWSDateTime!
+  """
+  For UNIVERSE_EVENT: the start proposed; null otherwise.
+  """
+  eventStartsAt: AWSDateTime
+  """
+  For UNIVERSE_EVENT: the event type proposed, an id of the event catalog; null otherwise.
+  """
+  eventType: String
+  """
+  When it expires.
+  """
+  expiresAt: AWSDateTime!
+  """
+  The identifier of the steward draft.
+  """
+  id: ID!
+  """
+  The kind of the steward draft.
+  """
+  kind: StewardDraftKind!
+  """
+  The member of the leadership who published it; null otherwise.
+  """
+  publishedBy: AccountRef
+  """
+  For ANSWER: the question it answers; null otherwise.
+  """
+  questionId: ID
+  """
+  For REPORT_TRIAGE: the reports it triages, the most urgent first; [] otherwise.
+  """
+  reportIds: [ID!]!
+  """
+  The status of the steward draft.
+  """
+  status: StewardDraftStatus!
+  """
+  Its text (the answer, the description of the universe event, the triage, the weekly letter).
+  """
+  text: String!
+  """
+  For UNIVERSE_EVENT: the title proposed; null otherwise.
+  """
+  title: String
+  """
+  The address of the universe, with its sign ("%paris").
+  """
+  universe: String!
+}
+
+"""
+Since D-927: the kind of a steward draft.
+"""
+enum StewardDraftKind {
+  ANSWER
+  REPORT_TRIAGE
+  UNIVERSE_EVENT
+  WEEKLY_LETTER
+}
+
+"""
+Since D-927: the status of a steward draft.
+"""
+enum StewardDraftStatus {
+  DISCARDED
+  EXPIRED
+  PUBLISHED
+  WAITING
+}
+
+"""
+A page of steward drafts, the most recent first.
+"""
+type StewardDraftPage {
+  """
+  The steward draft items of this page.
+  """
+  items: [StewardDraft!]!
+  """
+  The cursor of the next page (the argument after); null on the last page.
+  """
+  next: String
+}
+
+"""
+Since D-927 (ai-steward-tasks.feature): a posting ban request of an AI steward, read by the moderators of the universe
+(without moderators, a back office case of the platform team) and by the account it concerns once decided; a human
+decides it, nothing changes for the account until then.
+"""
+type PostingBanRequest {
+  """
+  The account it concerns, as shown.
+  """
+  account: AccountRef!
+  """
+  The article of the charter it cites.
+  """
+  article: Int!
+  """
+  When it was filed.
+  """
+  createdAt: AWSDateTime!
+  """
+  When it was decided; null before.
+  """
+  decidedAt: AWSDateTime
+  """
+  Who decides it: MODERATORS, or PLATFORM without moderators.
+  """
+  decider: AppealDecider!
+  """
+  The days of the posting ban given; null otherwise.
+  """
+  days: Int
+  """
+  The identifier of the posting ban request.
+  """
+  id: ID!
+  """
+  The posts it concerns, removed by steward removals.
+  """
+  postIds: [ID!]!
+  """
+  The reasons of the AI steward.
+  """
+  reasons: String!
+  """
+  The status of the posting ban request.
+  """
+  status: PostingBanRequestStatus!
+  """
+  The address of the universe, with its sign ("%paris").
+  """
+  universe: String!
+}
+
+"""
+Since D-927: the status of a posting ban request: OPEN, BANNED (a human gave a posting ban), DECLINED.
+"""
+enum PostingBanRequestStatus {
+  BANNED
+  DECLINED
+  OPEN
+}
+
+"""
+A page of posting ban requests, the open ones first, then the most recent.
+"""
+type PostingBanRequestPage {
+  """
+  The posting ban request items of this page.
+  """
+  items: [PostingBanRequest!]!
+  """
+  The cursor of the next page (the argument after); null on the last page.
+  """
+  next: String
+}
+
+"""
+Since D-927: the steward welcome at the head of the welcome wall, signed as written by a platform AI agent in AI
+stewardship.
+"""
+type StewardWelcome {
+  """
+  The steward act that wrote it, in the stewardship log.
+  """
+  actId: ID!
+  """
+  The language of its text, the language most used by the posts of its universe (platform-ai-agents.feature).
+  """
+  language: String!
+  """
+  Its text.
+  """
+  text: String!
+  """
+  When it was written.
+  """
+  writtenAt: AWSDateTime!
 }
