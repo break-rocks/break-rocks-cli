@@ -1,0 +1,3 @@
+# The exceptions of scripts/check-public-text.mjs, one per line: <path> :: <text matched, or * for the whole file> :: <reason>
+scripts/public-text.mjs :: * :: the guard's own patterns and examples
+test/public-text.test.ts :: * :: the examples the guard and the scrub are tested on (made-up ids)
