@@ -5,6 +5,21 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-12
+
+`specs/common` pinned on v192.15.0 and the API v2 contract resynced (`LongVideo.audioUrl`, `listening.graphql`, the AI
+stewardship, the pocket control room); native-sulfur's schema resynced at server main fda78e71.
+
+### Added
+
+- `posts show` and every read of a post carry `longVideo.audioUrl` (D-928): the audio rendition of background listening,
+  `null` while it is not made. It was always `null` before: the CLI's contract lacked the field, so it was never asked.
+
+### Changed
+
+- `docs/sulfur.md`: `lives start` and `moderation remove-agent-text` refuse the arguments the server does not take yet
+  (`startLive(studio)`, `removePlatformAgentText(questionId, universe)`), new in the contract.
+
 ## [0.63.0] - 2026-12-11
 
 `specs/common` pinned on v192.8.0 and the API v2 contract resynced (`PlatformMeasure.copyrightWork`, `counterNoticeOpen`,

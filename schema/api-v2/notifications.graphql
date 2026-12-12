@@ -307,6 +307,18 @@ type Notification {
   "Since v182.0.0: PLATFORM_TEAM_QUESTION, the question asked; null otherwise."
   platformTeamQuestionId: ID
   """
+  Since D-927: STEWARD_ANSWER, the question answered; null otherwise.
+  """
+  questionId: ID
+  """
+  Since D-927: STEWARD_DRAFT, the draft of the steward secretary; null otherwise.
+  """
+  stewardDraftId: ID
+  """
+  Since D-927: POSTING_BAN_REQUEST, the posting ban request; null otherwise.
+  """
+  postingBanRequestId: ID
+  """
   Since D-892: PURCHASE_HELD and PURCHASE_DECIDED, the held purchase (its decision on PURCHASE_DECIDED); null
   otherwise.
   """
@@ -635,6 +647,10 @@ enum NotificationKind {
   SANCTION_POSTING_BAN
   SANCTION_POST_REMOVAL
   SANCTION_WRITING_BAN
+  STEWARD_ANSWER
+  STEWARD_DRAFT
+  STEWARD_REMOVAL
+  POSTING_BAN_REQUEST
   SCHEDULED_POST_FAILED
   SERIES_EPISODE
   SIGNED_OUT_EVERYWHERE
@@ -1647,4 +1663,9 @@ type NotificationGems {
   available; null for the others.
   """
   at: AWSDateTime
+  """
+  Since v192.11.0: GEM_PAYOUT, whether the payout was sent (PAID) or failed (FAILED, its amount back in the available
+  earnings); null for the others.
+  """
+  payoutStatus: GemPayoutStatus
 }

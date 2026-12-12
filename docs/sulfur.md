@@ -429,7 +429,7 @@ deviations), which the command then reports with the server's code.
 | `videos history remove` | works |  | removeFromVideoHistory |  |
 | `videos history clear` | works |  | removeFromVideoHistory |  |
 | `videos history pause` | works |  | setSettings |  |
-| `lives start` | works |  | startLive |  |
+| `lives start` | works |  | startLive | arguments not taken (refused when given): startLive(studio) |
 | `lives end` | works |  | endLive |  |
 | `lives list` | works |  | livesNow |  |
 | `lives following` | works |  | myLivesNow |  |
@@ -774,7 +774,7 @@ deviations), which the command then reports with the server's code.
 | `governance feed-review-vote` | works |  | voteOnFeedRemovalReview |  |
 | `governance like-question` | works |  | setLeadershipQuestionLike |  |
 | `governance unlike-question` | works |  | setLeadershipQuestionLike |  |
-| `moderation remove-agent-text` | works |  | removePlatformAgentText |  |
+| `moderation remove-agent-text` | works |  | removePlatformAgentText | arguments not taken (refused when given): removePlatformAgentText(questionId, universe) |
 
 #### look
 

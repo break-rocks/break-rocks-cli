@@ -125,6 +125,13 @@ type LongVideo {
   """
   posterUrl: String!
   """
+  Since D-928 (contracts/media.md § Background listening): its audio rendition, its sound alone, as an HLS media
+  playlist (one fragmented MP4 audio file read by byte ranges), also listed in the master; a long video of a private
+  universe has it read at the API's origin as its master is, the file URL in it signed for the length of the video plus
+  1 hour. Null while it is being made and for a long video without a sound track.
+  """
+  audioUrl: String
+  """
   Its subtitles, as for a clip (ClipSubtitles); null in the same cases.
   """
   subtitles: ClipSubtitles

@@ -107,3 +107,21 @@ describe('post --long-video', () => {
     expect(last(h)).toMatchObject({ longVideo: { upload: 'multipart' } });
   });
 });
+
+describe('the audio rendition of a long video (D-928)', () => {
+  const longVideo = { id: 'eu_m1', url: '/p/878c/eu_m1/1/m-1.m3u8', audioUrl: '/p/878c/eu_m1/1/hls_l.m3u8', posterUrl: '/p/878c/eu_m1/1/poster.jpg', durationMs: 200000, width: 1280, height: 720 };
+  const post = { id: 'p1', createdAt: '2026-12-12T00:00:00.000Z', author: { handle: 'mei' }, universe: '%e2e/art', text: 'A long video', clip: null, longVideo };
+
+  it('posts show asks for LongVideo.audioUrl and hands it over with the url and the duration', async () => {
+    const { h, calls } = scripted({ post });
+    expect(await h.run('posts', 'show', 'p1', '--json')).toBe(0);
+    expect(calls[0].query).toMatch(/longVideo \{[^}]*\baudioUrl\b/);
+    expect(last(h)).toMatchObject({ post: { longVideo: { url: longVideo.url, audioUrl: longVideo.audioUrl, durationMs: 200000 } } });
+  });
+
+  it('a long video without its audio rendition yet (before the backfill): audioUrl null', async () => {
+    const { h } = scripted({ post: { ...post, longVideo: { ...longVideo, audioUrl: null } } });
+    expect(await h.run('posts', 'show', 'p1', '--json')).toBe(0);
+    expect(last(h)).toMatchObject({ post: { longVideo: { url: longVideo.url, audioUrl: null } } });
+  });
+});

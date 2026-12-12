@@ -29,6 +29,7 @@ enum AiActionKind {
   TASK_SUMMARY
   POST_DRAFT
   EXPERIENCE
+  LISTENING_CRITERIA
 }
 
 """
@@ -147,6 +148,10 @@ type AiResult {
   The post draft a scheduled AI task or a model agent copy deposited (packages 3 and 4); null otherwise.
   """
   draftId: ID
+  """
+  Since D-928: the listening criteria read from a listening prompt (requestListeningCriteria); null otherwise.
+  """
+  listeningCriteria: ListeningCriteria
   """
   When the AI result is erased.
   """

@@ -1,0 +1,168 @@
+# Background listening and listening queues (since D-928; building: not yet): features/posts/background-listening.feature,
+# listening-queues.feature; the rules and the longer descriptions: contracts/listening.md; the audio rendition:
+# contracts/media.md § Background listening; errors.md § Background listening. The listening queue of a device is kept
+# on the device and never sent: no operation writes it. LongVideo.audioUrl is in playlists.graphql, the AI action kind
+# LISTENING_CRITERIA and AiResult.listeningCriteria in ai.graphql.
+
+extend type Query {
+  """
+  A page of a generated listening queue for the caller, from exactly one listening queue source (ListeningQueueInput),
+  from 1 to 50 items a page (50 by default); the rules of each source: contracts/listening.md § The listening queue
+  sources. LISTENING_NOT_OPEN, LISTENING_SOURCE_INVALID, LISTENING_SOURCE_OFF (errorInfo { reason }),
+  UNIVERSE_NOT_FOUND, ACCOUNT_NOT_FOUND, SIGN_IN_REQUIRED. Weight 2 (UNIVERSE and ACCOUNT, read from a document the same
+  for every reader: 1).
+  """
+  listeningQueue(source: ListeningQueueInput!, after: String, limit: Int): ListeningQueuePage
+}
+
+extend type Mutation {
+  """
+  Since D-928 (contracts/listening.md § The listening prompt, contracts/ai.md § The listening criteria): reads a
+  listening prompt (1 to 280 visible characters) into listening criteria, an AI action of the kind LISTENING_CRITERIA at
+  the AI level STANDARD, for its price told before (aiPrices). Asynchronous as requestAiSummary, with its refusals; the
+  listening prompt is checked first as the person's own text (REFUSED, nothing taken). READY: AiResult.listeningCriteria,
+  readable 1 hour, private to the caller; nothing is composed nor played. 20 a UTC day at most (AI_LIMIT_REACHED,
+  errorInfo { reason: LISTENING_PROMPTS, limit: 20, retryAt }). LISTENING_PROMPTS_NOT_OPEN, AI_REQUEST_INVALID,
+  AI_UNAVAILABLE, AI_NOT_OPEN, SIGN_IN_REQUIRED. Usage category OTHER, weight 10.
+  """
+  requestListeningCriteria(prompt: String!, requestId: ID!): AiAction
+}
+
+"""
+Since D-928: the listening queue source of a generated listening queue. UNIVERSE (universe), ACCOUNT (accountId),
+RECOMMENDATIONS, AFFINITIES, DISCOVERY, MIX (the listening mix) or CRITERIA (criteria).
+"""
+enum ListeningQueueSourceKind {
+  UNIVERSE
+  ACCOUNT
+  RECOMMENDATIONS
+  AFFINITIES
+  DISCOVERY
+  MIX
+  CRITERIA
+}
+
+"""
+Since D-928: which generated listening queue to compose. kind, then exactly what it needs: universe (an address or an
+id) for UNIVERSE, accountId for ACCOUNT, criteria for CRITERIA, nothing else for the others (LISTENING_SOURCE_INVALID
+otherwise); minutes, the length asked of MIX and CRITERIA, 15 to 240, 60 by default (ignored by the others; when
+criteria carry their own length, theirs).
+"""
+input ListeningQueueInput {
+  kind: ListeningQueueSourceKind!
+  universe: String
+  accountId: ID
+  criteria: ListeningCriteriaInput
+  minutes: Int
+}
+
+"""
+Since D-928 (contracts/listening.md § Listening criteria): the listening criteria the caller writes or changes. tags (10
+at most, without "#"), universes (addresses or ids, 10 at most), accountIds (10 at most), languages (ISO 639-1, 5 at
+most; none: the languages of the caller), minutes (15 to 240), shortestMinutes and longestMinutes (of one item, 3 to
+240), postedWithinDays (1 to 3650; none: any). At least one of tags, universes and accountIds (LISTENING_SOURCE_INVALID
+otherwise).
+"""
+input ListeningCriteriaInput {
+  tags: [String!]
+  universes: [String!]
+  accountIds: [ID!]
+  languages: [String!]
+  minutes: Int
+  shortestMinutes: Int
+  longestMinutes: Int
+  postedWithinDays: Int
+}
+
+"""
+Since D-928: listening criteria as a language model read them from a listening prompt (AiResult.listeningCriteria),
+the same fields as ListeningCriteriaInput, which the app shows and lets the caller change before it composes the
+generated listening queue. A tag, a universe or an account the language model named that does not exist is left out.
+"""
+type ListeningCriteria {
+  """
+  The tags, without "#"; empty when none.
+  """
+  tags: [String!]!
+  """
+  The universes, as their addresses; empty when none.
+  """
+  universes: [String!]!
+  """
+  The accounts, by their ids; empty when none.
+  """
+  accountIds: [ID!]!
+  """
+  The languages (ISO 639-1); empty: the languages of the caller.
+  """
+  languages: [String!]!
+  """
+  The length of the generated listening queue, in minutes (15 to 240; 60 when the listening prompt gave none).
+  """
+  minutes: Int!
+  """
+  The shortest item, in minutes; null when the listening prompt gave none.
+  """
+  shortestMinutes: Int
+  """
+  The longest item, in minutes; null when the listening prompt gave none.
+  """
+  longestMinutes: Int
+  """
+  How recent, in days; null when the listening prompt gave none.
+  """
+  postedWithinDays: Int
+}
+
+"""
+Since D-928: why an item is in a generated listening queue: UNFINISHED (the caller left it before its end), NEW_EPISODE
+(a new episode of a series the caller follows), UNIVERSE, ACCOUNT, RECOMMENDED (the interest profile), AFFINITY (the
+affinity mode), DISCOVERY, CRITERIA.
+"""
+enum ListeningItemReason {
+  UNFINISHED
+  NEW_EPISODE
+  UNIVERSE
+  ACCOUNT
+  RECOMMENDED
+  AFFINITY
+  DISCOVERY
+  CRITERIA
+}
+
+"""
+Since D-928: one item of a generated listening queue.
+"""
+type ListeningQueueItem {
+  """
+  The post of the long video (or of the replay), as read elsewhere (Post.longVideo, its audioUrl, its resume point).
+  """
+  post: Post!
+  """
+  Why it is there.
+  """
+  reason: ListeningItemReason!
+  """
+  For RECOMMENDED and AFFINITY, the recommendation that brought it, with its reasons ("Why this video", why I see
+  this); null otherwise.
+  """
+  recommendation: Recommendation
+}
+
+"""
+Since D-928: a page of a generated listening queue, in the order it plays.
+"""
+type ListeningQueuePage {
+  """
+  The items of the page, in order; empty when nothing matches (CRITERIA: the app tells that no long video matches).
+  """
+  items: [ListeningQueueItem!]!
+  """
+  The cursor of the next page; null on the last page, and for MIX and CRITERIA once their length is reached.
+  """
+  next: String
+  """
+  The length of the items of this page, in seconds.
+  """
+  totalSeconds: Int!
+}

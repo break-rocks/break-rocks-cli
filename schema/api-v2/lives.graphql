@@ -1,6 +1,9 @@
 # Live videos (since D-890, decided by the user on 2026-12-07; building: not yet): features/posts/live-videos.feature,
 # live-chat.feature, moderation/live-moderation.feature; contracts/media.md § Live videos, realtime.md § Live videos,
 # errors.md § Live videos. A live video is a post (Post.live); its live chat is its public discussion.
+# Since D-929 (decided by the user on 2026-12-11; building: not yet): the live control room, posts/live-control-room.feature,
+# experiences/live-challenges.feature; contracts/media.md § The live control room, realtime.md § The live control room,
+# errors.md § The live control room.
 
 extend type Query {
   """
@@ -55,6 +58,23 @@ extend type Query {
   the moderation alone removed, never a message deleted. LIVE_NOT_FOUND. Weight 2.
   """
   liveChatHiddenMessages(postId: ID!, after: String, limit: Int): MessagePage
+  """
+  Since D-929: the live control room of the live video of the post postId, to its broadcaster and its delegated agent
+  (LIVE_BROADCASTER_ONLY): the state every device of its account drives (media.md § The live control room).
+  LIVE_STUDIO_NOT_OPEN, LIVE_NOT_FOUND. Weight 1.
+  """
+  liveControlRoom(postId: ID!): LiveControlRoom
+  """
+  Since D-929: the live question queue of the live video of the post postId, in their order of arrival, from 1 to 100 a
+  page (50 by default), to its broadcaster and its delegated agent (LIVE_BROADCASTER_ONLY). LIVE_NOT_FOUND. Weight 2.
+  """
+  liveQuestions(postId: ID!, after: String, limit: Int): LiveQuestionPage
+  """
+  Since D-929 (experiences/live-challenges.feature): the live challenges in progress of the experience instance runId,
+  the most recently started first, from 1 to 20 a page (20 by default), to an account that reads it
+  (EXPERIENCE_RUN_NOT_FOUND). Weight 2.
+  """
+  experienceRunLives(runId: ID!, after: String, limit: Int): PostPage
 }
 
 extend type Mutation {
@@ -65,9 +85,10 @@ extend type Mutation {
   Called by a delegated agent of a human, the app of the human is asked to broadcast, or the ingest is shown to the
   human only. Refusals: LIVES_NOT_OPEN,
   LIVES_TESTERS_ONLY (since D-897, replacing LIVE_TIER_REQUIRED: no start is refused for the tier), LIVES_HUMANS_ONLY, LIVE_ALREADY_RUNNING, LIVE_DAILY_LIMIT, LIVE_STARTS_LIMIT, LIVES_CAPACITY,
-  BROADCAST_SUSPENDED. Weight 10.
+  BROADCAST_SUSPENDED. Weight 10. Since D-929: studio, its live format, its linked experience instance, its burned-in
+  graphics and its live captions (LiveStudioInput; LIVE_STUDIO_NOT_OPEN, LIVE_EXPERIENCE_NOT_LINKABLE).
   """
-  startLive(universe: String!, text: String!, encoder: Boolean, requestId: ID!): LiveStart
+  startLive(universe: String!, text: String!, encoder: Boolean, studio: LiveStudioInput, requestId: ID!): LiveStart
   """
   Ends the live video of the post postId, by its broadcaster or its delegated agent (LIVE_BROADCASTER_ONLY); ending an
   ended live video answers it unchanged.
@@ -128,6 +149,36 @@ extend type Mutation {
   nothing; listed by liveChatHiddenAccounts while hidden.
   """
   hideInLiveChat(postId: ID!, accountId: ID!, hidden: Boolean!, requestId: ID!): Boolean
+  """
+  Since D-929: applies 1 to 10 live control commands, in their order and all or none, to the live control room of the
+  live video of the post postId, by its broadcaster or its delegated agent (LIVE_BROADCASTER_ONLY), from STARTING to
+  its end; 5 commands a second at most (LIVE_CONTROL_RATE). Answers the new state. Contract: media.md § The live
+  control room, errors.md § The live control room. Weight 1.
+  """
+  controlLive(postId: ID!, commands: [LiveCommandInput!]!, requestId: ID!): LiveControlRoom
+  """
+  Since D-929: the one vote of the caller (choice, from 0) in the open live poll pollId of the live video of the post
+  postId; LIVE_POLL_VOTED, LIVE_POLL_CLOSED, LIVE_POLL_NOT_FOUND, LIVE_ENDED, LIVE_CUT. Answers the live poll. Weight 1.
+  """
+  voteLivePoll(postId: ID!, pollId: ID!, choice: Int!, requestId: ID!): LivePoll
+  """
+  Since D-929: a live question of the caller (text, 1 to 200 characters) in the live chat of the live video of the post
+  postId in the live format QUESTIONS, under the refusals of the live chat; LIVE_QUESTIONS_OFF, LIVE_QUESTION_WAITING.
+  Answers its message. Weight 1.
+  """
+  askLiveQuestion(postId: ID!, text: String!, requestId: ID!): Message
+  """
+  Since D-929: the live captions of the live video of the post postId, written by the speech recognition of the device
+  of its broadcaster, 1 to 20 lines a request, one request a second at most, by its broadcaster only
+  (LIVE_BROADCASTER_ONLY); LIVE_CAPTIONS_OFF. Answers true.
+  """
+  sendLiveCaptions(postId: ID!, lines: [LiveCaptionInput!]!, requestId: ID!): Boolean
+  """
+  Since D-929 (experiences/live-challenges.feature, TO-CONFIRM(D-929)): whether the measure of the caller shows in the
+  experience strap of the live challenges of the experience instance runId (off by default); EXPERIENCE_NOT_A_PARTICIPANT,
+  EXPERIENCE_RUN_NOT_FOUND. Answers true.
+  """
+  showMeasureInLives(runId: ID!, shown: Boolean!, requestId: ID!): Boolean
 }
 
 """
@@ -199,6 +250,14 @@ type LiveVideo {
   """
   gemsPaused: Boolean!
   """
+  Since v192.11.0 (D-900, canvas Q12; gem-receiving.feature): to its broadcaster only, whether receiving gems is
+  offered on it: the gems open to receive and its broadcaster's gems not on; in its preparation (STARTING), always
+  then; once ENDED (its summary), when at least one account watched it and its broadcaster did not decline it from a
+  summary in the last 30 days (declineGemsOffer); never while it goes on; false to another reader. Its gemCount and
+  gemTotals are the gems of its summary.
+  """
+  gemsOffered: Boolean!
+  """
   Since D-898: the number of its gems, to its broadcaster only; null to another reader.
   """
   gemCount: Int
@@ -255,6 +314,20 @@ type LiveVideo {
   team removed.
   """
   replayGone: Boolean!
+  """
+  Since D-929: what its live control room puts on air, the same for every reader, read from the head of the live video
+  (a copy at most 2 seconds old on the CDN beyond 200 viewers), never a read per viewer; null while lives.studio is off
+  or before its first live control command.
+  """
+  onAir: LiveOnAir
+  """
+  Since D-929: the file of its live graphics track, once it ended (media.md § The live control room); null otherwise.
+  """
+  graphicsTrack: AWSURL
+  """
+  Since D-929: the experience instance of a live challenge; null otherwise.
+  """
+  experienceRunId: ID
 }
 
 """
@@ -460,4 +533,282 @@ input LiveEffectsInput {
   punches: Boolean
   hammer: Boolean
   gemScenes: Boolean
+}
+
+"""
+Since D-929 (posts/live-control-room.feature): the live control room of a live video, to its broadcaster and its
+delegated agent: what is on air and what only they see. Contract: media.md § The live control room.
+"""
+type LiveControlRoom {
+  """
+  What is on air.
+  """
+  onAir: LiveOnAir!
+  """
+  Its live markers, in their order, 100 at most.
+  """
+  markers: [LiveMarker!]!
+  """
+  The live questions waiting.
+  """
+  questionsWaiting: Int!
+  """
+  The start of the live attempt in progress of a live challenge; null when none.
+  """
+  attemptStartedAt: AWSDateTime
+}
+
+"""
+Since D-929: what a live control room puts on air, the same for every reader.
+"""
+type LiveOnAir {
+  """
+  Its version, one more at each live control command applied.
+  """
+  version: Int!
+  """
+  Its live scene.
+  """
+  scene: LiveScene!
+  """
+  Its live format, set before the start.
+  """
+  format: LiveFormat!
+  """
+  Its live graphics on air, in the order they were put on air.
+  """
+  graphics: [LiveGraphic!]!
+  """
+  Its live poll, open or the last closed; null when none.
+  """
+  poll: LivePoll
+  """
+  Whether its broadcaster declared burned-in graphics.
+  """
+  burnedInGraphics: Boolean!
+  """
+  The language of its live captions (BCP 47); null while they are off.
+  """
+  captionsLanguage: String
+}
+
+"""
+Since D-929: the live scenes of the simple mode; ENCODER for a live video from an encoder.
+"""
+enum LiveScene {
+  CAMERA
+  BOTH_CAMERAS
+  SCREEN
+  RIGHT_BACK
+  ENCODER
+}
+
+"""
+Since D-929: the live formats: NONE, CHALLENGE (a live challenge), QUESTIONS ("Q&A").
+"""
+enum LiveFormat {
+  NONE
+  CHALLENGE
+  QUESTIONS
+}
+
+"""
+Since D-929: the kinds of a live graphic.
+"""
+enum LiveGraphicKind {
+  TITLE_STRAP
+  NAME_STRAP
+  TEXT_BANNER
+  COUNTDOWN
+  ON_AIR_MESSAGE
+  POLL
+  TIMER
+  COUNTER
+  EXPERIENCE_STRAP
+}
+
+"""
+Since D-929: one live graphic on air; its fields by kind in media.md § The live control room.
+"""
+type LiveGraphic {
+  """
+  Its id in the live control room.
+  """
+  id: ID!
+  """
+  Its kind.
+  """
+  kind: LiveGraphicKind!
+  """
+  The program time it went on air at, in milliseconds from the start of the live video.
+  """
+  at: Int!
+  """
+  TEXT_BANNER: its text; TITLE_STRAP: the title; null otherwise.
+  """
+  text: String
+  """
+  NAME_STRAP: the broadcaster; ON_AIR_MESSAGE: the author of the message; null otherwise.
+  """
+  account: AccountRef
+  """
+  ON_AIR_MESSAGE: its message; null otherwise.
+  """
+  messageId: ID
+  """
+  ON_AIR_MESSAGE: the text of its message.
+  """
+  messageText: String
+  """
+  ON_AIR_MESSAGE: true for a live question.
+  """
+  question: Boolean!
+  """
+  COUNTDOWN: when it reaches 0; TIMER: when it started; null otherwise.
+  """
+  time: AWSDateTime
+  """
+  COUNTER and EXPERIENCE_STRAP: the number shown; null otherwise.
+  """
+  value: Int
+  """
+  EXPERIENCE_STRAP: its target; null otherwise.
+  """
+  target: Int
+}
+
+"""
+Since D-929: a live poll.
+"""
+type LivePoll {
+  """
+  Its id.
+  """
+  id: ID!
+  """
+  Its question.
+  """
+  question: String!
+  """
+  Its 2 to 4 choices.
+  """
+  choices: [String!]!
+  """
+  The share of each choice, in percent, approximate; empty before a first vote.
+  """
+  shares: [Int!]!
+  """
+  Its voters, approximate.
+  """
+  voters: Int!
+  """
+  The choice of the caller; null when it did not vote. Never another account's.
+  """
+  myChoice: Int
+  """
+  Whether it is open.
+  """
+  open: Boolean!
+  """
+  When it closes at the latest (10 minutes after it opened).
+  """
+  closesAt: AWSDateTime!
+}
+
+"""
+Since D-929: a live marker, to its broadcaster.
+"""
+type LiveMarker {
+  """
+  Its id.
+  """
+  id: ID!
+  """
+  Its program time, in milliseconds from the start of the live video.
+  """
+  at: Int!
+  """
+  Its title; null when none.
+  """
+  title: String
+}
+
+"""
+Since D-929: a page of the live question queue.
+"""
+type LiveQuestionPage {
+  """
+  The live questions waiting, as messages of the live chat.
+  """
+  items: [Message!]!
+  """
+  The cursor of the next page; null on the last.
+  """
+  next: String
+}
+
+"""
+Since D-929: the live control commands. Contract: media.md § The live control room.
+"""
+enum LiveCommandType {
+  SET_FORMAT
+  SET_SCENE
+  SHOW_GRAPHIC
+  UPDATE_GRAPHIC
+  HIDE_GRAPHIC
+  OPEN_POLL
+  CLOSE_POLL
+  PUT_QUESTION_ON_AIR
+  ANSWER_QUESTION
+  DISMISS_QUESTION
+  ADD_MARKER
+  START_ATTEMPT
+  END_ATTEMPT
+  SET_CAPTIONS
+  SET_BURNED_IN
+}
+
+"""
+Since D-929: one live control command; which fields each type takes: media.md § The live control room
+(LIVE_CONTROL_INVALID otherwise).
+"""
+input LiveCommandInput {
+  type: LiveCommandType!
+  format: LiveFormat
+  scene: LiveScene
+  kind: LiveGraphicKind
+  graphicId: ID
+  text: String
+  messageId: ID
+  time: AWSDateTime
+  seconds: Int
+  value: Int
+  measuredBy: MeasureSource
+  question: String
+  choices: [String!]
+  title: String
+  language: String
+  enabled: Boolean
+  baseVersion: Int
+}
+
+"""
+Since D-929: what startLive sets of the live control room before the start; absent: NONE, no link, no burned-in
+graphics, no live captions.
+"""
+input LiveStudioInput {
+  format: LiveFormat
+  experienceRunId: ID
+  burnedInGraphics: Boolean
+  captionsLanguage: String
+}
+
+"""
+Since D-929: one line of live captions: its text (1 to 200 characters), its program time in milliseconds from the start
+of the live video, and final false while the speech recognition may still change it.
+"""
+input LiveCaptionInput {
+  text: String!
+  at: Int!
+  final: Boolean!
 }

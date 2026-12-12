@@ -371,6 +371,16 @@ type PaidSubscription {
   """
   paidUntil: AWSDateTime!
   """
+  Since v192.9.0 (D-892, non-payment.feature): the failed attempts to pay the renewal in progress, the oldest first (the
+  due date, then +3 and +8 days); empty unless the status is PAST_DUE.
+  """
+  paymentAttempts: [PaymentAttempt!]!
+  """
+  Since v192.9.0 (D-892): when the payment provider tries the renewal again; null when no attempt is planned (not
+  PAST_DUE, or after the last attempt).
+  """
+  nextPaymentAttemptAt: AWSDateTime
+  """
   The identifier of the payer (a payer is a card).
   """
   payerId: ID!
@@ -576,6 +586,47 @@ type SubscriptionOffer {
   The payment providers offered.
   """
   providers: [String!]!
+  """
+  Since v192.9.0: whether the caller already had its free trial of Plus (startPlusTrial answers TRIAL_ALREADY_USED), so
+  that an app offers it only to an account that never had it; read whatever the sales and billing.trial say.
+  """
+  trialUsed: Boolean!
+}
+
+"""
+Since v192.9.0 (D-892): a failed attempt to pay the renewal of a paid subscription (the dunning timeline of
+non-payment.feature).
+"""
+type PaymentAttempt {
+  """
+  Its number in the renewal (1 at the due date, then 2 and 3).
+  """
+  number: Int!
+  """
+  When it failed.
+  """
+  at: AWSDateTime!
+  """
+  Why the payment was declined, as the payment provider tells it.
+  """
+  declineReason: PaymentDeclineReason!
+}
+
+"""
+Since v192.9.0 (D-892): why a payment was declined, from the payment provider's decline code. INSUFFICIENT_FUNDS;
+EXPIRED_CARD; AUTHENTICATION_REQUIRED (the bank asks the payer to confirm it, 3-D Secure); INCORRECT_DETAILS (a wrong
+number, expiry date or security code); CARD_DECLINED (refused by the bank without a reason it shares, a lost or stolen
+card included); PROCESSING_ERROR (an error of the provider or the bank: the next attempt may pass); OTHER (another
+reason, or none read).
+"""
+enum PaymentDeclineReason {
+  INSUFFICIENT_FUNDS
+  EXPIRED_CARD
+  AUTHENTICATION_REQUIRED
+  INCORRECT_DETAILS
+  CARD_DECLINED
+  PROCESSING_ERROR
+  OTHER
 }
 
 """
@@ -615,12 +666,15 @@ input SubscriptionRefInput {
 }
 
 """
-The state of a subscription.
+The state of a subscription. Since v192.11.0 (D-926), PAUSED: a tier subscription of a private universe waiting for
+its deletion for good (nothing charged, nothing consumed; TierSubscription.pausedUntil); a paid subscription is never
+PAUSED. A client shows a value it does not know as ACTIVE.
 """
 enum SubscriptionStatus {
   ACTIVE
   ENDED
   PAST_DUE
+  PAUSED
 }
 
 """
@@ -744,9 +798,15 @@ type TierSubscription {
   """
   price: TierPrice!
   """
-  The state of the tier subscription.
+  The state of the tier subscription: since v192.11.0 (D-926), PAUSED while its private universe waits for its deletion
+  for good.
   """
   status: SubscriptionStatus!
+  """
+  Since v192.11.0 (D-926): PAUSED, until when (the deletion for good of its universe: then refunded pro rata for the
+  days paid and not used when the deletion was asked; a cancelled deletion resumes it with those days); null otherwise.
+  """
+  pausedUntil: AWSDateTime
   """
   The tier.
   """
