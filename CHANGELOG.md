@@ -50,11 +50,11 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 ## [0.64.0] - 2026-12-12
 
 `specs/common` pinned on v192.15.0 and the API v2 contract resynced (`LongVideo.audioUrl`, `listening.graphql`, the AI
-stewardship, the pocket control room); native-sulfur's schema resynced at server main fda78e71.
+stewardship, the pocket control room); the server's schema resynced at server main fda78e71.
 
 ### Added
 
-- `posts show` and every read of a post carry `longVideo.audioUrl` (D-928): the audio rendition of background listening,
+- `posts show` and every read of a post carry `longVideo.audioUrl`: the audio rendition of background listening,
   `null` while it is not made. It was always `null` before: the CLI's contract lacked the field, so it was never asked.
 
 ### Changed
@@ -65,13 +65,13 @@ stewardship, the pocket control room); native-sulfur's schema resynced at server
 ## [0.63.0] - 2026-12-11
 
 `specs/common` pinned on v192.8.0 and the API v2 contract resynced (`PlatformMeasure.copyrightWork`, `counterNoticeOpen`,
-`counterNoticeUntil`); native-sulfur's schema resynced at server main 1f0640a0 with the copyright infringements of
+`counterNoticeUntil`); the server's schema resynced at server main 1f0640a0 with the copyright infringements of
 break-rocks-server#186.
 
 ### Changed
 
 - `me measures counter-notice` (`fileCounterNotice`) and `moderation report meme` with the reason `COPYRIGHT` now
-  work on native-sulfur (they answered `NOT_AVAILABLE`).
+  work on the server (they answered `NOT_AVAILABLE`).
 - `me measures`: a removal for a copyright infringement names the work (`copyrightWork`) and offers the counter-notice
   only while it is open (`counterNoticeOpen`, until `counterNoticeUntil`), never the ordinary appeal; its counter-notice
   reads `counter-notice OPEN`, then its outcome.
@@ -81,13 +81,13 @@ break-rocks-server#186.
 ## [0.62.0] - 2026-12-11
 
 `specs/common` pinned on v192.7.0 and the API v2 contract resynced (302 queries, 481 mutations:
-`memeCollectionAdders`, `Meme.altAutomatic`, `Meme.addedBy`, `InboxLastKind.MEME`); native-sulfur's schema resynced at
+`memeCollectionAdders`, `Meme.altAutomatic`, `Meme.addedBy`, `InboxLastKind.MEME`); the server's schema resynced at
 server main 366a4447 (break-rocks-server#181, memes lot 2). The copyright infringements of the server
 (`fileCounterNotice`, the target `MEME` of a report) are not merged yet: their commands answer `NOT_AVAILABLE` until then.
 
 ### Added
 
-- Memes, lot 2 (D-921): `memes show <id>` (`meme`, with its alternative text; an automatic one is told "written by the platform": `altAutomatic`),
+- Memes, lot 2: `memes show <id>` (`meme`, with its alternative text; an automatic one is told "written by the platform": `altAutomatic`),
   `memes collection <universe>` (`universeMemes`, with who added each meme: `Meme.addedBy`), `memes platform`
   (`platformMemes`), `memes remove <universe> <id> [--article]` (`removeMemeFromCollection`), `memes feature <universe>
   <ids…>` (`setFeaturedMemes`, 12 at most checked before anything is sent), `memes adders <universe>
@@ -95,7 +95,7 @@ server main 366a4447 (break-rocks-server#181, memes lot 2). The copyright infrin
   `setMemeCollectionAdders`). `memes create` without `--alt` tells that the platform writes an automatic one.
 - `posts reply <id> [text] --meme <id>` (`replyTo(meme)`): a meme alone or with a text, never with images nor a video
   (`MEME_SHAPE`, checked before anything is sent); the reply lines tell `meme: <id>` or `meme removed`.
-- Copyright infringements (D-921, `moderation/copyright.feature`): `moderation report meme <id> [--universe]` (the
+- Copyright infringements (`moderation/copyright.feature`): `moderation report meme <id> [--universe]` (the
   target `MEME`), the reason `COPYRIGHT` on a post, a message or a meme with `--good-faith` required
   (`REPORT_GOOD_FAITH_REQUIRED`, `REPORT_REASON_NOT_ALLOWED` checked before anything is sent);
   `me measures counter-notice <measure id> --good-faith [--text]` (`fileCounterNotice`: once, within 6 months, 2,000
@@ -114,7 +114,7 @@ server main 366a4447 (break-rocks-server#181, memes lot 2). The copyright infrin
 - `gems balance` (`myGemBalance`): the gem balance, its parts topped up on the web and in the stores, the gems sent this
   month, the gem spending limit and its change waiting 24 hours.
 - `gems send <post> <gem>` (`sendGem`): the price read from the current gem ladder (`gemOffer`), every gem confirmed
-  (`--yes`; TO-CONFIRM(D-898): the apps confirm above `confirmAbove` only), `--message` (checked against `messageMax`),
+  (`--yes`; the apps confirm above `confirmAbove` only, a choice still to be confirmed), `--message` (checked against `messageMax`),
   `--emotion`, `--hide-name` (by default as for the last gem), `--dry-run`; `--one-payment`: a large gem paid in one
   payment (`startGemPayment`, a payment page).
 - `gems topup <credit>` (`startGemPayment`): a gem top-up of the offer, a payment page paid in a browser; `--post-id`
@@ -122,7 +122,7 @@ server main 366a4447 (break-rocks-server#181, memes lot 2). The copyright infrin
 - `gems sent` (`myGemsSent`), `gems statement <YYYY-MM>` (`myGemStatement`), `gems limit [<amount>|none]`
   (`myGemBalance`, `setGemSpendingLimit`).
 - `share <target>`: the canonical URL of a post, a universe, a universe event or a profile (by its account id, a
-  `@handle` resolved), on the site of the environment (D-891, lot C1 of the public pages).
+  `@handle` resolved), on the site of the environment.
 - The gem refusals (`GEM_BALANCE_TOO_LOW` with the top-up that covers it, `GEM_SPENDING_LIMIT`, `GEM_TO_SELF`,
   `GEMS_NOT_ACCEPTED`, `GEM_PRICE_INVALID`…) told in clear sentences.
 - The MCP server has the same tools.
@@ -130,8 +130,8 @@ server main 366a4447 (break-rocks-server#181, memes lot 2). The copyright infrin
 ## [0.59.0] - 2026-12-10
 
 `specs/common` pinned on v192.4.0 and the API v2 contract resynced (`memes.graphql` new; `Message.meme`,
-`SendMessageInput.meme`, `MessageReactionCount.meme`, `replyTo(meme)`; additive elsewhere); native-sulfur's schema
-resynced at server main 9306c152 with the memes of break-rocks-server#175 (D-921 lot 1).
+`SendMessageInput.meme`, `MessageReactionCount.meme`, `replyTo(meme)`; additive elsewhere); the server's schema
+resynced at server main 9306c152 with the memes of break-rocks-server#175.
 
 ### Added
 
@@ -157,8 +157,7 @@ resynced at server main 9306c152 with the memes of break-rocks-server#175 (D-921
 
 `specs/common` pinned on v191.0.0 and the API v2 contract resynced (`lives.graphql` and `gems.graphql` new; additive
 elsewhere: `title` of a restored or reused appearance, `explorationTokens` of the clip feed, new notification kinds);
-native-sulfur's schema resynced at server main 20283a79 with the live videos of break-rocks-server#150 and #153
-(D-890 lot B1a, D-897), not merged yet.
+the server's schema resynced at server main 20283a79 with the live videos of break-rocks-server#150 and #153, not merged yet.
 
 ### Added
 
@@ -168,7 +167,7 @@ native-sulfur's schema resynced at server main 20283a79 with the live videos of 
 - `lives end` (`endLive`, confirmation), `lives list <universe>` (`livesNow`), `lives following` (`myLivesNow`).
 - `lives watch <post>`: the first state of a live video and each change of its state, viewers or hearts, every 15 s,
   until it ends (`ENDED`, `CUT`), `--duration` or Ctrl-C (`--jsonl`, `--exec`).
-- `lives allowance` (`myLiveAllowance`, D-897): the minutes of live video left, how time comes back and how it grows.
+- `lives allowance` (`myLiveAllowance`): the minutes of live video left, how time comes back and how it grows.
 - `me notifications` tells `LIVE_STARTED`.
 
 ### Changed
@@ -188,7 +187,7 @@ native-sulfur's schema resynced at server main 20283a79 with the live videos of 
 
 ## [0.57.0] - 2026-12-05
 
-native-sulfur's schema resynced at server 7b65f050 (private universes D-864, lots B2 and B3, break-rocks-server#85 and #87;
+The server's schema resynced at server 7b65f050 (private universes, break-rocks-server#85 and #87;
 also the personal reminders and the subtitles on demand, without a command yet).
 
 ### Added
@@ -210,17 +209,17 @@ also the personal reminders and the subtitles on demand, without a command yet).
 ### Fixed
 
 - Every request id the CLI sends (`batch`, and any operation with a `requestId`, such as `fileProposal`) is a lowercase
-  UUIDv7: generated when none is given, and a given UUID is lowercased. native-sulfur refuses any other id (`BAD_ID`).
+  UUIDv7: generated when none is given, and a given UUID is lowercased. The server refuses any other id (`BAD_ID`).
 
 ## [0.56.0] - 2026-12-05
 
 ### Changed
 
-- `agents attest <domain> [--request-id]`: asks native-sulfur for an agent attestation (`requestAgentAttestation`,
-  contracts/agent-attestations.md, D-870 lot 3) — a delegated agent for its operator, or an agent operator for itself;
+- `agents attest <domain> [--request-id]`: asks the server for an agent attestation (`requestAgentAttestation`,
+  contracts/agent-attestations.md) — a delegated agent for its operator, or an agent operator for itself;
   prints the domain, its ASCII form, the jti, the end and the token (a JWT ES256 for 10 minutes; `--quiet` the token
   alone). The domain is still checked first (`DOMAIN_INVALID`); `ATTESTATION_NOT_AVAILABLE` now comes from the platform
-  while its switch is off. native-sulfur's schema snapshot gains the attestation operations (server a8734122, deployed to dev). The technical debt of the temporary command is gone.
+  while its switch is off. The server's schema snapshot gains the attestation operations (server a8734122, deployed to dev). The technical debt of the temporary command is gone.
 
 ## [0.55.0] - 2026-11-29
 
@@ -230,15 +229,15 @@ also the personal reminders and the subtitles on demand, without a command yet).
   an image of one's posted post (`maskPostMedia`, masks-after-posting.feature); images only.
 - `playlists timeline <address>`: a playlist in continuous play as the account may read it, each video a chapter at its
   offset and the total (`playlistTimeline`, v91.1.0).
-- native-sulfur's schema snapshot gains both operations (server PRs feat/author-image-masks and feat/playlist-timeline).
+- The server's schema snapshot gains both operations (server PRs feat/author-image-masks and feat/playlist-timeline).
 
 ## [0.54.0] - 2026-11-29
 
 ### Added
 
 - `me reports appeal <report id> [--text]`: the reporter contests a decision of no action of the platform team on its
-  report, once, within 6 months (`appealReportDecision`, D-463 (8)); `me reports` tells until when a report can be
-  contested, or where its appeal stands. native-sulfur's schema snapshot gains the operation (server PR
+  report, once, within 6 months (`appealReportDecision`); `me reports` tells until when a report can be
+  contested, or where its appeal stands. The server's schema snapshot gains the operation (server PR
   feat/reporter-appeal).
 
 ## [0.53.0] - 2026-11-29
@@ -255,8 +254,8 @@ also the personal reminders and the subtitles on demand, without a command yet).
 
 ### Changed
 
-- `doctor` counts apart, in its `operations` check, the operations of the API v2 contract native-sulfur replaced by design
-  (`REPLACED_BY_DESIGN` in `src/sulfur/talc.ts`: the password, the CLI sign-in code, the talc uploads, the clip plays, the
+- `doctor` counts apart, in its `operations` check, the operations of the API v2 contract the server replaced by design
+  (`REPLACED_BY_DESIGN` in `src/sulfur/former-api.ts`: the password, the CLI sign-in code, the former-API uploads, the clip plays, the
   `watch` lease, `registrationOpen`, `personalThemes`) or that the contract marks deprecated (the channels, the debates, the
   withdrawn theme galleries…): `missingOperations` lists only those not served yet, and the new `replacedOperations` the
   others with what replaces each (audits/unserved-operations-2026-11-29.md: 69 not served yet, 63 replaced).
@@ -266,24 +265,24 @@ also the personal reminders and the subtitles on demand, without a command yet).
 ### Added
 
 - `operator register`, `operator renew`, `operator recover`, `operator recovery-key set` and `operator delete` on
-  native-sulfur's REST routes `/v1/operators/*` (`src/sulfur/operators.ts`, D-651): a JWT proof signed with the operator's key
+  the server's REST routes `/v1/operators/*` (`src/sulfur/operators.ts`): a JWT proof signed with the operator's key
   (the recovery key for `recover` and `recovery-key set`), the registration and the renewal paid with x402; once paid, the
   operator signs in with its key. They no longer answer `NOT_AVAILABLE`.
 
 ### Changed
 
-- `operator keygen` makes an Ed25519 recovery key by default (native-sulfur takes Ed25519 keys only, D-542); an ML-DSA-65 key
+- `operator keygen` makes an Ed25519 recovery key by default (the server takes Ed25519 keys only); an ML-DSA-65 key
   is refused `KEY_INVALID` before anything is sent.
 - `operator recovery-key set` is proved by the former recovery key (no longer by the private key).
 
 ### Removed
 
 - `operator register --plan|--interval|--currency|--return-path|--open|--wait` (a plan paid by card at the registration: not
-  on native-sulfur; `operator plan start` after the registration).
+  on the server; `operator plan start` after the registration).
 
 ## [0.49.0] - 2026-11-28
 
-The former backend (talc, `legacy`) is retired (talc removal, phase B): native-sulfur is the only backend. Its schema resynced
+The former backend (`legacy`) is retired: the server is the only backend. Its schema resynced
 at server `e1dab637`.
 
 ### Removed
@@ -295,23 +294,23 @@ at server `e1dab637`.
   `CUSTOM_AUTH`; `src/cognito.ts`, `src/srp.ts`, `src/browser-login.ts`), the agents host's challenges and sessions, the cell
   map of `apps.<env>.break.rocks` and the directory; `BREAKROCKS_API_URL`, `BREAKROCKS_AGENTS_URL`, `BREAKROCKS_DIRECTORY_URL`,
   `BREAKROCKS_REALTIME_URL`, `BREAKROCKS_EVENTS_URL`. Sign in again with `login` (sessions of the former backend are not read).
-- `me password` (no password on native-sulfur).
+- `me password` (no password on the server).
 - The former backend's transport and its degraded documents (`src/api/degrade.ts`), its multipart upload
-  (`startMultipartUpload`; native-sulfur's uploads in parts stay), its real time (the AppSync Event API: `--watch` reads again,
+  (`startMultipartUpload`; the server's uploads in parts stay), its real time (the AppSync Event API: `--watch` reads again,
   `--realtime` is still taken), the extra usage of a delegated agent paid with x402 on the former API, and the
   `MEDIA_LICENSE_REQUIRED` check of a delegated agent's video.
 
 ### Changed
 
-- `login`, `logout`, `whoami`, `doctor`, `operator login` and `agents login` are native-sulfur's (they stood in for the former
-  ones on `--backend sulfur`); `me session` shows native-sulfur's session (`--renew`). `doctor` checks the proxy and the
+- `login`, `logout`, `whoami`, `doctor`, `operator login` and `agents login` are the server's (they stood in for the former
+  ones on `--backend sulfur`); `me session` shows the server's session (`--renew`). `doctor` checks the proxy and the
   reach of the cell too.
-- The refusal of what native-sulfur does not serve is `NOT_AVAILABLE` (was `NOT_ON_NEW_BACKEND`). Kept and answering it:
-  `operator register`, `operator renew`, `operator recover`, `operator recovery-key set`, `operator delete` (native-sulfur's
+- The refusal of what the server does not serve is `NOT_AVAILABLE` (was `NOT_ON_NEW_BACKEND`). Kept and answering it:
+  `operator register`, `operator renew`, `operator recover`, `operator recovery-key set`, `operator delete` (the server's
   REST routes, not ported to the CLI yet), `agents tier`; and, the server not serving their operation,
   `universes private declare`, `universes private reputation`, `universes private reputation set`, `look personal saved`
   (docs/sulfur.md).
-- `agents forget` forgets the local agent's session of native-sulfur too (its keychain entry included).
+- `agents forget` forgets the local agent's session of the server too (its keychain entry included).
 
 ## [0.48.0] - 2026-11-28
 
@@ -381,7 +380,7 @@ The new backend's schema resynced (`schema/sulfur`, server `6bd5daf1`: the messa
 ## [0.46.0] - 2026-11-27
 
 The new backend's schema resynced (`schema/sulfur`, server `b822c90a`) and the operations it serves otherwise adapted in the
-seam (`src/sulfur/talc.ts`, docs/sulfur.md § Adapted).
+seam (`src/sulfur/former-api.ts`, docs/sulfur.md § Adapted).
 
 ### Added
 
@@ -404,7 +403,7 @@ seam (`src/sulfur/talc.ts`, docs/sulfur.md § Adapted).
 ## [0.45.0] - 2026-11-26
 
 The server's client-visible changes of the dev audit fixes and the scalability audit of 2026-11-26 (server `3e3a9fba`,
-`docs/talc-deviations.md`, column "Client change"), on the new backend.
+the column "Client change" of the server's documented deviations), on the new backend.
 
 ### Added
 
@@ -437,12 +436,12 @@ The server's client-visible changes of the dev audit fixes and the scalability a
 
 ### Added
 
-- Vote requirement in minutes (D-659, revised on 2026-11-26: at the group of friends, an account of 1 day joined 1 day
+- Vote requirement in minutes (revised on 2026-11-26: at the group of friends, an account of 1 day joined 1 day
   ago, in every environment; the other levels unchanged): `VoteRequirement.accountMinutes`, `presenceMinutes` and
   `VoteStatus.accountMinutesDone`, `presenceMinutesDone` requested on both backends (dropped where a backend lacks them,
   null in `--json`; no key removed or renamed). `universes residences` tells, until the resident votes, the requirement
   and where it stands in the largest whole unit (days, else hours, else minutes: "account 0 of 1 day, residence 0 of
-  1 day"), nothing for a requirement of 0 (none today), in days on a backend without the minute fields. The talc copy
+  1 day"), nothing for a requirement of 0 (none today), in days on a backend without the minute fields. The former-API copy
   (`schema/api-v2/governance.graphql`, its vote requirement types taken from the specs' change) and the sulfur snapshot
   (`schema/sulfur/server.graphql`) carry the fields until the specs and the server publish them.
 - The refusals of the vote requirement, `VOTE_ACCOUNT_TOO_RECENT` and `VOTE_JOINED_TOO_RECENTLY`, are told from their
@@ -451,7 +450,7 @@ The server's client-visible changes of the dev audit fixes and the scalability a
   backend's refusals now keep `extensions.errorInfo` as `errorInfo` in `--json`.
 - New backend: adapters for `messages quick-poll` (the discussion by its id), `messages vote` and `unvote` (with
   `--discussion`, as the other message operations) and `look themes delete` (the theme read by its universe and name,
-  deleted by its id); `scripts/sulfur-table.ts` counts an operation whose server arguments talc lacks as not available
+  deleted by its id); `scripts/sulfur-table.ts` counts an operation whose server arguments the former API lacks as not available
   without an adapter, and `--check` keeps docs/sulfur.md current (tested).
 - New backend: `messages groups create` keeps the group when the server answers it with refused invitations beside it
   (`GROUP_INVITATIONS_REFUSED`, a partial answer), and tells each one.
@@ -470,7 +469,7 @@ The server's client-visible changes of the dev audit fixes and the scalability a
   and with the command of the backend (its stand-in, its refusal).
 - New backend: `isFollowing` reads the server's path keys (no `%`) by scope, `null` when the relation cannot tell; a
   follow's `createdAt` is `null` (never this device's time); `false` and `""` are values in the fit of a document (refused
-  where the server takes no such argument); a universe's `image` is its `shownImage`, a media id answered where talc answers
+  where the server takes no such argument); a universe's `image` is its `shownImage`, a media id answered where the former API answers
   an `Image` becomes the `Image` of that id; `usage` and `me capabilities` say who acts from the session (human, delegated
   agent, operator); a resumed upload in parts keeps its parts on a network error; a delegated agent posts a video without
   `--license` (the server takes none at upload yet); `doctor` signs an agent in with its key when it has no session file;
@@ -485,7 +484,7 @@ The server's client-visible changes of the dev audit fixes and the scalability a
 - New backend: delegated agents and agent operators sign in with their key (RFC 7523 JWT bearer, `src/sulfur/agent.ts`),
   by themselves on every command and again when the token ends; `agents login`, `operator login`; `whoami` says
   `delegated-agent` and the `agentId`.
-- New backend: `doctor` (the session, the API's health, the talc operations not served); `messages react`, `unreact`,
+- New backend: `doctor` (the session, the API's health, the former-API operations not served); `messages react`, `unreact`,
   `thread`, `reply-thread` take `--discussion` (and `--thread-root`), the message reads answer `discussion.id`.
 - docs/sulfur.md: messaging, search, explore, governance, moderation, themes, billing, agents and the MCP server checked
   against dev; new server findings.
@@ -504,12 +503,12 @@ The server's client-visible changes of the dev audit fixes and the scalability a
 
 ## [0.41.0] - 2026-11-25
 
-The CLI's commands on the new backend (native-sulfur), which serves the talc schema (API v2) as its starting point (D-612):
+The CLI's commands on the new backend, which serves the former schema (API v2) as its starting point:
 docs/sulfur.md lists each command, served, adapted or not, and the server findings.
 
 ### Added
 
-- The seam of the talc requests on the new backend (`src/sulfur/talc.ts`, `src/sulfur/fit.ts`): each document fitted to the
+- The seam of the former-API requests on the new backend (`src/sulfur/former-api.ts`, `src/sulfur/fit.ts`): each document fitted to the
   server's schema (`schema/sulfur/server.graphql`, `npm run update:sulfur-schema`, `npm run gen:sulfur-schema`), adapters for
   the operations the server serves otherwise (`me`, `account`, `updateProfile`, `setFollow`, `isFollowing`, `setBlock`,
   `setMute`), `NOT_ON_NEW_BACKEND` with the operation named for the others.
@@ -537,7 +536,7 @@ docs/sulfur.md lists each command, served, adapted or not, and the server findin
 
 ## [0.40.0] - 2026-11-25
 
-The new backend, native-sulfur, behind a backend switch (client port plan Q-5, Q-6; README § The new backend).
+The new backend, the server, behind a backend switch (README § The new backend).
 
 ### Added
 
@@ -553,7 +552,7 @@ The new backend, native-sulfur, behind a backend switch (client port plan Q-5, Q
 
 ## [0.39.0] - 2026-11-22
 
-Specs v158.0.0 (`specs/common` pinned on that tag; D-514, D-515 of v157.0.0, D-516 of v158.0.0). `schema/api-v2` regenerated
+Specs v158.0.0 (`specs/common` pinned on that tag: the app tour of v157.0.0, the permanent universes of v158.0.0). `schema/api-v2` regenerated
 (272 reads, 439 writes: no new operation; `Settings.tour`, `TourSettings`, `OnboardingActivity.TOUR_FINISHED`).
 
 ### Added
@@ -564,8 +563,7 @@ Specs v158.0.0 (`specs/common` pinned on that tag; D-514, D-515 of v157.0.0, D-5
   platform when the tour is finished.
 - `me tour set --mode READ|LISTEN|BOTH --voice-language <BCP 47> --auto-advance|--no-auto-advance`: the preferences of the app
   tour, at least one, with `--dry-run`. The state, the step and the gestures are written by the apps as the tour is played.
-- `NO_APP_TOUR_FOR_AGENT_OPERATOR` (CLI side): the three commands refuse a session of an agent operator without calling the API
-  (D-515).
+- `NO_APP_TOUR_FOR_AGENT_OPERATOR` (CLI side): the three commands refuse a session of an agent operator without calling the API.
 
 ### Changed
 
@@ -578,7 +576,7 @@ Specs v158.0.0 (`specs/common` pinned on that tag; D-514, D-515 of v157.0.0, D-5
 
 ## [0.38.0] - 2026-11-22
 
-The themes and the app navigation of D-506 (specs v156.0.0; `specs/common` unchanged, the theme model needs no new
+The themes and the app navigation of specs v156.0.0 (`specs/common` unchanged, the theme model needs no new
 surface).
 
 ### Added
@@ -595,7 +593,7 @@ surface).
 
 ## [0.37.0] - 2026-11-22
 
-Specs v156.1.0 (`specs/common` pinned on that tag; D-506, D-510, D-512, and what came between v136.3.0 and v156.1.0).
+Specs v156.1.0 (`specs/common` pinned on that tag, and what came between v136.3.0 and v156.1.0).
 `schema/api-v2` regenerated (272 reads, 439 writes, 17 files); `schema/experiences/creation-templates.json` copied by
 `npm run update:schema`.
 
@@ -616,12 +614,12 @@ Specs v156.1.0 (`specs/common` pinned on that tag; D-506, D-510, D-512, and what
 
 ### Removed
 
-- `map channels` (D-469: `mapChannels` deprecated, a placed channel is drawn on no map).
+- `map channels` (`mapChannels` deprecated, a placed channel is drawn on no map).
 
 ## [0.36.0] - 2026-11-18
 
-Specs v136.3.0 (`specs/common` pinned on that tag; D-423, D-424, the experiences of route/1 and challenge/1; D-433, the
-experience opinions; D-412 to D-422 between v129.1.0 and v136.3.0). `schema/api-v2` regenerated (242 reads, 389
+Specs v136.3.0 (`specs/common` pinned on that tag, the experiences of route/1 and challenge/1, the
+experience opinions, and what came between v129.1.0 and v136.3.0). `schema/api-v2` regenerated (242 reads, 389
 writes). New: `schema/experiences/`, the registry of experience engines and the JSON Schema of the experience template
 `breakrocks.experience/4` copied from the specs by `npm run update:schema`, with `index.json` (the version, an example
 per engine from the test vectors).
@@ -656,14 +654,14 @@ per engine from the test vectors).
 
 ### Notes
 
-- Specs v135.0.0 and v136.0.0 (D-422) stop refusing a post or a message whose media is not ready, and require the length
+- Specs v135.0.0 and v136.0.0 stop refusing a post or a message whose media is not ready, and require the length
   of a video before its upload, for an app of `posts.publishWhenReadyMinAppVersion` (0.135.0) and
   `messages.publishWhenReadyMinAppVersion` (0.136.0) or later; the CLI (0.36.0) is below both and keeps the former
   behaviour (it waits on `IMAGE_NOT_READY` and `CLIP_NOT_READY`), which the contract keeps for it: nothing to change here.
 
 ## [0.35.0] - 2026-11-17
 
-Specs v129.1.0 (`specs/common` pinned on that tag; D-411, My places). `schema/api-v2` regenerated: `myPlaces`,
+Specs v129.1.0 (`specs/common` pinned on that tag, My places). `schema/api-v2` regenerated: `myPlaces`,
 `myPlacesPlaylist`, `myPlacesTags`, `mySavedItem` (228 reads), `saveToMyPlaces`, `updateSavedItem`, `removeSavedItem`,
 `clearMyPlaces`, `createMyPlacesTag`, `updateMyPlacesTag`, `deleteMyPlacesTag`, `shareMyPlaces` (362 writes),
 `Playlist.mapItems` and the playlist form `MAP`.
@@ -685,7 +683,7 @@ Specs v129.1.0 (`specs/common` pinned on that tag; D-411, My places). `schema/ap
 
 ## [0.34.0] - 2026-11-17
 
-Specs v128.0.0 (`specs/common` pinned on that tag; D-408 b, the search of Explore keeps its map). `schema/api-v2`
+Specs v128.0.0 (`specs/common` pinned on that tag, the search of Explore keeps its map). `schema/api-v2`
 regenerated: `exploreSearch`, `randomHighlight`, `highlightOfTheDay`, `nearbyRoutes` (224 reads), the explore filter
 types, `Route.difficulty`, `estimatedSeconds`, `surfaces`, the figures of `MapRouteMarker`.
 
@@ -726,7 +724,7 @@ types, `Route.difficulty`, `estimatedSeconds`, `surfaces`, the figures of `MapRo
 
 ## [0.33.0] - 2026-11-16
 
-Specs v127.0.0 (`specs/common` pinned on that tag; D-402 a). `schema/api-v2` regenerated: comments only, no schema change.
+Specs v127.0.0 (`specs/common` pinned on that tag). `schema/api-v2` regenerated: comments only, no schema change.
 
 ### Changed
 
@@ -758,7 +756,7 @@ Specs v127.0.0 (`specs/common` pinned on that tag; D-402 a). `schema/api-v2` reg
 ### Added
 
 - `me measures`: what each measure targets, from `PlatformMeasure.targetKind` (specs v126.1.0): the account, a post, a
-  universe search word, the whole list of universe search words (D-397)…; a value not known yet prints `a content`. `--json`
+  universe search word, the whole list of universe search words…; a value not known yet prints `a content`. `--json`
   carries `targetKind`.
 
 ### Changed
@@ -837,10 +835,10 @@ Specs v125.1.0 (`specs/common` pinned on that tag, `schema/api-v2` regenerated).
 
 ### Changed
 
-- `me measures` also lists the platform measures against a universe the account leads (D-398: the removal of its
+- `me measures` also lists the platform measures against a universe the account leads (the removal of its
   universe theme, banner or a page) and prints their `universe` (`--json` carries it); such a measure is counted
   against no account, unless written against the author of a page. It prints `snippet` and `subjectWhere` when set,
-  such as the search words removed from a universe and the universe (D-397).
+  such as the search words removed from a universe and the universe.
 - `me measures appeal`: a measure against a universe is appealed by its leadership, once whoever files it; new
   refusals named in its help: `PLATFORM_APPEAL_LEADERSHIP_ONLY` (another member) and `PLATFORM_APPEAL_EXISTS`
   (already appealed, by anyone), each printed with its sentence when the API answers the code alone.
@@ -852,23 +850,23 @@ Specs v125.0.0 (`specs/common` pinned on that tag, `schema/api-v2` regenerated: 
 ### Added
 
 - `map place-feats --cells …` (`mapPlaceFeats`): the places with a place feat of an area, with `foldedCount`, `foldedVideoCount` and
-  `foldedClipCount` (the "+N" of their round, D-393).
-- `map place-card <place id>` (`placeCard`): the card of a place, with its section "Also here" (`alsoHere`, D-395).
-- `me data confirm <data request id>` (`confirmDataRequest`, D-394): confirm a data copy or a bulk erasure recorded from a contact message;
+  `foldedClipCount` (the "+N" of their round).
+- `map place-card <place id>` (`placeCard`): the card of a place, with its section "Also here" (`alsoHere`).
+- `me data confirm <data request id>` (`confirmDataRequest`): confirm a data copy or a bulk erasure recorded from a contact message;
   a recent sign-in is required (`RECENT_SIGN_IN_REQUIRED`), as for the other writes of My data.
 
 ### Changed
 
-- `map posts` prints `foldedPlaceId` (D-393) on a place-folded post.
-- `me data requests` prints `confirm by` (`DataRequest.confirmBy`) for a request `AWAITING_CONFIRMATION`, and `NOT_CONFIRMED` in the history (D-394).
+- `map posts` prints `foldedPlaceId` on a place-folded post.
+- `me data requests` prints `confirm by` (`DataRequest.confirmBy`) for a request `AWAITING_CONFIRMATION`, and `NOT_CONFIRMED` in the history.
 
 ## [0.25.0] - 2026-11-15
 
-Online help by domains and a command tree (D-390); proxy support.
+Online help by domains and a command tree; proxy support.
 
 ### Changed
 
-- Online help and command organization (D-390). `breakrocks help` shows 12 domains in about 25 lines (Account, Agents,
+- Online help and command organization. `breakrocks help` shows 12 domains in about 25 lines (Account, Agents,
   Universes, Content, Talk, Map, Events, Governance, Look, Explore, Money, Tools), each with its groups, instead of the
   full list of the 588 commands (550 lines and more). `breakrocks help <domain>` lists the commands of a domain, `breakrocks help <group>`
   (or `breakrocks <group>`) those of a group or a subgroup with the subgroups folded, `breakrocks help options` the
@@ -968,11 +966,11 @@ Online help by domains and a command tree (D-390); proxy support.
 ## [0.24.0] - 2026-11-15
 
 Specs v124.0.0 (`specs/common` pinned on that tag, `schema/api-v2` regenerated: 15 SDL files, 220 queries, 353 mutations).
-The new read `universeEventPostalAddress` (D-364) and `PlaceContent.featInstance` / `featTitle` (D-369) have no command here.
+The new read `universeEventPostalAddress` and `PlaceContent.featInstance` / `featTitle` have no command here.
 
 ### Changed
 
-- `map posts` prints the id of the author of each placed post (`MapPost.authorId`, D-365).
+- `map posts` prints the id of the author of each placed post (`MapPost.authorId`).
 
 ## [0.23.0] - 2026-11-15
 
@@ -986,7 +984,7 @@ Specs v123.1.0 (`specs/common` pinned on that tag, `schema/api-v2` regenerated: 
 ## [0.22.0] - 2026-11-15
 
 Specs v123.0.0 (`specs/common` pinned on that tag, `schema/api-v2` regenerated: 15 SDL files, 219 queries, 353 mutations).
-The operations of v122.3.0 (D-386) have their commands; v122.4.0 and v123.0.0 change no operation.
+The operations of v122.3.0 have their commands; v122.4.0 and v123.0.0 change no operation.
 
 ### Added
 
@@ -1049,7 +1047,7 @@ The theme tools follow the format the platform accepts today.
 - `theme pack` runs `theme check` first (`THEME_CHECK_FAILED`, `--allow-invalid`) and tells its result; `theme unpack`
   tells the theme document.
 - `theme publish` removes `screenshots` too.
-- `map routes` reads `mapRouteMarkers` (`mapRoutes` deprecated, D-374): the markers of the routes, no line.
+- `map routes` reads `mapRouteMarkers` (`mapRoutes` deprecated): the markers of the routes, no line.
 
 ### Fixed
 
@@ -1062,7 +1060,7 @@ The theme tools follow the format the platform accepts today.
 
 ## [0.19.1] - 2026-11-09
 
-Specs v101.20.0 (`specs/common` pinned on that tag; D-323, `contracts/app-versions.md` § The client headers).
+Specs v101.20.0 (`specs/common` pinned on that tag, `contracts/app-versions.md` § The client headers).
 
 ### Added
 
@@ -1071,7 +1069,7 @@ Specs v101.20.0 (`specs/common` pinned on that tag; D-323, `contracts/app-versio
 
 ## [0.19.0] - 2026-11-08
 
-Specs v101.8.0 (`specs/common` pinned on that tag, `schema/api-v2` regenerated). D-309: the videos of delegated agents under a declared media license.
+Specs v101.8.0 (`specs/common` pinned on that tag, `schema/api-v2` regenerated). The videos of delegated agents under a declared media license.
 
 ### Added
 
@@ -1087,7 +1085,7 @@ Specs v101.8.0 (`specs/common` pinned on that tag, `schema/api-v2` regenerated).
 
 ## [0.18.1] - 2026-11-08
 
-D-307: the shared library of the design system comes from the public repository break-rocks-design-lib, generated from break-rocks-design.
+The shared library of the design system comes from the public repository break-rocks-design-lib, generated from break-rocks-design.
 
 ### Changed
 
@@ -1097,7 +1095,7 @@ D-307: the shared library of the design system comes from the public repository 
 
 ## [0.18.0] - 2026-11-08
 
-Specs v101.6.0 (`specs/common` pinned on that tag: the glossary only, `schema/api-v2` regenerated). D-303 lot 4c: the operations of API v2 of before v83.1.0 that are not deprecated and had no command are covered (159 operations, 181 commands), each in text and `--json`, with its JSON schemas, its completion and its MCP tool. Every operation of the contract that is not deprecated now has a command, but the 17 below.
+Specs v101.6.0 (`specs/common` pinned on that tag: the glossary only, `schema/api-v2` regenerated). The operations of API v2 of before v83.1.0 that are not deprecated and had no command are covered (159 operations, 181 commands), each in text and `--json`, with its JSON schemas, its completion and its MCP tool. Every operation of the contract that is not deprecated now has a command, but the 17 below.
 
 ### Added
 
@@ -1115,7 +1113,7 @@ Specs v101.6.0 (`specs/common` pinned on that tag: the glossary only, `schema/ap
 
 ## [0.17.0] - 2026-11-08
 
-Specs v101.5.0 (`specs/common` pinned on that tag, `schema/api-v2` regenerated). D-303 lot 4b: the operations of API v2 added since v83.1.0 that had no command are covered (123 operations, 135 commands), each in text and `--json`, with its JSON schemas, its completion and its MCP tool.
+Specs v101.5.0 (`specs/common` pinned on that tag, `schema/api-v2` regenerated). The operations of API v2 added since v83.1.0 that had no command are covered (123 operations, 135 commands), each in text and `--json`, with its JSON schemas, its completion and its MCP tool.
 
 ### Added
 
@@ -1154,7 +1152,7 @@ Specs v101.3.3 (schema/api-v2 regenerated, `specs/common` and `design` v4.1.0 mo
 
 ### Removed
 
-- `themes star|unstar|starred|try|untry|trials`, `theme try|undo-try|copy`, `layouts retouch|reset-retouches`, `universes theme-follow`; `universes theme-history|theme-restore` (renamed appearance-history|appearance-restore). Withdrawn by the platform since specs v96 (D-289).
+- `themes star|unstar|starred|try|untry|trials`, `theme try|undo-try|copy`, `layouts retouch|reset-retouches`, `universes theme-follow`; `universes theme-history|theme-restore` (renamed appearance-history|appearance-restore). Withdrawn by the platform since specs v96.
 
 ## [0.15.1] - 2026-11-01
 
@@ -1168,10 +1166,10 @@ Specs v83.1.0 (schema/api-v2 updated; the backend serves it in dev and staging).
 
 ### Added
 
-- Discussions (D-245): `discussions list <universe>`, `discussions show <address>` and `discussions unread` (`myUnreadDiscussions`) show `presentCount`, `silence`, `mentionedMe` and `messageTtlSeconds` (a line each in text, the fields in `--json`).
-- Messages of a universe discussion (D-245): `messages react <id> <emoji>`, `messages unreact <id> <emoji>`, `messages thread <id>` (`threadMessages`, `--all`) and `messages reply-thread <id> --text` (`replyInThread`).
-- Theme gallery (D-244): `themes gallery <universe>` (`--high-contrast`, `--night` or `--day`), `themes star|unstar|starred`, `themes try <universe> --theme [--layout]` (`startGalleryTrial`), `themes untry <universe>`, `themes trials`; `universes theme-history`, `universes theme-restore <universe> <entryId>` and `universes theme-follow`.
-- Universe visit history (D-247): `universes history`, `universes history remove <universe>`, `universes history clear` (needs `--yes`), `settings history-pause on|off`, and `universes visit <universe>` (`recordUniverseVisit`), the only command that records a visit: no other command does it implicitly.
+- Discussions: `discussions list <universe>`, `discussions show <address>` and `discussions unread` (`myUnreadDiscussions`) show `presentCount`, `silence`, `mentionedMe` and `messageTtlSeconds` (a line each in text, the fields in `--json`).
+- Messages of a universe discussion: `messages react <id> <emoji>`, `messages unreact <id> <emoji>`, `messages thread <id>` (`threadMessages`, `--all`) and `messages reply-thread <id> --text` (`replyInThread`).
+- Theme gallery: `themes gallery <universe>` (`--high-contrast`, `--night` or `--day`), `themes star|unstar|starred`, `themes try <universe> --theme [--layout]` (`startGalleryTrial`), `themes untry <universe>`, `themes trials`; `universes theme-history`, `universes theme-restore <universe> <entryId>` and `universes theme-follow`.
+- Universe visit history: `universes history`, `universes history remove <universe>`, `universes history clear` (needs `--yes`), `settings history-pause on|off`, and `universes visit <universe>` (`recordUniverseVisit`), the only command that records a visit: no other command does it implicitly.
 - `--dry-run` on these writes (reactions, thread reply, stars, trials, theme restore and follow, history, pause, visit): the operation and its variables are written, nothing is sent or asked.
 - Every command above is also an MCP tool; `universes show` tells a frozen theme version and a gallery trial.
 
@@ -1203,7 +1201,7 @@ Specs v83.1.0 (schema/api-v2 updated; the backend serves it in dev and staging).
 
 ### Added
 
-- Local agents (D-235, specs v81.9.0): `agents create` keeps the delegated agent in `agents/<name>/agent.json` with its private key in the system keychain (macOS `security`, Linux `secret-tool`, Windows Credential Manager through PowerShell), else `agents/<name>/key.pem` (0600); `--out` still writes a file. `agents local`, `agents import`, `agents forget`.
+- Local agents (specs v81.9.0): `agents create` keeps the delegated agent in `agents/<name>/agent.json` with its private key in the system keychain (macOS `security`, Linux `secret-tool`, Windows Credential Manager through PowerShell), else `agents/<name>/key.pem` (0600); `--out` still writes a file. `agents local`, `agents import`, `agents forget`.
 - `--agent <name>` global option and `BREAKROCKS_AGENT`: sign in with the stored key, session cached and renewed before its end; the `BREAKROCKS_OPERATOR_ID`/`AGENT_ID`/`AGENT_KEY` variables still come first.
 - `breakrocks mcp --agent <name>`; MCP prompts `whoami`, `agents` and `login`.
 - `doctor [--json]` (also an MCP tool): version against the latest published, profile, local agent, session, API reachability, schema drift by introspection.
@@ -1217,13 +1215,13 @@ Specs v83.1.0 (schema/api-v2 updated; the backend serves it in dev and staging).
 
 ### Added
 
-- `--source <url>[=title]` (repeatable, 10 at most) on `post`, `reply`, `quote` and `posts edit`: the post sources of specs v81.8.0 (D-230), not counted in the 1,000 characters; `posts edit --no-sources` removes them, neither keeps them.
-- `universes agent-posts <universe> --forbidden | --no-forbidden`: agents forbidden for posts (`setUniverseAgentPosts`, D-232); read it with `universes show` (`agentPostsForbidden`).
+- `--source <url>[=title]` (repeatable, 10 at most) on `post`, `reply`, `quote` and `posts edit`: the post sources of specs v81.8.0, not counted in the 1,000 characters; `posts edit --no-sources` removes them, neither keeps them.
+- `universes agent-posts <universe> --forbidden | --no-forbidden`: agents forbidden for posts (`setUniverseAgentPosts`); read it with `universes show` (`agentPostsForbidden`).
 - Both exposed as MCP tools.
 
 ### Changed
 
-- The contract `schema/api-v2` follows specs v81.8.0 (`Post.automated`, `Post.sources`, `Universe.agentPostsForbidden`, D-229).
+- The contract `schema/api-v2` follows specs v81.8.0 (`Post.automated`, `Post.sources`, `Universe.agentPostsForbidden`).
 
 ## [0.12.2] - 2026-10-31
 

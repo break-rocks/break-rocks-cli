@@ -1,4 +1,4 @@
-// Memes (D-921 lot 1): memes list, created, create (the SHA-256 first, then the upload with the media destination meme),
+// Memes: memes list, created, create (the SHA-256 first, then the upload with the media destination meme),
 // keep, forget, delete, add, picker; --meme on the message sends; the meme reaction; the MEME_* refusals told clearly.
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';

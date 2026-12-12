@@ -1,4 +1,4 @@
-// The universe discussions of a universe and their moderation (D-92, D-303: the operations "*UniverseDiscussion*" of
+// The universe discussions of a universe and their moderation (the operations "*UniverseDiscussion*" of
 // before specs v83.1.0 still without a command): those joined, the limits, the extension and the summary of a temporary
 // one, the cap, the creation by members of a private universe, and what its moderators set: archived, order, slow
 // mode, writing bans, removed messages, delegated agents, moderators, deletion; the mute for oneself. A universe
@@ -8,7 +8,7 @@ import type { Context } from '../context.js';
 import { discussionIdOf } from './discussions.js';
 import { listText } from './shared.js';
 import { str } from '../schema.js';
-import { sulfurHint } from '../sulfur/talc.js';
+import { sulfurHint } from '../sulfur/former-api.js';
 
 const ID = { id: 'The universe discussion: its address (%paris&general) or its id' };
 const u = { universe: 'The universe (%name)', account: 'The account: @handle or its id' };
@@ -83,7 +83,7 @@ export const discussionsBan = writingBan(true);
 export const discussionsUnban = writingBan(false);
 export const discussionsRemoveMessage = apiCommand({
   name: 'discussions remove-message', summary: 'Remove a message of a universe discussion as a moderator, citing an article (removeUniverseDiscussionMessage)', kind: 'mutation', op: 'removeUniverseDiscussionMessage', ...onDiscussion, positionals: ['id', 'messageId'],
-  description: 'On native-sulfur: deleteMessage by a moderator (no entry of the moderation log yet; the article is not recorded); a reply of a thread is named with --thread-root.',
+  description: 'On the server: deleteMessage by a moderator (no entry of the moderation log yet; the article is not recorded); a reply of a thread is named with --thread-root.',
   extra: { threadRoot: str('New backend: the root message of the thread that holds the message') },
   prepare: async (i, ctx) => { const { threadRoot, ...rest } = i; sulfurHint(ctx, 'threadRoot', threadRoot); return byAddress('id')(rest, ctx); },
   descriptions: { ...ID, messageId: 'The message' }, confirm: (i) => `Remove the message ${String(i.messageId)}?`, examples: ['breakrocks discussions remove-message %paris&general <message id> --article 3 --yes'],

@@ -28,7 +28,7 @@ export const APPROVED_TYPEFACES: readonly Typeface[] = [
   t('Rozha One', 'SERIF', ['Devanagari', 'Latin']), t('Mukta', 'SANS', ['Devanagari', 'Latin']), t('Galada', 'SCRIPT', ['Bengali', 'Latin']), t('Hind Siliguri', 'SANS', ['Bengali', 'Latin']),
   t('Kanit', 'SANS', ['Thai', 'Latin', 'Vietnamese']), t('Mitr', 'SANS', ['Thai', 'Latin', 'Vietnamese']), t('ZCOOL KuaiLe', 'DISPLAY', ['Han (Simplified)', 'Latin']),
   t('Zen Maru Gothic', 'SANS', ['Japanese', 'Latin', 'Cyrillic', 'Greek']), t('Black Han Sans', 'DISPLAY', ['Hangul', 'Latin']), t('Do Hyeon', 'SANS', ['Hangul', 'Latin']),
-  // The typefaces of the appearance characters (since specs v87.4.0, D-267): Place (Sora), Agora (Fraunces), Gallery (Figtree).
+  // The typefaces of the appearance characters (since specs v87.4.0): Place (Sora), Agora (Fraunces), Gallery (Figtree).
   t('Sora', 'SANS', L), t('Fraunces', 'SERIF', ['Latin', 'Vietnamese']), t('Figtree', 'SANS', L),
 ];
 

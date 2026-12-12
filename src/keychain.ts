@@ -1,9 +1,9 @@
-// The system keychain (D-235): where the private key of a local agent is kept. macOS: `security`
+// The system keychain: where the private key of a local agent is kept. macOS: `security`
 // (the login keychain); Linux: `secret-tool` (the Secret Service); Windows: the Credential Manager
 // through PowerShell (CredWrite/CredRead/CredDelete of advapi32). Child processes only, no native
 // module and no npm dependency; the secret always goes through stdin, never through the arguments
 // (which other users of the system may read). BREAKROCKS_KEYCHAIN=off turns it off (a file instead).
-// TEMPORARY exception to "no system binary" (README § Technical debt): decided with D-235.
+// TEMPORARY exception to "no system binary" (README § Technical debt).
 import { spawnSync } from 'node:child_process';
 
 export const KEYCHAIN_SERVICE = 'breakrocks';

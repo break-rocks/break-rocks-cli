@@ -1,4 +1,4 @@
-// Memes, lot 2 (D-921), and copyright infringements: memes show, collection, platform, remove, feature, adders; a reply
+// Memes, lot 2, and copyright infringements: memes show, collection, platform, remove, feature, adders; a reply
 // with a meme (posts reply --meme); a meme reported, a copyright infringement reported (COPYRIGHT); the counter-notice
 // (me measures counter-notice); the inbox telling a meme; the refusals of lot 2 told clearly (REMOVED_FILE).
 import { describe, expect, it } from 'vitest';

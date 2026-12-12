@@ -1,4 +1,4 @@
-// The paid tiers of the account (X2, X10) and their billing (D-92, D-303: the operations of before specs v83.1.0
+// The paid tiers of the account (X2, X10) and their billing (the operations of before specs v83.1.0
 // still without a command): the subscription and its offer, its start (a payment page of the provider, never paid
 // from the CLI), its renewal, its billing day, the billing portal, the gift codes (offer, bought, used, refunded) and
 // the verification of a seller. A payment page is given as its address: the payment is made in a browser.

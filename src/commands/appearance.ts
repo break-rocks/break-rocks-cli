@@ -1,5 +1,5 @@
-// The appearance editor of a universe (specs v87.4.0, D-267, customize-universe.feature; v96.0.0 D-289; v99.1.0
-// D-293): the looks of quick start, the palette of an image, an appearance built from its gestures (one image with
+// The appearance editor of a universe (specs v87.4.0, customize-universe.feature; v96.0.0;
+// v99.1.0): the looks of quick start, the palette of an image, an appearance built from its gestures (one image with
 // its focal point and how it shows, one accent, one character, a layout) and applied, or proposed; and the tags of a
 // universe (v101.1.0, universe-tags.feature): its tag conventions, its suggestions, the view of a universe and a tag.
 // An image is sent first (requestMediaUpload IMAGE, destination THEME) and waited for. The writes offer --dry-run.
@@ -95,7 +95,7 @@ export const appearanceShow: Command<{ universe: string; signedLinks?: boolean }
   name: 'appearance show', summary: 'The appearance applied to a universe, as the apps draw it, each value with its origin (set, theme, trial, country, default)',
   description: [
     'Resolved as the apps draw the universe: its universe theme (Universe.themeRef, its own or of a universe above), a universe theme trial in progress',
-    '(served to every reader for 24 hours), else what the platform gives: the country theme of a country universe (D-158), the universal or field theme',
+    '(served to every reader for 24 hours), else what the platform gives: the country theme of a country universe, the universal or field theme',
     'given by default, Socle with the colors of its name (its monogram and address badges only); the default layout (layouts.md § Which layout applies), the sky column and the',
     'subtle background when the appearance says nothing. Each value is tagged with its origin: set (chosen in Customize), theme (from the theme applied),',
     'trial, country, default, or unknown when neither the API nor the contract says. Also: the proposals APPEARANCE and THEME pending (a public universe)',

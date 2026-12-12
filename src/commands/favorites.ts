@@ -1,4 +1,4 @@
-// The favorite universes and their alerts (D-92, D-303: the operations of before specs v83.1.0 still without a
+// The favorite universes and their alerts (the operations of before specs v83.1.0 still without a
 // command): the list with the alert of each, the alerts of one turned on or off, and the pick of favorites no
 // longer offered. Adding, removing and moving a favorite: universes favorite add, remove, move.
 import { apiCommand } from '../api/command.js';

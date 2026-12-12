@@ -1,4 +1,4 @@
-// A long video (specs v122.3.0, D-386, long-videos.feature): native-sulfur takes it in one request up to 500 MB and in parts
+// A long video (specs v122.3.0, long-videos.feature): the server takes it in one request up to 500 MB and in parts
 // above, resumable within 24 hours (src/sulfur/media.ts). The former backend's own multipart upload (startMultipartUpload,
 // completeMultipartUpload) was retired with it on 2026-11-28.
 import type { Context } from './context.js';

@@ -16,7 +16,7 @@ import { CONTRACT } from '../src/api/graphql.js';
 import type { SdlField } from '../src/api/sdl.js';
 import { commands } from '../src/registry.js';
 import { SERVER } from '../src/sulfur/schema.generated.js';
-import { ADAPTERS } from '../src/sulfur/talc.js';
+import { ADAPTERS } from '../src/sulfur/former-api.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dir = join(root, 'schema', 'api-v2');

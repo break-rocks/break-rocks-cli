@@ -1,5 +1,5 @@
-// share: the canonical URL of a post, a universe, a universe event or a profile (D-888 brick A, D-891; lot C1 of
-// local/reframing/public-pages-d888.md; contracts/public-pages.md § Paths, urls.md § Places), the URL every app shares: one
+// share: the canonical URL of a post, a universe, a universe event or a profile
+// (contracts/public-pages.md § Paths, urls.md § Places), the URL every app shares: one
 // URL for everyone, the public page to a person who is not signed in (where the public pages are open), the app to an
 // account. A profile is shared by its account id (/accounts/<id>, a link that survives a change of handle), never by its
 // handle: a @handle given is resolved to its id first. Nothing else is read; nothing is written.

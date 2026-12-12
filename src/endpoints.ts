@@ -1,6 +1,6 @@
 // The web app of an environment (https://<env>.break.rocks; production serves the app on beta.break.rocks until the launch):
 // the links the CLI builds point to it. BREAKROCKS_WEB_URL replaces it. TEMPORARY (technical debt, until the launch):
-// production's host is beta.break.rocks. The API's hosts are native-sulfur's cells (src/sulfur/http.ts).
+// production's host is beta.break.rocks. The API's hosts are the server's cells (src/sulfur/http.ts).
 import type { Context } from './context.js';
 import type { Environment } from './config.js';
 

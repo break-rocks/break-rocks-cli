@@ -1,4 +1,4 @@
-// Specs v129.1.0 (D-411): My places: the saved items, the My places tags, sharing as a playlist of the form MAP, "In common",
+// Specs v129.1.0: My places: the saved items, the My places tags, sharing as a playlist of the form MAP, "In common",
 // the whole of My places deleted, the refusals of a delegated agent, a backend before v129.1.0. Against a scripted API.
 import { describe, expect, it } from 'vitest';
 import { latLngToCell } from '../src/h3.js';

@@ -1,4 +1,4 @@
-// The talc operations the new backend (native-sulfur) serves otherwise and the CLI adapts (src/sulfur/talc.ts ADAPTERS):
+// The former-API operations the new backend serves otherwise and the CLI adapts (src/sulfur/former-api.ts ADAPTERS):
 // the e-mail change over the auth routes, the account deletion read back, a moderator's removal of a message, a page
 // published from a studio draft, the clips of the account and of an address.
 import { writeFileSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// The server branch of the universe direction and the account layouts served on the new backend (native-sulfur, server
+// The server branch of the universe direction and the account layouts served on the new backend (the server, server
 // cc3f09f9): the universe profile (first focus, strip, layouts), look layouts publish / copy / delete, the catalog without
 // documents, the new Universe fields printed, and the rejoin delay told.
 import { describe, expect, it } from 'vitest';

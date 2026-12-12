@@ -29,7 +29,7 @@ export class CliError extends Error {
 export const usageError = (code: string, message: string, details: Record<string, unknown> = {}) => new CliError(code, message, EXIT.USAGE, details);
 export const cliRefusal = (code: string, message: string, details: Record<string, unknown> = {}) => new CliError(code, message, EXIT.REFUSED, details);
 export const platformRefusal = (code: string, message: string, details: Record<string, unknown> = {}) => new CliError(code, message, EXIT.REFUSED, details, 'platform');
-/** A command the CLI keeps whose service native-sulfur does not serve yet, or the CLI does not reach yet: NOT_AVAILABLE (exit 1). */
+/** A command the CLI keeps whose service the server does not serve yet, or the CLI does not reach yet: NOT_AVAILABLE (exit 1). */
 export const commandNotAvailable = (command: string, why: string) => cliRefusal('NOT_AVAILABLE', `"breakrocks ${command}" is not available yet: ${why}`, { command, backend: 'sulfur' });
 export const networkError = (code: string, message: string, details: Record<string, unknown> = {}, source: ErrorSource = 'cli') => new CliError(code, message, EXIT.NETWORK, details, source);
 
@@ -46,7 +46,7 @@ export const refusalSentence = (code: string, message?: string) => (!message || 
 const cellOf = (info: Record<string, unknown>) => (typeof info.cell === 'string' && info.cell ? ` (cell ${info.cell})` : '');
 
 /**
- * The refusals of the cells, the limits and the closed provider, told for people (server docs/talc-deviations.md,
+ * The refusals of the cells, the limits and the closed provider, told for people (the server's documented deviations,
  * scalability audit 2026-11-26). A function answers undefined when its errorInfo lacks the fact it tells: the API's message then.
  */
 const REFUSAL_TELLERS: Record<string, (info: Record<string, unknown>) => string | undefined> = {
@@ -58,7 +58,7 @@ const REFUSAL_TELLERS: Record<string, (info: Record<string, unknown>) => string 
   PROVIDER_NOT_AVAILABLE: () => 'Not available yet: payments are closed on this platform until its payment provider is set up',
   MESSAGE_ID_INVALID: () => 'The identifier of the message is too far from the platform clock (a message is dated within the last minute): check the date and time of this machine, then send it again',
   CURSOR_INVALID: () => 'This cursor is no longer valid (it belongs to another list, or the list changed): start again from the first page, without --after',
-  // Memes (D-921; errors.md § Memes).
+  // Memes (errors.md § Memes).
   MEME_NOT_FOUND: () => 'No such meme: it does not exist, was refused, or is still being checked (seen by its author only until then)',
   MEME_REMOVED: () => 'This meme was removed (deleted by its author or by the platform team): it can no longer be kept, added, sent or given as a reaction',
   MEME_UPLOAD_INVALID: () => 'The upload of this meme does not match: it is not a file you sent for a meme, or not the same file (SHA-256); run memes create again',
@@ -77,13 +77,13 @@ const REFUSAL_TELLERS: Record<string, (info: Record<string, unknown>) => string 
   FEATURED_MEMES_LIMIT: (i) => `A universe has at most ${typeof i.max === 'number' ? i.max : 12} featured memes`,
   FEATURED_MEMES_LEADERSHIP_ONLY: () => 'Only the leadership of a public universe (the owner or an admin of a private universe) sets its featured memes',
   MEME_SHAPE: () => 'A meme is sent alone or with a text: never with images, a clip, a voice message, a place, a meet-up nor an arrival notice',
-  // Copyright infringements (D-921 lot 2; reports.md § Copyright infringements, errors.md § Memes).
+  // Copyright infringements (reports.md § Copyright infringements, errors.md § Memes).
   COUNTER_NOTICE_NOT_AVAILABLE: () => 'A counter-notice contests only a removal for a copyright infringement: appeal another measure with me measures appeal',
   COUNTER_NOTICE_GOOD_FAITH_REQUIRED: () => 'A counter-notice carries the good-faith declaration (--good-faith): the removal is a mistake, or the use is allowed (a license, a quotation, a parody or a pastiche)',
   MEDIA_REFUSED: (i) => removedFileSentence(i.reason),
   // A removal for a copyright infringement is contested by a counter-notice, not an ordinary appeal (errorInfo { use }).
   PLATFORM_APPEAL_NOT_AVAILABLE: (i) => (i.use === 'fileCounterNotice' ? `A removal for a copyright infringement is contested by a counter-notice: breakrocks me measures counter-notice ${typeof i.measureId === 'string' ? i.measureId : '<measure id>'} --good-faith --text "…"` : undefined),
-  // Gems (D-898, D-904; errors.md § Gems): amounts in the minor unit of the currency of the gem balance.
+  // Gems (errors.md § Gems): amounts in the minor unit of the currency of the gem balance.
   GEMS_NOT_OPEN: () => 'The gems are not on sale on this platform yet',
   GEMS_HUMANS_ONLY: () => 'An AI agent neither sends nor receives gems: the human of the account sends them',
   GEM_TO_SELF: (i) => (i.reason === 'OWN_AGENT' ? 'No gem to the live video of one of your own delegated agents' : 'No gem to your own live video'),
@@ -98,7 +98,7 @@ const REFUSAL_TELLERS: Record<string, (info: Record<string, unknown>) => string 
 };
 
 /**
- * The media reason REMOVED_FILE (D-921 lot 2; contracts/api/errors.md): the file of a content the platform team removed,
+ * The media reason REMOVED_FILE (contracts/api/errors.md): the file of a content the platform team removed,
  * refused for every later upload and meme with the same content; undefined for another reason (the API's message then).
  */
 export function removedFileSentence(reason: unknown): string | undefined {
@@ -114,8 +114,8 @@ export function refusalTold(code: string, errorInfo: unknown): string | undefine
 }
 
 /**
- * A rejoin refused while the delay after leaving runs (native-sulfur's joinUniverse answers REJOIN_WAIT with the instant
- * one may join again as its message; Universe.joinRefusal says REJOIN_TOO_SOON, as talc): told with that instant.
+ * A rejoin refused while the delay after leaving runs (the server's joinUniverse answers REJOIN_WAIT with the instant
+ * one may join again as its message; Universe.joinRefusal says REJOIN_TOO_SOON, as the former API): told with that instant.
  */
 function rejoinSentence(code: string, message: string | undefined, errorInfo: unknown): string | undefined {
   if (code !== 'REJOIN_WAIT' && code !== 'REJOIN_TOO_SOON') return undefined;
@@ -124,10 +124,10 @@ function rejoinSentence(code: string, message: string | undefined, errorInfo: un
   return `You left this universe recently: you can join it again from ${at ?? 'the end of the rejoin delay'}`;
 }
 
-/** The sentence of a platform refusal: from its errorInfo when it tells more (the vote requirement, D-659; the cells and the limits; the rejoin delay), else as refusalSentence. */
+/** The sentence of a platform refusal: from its errorInfo when it tells more (the vote requirement; the cells and the limits; the rejoin delay), else as refusalSentence. */
 export const refusalText = (code: string, message: string | undefined, errorInfo: unknown) => voteRefusalSentence(code, parsedInfo(errorInfo)) ?? refusalTold(code, errorInfo) ?? rejoinSentence(code, message, errorInfo) ?? refusalSentence(code, message);
 
-/** An errorInfo as an object: talc's AWSJSON may come as a JSON string. */
+/** An errorInfo as an object: the former API's AWSJSON may come as a JSON string. */
 function parsedInfo(info: unknown): unknown {
   if (typeof info !== 'string') return info;
   try { return JSON.parse(info); } catch { return undefined; }

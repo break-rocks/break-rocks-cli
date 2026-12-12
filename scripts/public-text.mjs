@@ -39,7 +39,7 @@ export function scrub(text) {
     .replace(new RegExp(String.raw`(the default) ${LIST} guarantees`, 'g'), '$1')
     .replace(/,,/g, ',')
     .replace(/\( /g, '(')
-    .replace(/ {2,}/g, ' ');
+    .replace(/(?<=[^\s|]) {2}(?=[^\s|])/g, ' ');
 }
 
 /**

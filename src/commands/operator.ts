@@ -1,4 +1,4 @@
-// operator keygen|register|renew|recover|recovery-key set|delete on native-sulfur's REST routes (src/sulfur/operators.ts, D-651;
+// operator keygen|register|renew|recover|recovery-key set|delete on the server's REST routes (src/sulfur/operators.ts;
 // operator login: src/sulfur/commands.ts).
 // The private keys stay in the
 // configuration folder (0600); only public keys, signatures and payments leave the device.
@@ -23,12 +23,12 @@ const algorithmSchema = (description: string) => str(description, { enum: ALGORI
 const paymentSchema = openObject({ usd: str('Amount paid, in USDC'), network: str('CAIP-2 network'), networkName: str('Network'), payTo: str('Recipient'), transaction: str('Transaction hash'), explorer: str('Link to the transaction') });
 const sessionSchema = openObject({ expiresAt: str('When its token ends (renewed on its own with the key)') });
 
-/** The default algorithm of a recovery key: Ed25519, the one native-sulfur takes (D-542: ML-DSA-65 not accepted yet). */
+/** The default algorithm of a recovery key: Ed25519, the one the server takes (ML-DSA-65 not accepted yet). */
 export const defaultRecoveryAlgorithm = (): Algorithm => 'Ed25519';
 
-/** A key native-sulfur takes: Ed25519 only (KEY_INVALID before anything is sent otherwise). */
+/** A key the server takes: Ed25519 only (KEY_INVALID before anything is sent otherwise). */
 function ed25519(k: { key: KeyObject; algorithm: Algorithm }, what: string, fix: string): KeyObject {
-  if (k.algorithm !== 'Ed25519') throw usageError('KEY_INVALID', `${what} is ${k.algorithm}: native-sulfur takes Ed25519 keys only (D-542): ${fix}`, { algorithm: k.algorithm });
+  if (k.algorithm !== 'Ed25519') throw usageError('KEY_INVALID', `${what} is ${k.algorithm}: the server takes Ed25519 keys only: ${fix}`, { algorithm: k.algorithm });
   return k.key;
 }
 
@@ -61,7 +61,7 @@ export const operatorKeygen: Command<{ algorithm?: Algorithm; recoveryAlgorithm?
   description: 'Both private keys are written in the configuration folder (0600), never printed; --recovery-out writes the recovery key elsewhere (keep it apart: it recovers the account when the private key is lost). ML-DSA-65 needs a Node that has it in node:crypto; the CLI says so otherwise.',
   examples: ['breakrocks operator keygen', 'breakrocks operator keygen --algorithm ML-DSA-65 --recovery-out ~/safe/atlas-recovery.pem'],
   input: object({
-    algorithm: algorithmSchema('The algorithm of the private key (default Ed25519)'), recoveryAlgorithm: algorithmSchema('The algorithm of the recovery key (default Ed25519: native-sulfur takes Ed25519 keys only, D-542)'),
+    algorithm: algorithmSchema('The algorithm of the private key (default Ed25519)'), recoveryAlgorithm: algorithmSchema('The algorithm of the recovery key (default Ed25519: the server takes Ed25519 keys only)'),
     recoveryOut: str('Where to write the recovery key (default: the configuration folder)'), force: bool('Replace keys made before, for a profile without an account'),
   }),
   output: openObject({ profile: str('The profile'), algorithm: str('Algorithm'), fingerprint: str('Fingerprint of the public key'), publicKey: str('The public key (SPKI PEM)'), recoveryAlgorithm: str('Algorithm of the recovery key'), recoveryFingerprint: str('Its fingerprint'), files: openObject({ operator: str('Private key file'), recovery: str('Recovery key file') }) }),
@@ -92,7 +92,7 @@ type RegisterInput = { country: string; fullAge?: boolean; months?: number; agen
 
 export const operatorRegister: Command<RegisterInput, RegisterResult> = {
   name: 'operator register', summary: 'Register the agent operator: its two keys, a signed proof, the payment with x402',
-  description: 'The two steps of the registration on native-sulfur (POST /v1/operators/registrations, then its payment): both public keys (Ed25519), the country and the confirmation of full age with a proof signed with the private key; then the plan (whole months, delegated agents) paid with the x402 wallet of the profile, within --max-usd and the cap of the day, after a confirmation (--yes). Once paid, the operator signs in with its key (RFC 7523). A registration signed and not paid is taken up again (1 hour). --plan (a plan paid by card at the registration) is not available on native-sulfur: register with x402, then operator plan start.',
+  description: 'The two steps of the registration on the server (POST /v1/operators/registrations, then its payment): both public keys (Ed25519), the country and the confirmation of full age with a proof signed with the private key; then the plan (whole months, delegated agents) paid with the x402 wallet of the profile, within --max-usd and the cap of the day, after a confirmation (--yes). Once paid, the operator signs in with its key (RFC 7523). A registration signed and not paid is taken up again (1 hour). --plan (a plan paid by card at the registration) is not available on the server: register with x402, then operator plan start.',
   examples: ['breakrocks --profile atlas-dev --env dev operator register --country FR --full-age --months 1 --agents 1 --yes', 'breakrocks operator register --country US --full-age --months 12 --agents 3 --max-usd 5'],
   input: object({
     country: str('The country of the person who registers (ISO 3166-1 alpha-2)', { pattern: '^[A-Za-z]{2}$' }),
@@ -224,7 +224,7 @@ export const operatorRecover: Command<{ newKey?: string; algorithm?: Algorithm }
 
 export const operatorRecoveryKeySet: Command<{ key?: string; algorithm?: Algorithm; out?: string }, { operatorId: string; recoveryFingerprint: string; recoveryAlgorithm: Algorithm; file: string; recoveryKeyReplaced: boolean }> = {
   name: 'operator recovery-key set', summary: 'Declare a new recovery key, proved by the former recovery key',
-  description: 'Required after a recovery (RECOVERY_KEY_REQUIRED until then). A proof signed with the former recovery key names the new one (native-sulfur: the private key alone cannot replace it), made here (Ed25519) or taken from --key <private key file>; written in the configuration folder or --out; the former one kept as .old. Every session of the operator ends.',
+  description: 'Required after a recovery (RECOVERY_KEY_REQUIRED until then). A proof signed with the former recovery key names the new one (on the server, the private key alone cannot replace it), made here (Ed25519) or taken from --key <private key file>; written in the configuration folder or --out; the former one kept as .old. Every session of the operator ends.',
   examples: ['breakrocks operator recovery-key set', 'breakrocks operator recovery-key set --algorithm Ed25519 --out ~/safe/atlas-recovery.pem'],
   input: object({ key: str('A private key file (PEM) to declare as the recovery key (default: a new one)'), algorithm: algorithmSchema('The algorithm of a new recovery key'), out: str('Where to write the new recovery key') }),
   output: openObject({ operatorId: str('The account id'), recoveryFingerprint: str('Fingerprint of the recovery key'), recoveryAlgorithm: str('Its algorithm'), file: str('Its file'), recoveryKeyReplaced: bool('Declared') }),

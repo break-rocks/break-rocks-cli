@@ -1,4 +1,4 @@
-// The experience definitions as portable documents (specs v136.3.0, D-423, D-424, contracts/experiences.md): list and
+// The experience definitions as portable documents (specs v136.3.0, contracts/experiences.md): list and
 // show the experiences of route/1 and challenge/1, export the experience template of one as a JSON document, check a
 // document (offline by the JSON Schema of the specs, then checkExperience), import documents (createExperience, or
 // updateExperience with --update; private unless asked, PUBLIC through publishExperience and its experience check),
@@ -36,7 +36,7 @@ type Experience = {
   visit?: VisitSetup | null;
 };
 type VisitStage = { key: string; name: string; note?: string | null; placeId?: string | null; point: { lat: number; lon: number }; radiusMetres: number; optional: boolean; proofMedia: string[] };
-/** The visit stages of a visit experience (VisitSetup, D-863): null for another engine. */
+/** The visit stages of a visit experience (VisitSetup): null for another engine. */
 type VisitSetup = { stages: VisitStage[]; orderMode: string; firstStage?: string | null; lastStage?: string | null; atLeast?: number | null; spanDays: number; routeId?: string | null };
 const VISIT = 'visit { stages { key name note placeId point { lat lon } radiusMetres optional proofMedia } orderMode firstStage lastStage atLeast spanDays routeId }';
 const FIELDS = `id address url name ownerAccount { id handle } ownerUniverse title instruction version engine { name version } visibility check { status explanation reviewPending version } warnings rankingMeasure rankingOrder copiedFrom adoptedBy automated via ${VISIT}`;

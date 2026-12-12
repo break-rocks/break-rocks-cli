@@ -1,6 +1,6 @@
-// What the platform decided about the account and what it accepted (specs v84.4.0, v85.0.0, D-250;
+// What the platform decided about the account and what it accepted (specs v84.4.0, v85.0.0;
 // contracts/platform-measures.md): its platform measures with their statements of reasons and its appeal of one
-// (DSA art. 20), the terms of use and platform rules it accepted; and advertising (specs v85.5.0, v87.3.0, D-266;
+// (DSA art. 20), the terms of use and platform rules it accepted; and advertising (specs v85.5.0, v87.3.0;
 // contracts/advertising.md): campaigns, budgets, universe suggestions and groups, the public ad repository, "why
 // this ad", declared ad interests. Recording an impression or a click is for an app that shows ads, not a CLI.
 // The trusted flaggers, the authority orders and the transparency report are internal (backoffice-cli).
@@ -19,7 +19,7 @@ export const TARGET_KINDS: Record<string, string> = {
   UNIVERSE_BANNER: 'a universe banner', UNIVERSE_PAGE: 'a universe page', UNIVERSE_SEARCH_WORD: 'a universe search word', UNIVERSE_SEARCH_WORDS: 'the whole list of universe search words', UNIVERSE_TERRITORY: 'a universe territory',
 };
 export const targetLabel = (kind: string | null | undefined) => (kind ? TARGET_KINDS[kind] ?? 'a content' : null);
-// universe (D-398): a measure against a universe (its theme, banner or a page), seen by its leadership. targetKind: what
+// universe: a measure against a universe (its theme, banner or a page), seen by its leadership. targetKind: what
 // it targets, read from the API, never guessed from snippet or subjectWhere (v126.1.0); snippet and subjectWhere: what and where.
 const measureLine = (m: Measure) => { const target = targetLabel(m.targetKind); return `${m.id}  ${m.kind}  article ${m.article ?? '-'}  ${m.startsAt ?? ''}${m.endsAt ? ` → ${m.endsAt}` : ''}${m.universe ? `  universe ${m.universe}` : ''}${target ? `  ${target}` : ''}${m.snippet ? `  "${m.snippet}"` : ''}${m.subjectWhere ? `  in ${m.subjectWhere}` : ''}${m.copyrightWork ? `  work: ${JSON.stringify(m.copyrightWork)}` : ''}${m.cancelled ? '  cancelled' : ''}${m.appeal ? `  ${m.copyrightWork ? 'counter-notice' : 'appeal'} ${m.appeal.status}${m.appeal.outcome ? ` (${m.appeal.outcome})` : ''}` : m.counterNoticeOpen ? `  counter-notice until ${m.counterNoticeUntil ?? '-'} (me measures counter-notice ${m.id} --good-faith)` : m.appealableUntil && !m.copyrightWork ? `  appealable until ${m.appealableUntil}` : ''}`; };
 export const meMeasures = apiCommand({
@@ -38,7 +38,7 @@ export const meMeasuresAppeal = apiCommand({
 export const COUNTER_NOTICE_MAX_TEXT = 2000;
 export const meMeasuresCounterNotice = apiCommand({
   name: 'me measures counter-notice', summary: 'Contest a removal for a copyright infringement, once',
-  description: 'The author of a content removed for a copyright infringement (D-921, reports.md § Copyright infringements) declares in good faith (--good-faith, required: COUNTER_NOTICE_GOOD_FAITH_REQUIRED) that the removal is a mistake or that the use is allowed (a license, a quotation, a parody or a pastiche), with a text of at most 2,000 characters. A platform appeal of the removal: decided by another member of the platform team; the reporter is told of it and of its decision; granted, the content is put back, the measure cancelled and its file accepted again. Offered by me measures while the measure has counterNoticeOpen (with its work and until when: counterNoticeUntil); its status there (counter-notice OPEN, then DECIDED with its outcome). An ordinary appeal of such a removal: PLATFORM_APPEAL_NOT_AVAILABLE. COUNTER_NOTICE_NOT_AVAILABLE for another measure; PLATFORM_APPEAL_EXISTS, PLATFORM_APPEAL_DEADLINE_PASSED, PLATFORM_MEASURE_NOT_FOUND. Never by a delegated agent.',
+  description: 'The author of a content removed for a copyright infringement (reports.md § Copyright infringements) declares in good faith (--good-faith, required: COUNTER_NOTICE_GOOD_FAITH_REQUIRED) that the removal is a mistake or that the use is allowed (a license, a quotation, a parody or a pastiche), with a text of at most 2,000 characters. A platform appeal of the removal: decided by another member of the platform team; the reporter is told of it and of its decision; granted, the content is put back, the measure cancelled and its file accepted again. Offered by me measures while the measure has counterNoticeOpen (with its work and until when: counterNoticeUntil); its status there (counter-notice OPEN, then DECIDED with its outcome). An ordinary appeal of such a removal: PLATFORM_APPEAL_NOT_AVAILABLE. COUNTER_NOTICE_NOT_AVAILABLE for another measure; PLATFORM_APPEAL_EXISTS, PLATFORM_APPEAL_DEADLINE_PASSED, PLATFORM_MEASURE_NOT_FOUND. Never by a delegated agent.',
   kind: 'mutation', op: 'fileCounterNotice', positionals: ['measureId'], dry: true,
   // goodFaith is always true when sent: the flag is checked here, so that its absence is told as the platform tells it.
   fixed: { goodFaith: true }, extra: { goodFaith: bool('Declare in good faith that the removal is a mistake or that the use is allowed (required)') },

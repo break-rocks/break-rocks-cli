@@ -1,4 +1,4 @@
-// The explore filter (specs v128.0.0, D-408 option b, posts/explore-search.feature, contracts/map.md § The explore
+// The explore filter (specs v128.0.0, posts/explore-search.feature, contracts/map.md § The explore
 // filter): the search of Explore in an area and everywhere, with the explore reasons of each result; the random jump
 // (map-highlights.feature) and the highlight of the day (universes/explore.feature). The area is a place (--near, through
 // the places search of the backend, then its boundary shape or the map cells around its point), a universe (--where:

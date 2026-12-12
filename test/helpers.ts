@@ -47,7 +47,7 @@ export const last = <T = Record<string, unknown>>(h: { values: unknown[] }) => h
 
 const testJwt = (claims: Record<string, unknown>) => `${Buffer.from('{"alg":"EdDSA"}').toString('base64url')}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
 /**
- * A session of native-sulfur saved for the profile of [io] (prod unless [env]): a delegated agent's (its token acts for the
+ * A session of the server saved for the profile of [io] (prod unless [env]): a delegated agent's (its token acts for the
  * operator eu-op), an operator's, or a person's ([accountId]); its token lives until 2099.
  */
 export function sulfurSession(io: Io, kind: 'agent' | 'operator' | 'human' = 'agent', options: { accountId?: string; env?: string } = {}): void {
@@ -59,5 +59,5 @@ export function sulfurSession(io: Io, kind: 'agent' | 'operator' | 'human' = 'ag
   });
 }
 
-/** A refusal written as the former API wrote it (errorType, errorInfo), as native-sulfur writes it (extensions.reason). */
+/** A refusal written as the former API wrote it (errorType, errorInfo), as the server writes it (extensions.reason). */
 export const sulfurError = (e: { errorType?: string; message?: string; errorInfo?: unknown; partial?: boolean }) => ({ message: e.message ?? e.errorType ?? '', extensions: { code: 'REFUSED', ...(e.errorType ? { reason: e.errorType } : {}), ...(e.errorInfo !== undefined ? { errorInfo: e.errorInfo } : {}), ...(e.partial ? { partial: true } : {}) } });

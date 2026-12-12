@@ -220,7 +220,7 @@ describe('theme trials, draft previews and the personal accent', () => {
     expect(calls.map((c) => c.field)).toEqual(['startUniverseThemeTrial', 'endUniverseThemeTrial', 'startDraftPreview', 'endDraftPreview']);
     expect(await h.run('theme', 'personal', 'set', '--accent', 'universe', '--json')).toBe(0);
     expect(calls.at(-1)!.variables).toEqual({ input: { accent: 'universe' }, requestId: expect.stringMatching(UUID_V7) });
-    // Withdrawn since specs v96.0.0 (D-289): no personal theme, no post transparency, no "my theme everywhere".
+    // Withdrawn since specs v96.0.0: no personal theme, no post transparency, no "my theme everywhere".
     for (const flag of ['--post-transparency', '--my-theme-everywhere']) expect(await h.run('theme', 'personal', 'set', flag, 'LIQUID', '--json')).toBe(2);
     expect(await h.run('theme', 'personal', 'clear', '--json')).toBe(0);
     expect(calls.at(-1)!.variables).toEqual({ input: { clear: ['ACCENT', 'DEVICE_DISPLAY_MODE'] }, requestId: expect.stringMatching(UUID_V7) });

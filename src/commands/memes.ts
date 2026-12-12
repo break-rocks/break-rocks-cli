@@ -1,4 +1,4 @@
-// Memes (D-921; features/media/memes.feature, contracts/api-v2/memes.graphql, contracts/media.md § Memes): My memes
+// Memes (features/media/memes.feature, contracts/api-v2/memes.graphql, contracts/media.md § Memes): My memes
 // (kept, created), a meme created from a file (its SHA-256 first: a meme of the same file is given back, nothing sent; else
 // the file is uploaded with the media destination meme, then the meme created), kept, forgotten or deleted, added to the
 // meme collection of a universe, and the meme picker of a universe. A meme is sent in a message (--meme) and given as a meme

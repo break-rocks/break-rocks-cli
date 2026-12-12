@@ -1,5 +1,5 @@
-// The commands of the sign-in and the sessions (native-sulfur's own auth): login, logout, whoami, doctor, operator login and
-// agent login. Every other command sends its requests through the seam of src/sulfur/talc.ts (src/session.ts api()).
+// The commands of the sign-in and the sessions (the server's own auth): login, logout, whoami, doctor, operator login and
+// agent login. Every other command sends its requests through the seam of src/sulfur/former-api.ts (src/session.ts api()).
 import { paint } from '../colour.js';
 import type { Environment } from '../config.js';
 import { usageError } from '../errors.js';
@@ -16,7 +16,7 @@ import { sulfurBase } from './http.js';
 import { describeNetwork, proxyFor, redactUrl, type NetworkSettings } from '../network.js';
 import { apiRequest } from '../transport.js';
 import { SERVER } from './schema.generated.js';
-import { ADAPTERS, REPLACED_BY_DESIGN } from './talc.js';
+import { ADAPTERS, REPLACED_BY_DESIGN } from './former-api.js';
 
 
 type SessionView = { kind: string; method: string; signedInAt: string; accessExpiresAt: string; storage: string; note: string };
@@ -32,7 +32,7 @@ type LoginInput = { email?: string; code?: string; handle?: string; cell?: strin
 type LoginResult = { backend: 'sulfur'; env: string; cell: string; accountId?: string; handle?: string; codeSent?: boolean; email?: string; session?: SessionView };
 
 export const login: Command<LoginInput, LoginResult> = {
-  name: 'login', summary: 'Sign in on native-sulfur: the browser, a device code, or an e-mail code in the terminal',
+  name: 'login', summary: 'Sign in on the server: the browser, a device code, or an e-mail code in the terminal',
   description: 'Without --email, in a terminal with a browser to open (not over SSH, a display on Linux): the browser (--browser): the CLI listens on 127.0.0.1, opens the page /cli/login of the web app, you confirm your e-mail address there with a code, and the browser gives the CLI a code for one use only (PKCE), never a token; the session is renewed on its own and ends after 24 hours unused or 7 days. Without a browser (SSH, no display, no terminal, or --device): a device code (RFC 8628): the CLI writes an address and a code; open the address on a device already signed in, type the code and approve; the session reaches content only and lasts 7 days; a refusal on the other device is DEVICE_CODE_DENIED. --email: a code is sent to the address and typed here (asked in a terminal; else run again with --code: the code lasts 5 minutes). BREAKROCKS_NO_BROWSER=1 chooses the device code, BREAKROCKS_BROWSER=1 the browser. The tokens are kept in the system keychain, else in a file for the user alone (0600), never printed. Not an MCP tool.',
   examples: ['breakrocks --env dev login', 'breakrocks --env dev login --browser --no-open', 'breakrocks --env dev login --device', 'breakrocks --env dev login --email me@example.com', 'breakrocks --env dev login --email me@example.com --code 123456', 'breakrocks --env dev login --email bot@example.com --sign-up --handle my_bot', 'echo 12345678 | breakrocks --env dev login --email bot@example.com --handle my_bot --code -'],
   input: object({
@@ -46,14 +46,14 @@ export const login: Command<LoginInput, LoginResult> = {
     device: bool('Sign in with a device code (the default without a browser: SSH, no display)'),
     open: bool('With the browser: open it (--no-open: write the address only)', { default: true }),
     timeout: int('With the browser: seconds to wait for the confirmation (default 300)', { minimum: 30, maximum: 900 }),
-    passwordStdin: bool('A password (none on native-sulfur)'),
+    passwordStdin: bool('A password (none on the server)'),
   }),
   output: openObject({ backend: str('sulfur'), env: str('Environment'), cell: str('Home cell'), accountId: str('The account'), handle: str('Its handle'), codeSent: bool('The e-mail code was sent: run again with --code'), session: sessionSchema }),
   mcp: false,
   run: async (ctx, i) => {
     const profile = ctx.profile();
     const env = profile.env as Environment;
-    if (i.passwordStdin) throw usageError('NO_PASSWORD', 'native-sulfur has no password: login (device code) or login --email');
+    if (i.passwordStdin) throw usageError('NO_PASSWORD', 'the server has no password: login (device code) or login --email');
     if ([i.email !== undefined, !!i.browser, !!i.device].filter(Boolean).length > 1) throw usageError('LOGIN_MODES_CONFLICT', 'Choose one: --email, --browser or --device');
     // Everything checked before a browser opens, a code is asked or an e-mail sent.
     if (i.handle !== undefined && i.email === undefined) throw usageError('INVALID_INPUT', '--handle goes with --email');
@@ -108,7 +108,7 @@ export const login: Command<LoginInput, LoginResult> = {
     ctx.saveProfile({ ...ctx.store.profile(ctx.profileName), env, kind: 'human' });
     return { backend: 'sulfur', env, cell: session.cell, accountId: session.accountId, handle: session.handle, session: sessionView(session) };
   },
-  text: (r) => (r.codeSent ? `Code sent: run the same command with --code <code> within 5 minutes ${paint.dim(`(${r.env}, cell ${r.cell})`)}` : `${paint.ok('Signed in')} on native-sulfur: @${r.handle} ${paint.dim(`(${r.accountId})`)}\n${paint.dim(`${r.env}, cell ${r.cell}`)}\n${r.session?.note}`),
+  text: (r) => (r.codeSent ? `Code sent: run the same command with --code <code> within 5 minutes ${paint.dim(`(${r.env}, cell ${r.cell})`)}` : `${paint.ok('Signed in')} on the server: @${r.handle} ${paint.dim(`(${r.accountId})`)}\n${paint.dim(`${r.env}, cell ${r.cell}`)}\n${r.session?.note}`),
   quiet: (r) => r.accountId,
 };
 
@@ -121,7 +121,7 @@ async function takeHandle(ctx: Context, session: SulfurSession, handle: string):
 
 type LogoutResult = { backend: 'sulfur'; profile: string; signedOut: boolean; everywhere: boolean; revoked: boolean; note?: string };
 export const logout: Command<{ everywhere?: boolean }, LogoutResult> = {
-  name: 'logout', summary: 'Sign out of native-sulfur on this device, or everywhere',
+  name: 'logout', summary: 'Sign out of the server on this device, or everywhere',
   examples: ['breakrocks logout', 'breakrocks logout --everywhere'],
   input: object({ everywhere: bool('End every session of the account (endAllSessions)') }),
   output: openObject({ backend: str('sulfur'), profile: str('The profile'), signedOut: bool('A session was closed here'), everywhere: bool('Every session ended'), revoked: bool('The platform ended the session'), note: str('What to know') }),
@@ -151,7 +151,7 @@ type Card = { handle: string; name: string | null };
 
 type WhoamiResult = { backend: 'sulfur'; actor: 'human' | 'delegated-agent' | 'operator'; agentId?: string; profile: string; env: string; cell: string; account: { id: string; handle: string; name: string | null; tier: string }; session: SessionView };
 export const whoami: Command<Record<string, never>, WhoamiResult> = {
-  name: 'whoami', summary: 'The account signed in on native-sulfur',
+  name: 'whoami', summary: 'The account signed in on the server',
   examples: ['breakrocks whoami', 'breakrocks whoami --json'],
   input: object({}),
   output: openObject({ backend: str('sulfur'), actor: str('human'), profile: str('The profile'), env: str('Environment'), cell: str('Home cell'), account: openObject({ id: str('The account'), handle: str('Its handle'), name: { type: ['string', 'null'] }, tier: str('Its tier') }), session: sessionSchema }),
@@ -190,7 +190,7 @@ token until ${r.session?.accessExpiresAt} (${r.session?.storage}): ${r.session?.
 
 type AgentLoginResult = { backend: 'sulfur'; actor: string; accountId: string; agentId?: string; session: SessionView };
 const agentLogin = (name: 'operator login' | 'agent login'): Command<Record<string, never>, AgentLoginResult> => ({
-  name, summary: name === 'operator login' ? 'Sign the agent operator in on native-sulfur with its key (RFC 7523)' : 'Sign a delegated agent in on native-sulfur with its key (RFC 7523)',
+  name, summary: name === 'operator login' ? 'Sign the agent operator in on the server with its key (RFC 7523)' : 'Sign a delegated agent in on the server with its key (RFC 7523)',
   description: 'The key of the profile (or of --agent, or BREAKROCKS_OPERATOR_ID, BREAKROCKS_AGENT_ID, BREAKROCKS_AGENT_KEY) signs an assertion exchanged at the cell\'s token endpoint for an access token; a new assertion renews it whenever it ends (no refresh token). Every command signs in this way by itself: this one only checks it.',
   examples: [`breakrocks ${name}`, 'breakrocks --agent herald whoami'],
   input: object({}), output: openObject({ backend: str('sulfur'), actor: str('delegated-agent or operator'), accountId: str('The account it acts as'), agentId: str('The delegated agent'), session: sessionSchema }),
@@ -202,7 +202,7 @@ const agentLogin = (name: 'operator login' | 'agent login'): Command<Record<stri
     const { actor, agentId } = sulfurActorOf(s);
     return { backend: 'sulfur', actor, accountId: s.accountId, ...(agentId ? { agentId } : {}), session: sessionView(s) };
   },
-  text: (r) => `${paint.ok('Signed in')} on native-sulfur as ${r.actor}${r.agentId ? ` ${r.agentId}` : ''} for ${r.accountId}`,
+  text: (r) => `${paint.ok('Signed in')} on the server as ${r.actor}${r.agentId ? ` ${r.agentId}` : ''} for ${r.accountId}`,
   quiet: (r) => r.accountId,
 });
 
@@ -212,7 +212,7 @@ type Check = { name: string; status: 'ok' | 'warn' | 'fail' | 'skip'; detail: st
 type DoctorResult = { ok: boolean; version: string; backend: 'sulfur'; serverSchema?: string; profile: string; env: string; checks: Check[]; missingFields: string[]; missingDeprecatedFields: string[]; missingOperations: string[]; replacedOperations: { operation: string; by: string }[] };
 
 /**
- * The operations of the API v2 contract native-sulfur neither serves nor adapts: those not served yet (their commands answer
+ * The operations of the API v2 contract the server neither serves nor adapts: those not served yet (their commands answer
  * NOT_AVAILABLE), and apart those it replaced by design or the contract marks deprecated (their replacement served).
  */
 export function unservedOperations(): { missing: string[]; replaced: { operation: string; by: string }[] } {
@@ -227,7 +227,7 @@ export const doctor: Command<Record<string, never>, DoctorResult> = {
   name: 'doctor', summary: 'Check what keeps the CLI from working: the profile, the network, the session, the API, the operations it serves',
   examples: ['breakrocks doctor', 'breakrocks doctor --json'],
   input: object({}),
-  output: openObject({ ok: bool('Nothing fails'), version: str('The CLI'), backend: str('sulfur'), serverSchema: str('The server commit of the schema the CLI fits its requests to'), profile: str('The profile'), env: str('Environment'), checks: { type: 'array', items: openObject({ name: str('What'), status: str('ok, warn, fail or skip'), detail: str('Why') }) }, missingOperations: { type: 'array', items: { type: 'string' }, description: 'Operations of the API v2 contract native-sulfur does not serve yet (NOT_AVAILABLE)' }, replacedOperations: { type: 'array', items: openObject({ operation: str('Query.<field> or Mutation.<field>'), by: str('What replaces it, or "deprecated by the contract"') }), description: 'Operations of the API v2 contract native-sulfur replaced by design or that the contract marks deprecated' } }),
+  output: openObject({ ok: bool('Nothing fails'), version: str('The CLI'), backend: str('sulfur'), serverSchema: str('The server commit of the schema the CLI fits its requests to'), profile: str('The profile'), env: str('Environment'), checks: { type: 'array', items: openObject({ name: str('What'), status: str('ok, warn, fail or skip'), detail: str('Why') }) }, missingOperations: { type: 'array', items: { type: 'string' }, description: 'Operations of the API v2 contract the server does not serve yet (NOT_AVAILABLE)' }, replacedOperations: { type: 'array', items: openObject({ operation: str('Query.<field> or Mutation.<field>'), by: str('What replaces it, or "deprecated by the contract"') }), description: 'Operations of the API v2 contract the server replaced by design or that the contract marks deprecated' } }),
   run: async (ctx) => {
     const checks: Check[] = [];
     const profile = ctx.profile();
@@ -275,10 +275,10 @@ export const doctor: Command<Record<string, never>, DoctorResult> = {
       }
     } else checks.push({ name: 'api', status: 'skip', detail: 'no session' });
     const { missing, replaced } = unservedOperations();
-    checks.push({ name: 'operations', status: missing.length ? 'warn' : 'ok', detail: `${missing.length} operations of the API v2 contract not served by native-sulfur yet (schema of ${SERVER.version ?? '?'}): their commands answer NOT_AVAILABLE; ${replaced.length} more replaced by design or deprecated by the contract (docs/sulfur.md; --json lists both)` });
+    checks.push({ name: 'operations', status: missing.length ? 'warn' : 'ok', detail: `${missing.length} operations of the API v2 contract not served by the server yet (schema of ${SERVER.version ?? '?'}): their commands answer NOT_AVAILABLE; ${replaced.length} more replaced by design or deprecated by the contract (docs/sulfur.md; --json lists both)` });
     return { ok: !checks.some((c) => c.status === 'fail'), version: VERSION, backend: 'sulfur', ...(SERVER.version ? { serverSchema: SERVER.version } : {}), profile: ctx.profileName, env, checks, missingFields: [], missingDeprecatedFields: [], missingOperations: missing, replacedOperations: replaced };
   },
-  text: (r) => [...r.checks.map((c) => `${c.status === 'ok' ? paint.ok('ok  ') : c.status === 'fail' ? paint.error('fail') : paint.dim(c.status.padEnd(4))} ${c.name}: ${c.detail}`), r.ok ? paint.ok('Nothing keeps the CLI from working on native-sulfur') : paint.error('Something keeps the CLI from working on native-sulfur')].join('\n'),
+  text: (r) => [...r.checks.map((c) => `${c.status === 'ok' ? paint.ok('ok  ') : c.status === 'fail' ? paint.error('fail') : paint.dim(c.status.padEnd(4))} ${c.name}: ${c.detail}`), r.ok ? paint.ok('Nothing keeps the CLI from working on the server') : paint.error('Something keeps the CLI from working on the server')].join('\n'),
   quiet: (r) => (r.ok ? 'ok' : 'fail'),
 };
 

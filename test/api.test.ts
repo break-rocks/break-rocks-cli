@@ -1,6 +1,6 @@
 // The GraphQL documents of the CLI against the contract: the generated schema is the one of
 // schema/api-v2/*.graphql (API v2), every operation's document with its selection is valid,
-// and every command sends only documents native-sulfur's schema takes (schema/sulfur/server.graphql: a fake API validates
+// and every command sends only documents the server's schema takes (schema/sulfur/server.graphql: a fake API validates
 // them with graphql-js), or answers NOT_AVAILABLE before anything is sent.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,7 +27,7 @@ function sdlOf(): string {
 }
 const schema: GraphQLSchema = buildSchema(sdlOf());
 const problems = (doc: string) => validate(schema, parse(doc)).map((e) => e.message);
-/** native-sulfur's schema, as the CLI fits its documents to it (src/sulfur/fit.ts). */
+/** the server's schema, as the CLI fits its documents to it (src/sulfur/fit.ts). */
 const server: GraphQLSchema = buildSchema(readFileSync(join(import.meta.dirname, '..', 'schema', 'sulfur', 'server.graphql'), 'utf8'));
 const serverProblems = (doc: string) => validate(server, parse(doc)).map((e) => e.message);
 
@@ -115,7 +115,7 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
 };
 
 describe('every command', () => {
-  it('sends only documents native-sulfur takes, or answers NOT_AVAILABLE', async () => {
+  it('sends only documents the server takes, or answers NOT_AVAILABLE', async () => {
     const sent: { command: string; doc: string; errors: string[] }[] = [];
     const notAvailable = new Set<string>();
     let current = '';
@@ -169,7 +169,7 @@ describe('every command', () => {
     const calling = sent.map((s) => ({ command: s.command, op: /^\w+[^{]*\{\s*(\w+)/.exec(s.doc)?.[1] ?? '' })).filter((s) => deprecated.includes(s.op)).map((s) => `${s.command}: ${s.op}`);
     expect([...new Set(calling)]).toEqual([]);
     expect(ran).toBeGreaterThan(150);
-    // Those that read a local file first (a document, a GPX file, an image); on native-sulfur, the e-mail change (its auth
+    // Those that read a local file first (a document, a GPX file, an image); on the server, the e-mail change (its auth
     // routes) and the messages named with their discussion (--discussion).
     const quiet = new Set(['agents attest', 'wallet balance', 'look themes typefaces', 'look themes publish', 'map boundary', 'playlists add-doc', 'routes gpx import', 'me password', 'experiences check', 'experiences import', 'experiences prefill build', 'experiences prefill open', 'me email change', 'me email confirm', 'messages vote', 'messages unvote', 'messages react', 'messages unreact', 'messages thread', 'messages reply-thread', 'memes create', 'share']);
     const silent = commands().filter((c) => !skipped.has(c.name) && !quiet.has(c.name) && !notAvailable.has(c.name) && !c.offline && !sent.some((s) => s.command === c.name)).map((c) => c.name);

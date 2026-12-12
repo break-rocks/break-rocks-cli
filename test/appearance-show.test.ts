@@ -55,7 +55,7 @@ describe('the resolution of the appearance', () => {
     expect(a.layout).toMatchObject({ value: 'village-square', origin: 'set' });
     expect(a.proposalsPending).toBe(1);
     expect(a.universeColors).toBeNull();
-    // Another universe theme than a universal one: the monogram is on the primary of the theme, no name colors (v127.0.0, D-402).
+    // Another universe theme than a universal one: the monogram is on the primary of the theme, no name colors (v127.0.0).
     expect(a.logo.value.monogram).toEqual({ initial: 'C', on: '#3F637E', from: 'theme' });
   });
 

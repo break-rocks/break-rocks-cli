@@ -1,7 +1,7 @@
 // The commands that are one operation of the API (most of them): their input schema derived from
 // the arguments of the operation in its schema (names, types, enums, required ones), their answer
 // selected from its type, their output schema likewise. A command is written against the former API contract
-// (its request translated at run time by src/sulfur/talc.ts) or, once migrated, against the served schema
+// (its request translated at run time by src/sulfur/former-api.ts) or, once migrated, against the served schema
 // (`served: true`: sent as it is, docs/former-api-layer-removal.md). An account is given by its id or its
 // @handle (resolved with accountByHandle); a theme or a layout by "%universe/name"; an input object
 // by its JSON; a page (items, next) is followed with --all, bounded by --max.

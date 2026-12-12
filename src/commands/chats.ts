@@ -1,4 +1,4 @@
-// Connections and private messages (D-92, D-303: the operations of before specs v83.1.0 still without a command):
+// Connections and private messages (the operations of before specs v83.1.0 still without a command):
 // the connected accounts, the deletion of a conversation, what a group chat admin changes (its name, its
 // description, its members, its meeting point), the mute of a group chat, and what works in any discussion (a
 // conversation, a group chat, a universe discussion: --with, --group or --channel): edit a message, say one types,

@@ -1,4 +1,4 @@
-// The account itself (D-92, D-303: the operations of before specs v83.1.0 still without a command): its profile
+// The account itself (the operations of before specs v83.1.0 still without a command): its profile
 // and its links, its avatar, its handle and its email address, the deletion of the account, its data
 // requests (a copy, a bulk erasure, a rectification: GDPR art. 15 to 17), the onboarding, the personal invitation
 // link, what it did (its interactions, its liked and reposted posts, its reports) and the exceptions of who may
@@ -11,7 +11,7 @@ import { pageText } from './shared.js';
 import type { Command } from '../registry.js';
 import { object, openObject, str } from '../schema.js';
 import { api } from '../session.js';
-import { sulfurHint } from '../sulfur/talc.js';
+import { sulfurHint } from '../sulfur/former-api.js';
 
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -63,15 +63,15 @@ export const meHandleChange = apiCommand({
 
 export const meEmailChange = apiCommand({
   name: 'me email change', summary: 'Ask to change the email address: a code is sent to the new one (requestEmailChange)', kind: 'mutation', op: 'requestEmailChange', positionals: ['email'],
-  description: 'On native-sulfur: a fresh sign-in (within 10 minutes) is needed; an account signed in by e-mail gets a second code at its former address (me email confirm --former-code).',
+  description: 'On the server: a fresh sign-in (within 10 minutes) is needed; an account signed in by e-mail gets a second code at its former address (me email confirm --former-code).',
   descriptions: { email: 'The new email address', challenge: 'The answer to a challenge, when the platform asks for one', locale: 'The language of the email (BCP 47)' },
   text: (r) => (r === true ? 'code sent: breakrocks me email confirm <code>' : 'nothing changed'),
   examples: ['breakrocks me email change new@example.com'],
 });
 export const meEmailConfirm = apiCommand({
   name: 'me email confirm', summary: 'Confirm the change of the email address with the code received (confirmEmailChange)', kind: 'mutation', op: 'confirmEmailChange', positionals: ['code'], descriptions: { code: 'The code received at the new address' },
-  description: 'On native-sulfur: the change started by me email change from this profile within 10 minutes, on a fresh sign-in; an account signed in by e-mail gets a second code at its former address: --former-code.',
-  extra: { formerCode: { type: 'string', description: 'native-sulfur: the code sent to the former address, when the change asks for it' } },
+  description: 'On the server: the change started by me email change from this profile within 10 minutes, on a fresh sign-in; an account signed in by e-mail gets a second code at its former address: --former-code.',
+  extra: { formerCode: { type: 'string', description: 'The code sent to the former address, when the change asks for it' } },
   prepare: (i, ctx: Context) => { const { formerCode, ...rest } = i; sulfurHint(ctx, 'codeOld', typeof formerCode === 'string' ? formerCode.trim() : undefined); return rest; },
   text: (r) => (r === true ? 'email address changed' : 'nothing changed'), examples: ['breakrocks me email confirm 123456', 'breakrocks me email confirm 12345678 --former-code 87654321'],
 });
@@ -88,7 +88,7 @@ export const meDelete = apiCommand({
 });
 export const meDeleteConfirm = apiCommand({
   name: 'me delete confirm', summary: 'Delete the account with the token of the confirmation email (confirmAccountDeletion)', kind: 'mutation', op: 'confirmAccountDeletion', positionals: ['token'], descriptions: { token: 'The token of the confirmation email' },
-  description: 'On native-sulfur there is no e-mailed token: me delete on a fresh sign-in is the deletion itself; this reads it back (when it takes effect), the token ignored.',
+  description: 'On the server there is no e-mailed token: me delete on a fresh sign-in is the deletion itself; this reads it back (when it takes effect), the token ignored.',
   confirm: () => 'Delete the account? It disappears after the grace period.',
   text: (r) => { const d = r as { deletedAt?: string; disappearsAt?: string } | null; return d ? `deleted ${d.deletedAt}, disappears ${d.disappearsAt}` : '(none)'; },
   examples: ['breakrocks me delete confirm <token> --yes'],
@@ -167,7 +167,7 @@ export const meInteractions = apiCommand({
   examples: ['breakrocks me interactions'],
 });
 type PostLine = { id: string; createdAt?: string; author?: { handle?: string } | null; text?: string | null; universe?: string | null; meme?: { id: string; removed?: boolean } | null };
-/** A reply with a meme (D-921 lot 2) tells it after its text: meme: <id>, or meme removed. */
+/** A reply with a meme tells it after its text: meme: <id>, or meme removed. */
 const postLine = (p: PostLine) => `${p.id}  ${p.createdAt ?? ''}  ${p.author?.handle ? `@${p.author.handle}` : '(deleted)'}${p.universe ? `  ${p.universe}` : ''}  ${(p.text ?? '').replace(/\s+/g, ' ').slice(0, 80)}${p.meme ? (p.meme.removed ? '  meme removed' : `  meme: ${p.meme.id}`) : ''}`;
 export const mePosts = apiCommand({
   name: 'me posts', summary: 'The posts the account liked or reposted (myPosts LIKED or REPOSTED)', kind: 'query', op: 'myPosts', positionals: ['kind'], descriptions: { kind: 'LIKED or REPOSTED' },
@@ -178,7 +178,7 @@ export const meReports = apiCommand({
   text: pageText((x: { id: string; status?: string; reason?: string; createdAt?: string; appealableUntil?: string | null; appeal?: { status?: string } | null }) => `${x.id}  ${x.status ?? ''}  ${x.reason ?? ''}  ${x.createdAt ?? ''}${x.appeal ? `  appeal ${x.appeal.status ?? ''}` : x.appealableUntil ? `  contestable until ${x.appealableUntil}` : ''}`),
   examples: ['breakrocks me reports', 'breakrocks me reports --json'],
 });
-/** D-463 (8): the reporter contests a decision of no action of the platform team on its report, once, within 6 months. */
+/** The reporter contests a decision of no action of the platform team on its report, once, within 6 months. */
 export const meReportsAppeal = apiCommand({
   name: 'me reports appeal', summary: 'Contest a decision of no action of the platform team on one of your reports, once, within 6 months (appealReportDecision)', kind: 'mutation', op: 'appealReportDecision',
   positionals: ['reportId'], descriptions: { reportId: 'The report (its id, from me reports)', text: 'Why the decision is wrong (optional, 2,000 characters at most)' },

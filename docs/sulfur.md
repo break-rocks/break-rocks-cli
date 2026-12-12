@@ -1,26 +1,26 @@
-# The CLI on native-sulfur
+# The CLI on the server
 
-The CLI runs against native-sulfur (dev: `https://eu.api.dev.break.rocks`), its only backend since 0.49.0: the former one
-(talc, `legacy`) was retired on 2026-11-28 (talc removal, phase B). README § The backend says how the sign-in, the tokens and
+The CLI runs against the server (dev: `https://eu.api.dev.break.rocks`), its only backend since 0.49.0: the former one
+(`legacy`) was retired on 2026-11-28. README § The backend says how the sign-in, the tokens and
 the transport work; this page says what each command does there.
 
 ## How the commands run there
 
-native-sulfur serves the talc GraphQL schema (API v2, the CLI's own contract) as its starting point (D-612), with the
-deviations of the server's `docs/talc-deviations.md`. So the CLI keeps its commands and their `--json` outputs, and every
-GraphQL request goes through one seam (`src/session.ts` `api()` → `src/sulfur/talc.ts`):
+The server serves the former GraphQL schema (API v2, the CLI's own contract) as its starting point, with the
+deviations of the server's documented deviations. So the CLI keeps its commands and their `--json` outputs, and every
+GraphQL request goes through one seam (`src/session.ts` `api()` → `src/sulfur/former-api.ts`):
 
 - **Served as is**: the document is fitted to the schema the server serves (`src/sulfur/fit.ts`; the schema copied in
   `schema/sulfur/server.graphql` and compacted in `src/sulfur/schema.generated.ts` by `npm run update:sulfur-schema`, from
-  the server checkout `../server`): a field the server's type lacks is left out and answered `null` (`[]` where talc answers
+  a checkout of the server): a field the server's type lacks is left out and answered `null` (`[]` where the former API answers
   a list); an argument the server does not take is left out when the command gave it no value (`null`, or an empty
   list), and refused with `NOT_AVAILABLE` when it did, `false` and `""` included (never sent without it); a variable is declared with the server's type of its argument
   (an enum the server takes as a `String`, an optional `requestId`); the fields of an input the server lacks are left out
-  when empty, refused when given. Talc's `Universe.image` (an `Image`) is asked as the server's `shownImage`; an `image` the
-  server answers as a media id where talc answers an `Image` (`MyUniverse.image`, `GroupChat.image`) comes back as the
+  when empty, refused when given. The former API's `Universe.image` (an `Image`) is asked as the server's `shownImage`; an `image` the
+  server answers as a media id where the former API answers an `Image` (`MyUniverse.image`, `GroupChat.image`) comes back as the
   `Image` of that id, its other fields `null` (`[]` for a list).
-- **Adapted**: an operation the server serves otherwise by design has an adapter (`src/sulfur/talc.ts` `ADAPTERS`) that asks
-  the server's operation and answers the talc shape: `me` and `account` (the talc account read by `accounts(ids)`),
+- **Adapted**: an operation the server serves otherwise by design has an adapter (`src/sulfur/former-api.ts` `ADAPTERS`) that asks
+  the server's operation and answers the former-API shape: `me` and `account` (the former-API account read by `accounts(ids)`),
   `updateProfile` (`ProfileInput { name, bio, avatar }`), `setFollow` (`follow` / `unfollow`; the server's `Following`
   has no date: `createdAt` is `null`), `isFollowing` (`relations`, below), `setBlock` (`block` / `unblock`), `setMute`
   (`mute` / `unmute`), `saveToMyPlaces` (a place saved with its name and point, read from its `placeCard`: deviation
@@ -34,18 +34,18 @@ GraphQL request goes through one seam (`src/session.ts` `api()` → `src/sulfur/
     code) so that `me email confirm` names it; an account signed in by e-mail gets a second code at its former address:
     `me email confirm <code> --former-code <code>`. The change ends the trust of every session: sign in again (with the new
     address) before the next credential act;
-  - `confirmAccountDeletion` (deviation 1d, D-558 on the server): no e-mailed token; `me delete` on a fresh
+  - `confirmAccountDeletion` (deviation 1d): no e-mailed token; `me delete` on a fresh
     sign-in is the deletion itself, in its recovery window; `me delete confirm` sends nothing and reads it back
     (`me.deletion`): `deletedAt` is when it takes effect, `disappearsAt` `null`; none asked: `ACCOUNT_DELETION_NOT_REQUESTED`;
   - `removeUniverseDiscussionMessage` (deviation 1c): `deleteMessage` by a moderator, the discussion by its id (a reply of a
-    thread with `--thread-root`); no entry of the moderation log yet (4a): the talc entry is drawn from what was asked;
-  - `publishUniversePage` (3e): the page saved as a studio draft (`saveStudioDraft(kind: PAGE)`; a talc page, its canvases, is
+    thread with `--thread-root`); no entry of the moderation log yet (4a): the former-API entry is drawn from what was asked;
+  - `publishUniversePage` (3e): the page saved as a studio draft (`saveStudioDraft(kind: PAGE)`; a former-API page, its canvases, is
     sent as a `break-rocks-page/1` document with no block beside them), then used (`useStudioDraft`: the next version of the
     page of its name, or a new page), the draft deleted after; the version the file holds is checked first against
     `pageOfUniverse` (`PAGE_VERSION_CONFLICT`, `errorInfo.version`);
   - `clipFeed` (P4): the account's clips are For You's sequence (`clipFeedSequence`, its items' posts; `reason` `null`), an
     address's are its posts filtered `CLIPS` (`posts(address, filter: CLIPS)`);
-  - since 0.47.0, `setUniverseDisplay` (§ Proposal changes of the server): the server answers `true` where talc answers the
+  - since 0.47.0, `setUniverseDisplay` (§ Proposal changes of the server): the server answers `true` where the former API answers the
     universe, so the universe is read after it (`universe(name)`) with the command's selection.
 - **isFollowing**: the server's `relations` tells `follows` (any follow) and `universes`, the path keys of the scoped
   follows (no `%`; each level case-folded and mapped through the Unicode confusables: `games` is `garnes`), never the
@@ -70,7 +70,7 @@ GraphQL request goes through one seam (`src/session.ts` `api()` → `src/sulfur/
   operator's acts (`operator register`, `renew`, `recover`, `recovery-key set`, `delete`) are the server's REST routes
   `/v1/operators/*` (`src/sulfur/operators.ts`: a JWT proof signed with the operator's key, x402 for the registration and
   the renewal; Ed25519 only). `me password` was removed with the former backend (no password
-  on native-sulfur).
+  on the server).
 - **Own commands**: `login` (e-mail code, browser, device code), `logout`, `whoami`, `me session`, `doctor` (the network and
   its proxy, the reach of the cell, the session, the API's health, the API v2 operations the server does not serve yet,
   counted apart from those it replaced by design or the contract marks deprecated: `missingOperations`, `replacedOperations`),
@@ -91,7 +91,7 @@ GraphQL request goes through one seam (`src/session.ts` `api()` → `src/sulfur/
 - **Environment**: a session is of one environment. `login` keeps the profile as a person's (`kind: human`) with its
   environment, so another `--env` with it is refused (`ENV_MISMATCH`, exit 2); a session of another environment than the one
   asked is refused the same way, before any request: a command for dev never reaches prod with a session of prod.
-- **Messages**: the server names a message by its discussion (D-628): `messages react`, `unreact`, `thread`,
+- **Messages**: the server names a message by its discussion: `messages react`, `unreact`, `thread`,
   `reply-thread`, `vote` and `unvote` take `--discussion <id>` there (and `--thread-root`); the answers of the message
   reads carry `discussion.id`. `messages quick-poll` names its discussion as everywhere (`--with`, `--group`, `--channel`).
   Since 0.47.0 (server `6bd5daf1`): `messages direct send`, `messages groups send` and `discussions send` send a place alone
@@ -100,7 +100,7 @@ GraphQL request goes through one seam (`src/session.ts` `api()` → `src/sulfur/
   discussion only: `STANCE_NOT_ALLOWED` elsewhere); a place or an arrival beside a text, a file, media or a link is refused
   before anything is sent. The message reads answer the server's new `Message` fields (`place`, `arrival`, `stance`,
   `spans`, `display`, `language`, `via`, `myVote`, `quickPoll` and the cards `discussionCard`, `voteCard`, `eventCard`,
-  `playlistCard`, `routeCard`; `event` stays `null`, D-712 on the server) in `--json` and in plain text; the
+  `playlistCard`, `routeCard`; `event` stays `null` on the server) in `--json` and in plain text; the
   one-line form (`messages changes`, `pinned`, `edit`, `quick-poll`) adds the place, the arrival, the stance, my vote, the
   quick poll (its choices, `*` mine, the totals once shown), the agent (`via`) and the language.
 - **Universe direction and layouts** (server `cc3f09f9`): `universes profile set %u` (`setUniverseProfile`)
@@ -139,7 +139,7 @@ GraphQL request goes through one seam (`src/session.ts` `api()` → `src/sulfur/
   `CHANNEL`, `TERRITORY`, `ADVERTISING`, `FOLDING_COEFFICIENT`, `SECOND_ROUND`), and so the changes the server does not take
   (`watermark`, `territory`, `theme`, `layoutRef`, `restoreLayoutVersion`, `appearance`, `studioDraftId`,
   `playlistAction`, `channelAction`, `local`, `foldingCoefficient`) and a showcase clearing anything but its image (`LOGO`)
-  (`src/sulfur/talc.ts` `GUARDS`). `governance field` (`setUniverseField`) and `governance display` (adapted, above) are the
+  (`src/sulfur/former-api.ts` `GUARDS`). `governance field` (`setUniverseField`) and `governance display` (adapted, above) are the
   leadership's (`ONLY_LEADERSHIP_SETS_FIELD`, `LEADERSHIP_ONLY`; without leadership, a proposal of kind `FIELD` or
   `DISPLAY_CASE`). `Proposal.discussion` and `notApplied`, `UniverseNews.decisions` and `LiveLine.vote` / `poll` are
   answered.
@@ -163,28 +163,28 @@ of the media, the place feats and billing revised on 2026-11-26 for the server a
 
 | Operation | What happens | Code | Note |
 |---|---|---|---|
-| `requestUpload(destination: post \| reply \| quote, address)` | A post's media name its posting address (talc's `MediaUploadInput.address`; `scope` and `address` together are `BAD_DESTINATION`): no universe is looked up, so the first post of a new universe (or sub-level) carries its images, its clip or its video. The universe is placed when the media are processed (a moment later: `universes show` answers `UNIVERSE_NOT_FOUND` until then) | — | Works: the CLI sends the address as given (`%` added when missing); `UNIVERSE_REQUIRED` is gone. A universe's image or banner still names the universe's id (`scope`). |
-| `requestUpload(kind: video)` | A long video is refused to a free account | `SUBSCRIPTION_REQUIRED` | By design (D-454); billing is dormant, so no account of dev can post one: the long video path (single and in parts) is checked with a clip sent in parts. |
+| `requestUpload(destination: post \| reply \| quote, address)` | A post's media name its posting address (the former API's `MediaUploadInput.address`; `scope` and `address` together are `BAD_DESTINATION`): no universe is looked up, so the first post of a new universe (or sub-level) carries its images, its clip or its video. The universe is placed when the media are processed (a moment later: `universes show` answers `UNIVERSE_NOT_FOUND` until then) | — | Works: the CLI sends the address as given (`%` added when missing); `UNIVERSE_REQUIRED` is gone. A universe's image or banner still names the universe's id (`scope`). |
+| `requestUpload(kind: video)` | A long video is refused to a free account | `SUBSCRIPTION_REQUIRED` | By design; billing is dormant, so no account of dev can post one: the long video path (single and in parts) is checked with a clip sent in parts. |
 | `follow(address: "%universe")` | A universe alone cannot be followed | `UNIVERSE_ALONE` | By design: one joins a universe; `accounts follow @handle` and `@handle%universe` work. |
-| `createPost` → `Post.author.displayName` | `""` for an account without a display name, where `Account.displayName` falls back to the handle (talc-deviations 1d) | — | Cosmetic. |
-| `createUniverseEvent` | Refused to a member who cannot vote yet: `RESIDENTS_ONLY` before joining, then, since the server's D-659 revision, `VOTE_ACCOUNT_TOO_RECENT` or `VOTE_JOINED_TOO_RECENTLY` with `errorInfo { days, minutes, at }` (at the first level, the group of friends, an account of 1 day and a membership of 1 day, in every environment; it was 3 days and 1 day) | `VOTE_ACCOUNT_TOO_RECENT`, `VOTE_JOINED_TOO_RECENTLY` | By design (governance levels). The CLI tells "You can vote here from <at>: …" and keeps the code and `errorInfo` in `--json`; `universes residences` tells where the resident stands ("account 0 of 1 day"). |
+| `createPost` → `Post.author.displayName` | `""` for an account without a display name, where `Account.displayName` falls back to the handle (deviation 1d) | — | Cosmetic. |
+| `createUniverseEvent` | Refused to a member who cannot vote yet: `RESIDENTS_ONLY` before joining, then, since a revision on the server, `VOTE_ACCOUNT_TOO_RECENT` or `VOTE_JOINED_TOO_RECENTLY` with `errorInfo { days, minutes, at }` (at the first level, the group of friends, an account of 1 day and a membership of 1 day, in every environment; it was 3 days and 1 day) | `VOTE_ACCOUNT_TOO_RECENT`, `VOTE_JOINED_TOO_RECENTLY` | By design (governance levels). The CLI tells "You can vote here from <at>: …" and keeps the code and `errorInfo` in `--json`; `universes residences` tells where the resident stands ("account 0 of 1 day"). |
 | `startPlaceFeatRun`, `endPlaceFeatRun`, `publishFeat` | Place feats are seeded on dev (the five landmarks of Paris, the server's `tools/place-feats/seed.ts`): `mapPlaceFeats` answers them (checked on 2026-11-26 with `map place-feats --cells 861fb4677ffffff`); `publishFeat` of a challenge run still answers `EXPERIENCE_INSTANCE_NOT_FOUND` | — | Reads work. The journey does not start a place feat run yet (it needs a position near the place). A challenge's run, its measures and its feat flag work. |
 | `startExperienceRun` (tournament, contest) | A tournament or a judged contest is run in a group instance only (`EXPERIENCE_RUN_PLACE_INVALID`) and names an edition (`EDITION_NAME_INVALID`) | — | `experiences runs start <id> --discussion '{"groupChatId":"…"}' --edition <name>`; by design. |
 | `createPost` (and every post) with an agent's token (RFC 7523, `act.sub` = the agent) | The post is created, but its `author` is a tombstone (`handle: ""`, `deleted: true`) and it carries no agent mark (`via: null`, `ai: false`, `automated: false`) | — | Server bug: an agent's post must show its owner's card with the agent mark. |
-| `reactToMessage(discussionId: <group chat>)` | A message of a group chat answers `MESSAGE_NOT_FOUND` | `MESSAGE_NOT_FOUND` | Reactions and threads are for universe discussions (talc; `replyInThread` says so with `THREAD_NOT_ALLOWED`); a clearer refusal than "not found" would help. Universe discussions are opened by the governance (`LEADERSHIP_ONLY`), so not verifiable with new accounts on dev. |
-| `buyGiftCode`, `billingPortal`, `startSubscription` and the other sales | Billing is gated: while the cell's Stripe webhook secret (`native-stripe-webhook`) is absent, as in dev ("Stripe sales closed in this cell"), they are refused before any Stripe call (server talc-deviations 5a, `syncedCatalog`) | `PROVIDER_NOT_AVAILABLE` | The CLI tells "Not available yet: payments are closed on this platform until its payment provider is set up" and keeps the code. Never run by the journey (no payment, no gift code). |
-| Operator registration (REST `features/billing/operators.ts`, x402) | No plan paid by card at the registration; ML-DSA-65 keys not accepted (D-542) | `KEY_INVALID` | `operator register` with x402, then `operator plan start`; keys Ed25519 (`operator keygen` makes them). |
-| `sendMessage(place \| arrival)` (server `6bd5daf1`, 2026-11-28) | A place or an arrival sent alone is stored and read back (`place.name`, `arrival.zoneName`), but its `kind` is `message` and its `text` `""` | — | talc's description names "a message of kind ARRIVAL"; the CLI shows the place or the arrival whatever the kind. |
-| `connectionStates` → `canInvite` (2026-11-28) | `true` for an account whose invite policy is `nobody`, or `except` with the caller excepted, though the invitation is then declined silently | — | talc: "whether the caller can invite it (its invitePolicy and its exceptions)". |
+| `reactToMessage(discussionId: <group chat>)` | A message of a group chat answers `MESSAGE_NOT_FOUND` | `MESSAGE_NOT_FOUND` | Reactions and threads are for universe discussions (the former API; `replyInThread` says so with `THREAD_NOT_ALLOWED`); a clearer refusal than "not found" would help. Universe discussions are opened by the governance (`LEADERSHIP_ONLY`), so not verifiable with new accounts on dev. |
+| `buyGiftCode`, `billingPortal`, `startSubscription` and the other sales | Billing is gated: while the cell's Stripe webhook secret (`native-stripe-webhook`) is absent, as in dev ("Stripe sales closed in this cell"), they are refused before any Stripe call (the server's documented deviations 5a, `syncedCatalog`) | `PROVIDER_NOT_AVAILABLE` | The CLI tells "Not available yet: payments are closed on this platform until its payment provider is set up" and keeps the code. Never run by the journey (no payment, no gift code). |
+| Operator registration (REST `features/billing/operators.ts`, x402) | No plan paid by card at the registration; ML-DSA-65 keys not accepted | `KEY_INVALID` | `operator register` with x402, then `operator plan start`; keys Ed25519 (`operator keygen` makes them). |
+| `sendMessage(place \| arrival)` (server `6bd5daf1`, 2026-11-28) | A place or an arrival sent alone is stored and read back (`place.name`, `arrival.zoneName`), but its `kind` is `message` and its `text` `""` | — | the former API's description names "a message of kind ARRIVAL"; the CLI shows the place or the arrival whatever the kind. |
+| `connectionStates` → `canInvite` (2026-11-28) | `true` for an account whose invite policy is `nobody`, or `except` with the caller excepted, though the invitation is then declined silently | — | the former API: "whether the caller can invite it (its invitePolicy and its exceptions)". |
 | `setUniverseProfile(governanceLayoutRef)` on a private universe (server `cc3f09f9`, 2026-11-28) | Answers the universe with `governanceLayoutRef: null`, no refusal: nothing is set | — | A private universe has no governance page; a refusal would say so. The private universe's `firstFocus` is refused `UNIVERSE_FOCUS_NOT_OFFERED`, a layout other than `feed-first`, `village-square` or `hud` `UNIVERSE_LAYOUT_NOT_OFFERED`. |
 | `Message.language` (2026-11-28) | `null` for a short French sentence ("Bonjour à tous, voici https://break.rocks") | — | By design when unsure (detection at read). |
-| (posts) emoji reactions | Neither talc nor the server has a reaction on a post (likes and dislikes only); reactions are on messages | — | `posts like` / `posts dislike`; `messages react` for messages. |
+| (posts) emoji reactions | Neither the former API nor the server has a reaction on a post (likes and dislikes only); reactions are on messages | — | `posts like` / `posts dislike`; `messages react` for messages. |
 
 ## Commands
 
 Generated by `npx tsx scripts/sulfur-table.ts --write` from the code (the operations each command sends, checked against
 the server's schema and the adapters); **Dev** marks the commands run against dev (last on 2026-11-28, `scripts/sulfur-verified.ts`): they did what they say, or met a refusal of the server listed above. "works"
-means the server serves every operation the command sends under its talc name: the server may still refuse a case (its
+means the server serves every operation the command sends under its former-API name: the server may still refuse a case (its
 deviations), which the command then reports with the server's code.
 
 <!-- table -->
@@ -194,10 +194,10 @@ deviations), which the command then reports with the server's code.
 
 | Command | On sulfur | Dev | Operations | Note |
 |---|---|---|---|---|
-| `login` | works | yes | (own: auth, me) | native-sulfur's own auth |
-| `logout` | works | yes | (own: auth, me) | native-sulfur's own auth |
-| `whoami` | works | yes | (own: auth, me) | native-sulfur's own auth |
-| `me session` | works |  | (own: auth, me) | native-sulfur's own auth |
+| `login` | works | yes | (own: auth, me) | the server's own auth |
+| `logout` | works | yes | (own: auth, me) | the server's own auth |
+| `whoami` | works | yes | (own: auth, me) | the server's own auth |
+| `me session` | works |  | (own: auth, me) | the server's own auth |
 | `me capabilities` | adapted | yes | universe, myStandingIn, me, delegatedAgentAllowance, myUsage | adapted: me |
 | `me measures` | works | yes | myPlatformMeasures |  |
 | `me measures appeal` | works |  | appealPlatformMeasure |  |
@@ -251,7 +251,7 @@ deviations), which the command then reports with the server's code.
 |---|---|---|---|---|
 | `operator keygen` | offline |  |  | no platform request |
 | `operator register` | works |  | (REST) | POST /v1/operators/registrations, then its payment (x402) |
-| `operator login` | works |  | (own: auth, me) | native-sulfur's own auth |
+| `operator login` | works |  | (own: auth, me) | the server's own auth |
 | `operator renew` | works |  | (REST) | POST /v1/operators/renewal (x402) |
 | `operator recover` | works |  | (REST) | POST /v1/operators/recovery |
 | `operator recovery-key set` | works |  | (REST) | POST /v1/operators/recovery-key |
@@ -271,12 +271,12 @@ deviations), which the command then reports with the server's code.
 | `agents delete` | works |  | deleteDelegatedAgent |  |
 | `agents restrict` | works |  |  | no API operation found by the scan: not checked |
 | `agents regenerate` | works |  | regenerateDelegatedAgentCredentials |  |
-| `agents tier` | not available |  |  | the paid tier of a delegated agent is not sold by native-sulfur yet |
+| `agents tier` | not available |  |  | the paid tier of a delegated agent is not sold by the server yet |
 | `agents activity` | works |  | delegatedAgentActivity |  |
 | `agents local` | offline |  |  | no platform request |
 | `agents import` | offline |  |  | no platform request |
 | `agents forget` | offline |  |  | no platform request |
-| `agents login` | works | yes | (own: auth, me) | native-sulfur's own auth |
+| `agents login` | works | yes | (own: auth, me) | the server's own auth |
 | `agents attest` | works |  | requestAgentAttestation |  |
 | `wallet set` | offline |  |  | no platform request |
 | `wallet show` | offline |  |  | no platform request |
@@ -924,7 +924,7 @@ deviations), which the command then reports with the server's code.
 | `config set` | offline |  |  | no platform request |
 | `config unset` | offline |  |  | no platform request |
 | `usage` | works | yes | delegatedAgentAllowance, myUsage | written against the served schema |
-| `doctor` | works | yes | (own: auth, me) | native-sulfur's own auth |
+| `doctor` | works | yes | (own: auth, me) | the server's own auth |
 | `share` | works |  |  | no API operation found by the scan: not checked |
 | `links shorten` | works | yes | createShortLink | written against the served schema |
 | `links resolve` | works |  | shortLink | written against the served schema |

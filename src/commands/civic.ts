@@ -1,4 +1,4 @@
-// The governance of a public universe, what was left without a command (D-92, D-303: the operations of before specs
+// The governance of a public universe, what was left without a command (the operations of before specs
 // v83.1.0): proposals (their representative votes, those of the account, projects and their status, a review of a
 // refusal, an amendment always refused), the support of a poll and of an event, the change and the deletion of an
 // event and its attendees, votes (backup delegate, reception of lent votes, holders), the residents, the welcome

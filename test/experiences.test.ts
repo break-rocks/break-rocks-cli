@@ -1,4 +1,4 @@
-// Specs v136.3.0 (D-423, D-424, contracts/experiences.md): the experience definitions as portable documents: list, show,
+// Specs v136.3.0 (contracts/experiences.md): the experience definitions as portable documents: list, show,
 // export, check (offline by the JSON Schema of the specs, then checkExperience), import (one file or a folder, the daily
 // limit, a delegated agent never public) and the prompt kit built from the contract the CLI carries. Against a scripted API.
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -282,7 +282,7 @@ describe('experiences prompt', () => {
     const shipped = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'schema', 'experiences', 'definition.schema.json'), 'utf8'));
     const schema = JSON.parse(/# JSON Schema[^\n]*\n\n```json\n([\s\S]*?)\n```/.exec(r.prompt)![1]);
     expect(schema.properties.engine.properties).toEqual({ name: { const: 'challenge' }, version: { const: 1 } });
-    // The block of the engine, narrowed to its version (challenge/2 beside it since D-461: no measuredBy for challenge/1).
+    // The block of the engine, narrowed to its version (challenge/2 beside it: no measuredBy for challenge/1).
     expect(JSON.stringify(schema.properties.challenge)).toContain(JSON.stringify(shipped.properties.challenge));
     expect(JSON.stringify(schema.properties.challenge)).toContain('"measuredBy":false');
     expect(schema.$defs.challenge).toEqual(shipped.$defs.challenge);

@@ -90,7 +90,7 @@ jobs:
           node test/smoke/mcp-stdio.mjs
           node test/smoke/mcp-stdio.mjs breakrocks_posts_list '{"address":"%test-village-sport","limit":2}' --expect-error SIGN_IN_REQUIRED -- --env dev
           node test/smoke/mcp-stdio.mjs breakrocks_messages_inbox '{"unread":true}' --expect-error SIGN_IN_REQUIRED -- --env dev
-          # A former tool name (D-390, until 0.27.0) still answers.
+          # A former tool name (until 0.27.0) still answers.
           node test/smoke/mcp-stdio.mjs breakrocks_inbox '{"unread":true}' --expect-error SIGN_IN_REQUIRED -- --env dev
 
   check:

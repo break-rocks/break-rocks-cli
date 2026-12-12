@@ -1,8 +1,8 @@
-// Prints the table of docs/sulfur.md (§ Commands): each command of the registry on native-sulfur, from
+// Prints the table of docs/sulfur.md (§ Commands): each command of the registry on the server, from
 // what the code says, never from a request: its own auth (src/sulfur/commands.ts), offline, not available (NOT_PORTED: kept,
 // answering NOT_AVAILABLE), or the API v2 operations it sends (an API command's own; for the others, the GraphQL documents of its source
 // read by a pattern) checked against the server's schema (src/sulfur/schema.generated.ts) and the adapters
-// (src/sulfur/talc.ts ADAPTERS). VERIFIED lists the commands run against dev (scripts/e2e-sulfur-dev.mjs and by hand).
+// (src/sulfur/former-api.ts ADAPTERS). VERIFIED lists the commands run against dev (scripts/e2e-sulfur-dev.mjs and by hand).
 // npx tsx scripts/sulfur-table.ts [--write: into docs/sulfur.md] [--check: docs/sulfur.md is current]
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +11,7 @@ import '../src/commands/index.js';
 import { commands, groupOf, type AnyCommand } from '../src/registry.js';
 import { DOMAINS } from '../src/tree.js';
 
-/** The commands of native-sulfur's own auth (src/sulfur/commands.ts). */
+/** The commands of the server's own auth (src/sulfur/commands.ts). */
 const OWN_AUTH = new Set(['login', 'logout', 'whoami', 'doctor', 'me session', 'operator login', 'agents login']);
 /** The commands of the operators' REST routes (src/sulfur/operators.ts), and the route of each. */
 const REST: ReadonlyMap<string, string> = new Map([
@@ -20,15 +20,15 @@ const REST: ReadonlyMap<string, string> = new Map([
 ]);
 /** The commands kept that answer NOT_AVAILABLE (their service is not ported to the CLI, or not served), and why. */
 const NOT_PORTED: ReadonlyMap<string, string> = new Map([
-  ['agents tier', 'the paid tier of a delegated agent is not sold by native-sulfur yet'],
+  ['agents tier', 'the paid tier of a delegated agent is not sold by the server yet'],
 ]);
 /**
  * The commands written against the served schema whose operations stay in the copy of the former API contract (other
  * commands still send them through the translation): docs/former-api-layer-removal.md.
  */
 const SENT_AS_IS: ReadonlySet<string> = new Set(['lives watch', 'usage']);
-import { ADAPTERS } from '../src/sulfur/talc.js';
-import { serverRequiresBeyondTalc } from '../src/sulfur/fit.js';
+import { ADAPTERS } from '../src/sulfur/former-api.js';
+import { serverRequiresBeyondFormer } from '../src/sulfur/fit.js';
 import { SERVER } from '../src/sulfur/schema.generated.js';
 import { CONTRACT } from '../src/api/graphql.js';
 import { VERIFIED } from './sulfur-verified.js';
@@ -47,7 +47,7 @@ function rootsIn(text: string): string[] {
   return [...found].filter((f) => CONTRACT.query[f] || CONTRACT.mutation[f] || SERVER.query[f] || SERVER.mutation[f]);
 }
 
-/** The talc operations each source name of a command sends, read from src/commands/*.ts by pattern. */
+/** The former-API operations each source name of a command sends, read from src/commands/*.ts by pattern. */
 function scanned(): Map<string, string[]> {
   const out = new Map<string, string[]>();
   const dir = join(root, 'src', 'commands');
@@ -72,7 +72,7 @@ type Row = { command: string; state: 'works' | 'adapted' | 'partly' | 'not avail
 
 function classify(c: AnyCommand, scan: Map<string, string[]>): Row {
   const verified = VERIFIED.has(c.name);
-  if (OWN_AUTH.has(c.name)) return { command: c.name, state: 'works', ops: '(own: auth, me)', note: 'native-sulfur\'s own auth', verified };
+  if (OWN_AUTH.has(c.name)) return { command: c.name, state: 'works', ops: '(own: auth, me)', note: 'the server\'s own auth', verified };
   if (REST.has(c.name)) return { command: c.name, state: 'works', ops: '(REST)', note: REST.get(c.name)!, verified };
   if (NOT_PORTED.has(c.name)) return { command: c.name, state: 'not available', ops: '', note: NOT_PORTED.get(c.name)!, verified };
   if (c.offline || ['help', 'version', 'schema', 'completion', 'update', 'mcp'].includes(c.name) || c.name.startsWith('config ') || c.name.startsWith('profile ')) return { command: c.name, state: 'offline', ops: '', note: 'no platform request', verified };
@@ -89,12 +89,12 @@ function classify(c: AnyCommand, scan: Map<string, string[]>): Row {
     const kind = CONTRACT.mutation[op] ? 'mutation' : 'query';
     const served = SERVER[kind][op];
     if (!served) { missing.push(op); continue; }
-    const talcArgs = Object.keys(CONTRACT[kind][op]?.[1] ?? {}), serverArgs = served[1] ?? {};
-    const lacking = talcArgs.filter((a) => !(a in serverArgs) && a !== 'requestId');
+    const formerArgs = Object.keys(CONTRACT[kind][op]?.[1] ?? {}), serverArgs = served[1] ?? {};
+    const lacking = formerArgs.filter((a) => !(a in serverArgs) && a !== 'requestId');
     if (lacking.length) args.push(`${op}(${lacking.join(', ')})`);
-    // An argument the server requires and talc does not have: the document cannot be fitted (src/sulfur/fit.ts refuses
+    // An argument the server requires and the former API does not have: the document cannot be fitted (src/sulfur/fit.ts refuses
     // it, NOT_AVAILABLE) without an adapter.
-    const required = serverRequiresBeyondTalc(op, kind);
+    const required = serverRequiresBeyondFormer(op, kind);
     if (required.length) missing.push(`${op} (the server requires ${required.join(', ')})`);
   }
   const list = [...ops].join(', ');

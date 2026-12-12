@@ -1,4 +1,4 @@
-// The account settings of specs v156.0.0 (D-512 (6), (8); apps/experiences-place.feature): Me › Navigation, "The center
+// The account settings of specs v156.0.0 (apps/experiences-place.feature): Me › Navigation, "The center
 // button opens" (Settings.navigation.centerButtonOpens: the place view Experiences opens on, the same on every device of
 // the account), and Me › Privacy, "Share my activity with my close ones" (Settings.shareActivityWithCloseOnes, off by
 // default; the position only while shared elsewhere). A delegated agent reads and changes them for its human as the
@@ -23,7 +23,7 @@ export const navigationShow = apiCommand({
 
 export const navigationSet = apiCommand({
   name: 'me navigation set', summary: 'Choose what the center button opens: map, now, my-experiences or last-view (setSettings navigation)',
-  description: 'The place view Experiences opens on (D-512 (8)): map (the Map view, Explore; the default), now, my-experiences, or last-view (the place view last open on the device). On the web and from 600 pixels of width, Experiences opens on its Map view whatever the setting.',
+  description: 'The place view Experiences opens on: map (the Map view, Explore; the default), now, my-experiences, or last-view (the place view last open on the device). On the web and from 600 pixels of width, Experiences opens on its Map view whatever the setting.',
   kind: 'mutation', op: 'setSettings', positionals: ['view'], dry: true,
   hide: settingsBut(), extra: { view: { type: 'string', enum: Object.keys(VIEWS), description: 'map, now, my-experiences or last-view' } }, require: ['view'],
   prepare: (i) => { const { view, ...rest } = i; return { ...rest, 'input.navigation': { centerButtonOpens: VIEWS[String(view)] } }; },

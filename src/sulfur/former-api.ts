@@ -1,8 +1,8 @@
-// The CLI's GraphQL requests (API v2, the talc schema) on native-sulfur, the seam of src/session.ts api():
-// - a root field the server serves under its talc name (D-612): the document fitted to the server's schema (fit.ts) and
+// The CLI's GraphQL requests (API v2, the former schema) on the server, the seam of src/session.ts api():
+// - a root field the server serves under its former-API name: the document fitted to the server's schema (fit.ts) and
 //   sent with the profile's session (session.ts sulfurApi), its answer completed (a field left out: null, a list: []);
-// - a root field the server serves otherwise by design (server docs/talc-deviations.md): its adapter (ADAPTERS) asks the
-//   server's operation and answers the talc shape;
+// - a root field the server serves otherwise by design (the server's documented deviations): its adapter (ADAPTERS) asks the
+//   server's operation and answers the former-API shape;
 // - neither: NOT_AVAILABLE, the operation named.
 // Image paths the server answers relative to the cell's media domain are left as they are (the CLI prints them).
 import { join } from 'node:path';
@@ -17,7 +17,7 @@ import { SERVER } from './schema.generated.js';
 
 type Json = Record<string, unknown>;
 
-/** One root field of a talc document, as an adapter reads it. */
+/** One root field of a former-API document, as an adapter reads it. */
 export type RootCall = {
   name: string; key: string; kind: 'query' | 'mutation' | 'subscription';
   /** Its arguments: the variables they name, read; a literal as written (true, false, numbers, strings, null). */
@@ -37,18 +37,18 @@ const literal = (text: string): unknown => {
 };
 
 /**
- * What a command knows that its talc operation does not carry and the server needs (a message's discussion id: deviation
- * 1c, D-628), handed to the adapter of this run.
+ * What a command knows that its former-API operation does not carry and the server needs (a message's discussion id: deviation
+ * 1c), handed to the adapter of this run.
  */
 const HINTS = new WeakMap<Context, Record<string, string>>();
 export const sulfurHint = (ctx: Context, key: string, value: unknown) => { if (typeof value === 'string' && value) HINTS.set(ctx, { ...HINTS.get(ctx), [key]: value }); };
 const hinted = (ctx: Context, key: string) => HINTS.get(ctx)?.[key];
 const SERVER_ARGS = (field: string): Record<string, string> => (SERVER.mutation[field] ?? SERVER.query[field])?.[1] ?? {};
 
-/** A message's operation sent with its discussion's id (and its thread root, when given), which the server requires (1c, D-628). */
+/** A message's operation sent with its discussion's id (and its thread root, when given), which the server requires (1c). */
 const onMessage = (field: string): Adapter => async (ctx, call) => {
   const discussionId = hinted(ctx, 'discussionId');
-  if (!discussionId) throw usageError('DISCUSSION_REQUIRED', `On native-sulfur a message is named with its discussion: --discussion <discussion id> (${field})`);
+  if (!discussionId) throw usageError('DISCUSSION_REQUIRED', `On the server a message is named with its discussion: --discussion <discussion id> (${field})`);
   const threadRoot = hinted(ctx, 'threadRoot');
   const vars: Json = { ...call.args, discussionId, ...(threadRoot ? { threadRoot } : {}) };
   const decl = Object.entries(SERVER_ARGS(field)).filter(([k]) => vars[k] !== undefined && vars[k] !== null);
@@ -56,15 +56,15 @@ const onMessage = (field: string): Adapter => async (ctx, call) => {
   return (await runServed(ctx, doc, Object.fromEntries(decl.map(([k]) => [k, vars[k]]))))[field];
 };
 
-/** The id of the account signed in on native-sulfur. */
+/** The id of the account signed in on the server. */
 export function myId(ctx: Context): string {
   const s = readSulfurSession(ctx);
-  if (!s) throw platformRefusal('SIGN_IN_REQUIRED', 'Not signed in on native-sulfur');
+  if (!s) throw platformRefusal('SIGN_IN_REQUIRED', 'Not signed in on the server');
   return s.accountId;
 }
 
-/** Asks [selection] of the talc Account of [id] (server `accounts(ids)`: the talc Account), fitted; null when none. */
-export async function talcAccount(ctx: Context, id: string, selection: string): Promise<Json | null> {
+/** Asks [selection] of the former-API Account of [id] (server `accounts(ids)`: the former-API Account), fitted; null when none. */
+export async function formerAccount(ctx: Context, id: string, selection: string): Promise<Json | null> {
   const doc = `query($ids: [ID!]!) { accounts(ids: $ids) ${selection || '{ id }'} }`;
   const data = await runServed(ctx, doc, { ids: [id] });
   return ((data.accounts as (Json | null)[] | undefined) ?? [])[0] ?? null;
@@ -119,7 +119,7 @@ export function followScope(r: { follows: boolean; universes: string[] } | undef
   return null;
 }
 
-/** The discussion id of a talc DiscussionRefInput (a conversation, a group chat, a universe discussion). */
+/** The discussion id of a former-API DiscussionRefInput (a conversation, a group chat, a universe discussion). */
 async function discussionIdOf(ctx: Context, ref: Json): Promise<string> {
   if (typeof ref.groupChatId === 'string' && ref.groupChatId) return ref.groupChatId;
   if (typeof ref.accountId === 'string' && ref.accountId) {
@@ -136,24 +136,24 @@ async function discussionIdOf(ctx: Context, ref: Json): Promise<string> {
 
 const relation = async (ctx: Context, id: string) => (await sulfurApi<{ relations: { follows: boolean; blocked: boolean; blockedBy: boolean; muted: boolean; connected: boolean }[] }>(ctx, 'query($ids: [ID!]!) { relations(ids: $ids) { accountId follows blocked blockedBy muted connected } }', { ids: [id] })).relations[0];
 
-/** The talc ConnectionState of a relation (setBlock, setMute answer it). */
+/** The former-API ConnectionState of a relation (setBlock, setMute answer it). */
 const connectionState = (r: { blocked: boolean; blockedBy: boolean; muted: boolean; connected: boolean } | undefined, accountIdValue: string) => ({
   accountId: accountIdValue, state: r?.connected ? 'CONNECTED' : 'NONE', blocked: !!r?.blocked, blockedMe: !!r?.blockedBy, muted: !!r?.muted,
 });
 
-// ---- The e-mail change (deviation 1d: the auth service's REST routes, talc's were Cognito's) ----
+// ---- The e-mail change (deviation 1d: the auth service's REST routes, the former API's were Cognito's) ----
 
 /** The change started by this profile (`me email change`), for `me email confirm`: the server keeps one pending 10 minutes. */
 type PendingChange = { email: string; accountId: string; startedAt: number; confirmFormer: boolean };
 const EMAIL_CHANGE_MS = 10 * 60_000;
 const changeFile = (ctx: Context) => join(ctx.store.dir, 'sessions', `${ctx.profileName}.sulfur-email-change.json`);
 
-/** A page's format on native-sulfur (server src/features/themes/document.ts PAGE_FORMAT). */
+/** A page's format on the server (server src/features/themes/document.ts PAGE_FORMAT). */
 const PAGE_FORMAT = 'break-rocks-page/1';
 
 /**
  * The operations of the API v2 contract the server replaced by design and that no command sends (server
- * docs/talc-deviations.md), with what replaces each: `doctor` counts them apart from the operations not served yet. The
+ * the server's documented deviations), with what replaces each: `doctor` counts them apart from the operations not served yet. The
  * operations the contract itself marks deprecated are counted apart too (`CONTRACT.deprecated`).
  */
 export const REPLACED_BY_DESIGN: Readonly<Record<string, string>> = {
@@ -162,15 +162,15 @@ export const REPLACED_BY_DESIGN: Readonly<Record<string, string>> = {
   'Mutation.requestDocumentUpload': 'requestUpload (kind document, destination playlist)',
   'Mutation.startMultipartUpload': 'requestUpload with the parts, resumeUpload',
   'Mutation.completeMultipartUpload': 'completeUpload',
-  'Mutation.recordClipPlays': 'the facts channel (fact c, D-569)',
-  'Mutation.watch': 'the Event API channels (no lease; a watch reads again on native-sulfur)',
+  'Mutation.recordClipPlays': 'the facts channel (fact c)',
+  'Mutation.watch': 'the Event API channels (no lease; a watch reads again on the server)',
   'Query.registrationOpen': 'the waiting list\'s visitor endpoint',
-  'Query.personalThemes': 'setPersonalTheme (savePersonalTheme withdrawn since specs v96.0.0, D-289)',
+  'Query.personalThemes': 'setPersonalTheme (savePersonalTheme withdrawn since specs v96.0.0)',
 };
 
 /**
- * The talc root fields the server serves otherwise (server docs/talc-deviations.md), by their talc name: each answers the
- * talc value of its field.
+ * The former-API root fields the server serves otherwise (the server's documented deviations), by their former-API name: each answers the
+ * former-API value of its field.
  */
 export const ADAPTERS: Record<string, Adapter> = {
   // 1d: `POST /auth/email/change/start` on a fresh sign-in (≤ 10 minutes); the code goes to the new address, and a second
@@ -184,7 +184,7 @@ export const ADAPTERS: Record<string, Adapter> = {
     if (confirmFormer) ctx.progress('A second code was sent to the former address: breakrocks me email confirm <code> --former-code <code of the former address>');
     return true;
   },
-  // 1d: `POST /auth/email/change/verify` with the address of the change this profile started; talc's "<code>.<verifier>" read
+  // 1d: `POST /auth/email/change/verify` with the address of the change this profile started; the former API's "<code>.<verifier>" read
   // as the code; the former address's code (`--former-code`) when the start asked for it.
   confirmEmailChange: async (ctx, call) => {
     const pending = readJson<PendingChange>(changeFile(ctx));
@@ -195,16 +195,16 @@ export const ADAPTERS: Record<string, Adapter> = {
     rmSync(changeFile(ctx), { force: true });
     return true;
   },
-  // 1d (D-558 on the server): no e-mailed token; the request on a fresh sign-in (`me delete`) is the deletion, in
+  // 1d: no e-mailed token; the request on a fresh sign-in (`me delete`) is the deletion, in
   // its recovery window until `effectiveAt`. Nothing is sent: the deletion asked is read back (`me.deletion`).
   confirmAccountDeletion: async (ctx) => {
     const deletion = (await sulfurApi<{ me: { deletion: { requestedAt: string; effectiveAt: string } | null } }>(ctx, 'query { me { deletion { requestedAt effectiveAt } } }')).me.deletion;
-    if (!deletion) throw platformRefusal('ACCOUNT_DELETION_NOT_REQUESTED', 'No deletion asked: on native-sulfur breakrocks me delete <handle> (on a fresh sign-in) is the deletion itself, with no e-mailed token');
-    ctx.progress(`On native-sulfur the deletion asked at ${deletion.requestedAt} needs no token: it takes effect at ${deletion.effectiveAt}`);
+    if (!deletion) throw platformRefusal('ACCOUNT_DELETION_NOT_REQUESTED', 'No deletion asked: on the server breakrocks me delete <handle> (on a fresh sign-in) is the deletion itself, with no e-mailed token');
+    ctx.progress(`On the server the deletion asked at ${deletion.requestedAt} needs no token: it takes effect at ${deletion.effectiveAt}`);
     return { deletedAt: deletion.effectiveAt, disappearsAt: null };
   },
   // 1c: a moderator removes a message of a universe discussion with `deleteMessage` (no moderation log entry yet, 4a): the
-  // talc entry drawn from what was asked.
+  // former-API entry drawn from what was asked.
   removeUniverseDiscussionMessage: async (ctx, call) => {
     const id = String(call.args.id ?? '');
     const messageId = String(call.args.messageId ?? '');
@@ -214,8 +214,8 @@ export const ADAPTERS: Record<string, Adapter> = {
     return { id: `${id}:${messageId}`, kind: 'CHANNEL_MESSAGE_REMOVAL', articles: typeof call.args.article === 'number' ? [call.args.article] : [], createdAt: new Date(ctx.now()).toISOString(), channel: null };
   },
   // 3e: a page is published from a studio draft (`saveStudioDraft` of kind PAGE, then `useStudioDraft`: its next version
-  // when the universe has a page of its name, else a new page); a talc page (its canvases) is sent as a page document of
-  // native-sulfur with its canvases beside no block. The version the file holds is checked first (PAGE_VERSION_CONFLICT).
+  // when the universe has a page of its name, else a new page); a former-API page (its canvases) is sent as a page document of
+  // the server with its canvases beside no block. The version the file holds is checked first (PAGE_VERSION_CONFLICT).
   publishUniversePage: async (ctx, call) => {
     let page: Json;
     try { page = typeof call.args.page === 'string' ? JSON.parse(call.args.page) as Json : (call.args.page ?? {}) as Json; } catch { throw usageError('INVALID_INPUT', 'The page is not JSON'); }
@@ -247,11 +247,11 @@ export const ADAPTERS: Record<string, Adapter> = {
     const page = (await runServed(ctx, `query($after: String, $l: Int) { clipFeedSequence(after: $after, limit: $l) { items { post ${postSelection} } next } }`, { after: call.args.after ?? null, l: call.args.limit ?? null })).clipFeedSequence as { items: { post: unknown }[]; next: string | null } | null;
     return { items: (page?.items ?? []).map((i) => i.post), next: page?.next ?? null, reason: null };
   },
-  // 1d: `me` is the new `Me`; the talc account under `accounts([my id])`.
-  me: (ctx, call) => talcAccount(ctx, myId(ctx), call.selection),
-  // 1d: `account(id)` is the new `Card`; the talc account under `accounts([id])`.
-  account: async (ctx, call) => talcAccount(ctx, await accountId(ctx, call.args.id), call.selection),
-  // 1d: `updateProfile(input: ProfileInput { name, bio, avatar })` (talc: ProfileUpdateInput, expected).
+  // 1d: `me` is the new `Me`; the former-API account under `accounts([my id])`.
+  me: (ctx, call) => formerAccount(ctx, myId(ctx), call.selection),
+  // 1d: `account(id)` is the new `Card`; the former-API account under `accounts([id])`.
+  account: async (ctx, call) => formerAccount(ctx, await accountId(ctx, call.args.id), call.selection),
+  // 1d: `updateProfile(input: ProfileInput { name, bio, avatar })` (the former API: ProfileUpdateInput, expected).
   updateProfile: async (ctx, call) => {
     const input = (call.args.input ?? {}) as Json;
     for (const k of ['links', 'aiDescription', 'organizationName']) if (input[k] !== undefined && input[k] !== null) throw notServed(`updateProfile(input.${k})`, 'the profile has a name, a bio and an avatar there');
@@ -268,18 +268,18 @@ export const ADAPTERS: Record<string, Adapter> = {
       else throw notServed(`updateProfile(clear ${part})`);
     }
     await sulfurApi(ctx, 'mutation($input: ProfileInput!) { updateProfile(input: $input) { id } }', { input: out });
-    return talcAccount(ctx, myId(ctx), call.selection);
+    return formerAccount(ctx, myId(ctx), call.selection);
   },
-  // 1d: `follow(address)` / `unfollow(address)` (talc: setFollow(following)); the talc Follow read from the answer. The
+  // 1d: `follow(address)` / `unfollow(address)` (the former API: setFollow(following)); the former-API Follow read from the answer. The
   // server's Following has no date: createdAt is null (never the time of this device).
   setFollow: async (ctx, call) => {
     const address = String(call.args.address ?? '');
     if (call.args.following === false) { await sulfurApi(ctx, 'mutation($a: String!) { unfollow(address: $a) }', { a: address }); return null; }
     const out = (await sulfurApi<{ follow: { account: { id: string }; universes: string[] } }>(ctx, 'mutation($a: String!) { follow(address: $a) { account { id } universes } }', { a: address })).follow;
     const universe = address.includes('%') ? address.slice(address.indexOf('%')) : null;
-    return { address, universe, createdAt: null, account: await talcAccount(ctx, out.account.id, subSelection(call.selection, 'account')) };
+    return { address, universe, createdAt: null, account: await formerAccount(ctx, out.account.id, subSelection(call.selection, 'account')) };
   },
-  // 1d: `relations(ids)` (talc: isFollowing(address)); an account's address only (@handle, @handle%universe), see followScope.
+  // 1d: `relations(ids)` (the former API: isFollowing(address)); an account's address only (@handle, @handle%universe), see followScope.
   isFollowing: async (ctx, call) => {
     const address = String(call.args.address ?? '');
     if (!address.startsWith('@') && !/^%[^@%]+@[^@%]+$/.test(address)) throw notServed('isFollowing(%universe)', 'a universe is followed by joining it there');
@@ -287,19 +287,19 @@ export const ADAPTERS: Record<string, Adapter> = {
     const r = (await sulfurApi<{ relations: { follows: boolean; universes: string[] }[] }>(ctx, 'query($ids: [ID!]!) { relations(ids: $ids) { follows universes } }', { ids: [await accountId(ctx, `@${handle}`)] })).relations[0];
     return followScope(r, path);
   },
-  // 1d: `block` / `unblock` (talc: setBlock(blocked)).
+  // 1d: `block` / `unblock` (the former API: setBlock(blocked)).
   setBlock: async (ctx, call) => {
     const id = await accountId(ctx, call.args.accountId);
     await sulfurApi(ctx, `mutation($id: ID!) { ${call.args.blocked === false ? 'unblock' : 'block'}(accountId: $id) }`, { id });
     return connectionState(await relation(ctx, id), id);
   },
-  // 1d: `mute` / `unmute` (talc: setMute(muted)).
+  // 1d: `mute` / `unmute` (the former API: setMute(muted)).
   setMute: async (ctx, call) => {
     const id = await accountId(ctx, call.args.accountId);
     await sulfurApi(ctx, `mutation($id: ID!) { ${call.args.muted === false ? 'unmute' : 'mute'}(accountId: $id) }`, { id });
     return connectionState(await relation(ctx, id), id);
   },
-  // 1c (D-628): a message is keyed by its discussion; a thread reply by its root too.
+  // 1c: a message is keyed by its discussion; a thread reply by its root too.
   reactToMessage: onMessage('reactToMessage'),
   unreactToMessage: onMessage('unreactToMessage'),
   threadMessages: onMessage('threadMessages'),
@@ -307,14 +307,14 @@ export const ADAPTERS: Record<string, Adapter> = {
   // The contribution votes of a temporary universe discussion: named by its discussion too (`--discussion`).
   voteOnContribution: onMessage('voteOnContribution'),
   withdrawContributionVote: onMessage('withdrawContributionVote'),
-  // A quick poll is sent to a discussion by its id (talc: a DiscussionRefInput): a group chat's id is its discussion's,
+  // A quick poll is sent to a discussion by its id (the former API: a DiscussionRefInput): a group chat's id is its discussion's,
   // a conversation's is `dm.<the two account ids, sorted>`, a universe discussion's is read by its address.
   sendQuickPoll: async (ctx, call) => {
     const discussionId = await discussionIdOf(ctx, (call.args.discussion ?? {}) as Json);
     const doc = `mutation($d: ID!, $q: String!, $c: [String!]!, $r: ID!) { sendQuickPoll(discussionId: $d, question: $q, choices: $c, requestId: $r) ${call.selection || '{ id }'} }`;
     return (await runServed(ctx, doc, { d: discussionId, q: call.args.question, c: call.args.choices, r: call.args.requestId })).sendQuickPoll;
   },
-  // A theme is deleted by its id there (talc: by its universe and name): read first (theme(universe, name)), its talc
+  // A theme is deleted by its id there (the former API: by its universe and name): read first (theme(universe, name)), its former-API
   // answer the theme as it was, marked deleted.
   deleteTheme: async (ctx, call) => {
     const selection = call.selection || '{ id }';
@@ -324,14 +324,14 @@ export const ADAPTERS: Record<string, Adapter> = {
     await sulfurApi(ctx, 'mutation($id: ID!) { deleteTheme(id: $id) }', { id: theme.id });
     return 'deleted' in theme ? { ...theme, deleted: true } : theme;
   },
-  // Proposal changes: a public universe's display case by its leadership answers `true` there (talc: the universe); the
+  // Proposal changes: a public universe's display case by its leadership answers `true` there (the former API: the universe); the
   // universe read after it (`universe(name)`).
   setUniverseDisplay: async (ctx, call) => {
     const universe = String(call.args.universe ?? '');
     await sulfurApi(ctx, 'mutation($u: String!, $d: String!, $r: ID) { setUniverseDisplay(universe: $u, display: $d, requestId: $r) }', { u: universe, d: call.args.display, r: call.args.requestId ?? null });
     return (await runServed(ctx, `query($n: String!) { universe(name: $n) ${call.selection || '{ name }'} }`, { n: universe })).universe ?? null;
   },
-  // 6c-1: a place is saved with its name and point (talc: its id alone), read from its card (placeCard).
+  // 6c-1: a place is saved with its name and point (the former API: its id alone), read from its card (placeCard).
   saveToMyPlaces: async (ctx, call) => {
     const input = { ...((call.args.input ?? {}) as Json) };
     if (input.kind === 'PLACE' && (typeof input.name !== 'string' || !input.point)) {
@@ -346,7 +346,7 @@ export const ADAPTERS: Record<string, Adapter> = {
 };
 
 /**
- * The proposal kinds native-sulfur does not file (server talc-deviations § Proposal changes: their features' proposal
+ * The proposal kinds the server does not file (the server's documented deviations § Proposal changes: their features' proposal
  * paths, or parked), refused before anything is sent, with why.
  */
 const PROPOSAL_KINDS_NOT_SERVED: Record<string, string> = {
@@ -354,9 +354,9 @@ const PROPOSAL_KINDS_NOT_SERVED: Record<string, string> = {
   APPEARANCE: 'an appearance is proposed through the appearance editor there', PAGE: 'a custom page is proposed through the studio there',
   PLAYLIST: 'a universe playlist is changed through publishing there', CHANNEL: 'a channel action is the universe discussions\' own path there',
   TERRITORY: 'a universe territory is the map feature\'s, not ported to proposals', ADVERTISING: 'advertising is not ported to proposals',
-  FOLDING_COEFFICIENT: 'the folding coefficient is parked (D-613)', SECOND_ROUND: 'a second round is not filed there',
+  FOLDING_COEFFICIENT: 'the folding coefficient is parked', SECOND_ROUND: 'a second round is not filed there',
 };
-/** The fields of a proposal change native-sulfur does not take (their kinds are refused, or the feature is not ported). */
+/** The fields of a proposal change the server does not take (their kinds are refused, or the feature is not ported). */
 const PROPOSAL_CHANGES_NOT_SERVED = ['watermark', 'territory', 'theme', 'layoutRef', 'restoreLayoutVersion', 'appearance', 'studioDraftId', 'playlistAction', 'channelAction', 'local', 'foldingCoefficient'];
 /** The proposal kinds served there (server KIND_IN). */
 export const PROPOSAL_KINDS_SERVED = ['ACTION', 'OTHER', 'CHARTER', 'MANIFESTO', 'MODERATION_RULES', 'MODERATOR_ELECTION', 'MODERATOR_REVOCATION', 'RECALL', 'PROPOSAL_SUMMARIES', 'SHOWCASE', 'DISPLAY_CASE', 'FIELD', 'DAILY_DIGEST', 'CONVERSATION_STARTERS', 'VOTING_METHOD', 'SUB_UNIVERSE_GOVERNANCE_WITHDRAWAL', 'PINNED_CHANNELS'];
@@ -370,7 +370,7 @@ const GUARDS: Record<string, (call: RootCall) => void> = {
     if (why) throw notServed(`A proposal of kind ${kind}`, `${why}; the kinds filed there: ${PROPOSAL_KINDS_SERVED.join(', ')}`);
     const change = (input.change ?? {}) as Json;
     const given = PROPOSAL_CHANGES_NOT_SERVED.filter((k) => change[k] !== undefined && change[k] !== null && !(Array.isArray(change[k]) && !(change[k] as unknown[]).length));
-    if (given.length) throw notServed(`The proposal change ${given.join(', ')}`, 'native-sulfur takes the showcase, the display case, the field, the daily digest, the conversation starters, the voting method, a charter\'s most moderators, a sub-universe\'s governance withdrawn, the pinned channels, the proposal summaries, an account and a target date');
+    if (given.length) throw notServed(`The proposal change ${given.join(', ')}`, 'the server takes the showcase, the display case, the field, the daily digest, the conversation starters, the voting method, a charter\'s most moderators, a sub-universe\'s governance withdrawn, the pinned channels, the proposal summaries, an account and a target date');
     const clear = Array.isArray(change.clear) ? (change.clear as string[]).filter((c) => c !== 'LOGO') : [];
     if (clear.length) throw notServed(`A proposal clearing ${clear.join(', ')}`, 'a showcase clears the universe image (LOGO) only there');
   },
@@ -397,18 +397,18 @@ async function runServed(ctx: Context, query: string, variables: Json, options: 
 const MESSAGE_SENDS = new Set(['sendMessage', 'requestConnection', 'replyInThread', 'sendQuickPoll']);
 
 /**
- * A talc request (a document of the CLI and its variables) on native-sulfur: its talc data. A message refused
+ * A former-API request (a document of the CLI and its variables) on the server: its former-API data. A message refused
  * `MESSAGE_ID_INVALID` (its id, made before a long media upload or a slow turn, is dated more than a minute off) is sent
  * again once with an id of now: the server answers a message stored already whatever the age of its id, so a refused one
  * was never stored and nothing is made twice.
  */
-export async function sulfurTalc<T>(ctx: Context, query: string, variables: Json = {}, options: { partial?: boolean } = {}): Promise<T> {
-  try { return await sulfurTalcOnce<T>(ctx, query, variables, options); } catch (error) {
+export async function sulfurFormer<T>(ctx: Context, query: string, variables: Json = {}, options: { partial?: boolean } = {}): Promise<T> {
+  try { return await sulfurFormerOnce<T>(ctx, query, variables, options); } catch (error) {
     if (!(error instanceof CliError) || error.code !== 'MESSAGE_ID_INVALID') throw error;
     const name = redatable(query);
     if (!name) throw error;
     ctx.progress('The identifier of the message is too old for the platform: sending it again with a new one');
-    return sulfurTalcOnce<T>(ctx, query, { ...variables, [name]: uuidv7(ctx.now()) }, options);
+    return sulfurFormerOnce<T>(ctx, query, { ...variables, [name]: uuidv7(ctx.now()) }, options);
   }
 }
 
@@ -428,7 +428,7 @@ function argsOf(query: string, item: { args: { name: string; start: number; end:
   return args;
 }
 
-async function sulfurTalcOnce<T>(ctx: Context, query: string, variables: Json = {}, options: { partial?: boolean } = {}): Promise<T> {
+async function sulfurFormerOnce<T>(ctx: Context, query: string, variables: Json = {}, options: { partial?: boolean } = {}): Promise<T> {
   const ops = parseOperations(query);
   if (ops.length !== 1) throw notServed('a document of several operations');
   const op = ops[0];

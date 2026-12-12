@@ -3,7 +3,7 @@
 // ("#/$defs/…"), type, enum, const, pattern (Unicode), the bounds of numbers, strings and arrays, uniqueItems, items,
 // properties, required, additionalProperties, propertyNames, minProperties, maxProperties, anyOf, allOf, not,
 // if/then/else, and the annotation "deprecated" (each value read through a deprecated schema is listed). Without a
-// dependency (D-91).
+// dependency.
 type Schema = boolean | Record<string, unknown>;
 export type SchemaProblem = { path: string; keyword: string; message: string };
 export type SchemaResult = { problems: SchemaProblem[]; deprecated: string[] };

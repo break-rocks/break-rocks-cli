@@ -1,6 +1,6 @@
 // The links of an image of the media CDN that open (look appearance show, look themes show). The API gives an image
-// (ThemeImage, Image, G-10) as the folder of its variants and their widths: the file is `<url>/<width>.webp`; the
-// folder alone answers 403 (as the web, frontends/react src/mediaVariants.ts). The variants are public and do not
+// (ThemeImage, Image) as the folder of its variants and their widths: the file is `<url>/<width>.webp`; the
+// folder alone answers 403 (as on the web). The variants are public and do not
 // expire: expiresAt null. --signed-links asks for time-limited links: the API has no operation for them yet.
 
 export type MediaLink = { variant: 'day' | 'night'; width: number | null; url: string; expiresAt: string | null };

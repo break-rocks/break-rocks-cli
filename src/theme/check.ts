@@ -1,5 +1,5 @@
 // `theme check`: a theme document (format 2, or 1) and its image files checked offline as the platform checks
-// them at publication (specs v99.0.0, D-293: contracts/themes.md § Since v99.0.0, § Validation at publication;
+// them at publication (specs v99.0.0: contracts/themes.md § Since v99.0.0, § Validation at publication;
 // features/cli/offline-theme-tools.feature), plus what the studio checks at the import (each image named by
 // the JSON matched with a file). The structure is the JSON Schema of the design system
 // (design-lib/schemas/theme-v2.schema.json) and the theme is read as the apps draw it by its shared library
@@ -9,8 +9,8 @@
 // readability mask computed (images read as black and white offline). The contrast is raised by the platform,
 // not refused: each color it would raise is a warning with the color it would keep (an error with --strict).
 // Since specs v122.1.0 (the backend's validateTheme as served): the block appearance is read as the platform keeps
-// it (dropped without an accent; imageShows read from "ground" when absent; the sky column or band, D-315; the
-// subtle background at every breakpoint since v102.0.0, D-324), pageImageOnPhone accepted, an unknown key at the top
+// it (dropped without an accent; imageShows read from "ground" when absent; the sky column or band; the
+// subtle background at every breakpoint since v102.0.0), pageImageOnPhone accepted, an unknown key at the top
 // of the document ignored (left out at publication) rather than refused. The report is JSON for hooks.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
@@ -51,7 +51,7 @@ export type Problem = { code: string; severity: Severity; path: string; message:
 /** An image named by a document; [read]: in a slot the platform reads (page, pageHeader; format 1: background, banner; the wordmark and the pattern), false in a slot ignored since v99.0.0. */
 export type ImageRef = { place: string; variant?: 'day' | 'night'; ref: string; read: boolean };
 export type ImageReport = ImageRef & { file?: string; type?: string; width?: number; height?: number; bytes?: number };
-/** The skies of a universe (since specs v101.13.0, D-315) and the layouts and characters of the block appearance. */
+/** The skies of a universe (since specs v101.13.0) and the layouts and characters of the block appearance. */
 export const SKIES = ['column', 'band'] as const;
 export const APPEARANCE_LAYOUTS = ['feed-first', 'village-square', 'hud'] as const;
 export const APPEARANCE_CHARACTERS = ['PLACE', 'AGORA', 'TERMINAL', 'STAGE', 'GALLERY'] as const;
@@ -222,7 +222,7 @@ export function checkTheme(file: string, text: string, given: readonly string[] 
   for (const key of ['creator', 'version', 'copiedFrom']) if (doc[key] != null) warn('THEME_KEY_SET_BY_PLATFORM', key, `"${key}" is set by the platform: it is ignored or replaced at publication`);
   for (const key of ['density', 'motion', 'sounds']) if (doc[key] != null) warn('THEME_PERSONAL_SETTING', key, `"${key}" is a setting of a personal theme only`);
 
-  // 2. What the schema of the design system no longer names but the platform still publishes (expand then contract, D-203):
+  // 2. What the schema of the design system no longer names but the platform still publishes (expand then contract):
   // the opacities and the text backdrop (withdrawn since v96.0.0), told and left aside; the block appearance and its imageShows.
   const structural = structuredClone(doc);
   delete structural.scrims; delete structural.textScrims; delete structural.screenshots;
@@ -344,7 +344,7 @@ export function checkTheme(file: string, text: string, given: readonly string[] 
       const from = read.variants[variant as Variant].readFrom[key as Family];
       if (from && (read.variants[variant as Variant].families[key as Family] as Record<string, string> | undefined)?.[part]) warn('THEME_CONTRAST', `variants.${variant}.surfaces.${from}.${part}`, contrastMessage(c), contrastExtra(c));
     }
-    // 7b. The mark of Experiences (specs v156.0.0, D-506, apps/app-navigation.feature): at the center of the bar of the
+    // 7b. The mark of Experiences (specs v156.0.0, apps/app-navigation.feature): at the center of the bar of the
     // places, a bar of the platform (the surface of Socle, never a theme surface), it takes the primary of the universe theme
     // while a page of the universe is shown; a control, 3:1 on that bar in each display mode, or the apps raise it.
     for (const variant of ['night', 'day'] as const) {

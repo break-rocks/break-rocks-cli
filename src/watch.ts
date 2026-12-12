@@ -18,7 +18,7 @@ export const WATCH_PROPERTIES: Record<string, JsonSchema> = {
   duration: { type: 'integer', minimum: 1, maximum: 7 * 86400, description: 'Stop watching after so many seconds (default: until Ctrl-C)' },
   jsonl: { type: 'boolean', description: 'With --watch: one JSON line per new item' },
   exec: { type: 'string', description: 'With --watch: a program run for each new item (no shell; the item as JSON on its stdin and in BREAKROCKS_ITEM)' },
-  realtime: { type: 'string', enum: ['auto', 'on', 'off'], default: 'auto', description: 'With --watch: the real-time updates (not available on native-sulfur yet: a watch reads again)' },
+  realtime: { type: 'string', enum: ['auto', 'on', 'off'], default: 'auto', description: 'With --watch: the real-time updates (not available on the server yet: a watch reads again)' },
 };
 export type WatchInput = { watch?: boolean; interval?: number; duration?: number; jsonl?: boolean; exec?: string; realtime?: RealtimeMode };
 
@@ -111,9 +111,9 @@ export async function watchItems<T>(ctx: Context, input: WatchInput, read: () =>
   const events = 0;
   try {
     const now = await readOnce(true);
-    // The real-time updates were the former backend's (its Event API and its Cognito tokens): native-sulfur's are not wired
+    // The real-time updates were the former backend's (its Event API and its Cognito tokens): the server's are not wired
     // in the CLI yet, so a watch reads again.
-    if (live) ctx.notice(`Real time not used (${input.realtime === 'off' ? 'off (--realtime off)' : 'not available on native-sulfur yet'}): reading again every ${interval} s`);
+    if (live) ctx.notice(`Real time not used (${input.realtime === 'off' ? 'off (--realtime off)' : 'not available on the server yet'}): reading again every ${interval} s`);
     else ctx.progress(`Watching: ${now} item(s) now; a read every ${interval} s${input.duration ? ` for ${input.duration} s` : ', Ctrl-C to stop'}`);
     while (!stop) {
       const left = deadline - ctx.now();

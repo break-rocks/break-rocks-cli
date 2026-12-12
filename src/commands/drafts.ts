@@ -1,7 +1,7 @@
 // Post drafts and scheduled posts (specs v85.1.0, drafts-and-scheduled-posts.feature), the requests to repost a
 // post of a private universe into another universe, and what the author of a post changes on its media without
 // the post being shown as changed: the alternative text of an image, the automatic subtitles of a clip and
-// their corrections (v78.0.0, D-214). The writes offer --dry-run; the refusals are the platform's.
+// their corrections (v78.0.0). The writes offer --dry-run; the refusals are the platform's.
 import { apiCommand } from '../api/command.js';
 import { selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
@@ -108,7 +108,7 @@ export const postsAlt = apiCommand({
   text: postDone('alternative text written'),
   examples: ['breakrocks posts alt <post id> <image id> "The stadium at night"'],
 });
-/** The areas given (`x,y,w,h` each, in fractions of the image; a list option may come split at its commas) → talc's rectangles. */
+/** The areas given (`x,y,w,h` each, in fractions of the image; a list option may come split at its commas) → the former API's rectangles. */
 function rectanglesOf(areas: string[]): { x: number; y: number; width: number; height: number }[] {
   const n = areas.flatMap((a) => a.split(',')).map((x) => x.trim()).filter(Boolean).map(Number);
   if (!n.length || n.length % 4 || n.some((v) => !Number.isFinite(v) || v < 0 || v > 1)) throw usageError('MASK_INVALID', `--area ${areas.join(' ')}: x,y,width,height in fractions of the image (0 to 1), per area`);

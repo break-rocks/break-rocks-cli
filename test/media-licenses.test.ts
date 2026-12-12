@@ -1,4 +1,4 @@
-// Specs v101.8.0 (D-309, media-licenses.feature, delegated-agents.feature "Since v101.8.0"): the media license of
+// Specs v101.8.0 (media-licenses.feature, delegated-agents.feature "Since v101.8.0"): the media license of
 // the video of a post, a reply or a quote, declared with requestMediaUpload and checked before anything is sent; a
 // delegated agent always declares one; its line under the video when read; the video quota of a delegated agent,
 // never paid with x402. Against a scripted API (no network).

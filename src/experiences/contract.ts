@@ -1,4 +1,4 @@
-// The contract of the experiences as the specs publish it (contracts/experiences.md, D-423, D-424): the registry of
+// The contract of the experiences as the specs publish it (contracts/experiences.md): the registry of
 // experience engines (engines.json) and the JSON Schema of the experience template breakrocks.experience/4
 // (definition.schema.json), the files the backend validates with. The CLI carries a copy of them in
 // schema/experiences/ (npm run update:schema, from specs/common), bundled in the build; --contract <folder> reads

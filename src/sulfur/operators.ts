@@ -1,9 +1,9 @@
-// An agent operator's REST routes on native-sulfur (server src/features/billing/operators.ts, D-651): one POST to the cell's API
+// An agent operator's REST routes on the server (server src/features/billing/operators.ts): one POST to the cell's API
 // host (`/v1/operators/*`, JSON, `x-amz-content-sha256`), each proved by a JWT signed with a key of the operator — `EdDSA`,
 // `kid` the SHA-256 (hex) of its raw public key, `iss` = `sub` = the operator's id (`registration` before it has one), `aud`
 // the route's exact URL on the cell's domain, `iat`, `exp` within 5 minutes, a `jti` used once — instead of the former
 // backend's signed challenges. The registration and the renewal are paid with x402 (402, then PAYMENT-SIGNATURE). Ed25519
-// keys only (D-542: ML-DSA-65 is not accepted yet). A refusal is `{ error: { code, message } }` with its HTTP status.
+// keys only (ML-DSA-65 is not accepted yet). A refusal is `{ error: { code, message } }` with its HTTP status.
 import { createPublicKey, randomUUID, sign, type KeyObject } from 'node:crypto';
 import type { Context } from '../context.js';
 import type { Environment } from '../config.js';
@@ -57,9 +57,9 @@ export async function operatorsPost(ctx: Context, env: Environment, cell: string
 export function operatorsRefusal(answer: HttpAnswer, what: string): CliError {
   const e = answer.json.error as { code?: string; message?: string } | undefined;
   if (!e?.code) {
-    if (answer.status >= 500) return networkError('SERVER_ERROR', `${what}: native-sulfur answered ${answer.status}`, { status: answer.status }, 'platform');
-    if (answer.status === 403) return networkError('FORBIDDEN', `${what}: native-sulfur refused the request (403; its edge or its origin access)`, { status: 403 }, 'platform');
-    return platformRefusal(`HTTP_${answer.status}`, `${what}: native-sulfur answered ${answer.status}`, { status: answer.status });
+    if (answer.status >= 500) return networkError('SERVER_ERROR', `${what}: the server answered ${answer.status}`, { status: answer.status }, 'platform');
+    if (answer.status === 403) return networkError('FORBIDDEN', `${what}: the server refused the request (403; its edge or its origin access)`, { status: 403 }, 'platform');
+    return platformRefusal(`HTTP_${answer.status}`, `${what}: the server answered ${answer.status}`, { status: answer.status });
   }
   // The payment being confirmed (503 PAYMENT_PENDING): try again later, nothing charged twice.
   if (e.code === 'PAYMENT_PENDING') return new CliError(e.code, `${what}: ${e.message ?? e.code}`, EXIT.NETWORK, { status: answer.status }, 'platform');

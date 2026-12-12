@@ -1,4 +1,4 @@
-// Specs v125.0.0: one map marker per place (D-393, D-395) and the data requests to confirm (D-394).
+// Specs v125.0.0: one map marker per place and the data requests to confirm.
 // Against a scripted API (no network).
 import { describe, expect, it } from 'vitest';
 import { scripted } from './scripted.js';

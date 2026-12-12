@@ -80,7 +80,7 @@ export function checkText(text: string): string {
 /** Where a media goes (MediaDestination), and for a post the universe of its posting address (none: the personal space). */
 export type MediaTarget = { destination: 'POST' | 'DIRECT_MESSAGE' | 'GROUP_MESSAGE' | 'CHANNEL_MESSAGE' | 'THEME' | 'UNIVERSE_BANNER' | 'UNIVERSE_IMAGE'; address?: string | null; post?: 'post' | 'reply' | 'quote' };
 
-/** The media destination of [target] on native-sulfur, and its scope (a universe's id) or its posting address (a post's: no lookup, the universe need not exist). */
+/** The media destination of [target] on the server, and its scope (a universe's id) or its posting address (a post's: no lookup, the universe need not exist). */
 async function sulfurTarget(ctx: Context, target: MediaTarget): Promise<{ destination: SulfurDestination; scope: string | null; address: string | null }> {
   switch (target.destination) {
     case 'POST': {
@@ -94,14 +94,14 @@ async function sulfurTarget(ctx: Context, target: MediaTarget): Promise<{ destin
   }
 }
 
-/** A media sent to native-sulfur (src/sulfur/media.ts) for [target]. */
+/** A media sent to the server (src/sulfur/media.ts) for [target]. */
 async function sulfurMedia(ctx: Context, file: { path: string; name: string; type: string; bytes: number }, kind: SulfurKind, target: MediaTarget, choice?: LicenseChoice): Promise<string> {
   if (choice) throw notServed('a media license (--license)', 'no media license is declared at upload there yet');
   const { destination, scope, address } = await sulfurTarget(ctx, target);
   return sulfurUpload(ctx, file, kind, destination, scope, address);
 }
 
-// ---- Media licenses (specs v101.8.0, D-309, media-licenses.feature) ----
+// ---- Media licenses (specs v101.8.0, media-licenses.feature) ----
 
 /** The media licenses of a video of a post, a reply or a quote (MediaLicense). */
 export const MEDIA_LICENSES = ['CC0', 'CC_BY', 'CC_BY_SA', 'PUBLIC_DOMAIN', 'OWN_WORK_ALL_RIGHTS'] as const;
@@ -137,13 +137,13 @@ export function actsAsDelegatedAgent(ctx: Context): boolean {
  * --license and --attribution checked as the platform checks them, before anything is sent: a media license for
  * the video of a post, a reply or a quote only, an attribution with a media license only (MEDIA_LICENSE_NOT_ALLOWED);
  * at most 200 visible characters (MEDIA_ATTRIBUTION_TOO_LONG); required for CC BY and CC BY-SA
- * (MEDIA_ATTRIBUTION_REQUIRED). A delegated agent's video needs none: native-sulfur takes no license at upload yet.
+ * (MEDIA_ATTRIBUTION_REQUIRED). A delegated agent's video needs none: the server takes no license at upload yet.
  */
 export function checkLicense(_ctx: Context, given: { license?: string; attribution?: string }, hasVideo: boolean): LicenseChoice | undefined {
   const attribution = given.attribution?.trim() || undefined;
   if (given.license === undefined) {
     if (attribution) throw usageError('MEDIA_LICENSE_NOT_ALLOWED', 'An attribution goes with a media license: give --license too');
-    // native-sulfur takes no media license at upload yet (sulfurMedia refuses one): a delegated agent posts its video
+    // The server takes no media license at upload yet (sulfurMedia refuses one): a delegated agent posts its video
     // without it there, or it could post none (docs/sulfur.md § Agents).
     return undefined;
   }
@@ -196,7 +196,7 @@ export async function uploadAvatar(ctx: Context, image: CheckedImage): Promise<s
   return id;
 }
 
-/** A course document or a post document (specs v87.5.0, D-268): a PDF of 20 MB at most, or a markdown text of 200 KB at most. */
+/** A course document or a post document (specs v87.5.0): a PDF of 20 MB at most, or a markdown text of 200 KB at most. */
 export const DOCUMENT_TYPES: Record<string, { type: string; max: number }> = { '.pdf': { type: 'application/pdf', max: 20 * 1024 * 1024 }, '.md': { type: 'text/markdown', max: 200 * 1024 }, '.markdown': { type: 'text/markdown', max: 200 * 1024 } };
 export type CheckedDocument = { path: string; name: string; type: string; bytes: number };
 export function checkDocument(ctx: Context, path: string): CheckedDocument {

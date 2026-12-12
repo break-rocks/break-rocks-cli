@@ -1,5 +1,5 @@
-// Live videos (D-890, D-897; lot C1): lives start (the ingest of an encoder written once, only when the server answers
-// it), end, list, following, watch (each change until the end) and allowance, on a scripted native-sulfur.
+// Live videos (lot C1): lives start (the ingest of an encoder written once, only when the server answers
+// it), end, list, following, watch (each change until the end) and allowance, on a scripted the server.
 import { describe, expect, it } from 'vitest';
 import { last } from './helpers.js';
 import { scripted, UUID_V7 } from './scripted.js';
