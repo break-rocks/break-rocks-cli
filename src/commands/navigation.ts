@@ -4,10 +4,10 @@
 // default; the position only while shared elsewhere). A delegated agent reads and changes them for its human as the
 // platform allows.
 import { apiCommand } from '../api/command.js';
-import { SCHEMA } from '../api/schema.generated.js';
+import { SERVED } from '../api/graphql.js';
 
 /** Every field of SettingsInput but [keep], hidden from a command that changes one setting. */
-export const settingsBut = (...keep: string[]) => Object.keys(SCHEMA.types.SettingsInput?.f ?? {}).filter((f) => !keep.includes(f)).map((f) => `input.${f}`);
+export const settingsBut = (...keep: string[]) => Object.keys(SERVED.fieldsOf('SettingsInput')).filter((f) => !keep.includes(f)).map((f) => `input.${f}`);
 
 const VIEWS: Record<string, string> = { map: 'MAP', now: 'NOW', 'my-experiences': 'MY_EXPERIENCES', 'last-view': 'LAST_VIEW' };
 const VIEW_WORDS: Record<string, string> = { MAP: 'Map (Explore)', NOW: 'Now', MY_EXPERIENCES: 'My experiences', LAST_VIEW: 'the last view open' };

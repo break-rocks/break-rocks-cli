@@ -5,40 +5,48 @@
 // invite it.
 import { apiCommand } from '../api/command.js';
 import type { Context } from '../context.js';
-import { usageError } from '../errors.js';
+import { platformRefusal, usageError } from '../errors.js';
 import { checkImage, uploadAvatar } from '../media.js';
 import { pageText } from './shared.js';
 import type { Command } from '../registry.js';
-import { object, openObject, str } from '../schema.js';
-import { api } from '../session.js';
-import { sulfurHint } from '../sulfur/former-api.js';
+import { bool, object, str } from '../schema.js';
+import { join } from 'node:path';
+import { rmSync } from 'node:fs';
+import { readJson, writePrivate } from '../config.js';
+import { outputSchema, selection } from '../api/graphql.js';
+import { readSulfurSession, sulfurApi, sulfurAuthPost } from '../sulfur/session.js';
 
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-type Profile = { id?: string; handle?: string; displayName?: string; bio?: string | null; links?: { label?: string | null; url: string }[] };
+type Profile = { id?: string; handle?: string; name?: string | null; bio?: string | null; links?: { label?: string | null; url: string }[] };
 const profileText = (r: unknown) => {
   const p = r as Profile | null;
   if (!p) return '(none)';
-  return [`@${p.handle ?? '?'}  ${p.displayName ?? ''}`, ...(p.bio ? [p.bio] : []), ...(p.links ?? []).map((l) => `link: ${l.label ? `${l.label} ` : ''}${l.url}`)].join('\n');
+  return [`@${p.handle ?? '?'}  ${p.name ?? ''}`, ...(p.bio ? [p.bio] : []), ...(p.links ?? []).map((l) => `link: ${l.label ? `${l.label} ` : ''}${l.url}`)].join('\n');
 };
 
 export const meProfileShow: Command<Record<string, never>, Profile> = {
-  name: 'me profile show', summary: 'Show the account profile: handle, display name, bio, links', api: 'me',
+  name: 'me profile show', summary: 'Show the profile card: handle, name, bio, links', api: 'me',
   examples: ['breakrocks me profile show', 'breakrocks me profile show --json'],
   input: object({}),
-  output: openObject({ id: str('The account'), handle: str('Its handle'), displayName: str('Its display name'), bio: { type: ['string', 'null'], description: 'Its bio' } }),
-  run: async (ctx) => (await api<{ me: Profile }>(ctx, '{ me { id handle displayName bio links { label url } } }')).me,
+  output: outputSchema('Card!', 1),
+  run: async (ctx) => (await sulfurApi<{ me: { card: Profile } }>(ctx, `{ me { card ${selection('Card', 1)} } }`)).me.card,
   text: profileText, quiet: (p) => p.id,
 };
 
 export const meProfileSet = apiCommand({
-  name: 'me profile set', summary: 'Change the profile: display name, bio, links, avatar, AI description, organization name (updateProfile; --avatar-file: an image sent first)',
-  description: 'Only the fields given change. --links: [{ "label", "url" }] (JSON), the whole list. --avatar-file: a JPEG, PNG or WebP image sent with requestAvatarUpload, then set as the avatar; --clear AVATAR removes it.',
-  kind: 'mutation', op: 'updateProfile', hide: ['expected'], dry: true,
-  descriptions: { displayName: 'The display name', bio: 'The bio', links: 'The links: [{ "label", "url" }] (JSON)', avatar: 'The upload id of an avatar already sent', aiDescription: 'The description shown as made by AI', organizationName: 'The organization name', clear: 'Parts to remove (AVATAR)' },
-  extra: { avatarFile: { type: 'string', description: 'An image file for the avatar: JPEG, PNG or WebP, 10 MB at most' } },
+  name: 'me profile set', summary: 'Change the profile: display name, bio, links, avatar (updateProfile; --avatar-file: an image sent first)',
+  description: 'Only the fields given change; the answer is the card of the account. --links: [{ "label", "url" }] (JSON), the whole list. --avatar-file: a JPEG, PNG or WebP image sent first, then set as the avatar; --clear AVATAR removes it (BIO, DISPLAY_NAME empty them).',
+  kind: 'mutation', op: 'updateProfile', dry: true, rename: { 'input.name': 'displayName' },
+  descriptions: { displayName: 'The display name', bio: 'The bio', links: 'The links: [{ "label", "url" }] (JSON)', avatar: 'The upload id of an avatar already sent' },
+  extra: { avatarFile: { type: 'string', description: 'An image file for the avatar: JPEG, PNG or WebP, 10 MB at most' }, clear: { type: 'array', items: { type: 'string', enum: ['AVATAR', 'BIO', 'DISPLAY_NAME'] }, description: 'Parts to remove (AVATAR, BIO, DISPLAY_NAME)' } },
   prepare: async (i, ctx: Context) => {
-    const { avatarFile, ...rest } = i;
+    const { avatarFile, clear, ...rest } = i;
+    for (const part of (clear as string[] | undefined) ?? []) {
+      if (part === 'AVATAR') rest.avatar = null;
+      else if (part === 'BIO') rest.bio = '';
+      else if (part === 'DISPLAY_NAME') rest.displayName = '';
+    }
     if (avatarFile === undefined) return rest;
     if (rest.avatar !== undefined) throw usageError('INVALID_INPUT', '--avatar or --avatar-file, one of them');
     const image = checkImage(ctx, String(avatarFile), undefined, undefined, AVATAR_TYPES);
@@ -61,20 +69,49 @@ export const meHandleChange = apiCommand({
 });
 
 
-export const meEmailChange = apiCommand({
-  name: 'me email change', summary: 'Ask to change the email address: a code is sent to the new one (requestEmailChange)', kind: 'mutation', op: 'requestEmailChange', positionals: ['email'],
-  description: 'On the server: a fresh sign-in (within 10 minutes) is needed; an account signed in by e-mail gets a second code at its former address (me email confirm --former-code).',
-  descriptions: { email: 'The new email address', challenge: 'The answer to a challenge, when the platform asks for one', locale: 'The language of the email (BCP 47)' },
-  text: (r) => (r === true ? 'code sent: breakrocks me email confirm <code>' : 'nothing changed'),
+// ---- The change of the e-mail address: the auth routes of the server, on a fresh sign-in (10 minutes at most) ----
+
+/** The change started by this profile (`me email change`), for `me email confirm`: the server keeps one pending 10 minutes. */
+type PendingChange = { email: string; accountId: string; startedAt: number; confirmFormer: boolean };
+const EMAIL_CHANGE_MS = 10 * 60_000;
+const changeFile = (ctx: Context) => join(ctx.store.dir, 'sessions', `${ctx.profileName}.sulfur-email-change.json`);
+const signedInId = (ctx: Context): string => {
+  const s = readSulfurSession(ctx);
+  if (!s) throw platformRefusal('SIGN_IN_REQUIRED', 'Not signed in on the server');
+  return s.accountId;
+};
+
+export const meEmailChange: Command<{ email: string }, boolean> = {
+  name: 'me email change', summary: 'Ask to change the email address: a code is sent to the new one (POST /auth/email/change/start)',
+  description: 'A fresh sign-in (within 10 minutes) is needed; an account signed in by e-mail gets a second code at its former address (me email confirm --former-code).',
   examples: ['breakrocks me email change new@example.com'],
-});
-export const meEmailConfirm = apiCommand({
-  name: 'me email confirm', summary: 'Confirm the change of the email address with the code received (confirmEmailChange)', kind: 'mutation', op: 'confirmEmailChange', positionals: ['code'], descriptions: { code: 'The code received at the new address' },
-  description: 'On the server: the change started by me email change from this profile within 10 minutes, on a fresh sign-in; an account signed in by e-mail gets a second code at its former address: --former-code.',
-  extra: { formerCode: { type: 'string', description: 'The code sent to the former address, when the change asks for it' } },
-  prepare: (i, ctx: Context) => { const { formerCode, ...rest } = i; sulfurHint(ctx, 'codeOld', typeof formerCode === 'string' ? formerCode.trim() : undefined); return rest; },
-  text: (r) => (r === true ? 'email address changed' : 'nothing changed'), examples: ['breakrocks me email confirm 123456', 'breakrocks me email confirm 12345678 --former-code 87654321'],
-});
+  input: object({ email: str('The new email address') }, ['email']), output: bool('A code was sent'), args: { positionals: ['email'] },
+  run: async (ctx, i) => {
+    const email = i.email.trim();
+    const out = await sulfurAuthPost(ctx, '/auth/email/change/start', { newEmail: email }, 'The change of the e-mail address');
+    const confirmFormer = out.confirmFormer === true;
+    writePrivate(changeFile(ctx), JSON.stringify({ email, accountId: signedInId(ctx), startedAt: ctx.now(), confirmFormer } satisfies PendingChange));
+    if (confirmFormer) ctx.progress('A second code was sent to the former address: breakrocks me email confirm <code> --former-code <code of the former address>');
+    return true;
+  },
+  text: (r) => (r ? 'code sent: breakrocks me email confirm <code>' : 'nothing changed'),
+};
+export const meEmailConfirm: Command<{ code: string; formerCode?: string }, boolean> = {
+  name: 'me email confirm', summary: 'Confirm the change of the email address with the code received (POST /auth/email/change/verify)',
+  description: 'The change started by me email change from this profile within 10 minutes, on a fresh sign-in; an account signed in by e-mail gets a second code at its former address: --former-code.',
+  examples: ['breakrocks me email confirm 123456', 'breakrocks me email confirm 12345678 --former-code 87654321'],
+  input: object({ code: str('The code received at the new address'), formerCode: str('The code sent to the former address, when the change asks for it') }, ['code']), output: bool('The address changed'), args: { positionals: ['code'] },
+  run: async (ctx, i) => {
+    const pending = readJson<PendingChange>(changeFile(ctx));
+    if (!pending || pending.accountId !== signedInId(ctx) || ctx.now() - pending.startedAt > EMAIL_CHANGE_MS) throw usageError('EMAIL_CHANGE_NOT_STARTED', 'No change of the e-mail address started by this profile within 10 minutes: breakrocks me email change <new address>');
+    const codeOld = i.formerCode?.trim();
+    if (pending.confirmFormer && !codeOld) throw usageError('FORMER_CODE_REQUIRED', 'The former address got a code too: breakrocks me email confirm <code> --former-code <code of the former address>');
+    await sulfurAuthPost(ctx, '/auth/email/change/verify', { newEmail: pending.email, codeNew: i.code.trim(), ...(codeOld ? { codeOld } : {}) }, 'The confirmation of the e-mail address');
+    rmSync(changeFile(ctx), { force: true });
+    return true;
+  },
+  text: (r) => (r ? 'email address changed' : 'nothing changed'),
+};
 
 export const meDelete = apiCommand({
   name: 'me delete', summary: 'Ask to delete the account: a confirmation link is sent by email (requestAccountDeletion; --handle: the handle typed again)',
@@ -86,13 +123,19 @@ export const meDelete = apiCommand({
   text: (r) => { const d = r as { expiresAt?: string } | null; return d ? `confirmation sent by email, valid until ${d.expiresAt}` : '(none)'; },
   examples: ['breakrocks me delete alice --yes'],
 });
-export const meDeleteConfirm = apiCommand({
-  name: 'me delete confirm', summary: 'Delete the account with the token of the confirmation email (confirmAccountDeletion)', kind: 'mutation', op: 'confirmAccountDeletion', positionals: ['token'], descriptions: { token: 'The token of the confirmation email' },
-  description: 'On the server there is no e-mailed token: me delete on a fresh sign-in is the deletion itself; this reads it back (when it takes effect), the token ignored.',
-  confirm: () => 'Delete the account? It disappears after the grace period.',
-  text: (r) => { const d = r as { deletedAt?: string; disappearsAt?: string } | null; return d ? `deleted ${d.deletedAt}, disappears ${d.disappearsAt}` : '(none)'; },
-  examples: ['breakrocks me delete confirm <token> --yes'],
-});
+type Deletion = { requestedAt: string; effectiveAt: string; expiresAt?: string; successors?: unknown[] };
+export const meDeleteConfirm: Command<{ token?: string }, Deletion> = {
+  name: 'me delete confirm', summary: 'The deletion of the account asked by me delete, read back: when it takes effect (me.deletion)', api: 'me',
+  description: 'There is no e-mailed token: me delete on a fresh sign-in is the deletion itself, in its recovery window until effectiveAt. A token given is ignored. ACCOUNT_DELETION_NOT_REQUESTED when none was asked.',
+  examples: ['breakrocks me delete confirm'],
+  input: object({ token: str('Ignored: there is no e-mailed token') }), output: outputSchema('AccountDeletion!', 1), args: { positionals: ['token'] },
+  run: async (ctx) => {
+    const deletion = (await sulfurApi<{ me: { deletion: Deletion | null } }>(ctx, `{ me { deletion ${selection('AccountDeletion', 1)} } }`)).me.deletion;
+    if (!deletion) throw platformRefusal('ACCOUNT_DELETION_NOT_REQUESTED', 'No deletion asked: breakrocks me delete <handle> (on a fresh sign-in) is the deletion itself');
+    return deletion;
+  },
+  text: (d) => `deletion asked ${d.requestedAt}, takes effect ${d.effectiveAt}`,
+};
 
 type DataRequest = { id: string; kind: string; status: string; scope?: string | null; requestedAt?: string; dueAt?: string; cancellableUntil?: string | null; confirmBy?: string | null; parts?: unknown[] | null };
 const dataRequestLine = (d: DataRequest) => `${d.id}  ${d.kind}${d.scope ? ` ${d.scope}` : ''}  ${d.status}  asked ${d.requestedAt ?? '-'}  due ${d.dueAt ?? '-'}${d.cancellableUntil ? `  cancellable until ${d.cancellableUntil}` : ''}${d.status === 'AWAITING_CONFIRMATION' || d.confirmBy ? `  confirm by ${d.confirmBy ?? '-'}` : ''}${d.status === 'NOT_CONFIRMED' ? '  not confirmed: closed without running' : ''}${d.parts?.length ? `  ${d.parts.length} part(s)` : ''}`;

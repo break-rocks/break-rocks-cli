@@ -182,7 +182,7 @@ export function fakePlatform(options: { now: () => number }) {
     }
     if (q.includes('delegatedAgents')) return json(200, { data: { delegatedAgents: [...agents.values()].filter((a) => a.operatorId === op.id).map(agentView) } });
     const data: Record<string, unknown> = {};
-    // me through the server's accounts(ids) (the CLI's adapter): the operator's account.
+    // me through the server's accounts(ids): the operator's account.
     if (q.includes('accounts(')) data.accounts = ((v.ids as string[] | undefined) ?? []).map((id) => (id === op.id ? { id: op.id, kind: 'operator', handle: op.handle, displayName: op.handle, organizationName: null, own: { legalSpace: 'fra', paidTier: null, paidUntil: op.paidUntil, fullAgeConfirmedAt: '2026-10-23', minimumAgeCheckedAt: null } } : null));
     if (/\bme\b/.test(q)) data.me = { id: op.id, tier: 'free', card: { handle: op.handle, name: null }, kind: 'operator', handle: op.handle, displayName: op.handle, organizationName: null, own: { legalSpace: 'fra', paidTier: null, paidUntil: op.paidUntil, fullAgeConfirmedAt: '2026-10-23', minimumAgeCheckedAt: null } };
     // A delegated agent reads its own restrictions; null for anyone else.

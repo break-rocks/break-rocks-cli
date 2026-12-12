@@ -199,20 +199,20 @@ export const gemsTopup: Command<TopUpInput, unknown> = {
 export const gemsOffer = apiCommand({
   name: 'gems offer', summary: 'The gem ladder, the gem top-ups and my gem balance',
   description: 'gemOffer: the twelve gems and their prices in the currency of the gem balance (the billing country before the first top-up), the gem top-ups, the amount above which a gem is confirmed and may be paid in one payment, the gem balance. GEMS_NOT_OPEN, PROVIDER_NOT_AVAILABLE, COUNTRY_NOT_SERVED, CURRENCY_NOT_SUPPORTED.',
-  kind: 'query', op: 'gemOffer', served: GEMS, hide: ['store'], select: OFFER, text: offerText,
+  kind: 'query', op: 'gemOffer', schema: GEMS, hide: ['store'], select: OFFER, text: offerText,
   examples: ['breakrocks gems offer', 'breakrocks gems offer --json'],
 });
 
 export const gemsBalance = apiCommand({
   name: 'gems balance', summary: 'My gem balance and gem spending limit',
   description: 'myGemBalance: what it holds (real currency, for gems only, never transferable nor withdrawable), the part topped up on the web (refundable) and in the stores, the gems sent this month, the gem spending limit and a change waiting 24 hours.',
-  kind: 'query', op: 'myGemBalance', served: GEMS, select: BALANCE, text: balanceText,
+  kind: 'query', op: 'myGemBalance', schema: GEMS, select: BALANCE, text: balanceText,
   examples: ['breakrocks gems balance', 'breakrocks gems balance --json'],
 });
 
 export const gemsSent = apiCommand({
   name: 'gems sent', summary: 'The gems I sent, the newest first',
-  description: 'myGemsSent: 1 to 50 a page (20 by default); --all follows the pages.', kind: 'query', op: 'myGemsSent', served: GEMS, select: `{ items ${GEM} next }`, text: pageText(gemLine),
+  description: 'myGemsSent: 1 to 50 a page (20 by default); --all follows the pages.', kind: 'query', op: 'myGemsSent', schema: GEMS, select: `{ items ${GEM} next }`, text: pageText(gemLine),
   examples: ['breakrocks gems sent', 'breakrocks gems sent --all --json'],
 });
 
@@ -232,7 +232,7 @@ export function statementText(r: unknown): string {
 export const gemsStatement = apiCommand({
   name: 'gems statement', summary: 'My gem statement of a month',
   description: 'myGemStatement: a month (YYYY-MM, UTC), ready on the 1st of the next month (none before): topped up, paid in one payment, the gems sent and to whom (100 broadcasters at most), refunded, the gem balance at its end, and its document and table (links of 15 minutes).',
-  kind: 'query', op: 'myGemStatement', served: GEMS, positionals: ['month'], descriptions: { month: 'The month, YYYY-MM (UTC)' },
+  kind: 'query', op: 'myGemStatement', schema: GEMS, positionals: ['month'], descriptions: { month: 'The month, YYYY-MM (UTC)' },
   select: '{ month currency toppedUp onePayments gemCount sent broadcasterCount refunded balanceAtEnd byBroadcaster { broadcaster { id handle } gemCount amount } downloads { url expiresAt } }',
   text: statementText, examples: ['breakrocks gems statement 2026-11', 'breakrocks gems statement 2026-11 --json'],
 });

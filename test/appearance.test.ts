@@ -39,7 +39,7 @@ describe('the tags of a universe', () => {
   it('sets and clears the tag conventions, reads the suggestions and the view of a universe and a tag', async () => {
     const { h, calls } = scripted({
       setUniverseTagConventions: (v: Record<string, unknown>) => ({ name: '%paris', tagConventions: v.tags }), universeTagSuggestions: ['marche', 'velo'],
-      universeTagView: { items: [{ createdAt: '2026-11-08T10:00:00.000Z', universeEvent: null, proposal: null, mapRoute: { id: 'rt1', name: 'Market loop' } }], next: null },
+      universeTagView: { items: [{ createdAt: '2026-11-08T10:00:00.000Z', universeEvent: { id: 'ev1', title: 'Market night' } }], next: null },
     });
     expect(await h.run('universes', 'tags', 'conventions', '%paris', '#marche', 'velo')).toBe(0);
     expect(calls[0].variables).toMatchObject({ universe: '%paris', tags: ['marche', 'velo'] });
@@ -51,7 +51,7 @@ describe('the tags of a universe', () => {
     expect(h.lines.at(-1)).toBe('#marche #velo');
     expect(await h.run('universes', 'tags', 'view', '%paris#market')).toBe(0);
     expect(calls.at(-1)!.variables).toEqual({ universe: '%paris', tag: 'market' });
-    expect(h.lines.at(-1)).toBe('2026-11-08T10:00:00.000Z  route rt1  Market loop');
+    expect(h.lines.at(-1)).toBe('2026-11-08T10:00:00.000Z  event ev1  Market night');
     expect(await h.run('universes', 'tags', 'view', '%paris', 'market', '--json')).toBe(0);
     expect(calls.at(-1)!.variables).toEqual({ universe: '%paris', tag: 'market' });
   });

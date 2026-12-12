@@ -6,7 +6,7 @@
 import { apiCommand } from '../api/command.js';
 import { selection } from '../api/graphql.js';
 import { doneText } from './shared.js';
-import { settingsBut } from './navigation.js';
+import { str } from '../schema.js';
 
 type Entry = { universe: string; parent?: string | null; private?: boolean; visitedAt: string };
 
@@ -38,14 +38,16 @@ export const universesVisit = apiCommand({
   examples: ['breakrocks universes history visit %paris', 'breakrocks universes history visit %paris --dry-run'],
 });
 
-const OTHER_SETTINGS = settingsBut('universeHistoryPaused', 'videoHistoryPaused');
+/** A pause of a history of the account (setReadingPaused: visits, the universe visit history; history, the long videos'). */
+const pause = (kind: 'visits' | 'history', what: string) => ({
+  kind: 'mutation' as const, op: 'setReadingPaused', positionals: ['state'], dry: true as const, fixed: { kind }, hide: ['paused'],
+  extra: { state: str(`on: pause ${what}; off: resume it`, { enum: ['on', 'off'] }) }, require: ['state'],
+  prepare: (i: Record<string, unknown>) => { const { state, ...rest } = i; return { ...rest, paused: state === 'on' }; },
+  text: (r: unknown, i: Record<string, unknown>) => (r === true ? `${what} ${i.state === 'on' ? 'paused' : 'recording'}` : 'nothing changed'),
+});
 export const settingsHistoryPause = apiCommand({
-  name: 'settings history-pause', summary: 'Pause (on) or resume (off) the universe visit history: nothing new is recorded while paused, the entries stay (setSettings)',
-  kind: 'mutation', op: 'setSettings', positionals: ['state'], dry: true,
-  hide: [...OTHER_SETTINGS, 'input.universeHistoryPaused'], extra: { state: { type: 'string', enum: ['on', 'off'], description: 'on: pause the history; off: resume it' } }, require: ['state'],
-  prepare: (i) => { const { state, ...rest } = i; return { ...rest, 'input.universeHistoryPaused': state === 'on' }; },
-  select: '{ universeHistoryPaused }',
-  text: (r) => `visit history ${(r as { universeHistoryPaused?: boolean } | null)?.universeHistoryPaused ? 'paused' : 'recording'}`,
+  name: 'settings history-pause', summary: 'Pause (on) or resume (off) the universe visit history: nothing new is recorded while paused, the entries stay (setReadingPaused visits)',
+  ...pause('visits', 'the visit history'),
   examples: ['breakrocks universes history pause on', 'breakrocks universes history pause off'],
 });
 
@@ -79,11 +81,7 @@ export const videosHistoryClear = apiCommand({
 });
 
 export const settingsVideoHistoryPause = apiCommand({
-  name: 'settings video-history-pause', summary: 'Pause (on) or resume (off) the history of the long videos: nothing new is kept while paused, the entries stay (setSettings)',
-  kind: 'mutation', op: 'setSettings', positionals: ['state'], dry: true,
-  hide: [...OTHER_SETTINGS, 'input.universeHistoryPaused', 'input.videoHistoryPaused'], extra: { state: { type: 'string', enum: ['on', 'off'], description: 'on: pause the history of the long videos; off: resume it' } }, require: ['state'],
-  prepare: (i) => { const { state, ...rest } = i; return { ...rest, 'input.videoHistoryPaused': state === 'on' }; },
-  select: '{ videoHistoryPaused }',
-  text: (r) => `long videos history ${(r as { videoHistoryPaused?: boolean } | null)?.videoHistoryPaused ? 'paused' : 'recording'}`,
+  name: 'settings video-history-pause', summary: 'Pause (on) or resume (off) the history of the long videos: nothing new is kept while paused, the entries stay (setReadingPaused history)',
+  ...pause('history', 'the history of the long videos'),
   examples: ['breakrocks videos history pause on', 'breakrocks videos history pause off'],
 });

@@ -29,7 +29,7 @@ describe('the client headers', () => {
 
   it('are sent on a GraphQL request of the server, the retry after a 429 included', async () => {
     const { fetch, seen } = recorded(respond(429, {}, { 'retry-after': '1' }), respond(200, { data: { ok: 1 } }));
-    await sulfurGraphql(ctxOf(fetch), 'https://api.test', 'tok', '{ ok }');
+    await sulfurGraphql(ctxOf(fetch), 'https://api.test', 'tok', '{ health { ok } }');
     expect(seen.length).toBe(2);
     for (const s of seen) expect(s.headers).toMatchObject({ ...EXPECTED, 'x-authorization': 'Bearer tok', 'content-type': 'application/json' });
   });

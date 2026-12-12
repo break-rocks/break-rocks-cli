@@ -188,3 +188,29 @@ describe('the four figures of a route and the nearby routes', () => {
     expect(empty.h.lines.at(-1)).toBe('(no nearby route)');
   });
 });
+
+// The answer of search follows the schema the server serves: its accounts carry their card, its universes their served
+// fields, never the fields of the former API that the server lacks.
+describe('the output of search follows the served schema', () => {
+  const props = (s: unknown): Record<string, Record<string, unknown>> => {
+    const o = s as Record<string, unknown> | undefined;
+    const x = (o?.anyOf as Record<string, unknown>[] | undefined)?.find((y) => y.properties || y.items) ?? o;
+    return (x?.properties ?? (x?.items as Record<string, unknown> | undefined)?.properties ?? {}) as Record<string, Record<string, unknown>>;
+  };
+  it('its output schema: served results, served accounts', async () => {
+    const { h } = scripted();
+    expect(await h.run('schema', 'search', '--json')).toBe(0);
+    const out = props(last<{ output: unknown }>(h).output);
+    expect(Object.keys(out)).toEqual(expect.arrayContaining(['addresses', 'accounts', 'universes', 'universeResults', 'pages', 'discussions', 'playlists', 'posts', 'postsStatus', 'next']));
+    const account = props(out.accounts);
+    expect(account).toHaveProperty('card');
+    for (const gone of ['delegatedAgent', 'own']) expect(account).not.toHaveProperty(gone);
+  });
+  it('--json writes the served answer as it comes', async () => {
+    const answer = { addresses: ['%paris'], tags: [], accounts: [{ id: 'a1', handle: 'ada', card: { id: 'a1', handle: 'ada', name: 'Ada' } }], universes: [], universeResults: [], pages: [], discussions: [], playlists: [], posts: [], postsStatus: 'OK', next: null };
+    const { h, calls } = scripted({ search: answer });
+    expect(await h.run('search', 'velo paris', '--json')).toBe(0);
+    expect(calls[0].query).not.toContain('delegatedAgent');
+    expect(last(h)).toMatchObject({ addresses: ['%paris'], accounts: [{ handle: 'ada', card: { name: 'Ada' } }] });
+  });
+});

@@ -10,10 +10,10 @@ import { usageError } from '../errors.js';
 import { checkImage, uploadImage, whileProcessing } from '../media.js';
 import type { Command } from '../registry.js';
 import { bool, object, openObject, str } from '../schema.js';
-import { api } from '../session.js';
 import { appearanceText, resolveAppearance, type AppearanceReads, type ResolvedAppearance, type ServedTheme, type ServedUniverse } from '../theme/appearance.js';
 import { SIGNED_LINKS, SIGNED_LINKS_HELP } from '../theme/media-links.js';
 import { listText, pageText, universeAndTag } from './shared.js';
+import { sulfurApi } from '../sulfur/session.js';
 
 /** At most 5 MB for an image of a theme. */
 const MAX_THEME_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -24,7 +24,7 @@ const PALETTE = '{ colors proposedAccent names }';
 async function themeImage(ctx: Context, path: string): Promise<{ id: string; palette: Palette }> {
   const image = checkImage(ctx, path, undefined, MAX_THEME_IMAGE_BYTES);
   const id = await uploadImage(ctx, image, { destination: 'THEME' });
-  const palette = await whileProcessing(ctx, async () => (await api<{ imagePalette: Palette }>(ctx, `query($id: ID!) { imagePalette(mediaId: $id) ${PALETTE} }`, { id })).imagePalette);
+  const palette = await whileProcessing(ctx, async () => (await sulfurApi<{ imagePalette: Palette }>(ctx, `query($id: ID!) { imagePalette(mediaId: $id) ${PALETTE} }`, { id })).imagePalette);
   return { id, palette };
 }
 const paletteText = (r: unknown) => { const p = r as Palette | null; return p ? [`proposed accent: ${p.proposedAccent}`, ...p.colors.map((c, i) => `${c}${p.names?.[i] ? `  ${p.names[i]}` : ''}`)].join('\n') : '(none)'; };
@@ -108,20 +108,20 @@ export const appearanceShow: Command<{ universe: string; signedLinks?: boolean }
   output: openObject({}, 'The appearance resolved: source, trial, accent, character, image, imageShows, layout, sky, logo, palettes, universeColors, typefaces, contrastLevel, proposalsPending, history, signedLinks; each value { value, origin, note? }; each image its links { variant, width, url, expiresAt }'),
   args: { positionals: ['universe'] },
   run: async (ctx, { universe, signedLinks }) => {
-    const base = await api<{ universe: ServedUniverse | null }>(ctx, `query($n: String!) { universe(name: $n) { name exists private field themeRef { universe name version deleted } themeOf themeHeldVersion appearanceApplied { appliedAt appliedBy { handle deleted } proposalId } layoutRef { universe name version } layoutOf image { url widths } imageOf } }`, { n: universe });
+    const base = await sulfurApi<{ universe: ServedUniverse | null }>(ctx, `query($n: String!) { universe(name: $n) { name exists private field themeRef { universe name version deleted } themeOf layoutRef { universe name version } layoutOf image: shownImage { url widths } imageOf } }`, { n: universe });
     const u = base.universe;
-    // A backend before v126.1.0 does not serve appearanceApplied: its null then says nothing (undefined: inferred below).
+    // appearanceApplied is not served: who applied it and when are inferred below.
     if (!u || u.exists === false) throw usageError('UNIVERSE_NOT_FOUND', `No universe ${universe}`, { universe });
     const name = u.name;
     const ref = u.themeRef && !u.themeRef.deleted ? u.themeRef : null;
     const [trials, trialLayout, theme, socle, appliedLayout, history, proposals] = await Promise.all([
-      maybe(api<{ universe: Pick<ServedUniverse, 'themeTrial' | 'myDraftPreview'> | null }>(ctx, `query($n: String!) { universe(name: $n) { themeTrial { draftId document version startedAt endsAt startedBy { handle } imageSlots { page { url urlNight widths widthsNight removed } pageHeader { url urlNight widths widthsNight removed } } } myDraftPreview { draftId version endsAt } } }`, { n: name })),
-      maybe(api<{ universe: { themeTrial: { layout?: string | null } | null } | null }>(ctx, `query($n: String!) { universe(name: $n) { themeTrial { layout } } }`, { n: name })),
-      ref ? maybe(api<{ theme: ServedTheme | null }>(ctx, THEME_QUERY, { u: ref.universe ?? '%root', n: ref.name, in: name })) : Promise.resolve(null),
-      ref ? Promise.resolve(null) : maybe(api<{ theme: ServedTheme | null }>(ctx, THEME_QUERY, { u: '%root', n: 'socle', in: null })),
-      maybe(api<{ appliedLayout: AppearanceReads['appliedLayout'] }>(ctx, `query($u: String!) { appliedLayout(universe: $u) { source of ref { universe name version } } }`, { u: name })),
-      maybe(api<{ universeAppearanceHistory: AppearanceReads['history'] }>(ctx, `query($u: String!) { universeAppearanceHistory(universe: $u) { id setAt live trial accentName theme { universe name version } } }`, { u: name })),
-      u.private ? Promise.resolve(null) : maybe(Promise.all(['APPEARANCE', 'THEME'].map(async (kind) => (await api<{ proposals: { items: NonNullable<AppearanceReads['proposals']> } | null }>(ctx,
+      maybe(sulfurApi<{ universe: Pick<ServedUniverse, 'themeTrial' | 'myDraftPreview'> | null }>(ctx, `query($n: String!) { universe(name: $n) { themeTrial { draftId document version startedAt endsAt startedBy { handle } imageSlots { page { url urlNight widths widthsNight removed } pageHeader { url urlNight widths widthsNight removed } } } myDraftPreview { draftId version endsAt } } }`, { n: name })),
+      maybe(sulfurApi<{ universe: { themeTrial: { layout?: string | null } | null } | null }>(ctx, `query($n: String!) { universe(name: $n) { themeTrial { layout } } }`, { n: name })),
+      ref ? maybe(sulfurApi<{ theme: ServedTheme | null }>(ctx, THEME_QUERY, { u: ref.universe ?? '%root', n: ref.name, in: name })) : Promise.resolve(null),
+      ref ? Promise.resolve(null) : maybe(sulfurApi<{ theme: ServedTheme | null }>(ctx, THEME_QUERY, { u: '%root', n: 'socle', in: null })),
+      maybe(sulfurApi<{ appliedLayout: AppearanceReads['appliedLayout'] }>(ctx, `query($u: String!) { appliedLayout(universe: $u) { source of ref { universe name version } } }`, { u: name })),
+      maybe(sulfurApi<{ universeAppearanceHistory: AppearanceReads['history'] }>(ctx, `query($u: String!) { universeAppearanceHistory(universe: $u) { id setAt live trial accentName theme { universe name version } } }`, { u: name })),
+      u.private ? Promise.resolve(null) : maybe(Promise.all(['APPEARANCE', 'THEME'].map(async (kind) => (await sulfurApi<{ proposals: { items: NonNullable<AppearanceReads['proposals']> } | null }>(ctx,
         `query($u: String!, $k: ProposalKind) { proposals(universe: $u, kind: $k, limit: 50) { items { id title status kind endsAt createdAt author { handle } } } }`, { u: name, k: kind })).proposals?.items ?? []))),
     ]);
     const trial = trials?.universe?.themeTrial ?? null;
@@ -132,7 +132,7 @@ export const appearanceShow: Command<{ universe: string; signedLinks?: boolean }
     };
     // An appearance started from a theme: that theme too, to tell what was changed on top of it.
     const look = resolveAppearance(reads).source.look;
-    if (look) reads.lookTheme = (await maybe(api<{ theme: ServedTheme | null }>(ctx, THEME_QUERY, { u: look.universe ?? '%root', n: look.name, in: null })))?.theme ?? null;
+    if (look) reads.lookTheme = (await maybe(sulfurApi<{ theme: ServedTheme | null }>(ctx, THEME_QUERY, { u: look.universe ?? '%root', n: look.name, in: null })))?.theme ?? null;
     const resolved = resolveAppearance(reads);
     return signedLinks ? { ...resolved, signedLinks: SIGNED_LINKS } : resolved;
   },
@@ -159,12 +159,12 @@ export const universesTagsSuggestions = apiCommand({
   name: 'universes tags suggestions', summary: 'The suggested free tags of a universe, 20 at most: its tag conventions first, then the most used of the last 30 days (universeTagSuggestions)', kind: 'query', op: 'universeTagSuggestions', positionals: ['universe'],
   text: (r) => (Array.isArray(r) && r.length ? r.map((t) => `#${String(t)}`).join(' ') : '(none)'), examples: ['breakrocks universes tags suggestions %paris'],
 });
-type TagObject = { createdAt: string; universeEvent?: { id: string; title?: string } | null; proposal?: { id: string; title?: string } | null; mapRoute?: { id: string; name?: string } | null };
+type TagObject = { createdAt: string; universeEvent?: { id: string; title?: string } | null };
 export const universesTagsView = apiCommand({
-  name: 'universes tags view', summary: 'The view of a universe and a tag (%paris#market): its events, proposals and universe routes with the tag, the newest first (universeTagView; its posts: posts list %paris#market)', kind: 'query', op: 'universeTagView', positionals: ['universe', 'tag'], hide: ['tag'],
+  name: 'universes tags view', summary: 'The view of a universe and a tag (%paris#market): its events with the tag, the newest first (universeTagView; its posts: posts list %paris#market)', kind: 'query', op: 'universeTagView', positionals: ['universe', 'tag'], hide: ['tag'],
   extra: { tag: str('The tag, when not in the universe') }, descriptions: { universe: 'The universe and the tag, %paris#market (or the universe, then the tag)' },
   prepare: (i) => ({ ...i, ...universeAndTag(String(i.universe), i.tag as string | undefined) }),
-  select: '{ items { createdAt universeEvent { id title startsAt } proposal { id title status } mapRoute { id name } } next }',
-  text: pageText((o: TagObject) => `${o.createdAt}  ${o.universeEvent ? `event ${o.universeEvent.id}  ${o.universeEvent.title ?? ''}` : o.proposal ? `proposal ${o.proposal.id}  ${o.proposal.title ?? ''}` : o.mapRoute ? `route ${o.mapRoute.id}  ${o.mapRoute.name ?? ''}` : '-'}`),
+  select: '{ items { createdAt universeEvent { id title startAt } } next }',
+  text: pageText((o: TagObject) => `${o.createdAt}  ${o.universeEvent ? `event ${o.universeEvent.id}  ${o.universeEvent.title ?? ''}` : '-'}`),
   examples: ['breakrocks universes tags view %paris#market', 'breakrocks universes tags view %paris market --all --json'],
 });

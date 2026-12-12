@@ -2,7 +2,7 @@
 // command): the search, the clip feed and its tabs, the interest profile (shown, added to, fields chosen, forgotten),
 // the tags engaged with, what one is not interested in; and the reading left: a thread, the reposts of a post, the
 // replies of an account, a link preview, whether one follows an address, who may reply to a post, one's map avatar.
-import { apiCommand } from '../api/command.js';
+import { accountIdOf, apiCommand } from '../api/command.js';
 import { selection } from '../api/graphql.js';
 import { usageError } from '../errors.js';
 import type { JsonSchema } from '../schema.js';
@@ -118,9 +118,15 @@ export const postsReplyPolicy = apiCommand({
   text: (r) => (r ? postLine(r as PostLine) : '(none)'), examples: ['breakrocks posts reply-policy <post id> mentioned'],
 });
 export const accountsReplies = apiCommand({ name: 'accounts replies', summary: 'The replies of an account, the newest first, those you may read (replies)', kind: 'query', op: 'replies', positionals: ['accountId'], rename: { accountId: 'account' }, descriptions: { account: 'The account: @handle or its id' }, text: pageText(postLine), examples: ['breakrocks accounts replies @alice'] });
+type Relation = { accountId: string; follows: boolean; universes: string[]; blocked: boolean; blockedBy: boolean; muted: boolean; connected: boolean };
 export const accountsIsFollowing = apiCommand({
-  name: 'accounts is-following', summary: 'Whether you follow an address: an account, an account in a universe, a universe (isFollowing)', kind: 'query', op: 'isFollowing', positionals: ['address'], descriptions: { address: 'The address (@bob, @bob%paris, %paris)' },
-  text: (r) => (r === true ? 'following' : r === false ? 'not following' : '(none)'), examples: ['breakrocks accounts is-following @alice', 'breakrocks accounts is-following %paris'],
+  name: 'accounts is-following', summary: 'Whether you follow an account, everywhere or in some universes: its relation with you (relations)', kind: 'query', op: 'relations', positionals: ['account'], hide: ['ids'],
+  description: 'The relation of the account with you: follows (and the universes of a follow scoped to some, none for a follow everywhere), blocked, blockedBy, muted, connected.',
+  extra: { account: { type: 'string', description: 'The account: @handle or its id' } }, require: ['account'],
+  prepare: async (i, ctx) => { const { account, ...rest } = i; return { ...rest, ids: [await accountIdOf(ctx, String(account))] }; },
+  map: (d) => ((d as Relation[] | null) ?? [])[0] ?? null,
+  text: (r) => { const x = r as Relation | null; return !x ? '(none)' : !x.follows ? 'not following' : x.universes.length ? `following in ${x.universes.join(', ')}` : 'following everywhere'; },
+  examples: ['breakrocks accounts is-following @alice', 'breakrocks accounts is-following @alice --json'],
 });
 export const mapAvatar = apiCommand({ name: 'map avatar', summary: 'Your map avatar: its parts (myMapAvatar; choosing and buying parts are not served yet)', kind: 'query', op: 'myMapAvatar', examples: ['breakrocks map avatar --json'] });
 

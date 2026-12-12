@@ -7,12 +7,12 @@ import { cliRefusal, usageError } from '../errors.js';
 import { localPath } from '../local-files.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
-import { api } from '../session.js';
 import { FIELDS, IMAGE_SHOWS, SKIES, checkTheme, fileFor, imageRefs, imagesBeside, isFileReference, type CheckReport } from '../theme/check.js';
 import { LANGUAGES, themePrompt, type PromptResult } from '../theme/prompt.js';
 import { APPROVED_TYPEFACES } from '../theme/typefaces.js';
 import { documentOf, isZipName, openArchive } from '../theme/bundle.js';
 import { isSystemFile, readZip, writeZip, zipEntryBytes } from '../theme/zip.js';
+import { sulfurApi } from '../sulfur/session.js';
 
 function readText(path: string): string {
   if (!existsSync(path) || !statSync(path).isFile()) throw usageError('FILE_NOT_FOUND', `No file ${path}`, { path });
@@ -179,7 +179,7 @@ export const themeTypefaces: Command<{ online?: boolean }, TypefacesResult> = {
   output: openObject({ source: str('shipped or platform'), typefaces: list('The typefaces', openObject({ name: str('Name'), category: str('Category'), scripts: list('Scripts'), license: str('License') })), onlyShipped: list('Shipped, not approved by the platform'), onlyPlatform: list('Approved by the platform, not shipped: update the CLI') }),
   run: async (ctx, { online }) => {
     if (!online) return { source: 'shipped', typefaces: APPROVED_TYPEFACES.map((f) => ({ ...f })) };
-    const data = await api<{ approvedTypefaces: { name: string; category: string; scripts: string[]; license: string }[] }>(ctx, '{ approvedTypefaces { name category scripts license } }');
+    const data = await sulfurApi<{ approvedTypefaces: { name: string; category: string; scripts: string[]; license: string }[] }>(ctx, '{ approvedTypefaces { name category scripts license } }');
     const platform = new Set(data.approvedTypefaces.map((f) => f.name));
     const shipped = new Set(APPROVED_TYPEFACES.map((f) => f.name));
     return { source: 'platform', typefaces: data.approvedTypefaces, onlyShipped: [...shipped].filter((n) => !platform.has(n)), onlyPlatform: [...platform].filter((n) => !shipped.has(n)) };

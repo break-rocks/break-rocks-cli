@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Generates src/sulfur/schema.generated.ts from the schema the server serves
 // (schema/sulfur/server.graphql, written by npm run update:sulfur-schema from the server's API_SDL): the compact form of
-// src/api/sdl.ts, read at run time by the seam (src/sulfur/fit.ts) that fits the CLI's documents (API v2, the former API) to what
-// the server serves. Usage: node scripts/gen-sulfur-schema.mjs [--check]
+// src/api/sdl.ts, read at run time by src/api/graphql.ts (the selections, the documents and the JSON Schemas of the
+// commands). Usage: node scripts/gen-sulfur-schema.mjs [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parse } from './gen-schema-lib.mjs';

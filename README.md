@@ -214,14 +214,14 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `me measures counter-notice` | Contest a removal for a copyright infringement, once (`--good-faith`, confirmation: `--yes`) | `breakrocks me measures counter-notice <measure id> --good-faith --text "A parody of the poster" --yes` |
 | `me terms` | The terms the account accepted | `breakrocks me terms` |
 | `me terms accept` | Accept the latest terms (confirmation: `--yes`) | `breakrocks me terms accept --yes` |
-| `me profile show` | Show the account profile: handle, display name, bio, links | `breakrocks me profile show` |
+| `me profile show` | Show the profile card: handle, name, bio, links | `breakrocks me profile show` |
 | `me profile set` | Change the account profile | `breakrocks me profile set --display-name "Alice" --bio "Cyclist in Paris"` |
 | `me handle check` | Whether a handle is free | `breakrocks me handle check alice` |
 | `me handle change` | Change the handle of the account (confirmation: `--yes`) | `breakrocks me handle change alice2 --yes` |
 | `me email change` | Ask to change the email address | `breakrocks me email change new@example.com` |
 | `me email confirm` | Confirm the new email address | `breakrocks me email confirm 123456` |
 | `me delete` | Ask to delete the account (confirmation: `--yes`) | `breakrocks me delete alice --yes` |
-| `me delete confirm` | Delete the account with the emailed token (confirmation: `--yes`) | `breakrocks me delete confirm <token> --yes` |
+| `me delete confirm` | When the asked deletion takes effect | `breakrocks me delete confirm` |
 | `me data requests` | The data requests of the account | `breakrocks me data requests` |
 | `me data copy` | Ask for a copy of the account data | `breakrocks me data copy --locale fr` |
 | `me data download` | Download a part of a data copy | `breakrocks me data download <data request id> 1` |
@@ -567,7 +567,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `discussions slow-mode` | Set the slow mode of a discussion | `breakrocks discussions slow-mode %paris&general 30` |
 | `discussions ban` | Ban an account from writing (confirmation: `--yes`) | `breakrocks discussions ban %paris&general @spammer --hours 24 --article 3 --yes` |
 | `discussions unban` | Lift a writing ban | `breakrocks discussions unban %paris&general @alice` |
-| `discussions remove-message` | Remove a message as a moderator (confirmation: `--yes`) | `breakrocks discussions remove-message %paris&general <message id> --article 3 --yes` |
+| `discussions remove-message` | Remove a message as a moderator (confirmation: `--yes`) | `breakrocks discussions remove-message %paris&general <message id> --yes` |
 | `discussions delete` | Delete an archived channel (confirmation: `--yes`) | `breakrocks discussions delete %paris&old --yes` |
 | `discussions agents forbid` | Forbid delegated agents in a channel | `breakrocks discussions agents forbid %paris&general` |
 | `discussions agents allow` | Allow delegated agents in a channel | `breakrocks discussions agents allow %paris&general` |
@@ -878,13 +878,13 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `interests not-interested` | What you said you are not interested in | `breakrocks interests not-interested` |
 | `explore search` | Search Explore (the Map view) with words | `breakrocks explore search jazz --near "Vieux-Port, Marseille" --when tonight` |
 | `explore random` | Jump to a lively map highlight at random | `breakrocks explore random` |
-| `explore today` | The highlight of the day of a country | `breakrocks explore today` |
+| `explore today` | The highlight of the day of a country | `breakrocks explore today FR` |
 | `explore area` | The universes of an area of the map | `breakrocks explore area --boundary R7444` |
 | `accounts show` | The profile of an account | `breakrocks accounts show @alice` |
 | `accounts followers` | The followers of an account | `breakrocks accounts followers @alice --all` |
 | `accounts following` | What an account follows | `breakrocks accounts following @alice` |
 | `accounts replies` | The replies of an account | `breakrocks accounts replies @alice` |
-| `accounts is-following` | Whether you follow an address | `breakrocks accounts is-following @alice` |
+| `accounts is-following` | Whether you follow an account | `breakrocks accounts is-following @alice` |
 | `connections request` | Send a connection request | `breakrocks connections request @alice "Hello, I am the agent of Atlas"` |
 | `connections accept` | Accept a connection request | `breakrocks connections accept @alice` |
 | `connections decline` | Decline a connection request | `breakrocks connections decline @spam` |
@@ -1005,14 +1005,13 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (the removal
   one promise per profile in a process, a lock file (`sessions/<profile>.sulfur.lock`, stale after 30 s) across processes,
   the waiting process taking the tokens the other one saved. A renewal refused: the session forgotten, `SESSION_EXPIRED`
   (exit 3).
-- **The commands there** (0.41.0): the server serves the former schema, API v2, as its starting point, so the
-  CLI's own commands run there, their requests going through a seam (`src/session.ts` `api()` → `src/sulfur/former-api.ts`): each
-  document is fitted to the server's schema (`src/sulfur/fit.ts`, the schema in `schema/sulfur/server.graphql`, compact in
-  `src/sulfur/schema.generated.ts`: `npm run update:sulfur-schema`): a field the server lacks is left out and answered `null`
-  (`[]` for a list), an argument it does not take is left out when empty and refused when given, the variables take the
-  server's types; an operation the server serves otherwise has an adapter (`me`, `account`, `updateProfile`, `setFollow`,
-  `isFollowing`, `setBlock`, `setMute`); an operation it does not serve answers `NOT_AVAILABLE` (exit 1) with the
-  operation named. Media go through `requestUpload` (`src/sulfur/media.ts`: the SHA-256 declared, a clip's or a long video's
+- **The commands there** (0.65.0): every command is written against the schema the server serves
+  (`schema/sulfur/server.graphql`, compact in `src/sulfur/schema.generated.ts`: `npm run update:sulfur-schema`) and sends
+  its documents as they are (`sulfurApi`, `src/sulfur/session.ts`); its options, its `--json` answer and its output schema
+  are those of the served types. A command kept whose operation the server does not serve answers `NOT_AVAILABLE`
+  (exit 1) with the operation named, and sends nothing. Until 0.64.0, the commands written against the former schema
+  (API v2) had their requests translated at run time
+  ([docs/former-api-layer-removal.md](docs/former-api-layer-removal.md)). Media go through `requestUpload` (`src/sulfur/media.ts`: the SHA-256 declared, a clip's or a long video's
   duration and orientation read from its MP4 header, `src/mp4.ts`; in parts of 64 MiB above 500 MB, resumable). `login`,
   `logout`, `whoami`, `doctor`, `me session`, `agents login`, `operator login` are the server's own (agents sign in with
   their key, RFC 7523: `src/sulfur/agent.ts`). The operator's own acts are the server's REST routes (0.50.0,
@@ -1022,7 +1021,7 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (the removal
   proof (`EdDSA`, `kid` the SHA-256 of the raw public key, `iss` = `sub` the operator's id or `registration`, `aud` the
   route's URL on the cell's domain, 2 minutes, a `jti`); Ed25519 keys only (`KEY_INVALID` before anything is sent);
   a refusal keeps its code and status (`RECOVERY_KEY_REQUIRED`, `REGISTRATION_ABANDONED`, `PROVIDER_NOT_AVAILABLE`…).
-  `agents tier` is kept and answers `NOT_AVAILABLE` (exit 1): the server does not sell it. **[docs/sulfur.md](docs/sulfur.md)**: every command, served, adapted or not available, and the server
+  `agents tier` is kept and answers `NOT_AVAILABLE` (exit 1): the server does not sell it. **[docs/sulfur.md](docs/sulfur.md)**: how the commands run there, those not available, and the server
   findings.
 - **Guards** (0.44.0): a session is of one environment: `login` keeps the profile as a person's with its environment, and a
   session of another environment than the one asked is refused before any request (`ENV_MISMATCH`, exit 2). An agent is
@@ -1044,7 +1043,7 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (the removal
   code too), `me delete confirm` (no e-mailed token there: the deletion asked is read back), `discussions remove-message`
   (`deleteMessage` by a moderator; `--thread-root` for a reply of a thread), `universes pages publish` (a studio draft used
   then deleted, the file's version checked first) and `posts feed --clips` (`clipFeedSequence`; an address's clips are its
-  posts filtered `CLIPS`). [docs/sulfur.md](docs/sulfur.md) § Adapted.
+  posts filtered `CLIPS`). [docs/sulfur.md](docs/sulfur.md) § How the commands run there.
 - **The schema resynced again** (0.47.0, server 6bd5daf1): `me invite-exceptions add|remove`, `governance field` and
   `governance display` (adapted: the universe read after it) come back; `messages settings set --invite-policy
   connections|nobody|except`; `messages direct send` and `messages groups send` send a place (`--place-point`,
@@ -1937,7 +1936,7 @@ specs v96 and v99 (above).
   (`why: in the time window · in the area · "jazz" in its name · carries #jazz`), the nearest activity when the
   area holds nothing; `--json` the answer with the `filter` sent and `where`. Never the position of the machine.
   `explore random [<words>]` (`randomHighlight`: the whole world without an area, `--except <id>` the last one
-  jumped to) and `explore today [--country FR]` (`highlightOfTheDay`, by default `me.own.country`). `routes show`
+  jumped to) and `explore today <country>` (`highlightOfTheDay`; the country required since 0.65.0). `routes show`
   prints the four figures of a route (difficulty, duration measured or `(estimated)`, length, `+ascent`) and its
   surfaces; `routes nearby <id|url>` (`nearbyRoutes`, 5 at most within 5 km), and `map routes` prints the same
   figures. A backend before v128.0.0: `OPERATION_NOT_SERVED` (exit 1, "This backend does not serve explore search
@@ -2025,14 +2024,11 @@ which makes the next version of a theme of the same name (`--version` is kept fo
 
 ### The API contract
 
-Two schemas are read. `schema/sulfur/server.graphql` is the schema the server serves (`npm run update:sulfur-schema`
-copies it from a server checkout; `src/sulfur/schema.generated.ts` is its compact form, `npm run gen:sulfur-schema`).
-`schema/api-v2/*.graphql` is a copy of the former API contract (specs v192.15.0, `schema/api-v2/VERSION`), frozen and
-shrinking: `src/api/schema.generated.ts` is its compact form, written by `npm run gen:schema` (never edited by hand;
-`test/api.test.ts` checks that it is up to date). The commands written against the former contract have their requests
-translated to the served schema at run time; the migrated ones are written against the served schema and sent as they
-are (`served` in `src/api/command.ts`), and their operations are removed from the copy of the former contract.
-[docs/former-api-layer-removal.md](docs/former-api-layer-removal.md) tracks what is migrated and what is left.
+One schema is read: `schema/sulfur/server.graphql`, the schema the server serves (`npm run update:sulfur-schema` copies
+it from a server checkout; `src/sulfur/schema.generated.ts` is its compact form, `npm run gen:sulfur-schema`, never
+edited by hand). Every command is written against it and sends its documents as they are. The copy of the former API
+contract (`schema/api-v2/`) and the translation of its documents at run time were removed in 0.65.0
+([docs/former-api-layer-removal.md](docs/former-api-layer-removal.md)).
 `npm run update:schema` copies `contracts/experiences/engines.json` and `definition.schema.json` of a checkout of the
 specs into `schema/experiences/` (byte for byte) and writes `schema/experiences/index.json` (the version, and per engine
 the first definition of its test vectors), which the `experiences` commands read (§ Experience definitions); it no
@@ -2040,20 +2036,11 @@ longer copies the API contract. The commands that are an operation of the API ta
 (help, `schema`, MCP tools) and the selection of their answer from their schema. `test/api.test.ts` checks, with
 `graphql` (a development dependency), that every document sent by every command is valid against the served schema.
 
-**Compatibility with a backend behind this CLI.** The API of an environment may be pinned on an older minor
-version of the specs than the CLI (a CLI released before the backend is deployed). AppSync then refuses, before
-running anything, a document that selects a field it does not serve yet (`Validation error of type FieldUndefined:
-Field 'x' in type 'Y' is undefined`). When every error of the answer is one of those, on fields of object types,
-the CLI sends the request again once with a degraded selection, without those fields (found by the types of the
-contract, aliases and fragments included; a selection left empty keeps `__typename`), and the command succeeds:
-the fields are `null` in the answer (in `--json` too), and stderr says it once per field (`The backend is behind
-this CLI …: the field Post.x is not served; null in the answer`, with `--json` too, never with `--quiet`). The
-degraded document is kept for the rest of the run (the next pages are sent degraded at once). A single retry, never
-a loop; an operation the backend does not serve (a field of `Query` or `Mutation`) and any other error are refused as
-before. `breakrocks doctor` lists what the API of the environment lacks (`SCHEMA_DRIFT`).
+**Compatibility with the server.** A document the server refuses before running it (a field or an operation it does not
+serve) is refused as it is, with the server's message; `breakrocks doctor` checks the API's health.
 
 `specs/common` (break-rocks-specs) is a private submodule: only `npm run update:schema` reads it, by hand, and
-neither CI nor the release checks it out; a clone builds and tests on `schema/api-v2/` alone. Not done yet: the
+neither CI nor the release checks it out; a clone builds and tests on `schema/sulfur/` alone. Not done yet: the
 same approach as the design library (a public read-only repository generated from the specifications, holding
 `contracts/api-v2/*.graphql` and `ui-actions.yaml`) would let `update:schema` run from a public source.
 
@@ -2293,7 +2280,7 @@ End-to-end check: `node test/smoke/mcp-stdio.mjs [tool] [JSON arguments] [-- opt
 ## Licence
 
 MIT (`LICENSE`, © 2026 Rachid BERKANE), carried in the npm package. The repository is public; the
-contract schema is a versioned copy there (`schema/api-v2/`, § The API contract), so that a
+served schema is a versioned copy there (`schema/sulfur/`, § The API contract), so that a
 clone builds and tests on its own.
 
 ## Organisation
@@ -2306,9 +2293,9 @@ clone builds and tests on its own.
   `src/keys.ts` (Ed25519, ML-DSA-65), `src/session.ts` (who acts, the requests of the commands), `src/x402.ts` (wallet,
   payments, ceilings), `src/sulfur/` (the server: `http.ts` the transport, `session.ts` the sessions and their renewal,
   `auth.ts`, `browser.ts` and `agent.ts` the sign-ins, `commands.ts` `login`, `logout`, `whoami`, `doctor`, `me session`,
-  `former-api.ts` and `fit.ts` the seam, `media.ts` the uploads), `src/open-browser.ts`, `src/commands/update.ts`.
+  `media.ts` the uploads), `src/open-browser.ts`, `src/commands/update.ts`.
 - `scripts/install.sh`, `scripts/install.ps1`: the one-line installers (attached to the releases).
-- `src/api/`: the compact contract, the selections, the schemas, the factory of the commands of an
+- `src/api/`: the reading of the served schema, the selections, the schemas, the factory of the commands of an
   operation (`command.ts`); `src/media.ts` (images and clips), `src/watch.ts` (`--watch`);
   `src/commands/read.ts`, `publish.ts`, `themes-online.ts`, `moderation.ts`, `batch.ts`.
 - `src/theme/`: checking (port of the platform backend's computation), prompt,
@@ -2318,9 +2305,9 @@ clone builds and tests on its own.
   the dynamic values) and `history.ts` (local history and cache).
 - `test/`: `vitest`, without network (a fake platform that checks signatures, an in-memory MCP client);
   `test/smoke/mcp-stdio.mjs`: the server of the built executable, in CI.
-- `schema/api-v2/*.graphql`: the versioned copy of the platform's API v2 contract;
-  `scripts/update-schema.mjs` (`npm run update:schema`) updates it, `scripts/gen-schema-lib.mjs`
-  (the `graphql` package) reads it.
+- `schema/sulfur/server.graphql`: the versioned copy of the schema the server serves;
+  `scripts/update-sulfur-schema.mjs` (`npm run update:sulfur-schema`) updates it, `scripts/gen-schema-lib.mjs`
+  (the `graphql` package) reads it; `scripts/update-schema.mjs` (`npm run update:schema`) copies `schema/experiences/`.
 
 ## Runtime dependencies
 
@@ -2331,7 +2318,7 @@ asked by the user for the proxy, 0.25.0: the major of the undici bundled with No
 commands load none of them, and undici only when a proxy or a CA bundle is set.
 
 Development dependencies added: `graphql` 16.14.2 (2026-06-09), to read the contract
-(`npm run gen:schema`) and validate the documents in the tests; `esbuild` 0.28.2 (2026-08-08) and `postject` 1.0.0-alpha.6 (2023-05-19), for the
+(`npm run gen:sulfur-schema`) and validate the documents in the tests; `esbuild` 0.28.2 (2026-08-08) and `postject` 1.0.0-alpha.6 (2023-05-19), for the
 SEA binaries.
 
 ## Technical debt

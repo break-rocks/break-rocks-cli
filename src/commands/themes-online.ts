@@ -8,12 +8,10 @@ import { basename, join } from 'node:path';
 import { accountIdOf, apiCommand, pages, refOf } from '../api/command.js';
 import { outputSchema, selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
-import { cliRefusal, usageError } from '../errors.js';
+import { cliRefusal, platformRefusal, usageError } from '../errors.js';
 import { checkImage, uploadImage, whileProcessing } from '../media.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
-import { uuidv7 } from '../ids.js';
-import { api } from '../session.js';
 import { checkTheme, fileFor, imageRefs, imagesBeside, isFileReference, withoutIgnoredImages, type ImageRef } from '../theme/check.js';
 import { isZipName, openArchive } from '../theme/bundle.js';
 import { isSystemFile, writeZip } from '../theme/zip.js';
@@ -21,6 +19,8 @@ import { WIDGET_REGISTRY, checkLayout, kindOfLayout } from '../theme/design.js';
 import { catalogText, commandLine, themeText, withLinks, type CatalogPage, type ThemeServed } from '../theme/listing.js';
 import { SIGNED_LINKS_HELP } from '../theme/media-links.js';
 import { localPath } from '../local-files.js';
+import { sulfurApi } from '../sulfur/session.js';
+import { doneText, notServedCommand } from './shared.js';
 
 const THEME = selection('Theme', 2);
 /** A theme or a layout: %universe/name. */
@@ -49,14 +49,14 @@ export const themesList: Command<ListInput, unknown> = {
     const document = `query($c: UniverseField, $cr: ID, $o: ThemeCatalogOrder, $u: String, $q: String, $v: ThemeVariant, $use: ThemeUse, $g: ThemeCatalogGroup, $wi: Boolean, $after: String) { themeCatalog(collection: $c, creator: $cr, order: $o, universe: $u, query: $q, variant: $v, use: $use, group: $g, withImage: $wi, after: $after) ${selection('ThemeCatalogPage', 2)} }`;
     const variables = { c: i.field ?? null, cr: i.creator ? await accountIdOf(ctx, i.creator) : null, o: i.order ?? null, u: i.universe ?? null, q: i.query ?? null, v: i.variant ?? null, use: i.use ?? null, g: i.group ?? null, wi: i.withImage ? true : i.withoutImage ? false : null, after: i.after ?? null };
     if (i.all) return pages(ctx, document, 'themeCatalog', variables, i.max ?? 10);
-    return (await api<{ themeCatalog: unknown }>(ctx, document, variables)).themeCatalog;
+    return (await sulfurApi<{ themeCatalog: unknown }>(ctx, document, variables)).themeCatalog;
   },
   text: (r, input) => catalogText(r as CatalogPage, commandLine('themes list', input as Record<string, unknown>, []), input as Record<string, unknown>),
 };
 
 async function themeOf(ctx: Context, value: string, appliedIn?: string) {
   const r = ref(value);
-  const t = (await api<{ theme: Record<string, unknown> | null }>(ctx, `query($u: String!, $n: String!, $in: String) { theme(universe: $u, name: $n, appliedIn: $in) ${THEME} }`, { u: r.universe, n: r.name, in: appliedIn ?? null })).theme;
+  const t = (await sulfurApi<{ theme: Record<string, unknown> | null }>(ctx, `query($u: String!, $n: String!, $in: String) { theme(universe: $u, name: $n, appliedIn: $in) ${THEME} }`, { u: r.universe, n: r.name, in: appliedIn ?? null })).theme;
   if (!t) throw usageError('THEME_NOT_FOUND', `No theme ${value}`, { theme: value });
   return t;
 }
@@ -179,23 +179,25 @@ async function publishThemeFile(ctx: Context, path: string, { images, in: univer
   const { universe: _u, ...rest } = replaceRefs(doc, ids);
   void _u;
   const themeText = JSON.stringify(rest);
-  // One requestId for every try while the images are processed: the platform publishes once.
-  const requestId = uuidv7(ctx.now());
-  const theme = await whileProcessing(ctx, async () => (await api<{ publishTheme: unknown }>(ctx, `mutation($u: String!, $t: AWSJSON!, $r: ID!) { publishTheme(universe: $u, document: $t, requestId: $r) ${THEME} }`, { u: universe, t: themeText, r: requestId })).publishTheme, { stepMs: 3000, maxMs: 120_000 });
+  const universeId = (await sulfurApi<{ universe: { id: string } | null }>(ctx, 'query($n: String!) { universe(name: $n) { id } }', { n: universe })).universe?.id;
+  if (!universeId) throw usageError('UNIVERSE_NOT_FOUND', `No universe ${universe}`, { universe });
+  // Published while its images are processed (refused until then), then read back whole.
+  const published = await whileProcessing(ctx, async () => (await sulfurApi<{ publishTheme: { themeId: string } }>(ctx, 'mutation($t: String!, $u: ID) { publishTheme(document: $t, universeId: $u) { themeId } }', { t: themeText, u: universeId })).publishTheme, { stepMs: 3000, maxMs: 120_000 });
+  const theme = (await sulfurApi<{ theme: unknown }>(ctx, `query($id: ID) { theme(id: $id) ${THEME} }`, { id: published.themeId })).theme;
   return { theme, uploads, warnings: report.warnings, corrected: correctedValues(theme), removed };
 }
 
-const PROFILE_FIELDS = ['description', 'image', 'theme', 'universeStrip', 'firstFocus', 'layoutRef', 'switcherLayouts', 'readerRetouches', 'clear'];
+const PROFILE_FIELDS = ['description', 'image', 'universeStrip', 'firstFocus', 'layoutRef', 'governanceLayoutRef', 'clear'];
 const profileOnly = (kept: string) => PROFILE_FIELDS.filter((f) => f !== kept).map((f) => `input.${f}`);
-export const themeApply = apiCommand({ name: 'theme apply', summary: 'Make a theme the theme of a universe (setUniverseProfile; the leadership, the owner, the admins)', kind: 'mutation', op: 'setUniverseProfile', positionals: ['input.theme'], rename: { universe: 'to' }, require: ['theme'],
-  hide: profileOnly('theme'),
-  descriptions: { to: 'The universe (%name)', theme: 'The theme: %universe/name' }, depth: 1,
-  description: 'Without leadership, a public universe changes its theme by a proposal of the kind THEME: breakrocks proposals file %u --kind THEME --title … --theme %x/name.',
-  examples: ['breakrocks look themes apply %paris/stade-nuit --to %paris'] });
+export const themeApply = notServedCommand({
+  name: 'theme apply', summary: 'Make a theme the theme of a universe (the leadership, the owner, the admins)', what: 'a theme applied to a universe from the catalog', detail: 'a universe uses one of its theme versions there',
+  positionals: ['theme'], input: object({ theme: str('The theme: %universe/name'), to: str('The universe (%name)') }, ['theme', 'to']),
+  examples: ['breakrocks look themes apply %paris/stade-nuit --to %paris'],
+});
 export const universeProfileSet = apiCommand({
   name: 'universes profile set', summary: 'Set the direction of a universe: its description, its first focus, the universe strip on its posts, its default layout and the layout of its governance page (setUniverseProfile; the leadership, the owner, the admins)',
   kind: 'mutation', op: 'setUniverseProfile', positionals: ['universe'], flatten: ['input'], require: ['universe'],
-  hide: ['input.image', 'input.theme', 'input.switcherLayouts', 'input.readerRetouches'], rename: { 'input.layoutRef': 'layout', 'input.governanceLayoutRef': 'governanceLayout' },
+  hide: ['input.image'], rename: { 'input.layoutRef': 'layout', 'input.governanceLayoutRef': 'governanceLayout' },
   description: 'Only what is given changes. --first-focus: POSTS, CLIPS, MAP or DEBATES (its sub-universes inherit it). --no-universe-strip: its posts no longer carry the universe strip. --layout and --governance-layout: %universe/name. --clear FIRST_FOCUS, LAYOUT, GOVERNANCE_LAYOUT or IMAGE: back to the default. The theme is look themes apply; the image is universes identity.',
   descriptions: { universe: 'The universe (%name)', description: 'Its description', universeStrip: 'Whether its posts carry the universe strip (true by default)', firstFocus: 'Its first focus: POSTS, CLIPS, MAP or DEBATES', layout: 'The default layout: %universe/name', governanceLayout: 'The layout of its governance page: %universe/name', clear: 'The parts back to their default (FIRST_FOCUS, LAYOUT, GOVERNANCE_LAYOUT, IMAGE)' }, depth: 1,
   examples: ['breakrocks universes profile set %paris --first-focus MAP', 'breakrocks universes profile set %paris --no-universe-strip --governance-layout %root/governance', 'breakrocks universes profile set %paris --clear FIRST_FOCUS --clear LAYOUT'],
@@ -206,15 +208,20 @@ export const themePersonalSet = apiCommand({ name: 'theme personal set', summary
   descriptions: { accent: 'The accent: "#RRGGBB", or "universe" (the accent of the universe visited)', clear: 'The settings removed (ACCENT, DEVICE_DISPLAY_MODE)' },
   examples: ['breakrocks look personal set --accent "#11707A"', 'breakrocks look personal set --accent universe --display-mode NIGHT --density DENSE'] });
 export const themePersonalClear = apiCommand({ name: 'theme personal clear', summary: 'Back to the default personal theme: the accent of the universe visited, the display mode of the device (setPersonalTheme clear)', kind: 'mutation', op: 'setPersonalTheme', fixed: { 'input.clear': ['ACCENT', 'DEVICE_DISPLAY_MODE'] }, hide: ['theme', 'accent', 'density', 'device', 'deviceDisplayMode', 'displayMode', 'motion', 'myThemeEverywhere', 'postTransparency', 'readableTypeface', 'sounds', 'textScale'].map((f) => `input.${f}`), examples: ['breakrocks look personal clear'] });
-/** The personal themes saved by the account (personalThemes, before specs v96.0.0: savePersonalTheme is deprecated). */
-export const themePersonalSaved = apiCommand({
-  name: 'theme personal saved', summary: 'The personal themes the account saved, the most recent first, 50 at most (personalThemes)', kind: 'query', op: 'personalThemes', depth: 1,
-  description: 'Saved before specs v96.0.0 (savePersonalTheme is deprecated): the personal theme is now Socle with an accent (theme personal set). --json gives their documents.',
-  text: (r) => (Array.isArray(r) && r.length ? (r as { name: string; updatedAt?: string; copiedFrom?: { universe?: string; name?: string } | null }[]).map((t) => `${t.name}  ${t.updatedAt ?? ''}${t.copiedFrom ? `  copied from ${t.copiedFrom.universe}/${t.copiedFrom.name}` : ''}`).join('\n') : '(none)'),
-  examples: ['breakrocks look personal saved', 'breakrocks look personal saved --json'],
+/** The personal themes saved by the account: no longer kept (the personal theme is Socle with an accent). */
+export const themePersonalSaved = notServedCommand({
+  name: 'theme personal saved', summary: 'The personal themes the account saved, the most recent first', what: 'the personal themes saved', detail: 'the personal theme is Socle with an accent: theme personal set',
+  input: object({}), examples: ['breakrocks look personal saved'],
 });
-export const themeDelete = apiCommand({ name: 'theme delete', summary: 'Delete a theme one published (it stays applied where it is)', kind: 'mutation', op: 'deleteTheme', positionals: ['theme'],
-  extra: { theme: { type: 'string', pattern: REF, description: 'The theme: %universe/name' } }, hide: ['universe', 'name'], require: ['theme'], prepare: (i) => { const r = ref(String(i.theme)); return { ...i, universe: r.universe, name: r.name }; }, confirm: (i) => `Delete the theme ${i.theme}?`,
+export const themeDelete = apiCommand({ name: 'theme delete', summary: 'Delete a theme one published (it stays applied where it is; deleteTheme)', kind: 'mutation', op: 'deleteTheme', positionals: ['theme'],
+  extra: { theme: { type: 'string', pattern: REF, description: 'The theme: %universe/name' } }, hide: ['id'], require: ['theme'],
+  prepare: async (i, ctx) => {
+    const r = ref(String(i.theme));
+    const found = (await sulfurApi<{ theme: { id: string } | null }>(ctx, 'query($u: String!, $n: String!) { theme(universe: $u, name: $n) { id } }', { u: r.universe, n: r.name })).theme;
+    if (!found) throw platformRefusal('THEME_NOT_FOUND', `No theme ${String(i.theme)}`);
+    return { ...i, id: found.id };
+  },
+  confirm: (i) => `Delete the theme ${i.theme}?`, text: doneText,
   examples: ['breakrocks look themes delete %paris/stade-nuit --yes'] });
 
 async function download(ctx: Context, url: string, tries = 1): Promise<Uint8Array | undefined> {
@@ -317,7 +324,7 @@ export const layoutsCheck: Command<{ document: string; in?: string; online?: boo
     try { doc = JSON.parse(text); } catch { throw usageError('LAYOUT_FORMAT_INVALID', 'The layout document is not JSON'); }
     if (online) {
       if (!universe) throw usageError('INVALID_INPUT', '--online needs --in %universe');
-      const r = (await api<{ checkLayout: { document?: string | null; refusals: LayoutCheckResult['refusals'] } }>(ctx, 'query($d: AWSJSON!, $u: String!) { checkLayout(document: $d, universe: $u) { document refusals { code path widget } } }', { d: JSON.stringify(doc), u: universe })).checkLayout;
+      const r = (await sulfurApi<{ checkLayout: { document?: string | null; refusals: LayoutCheckResult['refusals'] } }>(ctx, 'query($d: AWSJSON!, $u: String!) { checkLayout(document: $d, universe: $u) { document refusals { code path widget } } }', { d: JSON.stringify(doc), u: universe })).checkLayout;
       return { ok: !r.refusals.length, source: 'platform', refusals: r.refusals, document: typeof r.document === 'string' ? JSON.parse(r.document) : r.document ?? null };
     }
     const d = isObject(doc) ? doc : {};

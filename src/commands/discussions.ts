@@ -1,22 +1,21 @@
 // The universe discussions (specs v83.0.0): their list, their page and the ones with unread
 // messages; and, on a message of a discussion, its reactions (a free emoji) and its thread. A reaction or a
 // reply is a write: --dry-run tells what would be sent, nothing more. The refusals are the platform's.
-import { sulfurHint } from '../sulfur/former-api.js';
 import { str } from '../schema.js';
 import { apiCommand } from '../api/command.js';
 import { paint } from '../colour.js';
 import { selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
 import { usageError } from '../errors.js';
-import { api } from '../session.js';
 import { pointOf } from './geo.js';
+import { sulfurApi } from '../sulfur/session.js';
 
 /** The id of a universe discussion given by its address (%paris&velo; a channel too) or by its id. */
 export async function discussionIdOf(ctx: Context, value: string): Promise<string> {
   const v = value.trim();
   if (!v.startsWith('%')) return v;
   if (/~[^/~&]+$/.test(v)) throw usageError('INVALID_INPUT', `${v}: a channel is %universe&name ("~" is the sign of a live)`);
-  const d = (await api<{ universeDiscussion: { id: string } | null }>(ctx, 'query($a: String!) { universeDiscussion(address: $a) { id } }', { a: v })).universeDiscussion;
+  const d = (await sulfurApi<{ universeDiscussion: { id: string } | null }>(ctx, 'query($a: String!) { universeDiscussion(address: $a) { id } }', { a: v })).universeDiscussion;
   if (!d) throw usageError('CHANNEL_NOT_FOUND', `No universe discussion ${v}`, { address: v });
   return d.id;
 }
@@ -83,13 +82,13 @@ const reactionsText = (r: unknown) => {
   const mine = new Set(m.myReactions ?? []);
   return `${m.id}: ${m.reactions?.length ? m.reactions.map((x) => `${x.reaction} ${x.count}${mine.has(x.reaction) ? ' (yours)' : ''}`).join(', ') : 'no reaction'}`;
 };
-const message = { messageId: 'The message of the universe discussion', emoji: 'Exactly one emoji, or a meme reaction meme:<meme id> (up to 20 distinct reactions per message)', text: 'The reply (2,000 visible characters at most)' };
+const message = { messageId: 'The message of the universe discussion', discussion: 'The id of the discussion that holds the message (discussions show): the server names a message with it', threadRoot: 'The root message of its thread', emoji: 'Exactly one emoji, or a meme reaction meme:<meme id> (up to 20 distinct reactions per message)', text: 'The reply (2,000 visible characters at most)' };
 /**
  * The reaction of messages react and unreact: one emoji, or a meme reaction: --meme <id>, or the emoji meme:<id>
  * (counted among the 20 distinct reactions; MEME_NOT_FOUND, MEME_REMOVED).
  */
 const reactionInput = {
-  hide: ['reaction'], positionals: ['messageId', 'emoji'],
+  hide: ['reaction'], positionals: ['messageId', 'emoji'], rename: { discussionId: 'discussion' },
   extra: { emoji: str(message.emoji), meme: str('A meme reaction: the meme (its id), instead of an emoji') },
 };
 function reactionOf(i: Record<string, unknown>): Record<string, unknown> {
@@ -103,34 +102,28 @@ function reactionOf(i: Record<string, unknown>): Record<string, unknown> {
 export const messagesReact = apiCommand({
   name: 'messages react', summary: 'React to a message of a universe discussion with one emoji (reactToMessage; adding it again changes nothing)',
   kind: 'mutation', op: 'reactToMessage', ...reactionInput, descriptions: message, select: MESSAGE, dry: true, text: reactionsText,
-  examples: ['breakrocks messages react <message id> 👍', 'breakrocks messages react <message id> 🎉 --dry-run', 'breakrocks messages react <message id> --meme <meme id>'],
-  extra: { ...reactionInput.extra, discussion: str('The id of the discussion that holds the message (discussions show): the server names a message with it'), threadRoot: str('The root message of its thread') },
-  prepare: (i, ctx) => { sulfurHint(ctx, 'discussionId', i.discussion); sulfurHint(ctx, 'threadRoot', i.threadRoot); return reactionOf(Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'discussion' && k !== 'threadRoot'))); }
+  examples: ['breakrocks messages react <message id> 👍 --discussion <discussion id>', 'breakrocks messages react <message id> 🎉 --dry-run --discussion <discussion id>', 'breakrocks messages react <message id> --meme <meme id> --discussion <discussion id>'],
+  prepare: (i) => reactionOf(i),
 });
 export const messagesUnreact = apiCommand({
   name: 'messages unreact', summary: 'Remove your reaction from a message of a universe discussion (unreactToMessage; one you did not add: nothing changes)',
   kind: 'mutation', op: 'unreactToMessage', ...reactionInput, descriptions: message, select: MESSAGE, dry: true, text: reactionsText,
-  examples: ['breakrocks messages unreact <message id> 👍', 'breakrocks messages unreact <message id> --meme <meme id>'],
-  extra: { ...reactionInput.extra, discussion: str('The id of the discussion that holds the message (discussions show): the server names a message with it'), threadRoot: str('The root message of its thread') },
-  prepare: (i, ctx) => { sulfurHint(ctx, 'discussionId', i.discussion); sulfurHint(ctx, 'threadRoot', i.threadRoot); return reactionOf(Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'discussion' && k !== 'threadRoot'))); }
+  examples: ['breakrocks messages unreact <message id> 👍 --discussion <discussion id>', 'breakrocks messages unreact <message id> --meme <meme id> --discussion <discussion id>'],
+  prepare: (i) => reactionOf(i),
 });
 export const messagesThread = apiCommand({
   name: 'messages thread', summary: 'The thread replies of a message of a universe discussion, the oldest first (threadMessages; --all)',
   description: 'The replies only, not the message itself; a message with no thread: none. --limit from 1 to 100 (50 by default).',
-  kind: 'query', op: 'threadMessages', positionals: ['messageId'], descriptions: message, select: `{ items ${MESSAGE} next }`,
+  kind: 'query', op: 'threadMessages', positionals: ['messageId'], rename: { discussionId: 'discussion' }, descriptions: message, select: `{ items ${MESSAGE} next }`,
   text: (r) => { const p = r as { items?: { id: string; createdAt: string; text?: string | null; deleted?: boolean; author?: { handle?: string | null } | null }[]; next?: string | null } | null; return p?.items?.length ? [...p.items.map((m) => `${m.createdAt}  ${m.author?.handle ? `@${m.author.handle}` : '-'}  ${m.deleted ? '(deleted)' : (m.text ?? '')}  [${m.id}]`), ...(p.next ? [`next: ${p.next}`] : [])].join('\n') : '(no reply)'; },
-  examples: ['breakrocks messages thread <message id>', 'breakrocks messages thread <message id> --all --json'],
-  extra: { discussion: str('The id of the discussion that holds the message (discussions show): the server names a message with it'), threadRoot: str('The root message of its thread') },
-  prepare: (i, ctx) => { sulfurHint(ctx, 'discussionId', i.discussion); sulfurHint(ctx, 'threadRoot', i.threadRoot); return Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'discussion' && k !== 'threadRoot')); }
+  examples: ['breakrocks messages thread <message id> --discussion <discussion id>', 'breakrocks messages thread <message id> --all --json --discussion <discussion id>'],
 });
 export const messagesReplyThread = apiCommand({
   name: 'messages reply-thread', summary: 'Reply in the thread of a message of a universe discussion (replyInThread)',
   description: 'The reply is a message of the discussion, shown in the thread only; a thread has one level (a reply to a reply goes to the thread of its root). The rules of a message apply (slow mode, writing ban, delegated agents). --request-id makes it once even when sent again.',
-  kind: 'mutation', op: 'replyInThread', positionals: ['messageId'], descriptions: message, select: MESSAGE, dry: true,
+  kind: 'mutation', op: 'replyInThread', positionals: ['messageId'], rename: { discussionId: 'discussion' }, descriptions: message, select: MESSAGE, dry: true,
   text: (r) => { const m = r as { id?: string; threadRoot?: string | null } | null; return m ? `${m.id} replied in the thread of ${m.threadRoot ?? '?'}` : '(none)'; },
-  examples: ['breakrocks messages reply-thread <message id> --text "Good idea"'],
-  extra: { discussion: str('The id of the discussion that holds the message (discussions show): the server names a message with it'), threadRoot: str('The root message of its thread') },
-  prepare: (i, ctx) => { sulfurHint(ctx, 'discussionId', i.discussion); sulfurHint(ctx, 'threadRoot', i.threadRoot); return Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'discussion' && k !== 'threadRoot')); }
+  examples: ['breakrocks messages reply-thread <message id> --discussion <discussion id> --text "Good idea"'],
 });
 
 /** The text of a deleteMessage answer: the message as the caller sees it now. */
@@ -187,7 +180,7 @@ export const messagesRemoveDiscussion = apiCommand({
 const blockUniverse = (blocked: boolean) => apiCommand({
   name: `messages ${blocked ? 'block' : 'unblock'}-universe`, summary: blocked ? 'Block a universe in Messages: none of its discussions in the Universes section nor the Mentions row, its mentions no longer notify; you still read and write there (setUniverseBlockedInMessages)' : 'Lift the block of a universe in Messages (setUniverseBlockedInMessages)',
   kind: 'mutation', op: 'setUniverseBlockedInMessages', fixed: { blocked }, positionals: ['universe'], descriptions: { universe: 'The universe (%name)' },
-  select: '{ universeDiscussions universesInMessages blockedUniverses }', text: (r) => { const s = r as { blockedUniverses?: string[] } | null; return s ? `blocked in Messages: ${s.blockedUniverses?.join(', ') || '-'}` : '(none)'; },
+  select: '{ universesInMessages blockedUniverses }', text: (r) => { const s = r as { blockedUniverses?: string[] } | null; return s ? `blocked in Messages: ${s.blockedUniverses?.join(', ') || '-'}` : '(none)'; },
   examples: [`breakrocks messages ${blocked ? 'block' : 'unblock'}-universe %paris`],
 });
 export const messagesBlockUniverse = blockUniverse(true);
@@ -224,16 +217,12 @@ const scoreText = (r: unknown) => { const m = r as { id?: string; score?: number
 export const messagesVote = apiCommand({
   name: 'messages vote', summary: 'Give your contribution vote, UP or DOWN, to a message of an open temporary universe discussion (voteOnContribution; a human acting itself only)',
   description: 'One per account and per message, the other one replaces it. CONTRIBUTION_VOTE_HUMANS_ONLY for a delegated agent, CONTRIBUTION_VOTE_OWN_MESSAGE, CONTRIBUTION_VOTE_NOT_ALLOWED outside a temporary universe discussion, CONTRIBUTION_VOTE_RATE_LIMITED.',
-  kind: 'mutation', op: 'voteOnContribution', positionals: ['messageId', 'vote'], select: SCORED, dry: true, descriptions: { messageId: 'The message', vote: 'UP or DOWN' }, text: scoreText,
-  examples: ['breakrocks messages vote <message id> UP', 'breakrocks messages vote <message id> UP --discussion <discussion id>'],
-  extra: { discussion: str('The id of the discussion that holds the message (discussions show): the server names a message with it') },
-  prepare: (i, ctx) => { sulfurHint(ctx, 'discussionId', i.discussion); return Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'discussion')); },
+  kind: 'mutation', op: 'voteOnContribution', positionals: ['messageId', 'vote'], rename: { discussionId: 'discussion' }, select: SCORED, dry: true, descriptions: { messageId: 'The message', vote: 'UP or DOWN', discussion: message.discussion }, text: scoreText,
+  examples: ['breakrocks messages vote <message id> UP --discussion <discussion id>'],
 });
 export const messagesUnvote = apiCommand({
-  name: 'messages unvote', summary: 'Withdraw your contribution vote from a message (withdrawContributionVote)', kind: 'mutation', op: 'withdrawContributionVote', positionals: ['messageId'], select: SCORED, dry: true, descriptions: { messageId: 'The message' }, text: scoreText,
-  examples: ['breakrocks messages unvote <message id>', 'breakrocks messages unvote <message id> --discussion <discussion id>'],
-  extra: { discussion: str('The id of the discussion that holds the message (discussions show): the server names a message with it') },
-  prepare: (i, ctx) => { sulfurHint(ctx, 'discussionId', i.discussion); return Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'discussion')); },
+  name: 'messages unvote', summary: 'Withdraw your contribution vote from a message (withdrawContributionVote)', kind: 'mutation', op: 'withdrawContributionVote', positionals: ['messageId'], rename: { discussionId: 'discussion' }, select: SCORED, dry: true, descriptions: { messageId: 'The message', discussion: message.discussion }, text: scoreText,
+  examples: ['breakrocks messages unvote <message id> --discussion <discussion id>'],
 });
 export const channelsLevels = apiCommand({
   name: 'channels levels', summary: 'The levels where a channel proposal may open a channel in a public universe of the first level: the universe and its public sub-universes (channelProposalLevels)', kind: 'query', op: 'channelProposalLevels', positionals: ['universe'],

@@ -13,6 +13,7 @@ import type { Context } from '../context.js';
 import { configDir, readJson, writePrivate } from '../config.js';
 import { systemKeychain } from '../keychain.js';
 import { CliError, EXIT, networkError, usageError } from '../errors.js';
+import { uuidv7 } from '../ids.js';
 import { expectAuthOk, isTokenRefused, sulfurBase, sulfurGraphql, sulfurPost } from './http.js';
 
 export const CLIENT_ID = 'cli';
@@ -202,7 +203,24 @@ export function sulfurActorOf(session: SulfurSession): { actor: 'human' | 'deleg
  * answer with its data and refusals beside it (`extensions.partial`: createGroupChat's GROUP_INVITATIONS_REFUSED) gives
  * the data, the refusals under `_errors` (the former API's shape: errorType, errorInfo, path).
  */
-export async function sulfurApi<T>(ctx: Context, query: string, variables: Record<string, unknown> = {}, options: { partial?: boolean } = {}): Promise<T> {
+export async function sulfurApi<T>(ctx: Context, query: string, variables: Record<string, unknown> = {}, options: { partial?: boolean; redate?: string } = {}): Promise<T> {
+  if (!options.redate) return sulfurApiOnce<T>(ctx, query, variables, options);
+  try { return await sulfurApiOnce<T>(ctx, query, variables, options); } catch (error) {
+    if (!(error instanceof CliError) || error.code !== 'MESSAGE_ID_INVALID') throw error;
+    ctx.progress('The identifier of the message is too old for the platform: sending it again with a new one');
+    return sulfurApiOnce<T>(ctx, query, { ...variables, [options.redate]: uuidv7(ctx.now()) }, options);
+  }
+}
+
+/**
+ * The operations that send a message: their requestId is its id, a UUIDv7 the server dates (MESSAGE_ID_INVALID beyond a
+ * minute). Sent with `redate` naming the variable of that id, a message refused so (its id made before a long media upload
+ * or a slow turn) is sent again once with an id of now: the server answers a message stored already whatever the age of
+ * its id, so a refused one was never stored and nothing is made twice.
+ */
+export const MESSAGE_SENDS: ReadonlySet<string> = new Set(['sendMessage', 'requestConnection', 'replyInThread', 'sendQuickPoll']);
+
+async function sulfurApiOnce<T>(ctx: Context, query: string, variables: Record<string, unknown>, options: { partial?: boolean }): Promise<T> {
   const session = await ensureSulfurSession(ctx);
   const base = sulfurBase(ctx, session.env as never, session.cell);
   try {

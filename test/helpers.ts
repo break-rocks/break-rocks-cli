@@ -1,5 +1,5 @@
 // What the tests share: a captured output, a temporary configuration folder, an Io with fakes.
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import '../src/commands/index.js';
@@ -8,6 +8,29 @@ import { Context, NO_FLAGS, type Io } from '../src/context.js';
 import { saveSulfurSession } from '../src/sulfur/session.js';
 import type { Output } from '../src/output.js';
 import type { Keychain } from '../src/keychain.js';
+import { buildSchema, parse, validate } from 'graphql';
+import { afterEach } from 'vitest';
+
+/**
+ * Every GraphQL document a command sends in the tests is checked against the schema the server serves
+ * (schema/sulfur/server.graphql): the test that sent one the server would refuse fails, the document and why told.
+ */
+const SERVED_SCHEMA = buildSchema(readFileSync(new URL('../schema/sulfur/server.graphql', import.meta.url), 'utf8'));
+const REFUSED: string[] = [];
+function checkDocument(url: unknown, init: RequestInit | undefined): void {
+  if (!String(url).endsWith('/graphql') || typeof init?.body !== 'string') return;
+  let query: unknown;
+  try { query = (JSON.parse(init.body) as { query?: unknown }).query; } catch { return; }
+  if (typeof query !== 'string') return;
+  let errors: string[];
+  try { errors = validate(SERVED_SCHEMA, parse(query)).map((e) => e.message); } catch (e) { errors = [(e as Error).message]; }
+  if (errors.length) REFUSED.push(`${query}\n  ${errors.join('\n  ')}`);
+}
+afterEach(() => {
+  if (!REFUSED.length) return;
+  const refused = REFUSED.splice(0);
+  throw new Error(`Documents the served schema refuses:\n${refused.join('\n')}`);
+});
 
 /** A keychain in memory ([available] false: a device without one); never the one of the system in tests. */
 export function fakeKeychain(available = true): Keychain & { entries: Map<string, string> } {
@@ -34,7 +57,7 @@ export function harness(options: { fetch?: typeof fetch; env?: Record<string, st
   const answers = [...(options.answers ?? [])];
   const io: Io = {
     out: c.out, env: { BREAKROCKS_CONFIG_DIR: join(dir, 'config'), ...options.env }, cwd: options.cwd ?? dir,
-    fetch: options.fetch ?? (async () => { throw new Error('no network in tests'); }),
+    fetch: options.fetch ? (async (u, i) => { checkDocument(u, i); return options.fetch!(u, i); }) as typeof fetch : (async () => { throw new Error('no network in tests'); }),
     interactive: options.interactive ?? false, ask: async () => answers.shift() ?? '',
     now: () => clock.now, sleep: async (ms) => { slept.push(ms); clock.now += ms; },
     ...(options.payer ? { payer: options.payer } : {}), keychain: options.keychain ?? fakeKeychain(false),

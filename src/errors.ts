@@ -139,3 +139,6 @@ export function asCliError(error: unknown): CliError {
   const message = error instanceof Error ? error.message : String(error);
   return new CliError('INTERNAL_ERROR', message, EXIT.REFUSED);
 }
+
+/** What the server does not serve (an operation, one of its arguments): NOT_AVAILABLE, [what] named. */
+export const notServed = (what: string, detail?: string): CliError => cliRefusal('NOT_AVAILABLE', `${what} is not available yet: the server does not serve it${detail ? ` (${detail})` : ''}`, { operation: what });

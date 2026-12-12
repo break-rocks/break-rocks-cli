@@ -1,9 +1,72 @@
 # Changelog
 
 All notable changes of break-rocks-cli. The format follows [Keep a Changelog](https://keepachangelog.com/);
-the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope was decided on 2026-10-23.
+the contract is the schema the server serves (`schema/sulfur/server.graphql`; API v2 of the platform until 0.64.0). The
+scope was decided on 2026-10-23.
 
-## [Unreleased]
+## [0.65.0] - 2026-12-13
+
+Every command is written against the schema the server serves and sends its documents as they are: the translation of
+the former API contract at run time is removed (docs/former-api-layer-removal.md). **The `--json` outputs and the
+output schemas (`breakrocks schema`, the MCP tools) follow the served types**: a field the server never answers is gone
+instead of `null`, the fields the server adds are there, and a few types and formats change (below).
+
+### Changed (outputs)
+
+- **Every read of a post** (`posts show`, `posts list`, the feeds, `lives start`, `lives end`, `lives list`,
+  `lives following`, `search`, and every answer carrying a post): no more `affinityPlacement`, `announcementPinnedUntil`,
+  `discussionCard`, `routeCard`, `experienceCard`, `rules`, `temporaryRules`; new `universeId`, `originalId`, `state`,
+  `counts`, `media`, `hasAlt`, `hasLink`, `myResume`; `kind` and `reportedByMe` are strings (no enumeration in the
+  schema), `url` a plain string, `endsAt` nullable, `digestOf` a string. A post's live video has no `onAir`,
+  `graphicsTrack` nor `experienceRunId`; an author (`AccountRef`) carries `name` and `agent`.
+- **Accounts** (`search`, `accounts show`, the lists of accounts): no more `delegatedAgent` nor `own`; new `card` (the
+  profile card); `kind` is a string, `avatar` the served avatar (its id and version).
+- **Universes** (`universes show`, `search`, the lists): no more `frozen`, `tournamentSponsorsAllowed`,
+  `contestJuryMode`, `posts`, `conversationStarters`, `dailyDigest`, `proposalSummaries`, `dnsName`, `myGalleryTrial`,
+  `themeHeldVersion`, `layoutHeldVersion`, `myLastVisitAt`, `appearanceApplied`; `image` is the URL of the image shown
+  (a string, no longer an `Image`), `shownImage` the image; new `id`, `kind`, `rootId`, `parentId`, `depth`, `state`,
+  `owner`, `exposed`, `pins` and the other served fields; `pinnedChannels` are universe discussions.
+- **Universe discussions**: no more `closedBy`, `minOpenUntil`, `openedBy`, `origin`, `runningSummary`, `silence`,
+  `summary`, `summaryAnswer`, `summaryDraft`, `support`, `stanceGauge`, `decisionProposal`, `lastMessage`, `event`,
+  `proposal`; new `universeId`, `kind`, `lastAt`. **Messages**: no more `experienceCard` nor `routeSession`; new
+  `media`, `mentions`, `state`. **Events**: no `bySteward` nor `sensitive`; new `discussionId`, `universeId`.
+  **Proposals**: no `bySteward` nor `summary`; their author, candidates and winner are accounts. **Playlists**: no
+  `course`. **Notifications**: `category`, `kind`, `level`, `status` are strings; no `questionId`, `stewardDraftId`,
+  `postingBanRequestId`.
+- `accounts follow` answers the `Following`; `accounts unfollow`, `block`, `unblock`, `mute`, `unmute` answer `true`.
+  `accounts unfollow --all` ends every follow of the account, those scoped to universes included.
+- `accounts is-following <account>` answers the account's relation with you (`follows`, `universes` of a scoped follow,
+  `blocked`, `blockedBy`, `muted`, `connected`) instead of `true`, `false` or `null`; it takes an account, no longer an
+  address with a universe.
+- `me profile show` and `me profile set` answer the profile card (`handle`, `name`, `bio`, `avatar`…); `me profile set`
+  takes `--display-name`, `--bio`, `--avatar` and `--clear AVATAR|BIO|DISPLAY_NAME`, no longer the AI description nor the
+  organization name.
+- `me delete confirm` reads the deletion asked back (`me.deletion`: when it takes effect); a token is no longer needed
+  nor asked.
+- `me capabilities`: the operator part is `{ id, recoveryKeyRequired }` (no `state` nor `paidUntil`); a delegated
+  agent's restrictions are `known: false` with why.
+- `operator plan start` no longer answers `x402PaidUntil`: a period paid with x402 still running is taken over by the
+  plan, not refunded.
+- `discussions remove-message` answers the message removed; `--article` is gone.
+- `universes history pause` and `videos history pause` (`setReadingPaused`) and `governance display` answer `true`.
+- `universes tags view` lists the events of the tag.
+- `look themes publish` publishes with the universe's id and answers the theme read back.
+- `doctor` no longer has the check `operations` nor the fields `missingOperations`, `replacedOperations`,
+  `missingFields`, `missingDeprecatedFields` (they counted the former contract).
+
+### Changed (inputs)
+
+- `messages react`, `unreact`, `thread`, `reply-thread`, `vote` and `unvote` require `--discussion <id>`.
+- `explore today` requires the country (`breakrocks explore today FR`); it no longer reads the account's.
+- `lives start` takes `--ingest-kinds` (the server's) and no longer `--studio`.
+- `messages settings set` offers the messaging settings the server serves.
+- `proposals file`: a kind the server does not file is refused by the server (`PROPOSAL_KIND_NOT_AVAILABLE`), no
+  longer by the CLI before sending.
+
+### Not available
+
+- `look themes apply`, `look personal saved`, `universes private reputation` and `universes private reputation set`
+  answer `NOT_AVAILABLE` (exit 1) and send nothing: the server does not serve them.
 
 ### Changed (breaking, MCP)
 
@@ -30,22 +93,12 @@ the contract is API v2 of the platform (`schema/api-v2/*.graphql`). The scope wa
 
 ### Internal
 
-- The removal of the former API layer starts (docs/former-api-layer-removal.md); no command, option, output, output
-  schema nor exit code changes. The 132 operations of the former contract no command sends (the server serves them, so
-  `doctor` counts as before) and the 92 types only they used are gone from `schema/api-v2/` (3,282 lines,
-  `theme-versions.graphql` included) and from its generated form; `npm run update:schema` no longer copies the former
-  contract (still `schema/experiences/`), and `npm run prune:former-contract` shrinks the copy as commands
-  move.
-- The `memes` commands are written against the schema the server serves and sent as they are, with no translation
-  (`served` in `apiCommand`, a view of the served schema keeping their answers and output schemas as they were); their
-  14 operations are gone from the copy of the former contract.
-- The `gems` commands, `lives watch`, `lives allowance`, `links shorten`, `links resolve` and `usage` are written against
-  the schema the server serves and sent as they are (the short links of `experiences prefill build --short` and
-  `experiences prefill open` with them); their documents, answers and output schemas are byte for byte the same. Their
-  10 operations and the 18 types only they used are gone from the copy of the former contract (509 lines);
-  `npm run prune:former-contract` learns the sources and operations written against the served schema. `lives start`,
-  `lives end`, `lives list`, `lives following` and `search` stay translated: their former answer has fields the server
-  does not serve (docs/former-api-layer-removal.md § Blocked).
+- The former API contract is gone: `schema/api-v2/`, `src/api/schema.generated.ts`, `scripts/gen-schema.mjs`
+  (`npm run gen:schema`), `scripts/prune-former-contract.ts` (`npm run prune:former-contract`), `src/sulfur/fit.ts`,
+  `src/api/tokens.ts`, `src/sulfur/former-api.ts`, `api()` of `src/session.ts`, `scripts/sulfur-table.ts`,
+  `scripts/sulfur-verified.ts` and the table of `docs/sulfur.md`. The message id retry moved into `sulfurApi`.
+  `apiCommand` reads the served schema (`schema` replaces `served`).
+- The test harness validates every GraphQL document a command sends against the served schema.
 
 ## [0.64.0] - 2026-12-12
 

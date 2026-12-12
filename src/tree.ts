@@ -72,7 +72,7 @@ me handle change | = | Change the handle of the account
 me email change | = | Ask to change the email address
 me email confirm | = | Confirm the new email address
 me delete | = | Ask to delete the account
-me delete confirm | = | Delete the account with the emailed token
+me delete confirm | = | When the asked deletion takes effect
 me data requests | = | The data requests of the account
 me data copy | = | Ask for a copy of the account data
 me data download | = | Download a part of a data copy
@@ -388,7 +388,7 @@ posts reposts | = | The reposts of a post
 posts link-preview | = | The preview of a link
 posts reply-policy | = | Set who can reply to your post
 accounts replies | = | The replies of an account
-accounts is-following | = | Whether you follow an address
+accounts is-following | = | Whether you follow an account
 map avatar | = | Your map avatar
 notifications | me notifications | Your notifications
 events list | = | The events of a universe

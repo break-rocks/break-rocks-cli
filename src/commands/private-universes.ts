@@ -8,7 +8,8 @@ import { apiCommand } from '../api/command.js';
 import type { Context } from '../context.js';
 import { usageError } from '../errors.js';
 import { checkImage, uploadImage } from '../media.js';
-import { pageText } from './shared.js';
+import { notServedCommand, pageText } from './shared.js';
+import { bool, object, str } from '../schema.js';
 import { voteProgress, type VoteRequirement, type VoteStatus } from '../vote-requirement.js';
 
 const u = { universe: 'The universe (%name)', in: 'The universe (%name)', account: 'The account: @handle or its id' };
@@ -130,13 +131,14 @@ export const hide = apiCommand({
 export const reactivate = apiCommand({
   name: 'universes reactivate', summary: 'Reactivate an archived universe: its 12 months start again (reactivateUniverse; its owner)', kind: 'mutation', op: 'reactivateUniverse', positionals: ['universe'], descriptions: u, depth: 1, text: universeText, examples: ['breakrocks universes private reactivate %club.'],
 });
-const reputationText = (r: unknown) => { const x = r as { universe?: string; turnedOn?: boolean; foldingCoefficient?: number; threshold?: number; appliesFrom?: string | null } | null; return x ? `${x.universe}  ${x.turnedOn ? 'on' : 'off'}  folding coefficient ${x.foldingCoefficient}  threshold ${x.threshold}${x.appliesFrom ? `  from ${x.appliesFrom}` : ''}` : '(none)'; };
-export const reputation = apiCommand({
-  name: 'universes reputation', summary: 'The reputation of a private universe, for its members (privateUniverseReputation)', kind: 'query', op: 'privateUniverseReputation', positionals: ['universe'], descriptions: u, text: reputationText, examples: ['breakrocks universes private reputation %club.'],
+export const reputation = notServedCommand({
+  name: 'universes reputation', summary: 'The reputation of a private universe, for its members', what: 'the reputation of a private universe', positionals: ['universe'],
+  input: object({ universe: str(u.universe) }, ['universe']), examples: ['breakrocks universes private reputation %club.'],
 });
-export const reputationSet = apiCommand({
-  name: 'universes reputation set', summary: 'Turn the reputation of a private universe on (from the next midnight UTC) or off (at once), and set its folding coefficient (setUniverseReputation; its owner)', kind: 'mutation', op: 'setUniverseReputation', positionals: ['universe'],
-  descriptions: { ...u, turnedOn: 'On (--turned-on) or off (--no-turned-on)', foldingCoefficient: 'The coefficient of the folding threshold' }, text: reputationText, examples: ['breakrocks universes private reputation set %club. --turned-on --folding-coefficient 1.5'],
+export const reputationSet = notServedCommand({
+  name: 'universes reputation set', summary: 'Turn the reputation of a private universe on or off, and set its folding coefficient', what: 'the reputation of a private universe', positionals: ['universe'],
+  input: object({ universe: str(u.universe), turnedOn: bool('On (--turned-on) or off (--no-turned-on)'), foldingCoefficient: { type: 'number', description: 'The coefficient of the folding threshold' } }, ['universe']),
+  examples: ['breakrocks universes private reputation set %club. --turned-on --folding-coefficient 1.5'],
 });
 export const searchWords = apiCommand({
   name: 'universes search-words', summary: 'Set the universe search words of a universe: the whole list, 10 at most ([] or none: cleared) (setUniverseSearchWords)', kind: 'mutation', op: 'setUniverseSearchWords', positionals: ['universe', 'words'],

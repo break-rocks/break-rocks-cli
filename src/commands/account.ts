@@ -4,27 +4,17 @@ import type { Context } from '../context.js';
 import { CliError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
-import { api } from '../session.js';
 import { DEFAULT_MAX_USD_PER_DAY, formatUsdc, networkOf, spentToday } from '../x402.js';
 import { ensureSulfurSession, sulfurActorOf, sulfurApi } from '../sulfur/session.js';
 
-// API v2 holds what only the account reads of itself in Account.own (null on the read of another account):
-// flattened here, so that whoami and capabilities answer as before.
-const OWN = 'own { legalSpace paidTier paidUntil fullAgeConfirmedAt minimumAgeCheckedAt }';
-const ME = `{ me { id kind handle displayName organizationName ${OWN} } }`;
-type Me = { id: string; kind: string; handle: string; displayName: string; organizationName: string | null; legalSpace: string | null; paidTier: string | null; paidUntil: string | null; fullAgeConfirmedAt: string | null; minimumAgeCheckedAt?: string | null };
-type MeAnswer = Omit<Me, 'legalSpace' | 'paidTier' | 'paidUntil' | 'fullAgeConfirmedAt' | 'minimumAgeCheckedAt'> & { own?: Partial<Me> | null };
-/** The account of me with its own fields (Account.own) beside the others. */
-const flat = (me: MeAnswer | null): Me => {
-  const { own, ...rest } = (me ?? {}) as MeAnswer;
-  return { legalSpace: null, paidTier: null, paidUntil: null, fullAgeConfirmedAt: null, ...rest, ...(own ?? {}) } as Me;
-};
+const ME = '{ me { id card { handle } } }';
+type MeAnswer = { id: string; card: { handle: string } };
 type Window = { used: number; limit: number; resetAt: string };
 type Usage = { minute: Window; hour: Window; quota: Window | null; tier: string | null; byCategory: { category: string; hour: number; quota: number | null }[] };
 type Allowance = { allowance: number; operated: number; createdLast24Hours: number };
 const USAGE = '{ myUsage { minute { used limit resetAt } hour { used limit resetAt } quota { used limit resetAt } tier byCategory { category hour quota } } }';
 
-const meSchema = openObject({ id: str('The account id'), kind: str('human, operator or system'), handle: str('Its handle'), displayName: str('Its display name'), paidUntil: { type: ['string', 'null'], description: 'End of the paid period (an operator)' } });
+const meSchema = openObject({ id: str('The account id'), kind: str('human or operator (the account a delegated agent acts for)'), handle: str('Its handle') });
 const windowSchema = openObject({ used: int('Units used'), limit: int('Limit'), remaining: int('Units left'), resetAt: str('When the window resets') });
 
 /** Who acts, as capabilities reads it: its kind, the account (an agent acts for its operator's), the delegated agent. */
@@ -62,7 +52,7 @@ export const usage: Command<Record<string, never>, UsageResult> = {
 
 type Capabilities = {
   actor: string; profile: string; env: string; account: { id: string; handle: string; kind: string };
-  operator?: { id: string; state: 'active' | 'suspended'; paidUntil: string | null; recoveryKeyRequired: boolean };
+  operator?: { id: string; recoveryKeyRequired: boolean };
   canManageAgents: boolean;
   restrictions: { known: boolean; interactions?: string[] | null; universes?: string[] | null; reason?: string };
   limits: { minute: ReturnType<typeof remaining>; hour: ReturnType<typeof remaining>; quota: ReturnType<typeof remaining>; tier: string | null };
@@ -74,12 +64,12 @@ type Capabilities = {
 
 export const capabilities: Command<{ universe?: string }, Capabilities> = {
   name: 'capabilities', summary: 'What the profile may do now: its restrictions, its limits left, the state of its operator',
-  description: 'For an AI agent before it tries. A delegated agent reads its own restrictions (me.delegatedAgent: null for none, an empty list for none allowed); where the API does not serve them, they are said unknown, and a refusal tells them (DELEGATED_AGENT_NOT_ALLOWED, DELEGATED_AGENT_UNIVERSE_NOT_ALLOWED).',
+  description: 'For an AI agent before it tries. The restrictions of a delegated agent are served to its operator only (agents show): for the agent they are said unknown, and a refusal tells them (DELEGATED_AGENT_NOT_ALLOWED, DELEGATED_AGENT_UNIVERSE_NOT_ALLOWED).',
   examples: ['breakrocks me capabilities --json', 'breakrocks me capabilities --universe %test-village-sport --json'],
   input: object({ universe: str('Also what the API tells in this universe: the role, the residence, the reason a join is refused') }),
   output: openObject({
     actor: str('human, operator or delegated-agent'), profile: str('The profile'), env: str('Environment'), account: meSchema,
-    operator: openObject({ id: str('The operator'), state: str('active or suspended (paid period ended: read and renew only)', { enum: ['active', 'suspended'] }), paidUntil: { type: ['string', 'null'] }, recoveryKeyRequired: bool('A new recovery key must be declared first') }),
+    operator: openObject({ id: str('The operator'), recoveryKeyRequired: bool('A new recovery key must be declared first') }),
     canManageAgents: bool('It may create and manage delegated agents'),
     restrictions: openObject({ known: bool('Whether the restrictions are known'), interactions: { type: ['array', 'null'], items: { type: 'string' } }, universes: { type: ['array', 'null'], items: { type: 'string' } }, reason: str('Why they are not known') }),
     limits: openObject({ minute: windowSchema, hour: windowSchema, quota: windowSchema, tier: { type: ['string', 'null'] } }),
@@ -95,46 +85,37 @@ export const capabilities: Command<{ universe?: string }, Capabilities> = {
     const notes: string[] = [];
     if (session.kind === 'human') {
       // A human: no operator, no delegated agent to manage, no x402 wallet (its payments are in the app).
-      const me = flat((await api<{ me: MeAnswer }>(ctx, ME)).me);
-      const { myUsage } = await api<{ myUsage: Usage }>(ctx, USAGE);
+      const me = (await sulfurApi<{ me: MeAnswer }>(ctx, ME)).me;
+      const { myUsage } = await sulfurApi<{ myUsage: Usage }>(ctx, USAGE);
       return {
-        actor: 'human', profile: ctx.profileName, env: at.env, account: { id: me.id, handle: me.handle, kind: me.kind }, canManageAgents: false,
+        actor: 'human', profile: ctx.profileName, env: at.env, account: { id: me.id, handle: me.card?.handle ?? '', kind: 'human' }, canManageAgents: false,
         restrictions: { known: true, interactions: null, universes: null },
         limits: { minute: remaining(myUsage.minute), hour: remaining(myUsage.hour), quota: remaining(myUsage.quota), tier: myUsage.tier },
         ...(universe ? { universe: await inUniverse(ctx, universe) } : {}), notes,
       };
     }
-    let me: Me | undefined;
+    let me: MeAnswer | undefined;
     let recoveryKeyRequired = !!session.recoveryKeyRequired;
-    try { me = flat((await api<{ me: MeAnswer }>(ctx, ME)).me); } catch (error) {
+    try { me = (await sulfurApi<{ me: MeAnswer }>(ctx, ME)).me; } catch (error) {
       if (error instanceof CliError && error.code === 'RECOVERY_KEY_REQUIRED') { recoveryKeyRequired = true; notes.push('RECOVERY_KEY_REQUIRED: breakrocks operator recovery-key set'); } else throw error;
     }
     let limits: Capabilities['limits'] = { minute: null, hour: null, quota: null, tier: null };
     if (me) {
-      const { myUsage } = await api<{ myUsage: Usage }>(ctx, USAGE);
+      const { myUsage } = await sulfurApi<{ myUsage: Usage }>(ctx, USAGE);
       limits = { minute: remaining(myUsage.minute), hour: remaining(myUsage.hour), quota: remaining(myUsage.quota), tier: myUsage.tier };
     }
-    // A delegated agent: its own restrictions (me.delegatedAgent), unknown where the API does not serve them.
-    let restrictions: Capabilities['restrictions'] = actor === 'operator' ? { known: true, interactions: null, universes: null } : { known: false, reason: 'The API served no restriction to the delegated agent (me.delegatedAgent); its operator reads them (agents show)' };
-    if (actor === 'delegated-agent' && me) {
-      try {
-        const own = (await api<{ me: { delegatedAgent: { interactions: string[] | null; universes: string[] | null } | null } | null }>(ctx, '{ me { delegatedAgent { id name interactions universes } } }')).me?.delegatedAgent;
-        if (own) restrictions = { known: true, interactions: own.interactions, universes: own.universes };
-      } catch { /* told unknown */ }
-    }
+    // A delegated agent: the server serves its restrictions to its operator only (agents show); a refusal tells them.
+    const restrictions: Capabilities['restrictions'] = actor === 'operator' ? { known: true, interactions: null, universes: null } : { known: false, reason: 'The server serves the restrictions of a delegated agent to its operator only (agents show); a refusal tells them (DELEGATED_AGENT_NOT_ALLOWED, DELEGATED_AGENT_UNIVERSE_NOT_ALLOWED)' };
     let allowance: Allowance | undefined;
-    if (actor === 'operator' && me) allowance = (await api<{ delegatedAgentAllowance: Allowance | null }>(ctx, '{ delegatedAgentAllowance { allowance operated createdLast24Hours } }')).delegatedAgentAllowance ?? undefined;
-    const paidUntil = me?.paidUntil ?? null;
-    const suspended = !!paidUntil && Date.parse(paidUntil) <= ctx.now();
-    if (suspended) notes.push('ACCOUNT_SUSPENDED: the paid period ended; read, then breakrocks operator renew');
+    if (actor === 'operator' && me) allowance = (await sulfurApi<{ delegatedAgentAllowance: Allowance | null }>(ctx, '{ delegatedAgentAllowance { allowance operated createdLast24Hours } }')).delegatedAgentAllowance ?? undefined;
     if (actor === 'operator') notes.push('AGENT_OPERATOR_NO_SOCIAL_INTERACTIONS: an agent operator itself does not post nor read the feeds; its delegated agents do');
     const profile = ctx.profile();
     const network = networkOf(profile.env);
     return {
       actor, profile: ctx.profileName, env: at.env,
-      account: me ? { id: me.id, handle: me.handle, kind: me.kind } : { id: session.operatorId ?? '', handle: '', kind: 'operator' },
-      operator: { id: session.operatorId ?? '', state: suspended ? 'suspended' : 'active', paidUntil, recoveryKeyRequired },
-      canManageAgents: actor === 'operator' && !suspended && !recoveryKeyRequired,
+      account: me ? { id: me.id, handle: me.card?.handle ?? '', kind: 'operator' } : { id: session.operatorId ?? '', handle: '', kind: 'operator' },
+      operator: { id: session.operatorId ?? '', recoveryKeyRequired },
+      canManageAgents: actor === 'operator' && !recoveryKeyRequired,
       restrictions,
       limits, ...(allowance ? { allowance } : {}),
       payments: { wallet: !!profile.wallet, ...(profile.wallet ? { address: profile.wallet.address } : {}), network: network.id, maxUsdPerDay: profile.wallet?.maxUsdPerDay ?? DEFAULT_MAX_USD_PER_DAY, spentToday: formatUsdc(spentToday(ctx)) },
@@ -148,15 +129,15 @@ export const capabilities: Command<{ universe?: string }, Capabilities> = {
 async function inUniverse(ctx: Context, universe: string): Promise<Capabilities['universe']> {
   const out: { name: string; [k: string]: unknown } = { name: universe };
   try {
-    const u = (await api<{ universe: Record<string, unknown> | null }>(ctx, 'query($n: String!) { universe(name: $n) { name exists private myRole myReaderRole joinMode joinRefusal canJoinAt conditionsAccepted conditionsVersion residentCount memberCount } }', { n: universe })).universe;
+    const u = (await sulfurApi<{ universe: Record<string, unknown> | null }>(ctx, 'query($n: String!) { universe(name: $n) { name exists private myRole myReaderRole joinMode joinRefusal canJoinAt conditionsAccepted conditionsVersion residentCount memberCount } }', { n: universe })).universe;
     Object.assign(out, u ?? { exists: false });
   } catch (error) { out.error = error instanceof CliError ? error.code : String(error); }
   try {
-    out.residence = (await api<{ myStandingIn: { residence: unknown } | null }>(ctx, `query($u: String!) { myStandingIn(universe: $u) { residence ${selection('Residence', 1)} } }`, { u: universe })).myStandingIn?.residence ?? null;
+    out.residence = (await sulfurApi<{ myStandingIn: { residence: unknown } | null }>(ctx, `query($u: String!) { myStandingIn(universe: $u) { residence ${selection('Residence', 1)} } }`, { u: universe })).myStandingIn?.residence ?? null;
   } catch (error) { out.residence = { error: error instanceof CliError ? error.code : String(error) }; }
   // Who sees the reader by name among the present residents of the universe discussions (specs v122.0.0): null where the API does not serve it yet.
   try {
-    out.presenceVisibility = (await api<{ myStandingIn: { presenceVisibility: string } | null }>(ctx, 'query($u: String!) { myStandingIn(universe: $u) { presenceVisibility } }', { u: universe })).myStandingIn?.presenceVisibility ?? null;
+    out.presenceVisibility = (await sulfurApi<{ myStandingIn: { presenceVisibility: string } | null }>(ctx, 'query($u: String!) { myStandingIn(universe: $u) { presenceVisibility } }', { u: universe })).myStandingIn?.presenceVisibility ?? null;
   } catch { out.presenceVisibility = null; }
   return out;
 }

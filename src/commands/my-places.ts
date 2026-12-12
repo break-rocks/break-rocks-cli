@@ -13,10 +13,10 @@ import { cellResolution, isCell } from '../h3.js';
 import type { Context } from '../context.js';
 import type { AnyCommand, Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
-import { api } from '../session.js';
 import { doneText, pageText } from './shared.js';
 import { served } from './explore-map.js';
 import { playlistIdOf } from './playlists.js';
+import { sulfurApi } from '../sulfur/session.js';
 
 const SINCE = 'v129.1.0';
 
@@ -53,7 +53,7 @@ const TAG_REF = '{ id name starter }';
 /** A tag the account typed (#to-try, to-try, TO_TRY, or its id) as its id; what matches none is sent as it is and the platform answers MY_PLACES_TAG_NOT_FOUND. */
 export async function tagIdsOf(ctx: Context, values: readonly string[]): Promise<string[]> {
   if (!values.length) return [];
-  const tags = (await api<{ myPlacesTags: { id: string; name: string; starter?: string | null }[] | null }>(ctx, `query { myPlacesTags ${TAG_REF} }`)).myPlacesTags ?? [];
+  const tags = (await sulfurApi<{ myPlacesTags: { id: string; name: string; starter?: string | null }[] | null }>(ctx, `query { myPlacesTags ${TAG_REF} }`)).myPlacesTags ?? [];
   return values.map((raw) => {
     const v = raw.trim().replace(/^#/, '');
     const key = v.toLowerCase().replace(/_/g, '-');
@@ -130,7 +130,19 @@ export const myPlacesSave = mine(apiCommand({
   name: 'my-places save', summary: 'Save a place, an experience feat, an event or a route to My places (saveToMyPlaces)',
   description: `${SAVED_KINDS}. A thing already saved answers its saved item unchanged. Nobody is told. MY_PLACES_FULL (5,000, those that no longer exist included), MY_PLACES_TARGET_INVALID (a post, a thing that does not exist or that you may not read, an experience feat not published), MY_PLACES_TAGS_TOO_MANY (5), MY_PLACES_NOTE_TOO_LONG (500). A delegated agent saves for its human, never so that the saved item shows in a shared playlist.`,
   kind: 'mutation', op: 'saveToMyPlaces', positionals: ['input.kind', 'input.targetId'], rename: { 'input.tagIds': 'tags' }, select: SAVED, dry: true,
-  descriptions: itemDescriptions, prepare: async (i, ctx) => (i.tags ? { ...i, tags: await tagIdsOf(ctx, i.tags as string[]) } : i), text: savedText,
+  descriptions: itemDescriptions, hide: ['input.name', 'input.point'],
+  prepare: async (i, ctx) => {
+    const out: Record<string, unknown> = i.tags ? { ...i, tags: await tagIdsOf(ctx, i.tags as string[]) } : { ...i };
+    // A place is saved with its name and its point, read from its card.
+    if (out.kind === 'PLACE' && !out.dryRun) {
+      const card = (await sulfurApi<{ placeCard: { name: string; point: { lat: number; lon: number } } | null }>(ctx, 'query($id: String!) { placeCard(placeId: $id) { name point { lat lon } } }', { id: String(out.targetId ?? '') })).placeCard;
+      if (!card) throw platformRefusal('MY_PLACES_TARGET_INVALID', 'No such place (placeCard)');
+      out['input.name'] = card.name;
+      out['input.point'] = { lat: card.point.lat, lon: card.point.lon };
+    }
+    return out;
+  },
+  text: savedText,
   examples: ['breakrocks my-places save PLACE <place id>', 'breakrocks my-places save ROUTE <route id> --tags to-try --note "Ride it in spring"'],
 }), NEVER_SHARED_TAG);
 
@@ -245,7 +257,7 @@ export const myPlacesPlaylist: Command<{ playlist: string; inCommon?: boolean; c
     const address = i.playlist.trim();
     if (!address.includes('>')) throw usageError('PLAYLIST_ADDRESS_INVALID', 'The playlist is read by its address (@erin>places): the API reads a playlist by its address only');
     return served('My places', async () => {
-      const read = async (after: string | undefined) => (await api<{ playlist: MapItems | null }>(ctx, `query($a: String!, $c: Boolean, $m: [String!], $n: String, $l: Int) { playlist(address: $a) { id address name form visibility itemCount mapItems(inCommon: $c, mapCells: $m, after: $n, limit: $l) { items { kind targetId name point { lat lon } inCommon } next total } } }`, { a: address, c: i.inCommon, m: i.cells, n: after, l: i.limit })).playlist;
+      const read = async (after: string | undefined) => (await sulfurApi<{ playlist: MapItems | null }>(ctx, `query($a: String!, $c: Boolean, $m: [String!], $n: String, $l: Int) { playlist(address: $a) { id address name form visibility itemCount mapItems(inCommon: $c, mapCells: $m, after: $n, limit: $l) { items { kind targetId name point { lat lon } inCommon } next total } } }`, { a: address, c: i.inCommon, m: i.cells, n: after, l: i.limit })).playlist;
       let page = await read(i.after);
       if (page?.mapItems && i.all) {
         const items = [...page.mapItems.items];

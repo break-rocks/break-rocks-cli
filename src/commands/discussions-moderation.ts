@@ -8,7 +8,6 @@ import type { Context } from '../context.js';
 import { discussionIdOf } from './discussions.js';
 import { listText } from './shared.js';
 import { str } from '../schema.js';
-import { sulfurHint } from '../sulfur/former-api.js';
 
 const ID = { id: 'The universe discussion: its address (%paris&general) or its id' };
 const u = { universe: 'The universe (%name)', account: 'The account: @handle or its id' };
@@ -82,11 +81,11 @@ const writingBan = (banned: boolean) => apiCommand({
 export const discussionsBan = writingBan(true);
 export const discussionsUnban = writingBan(false);
 export const discussionsRemoveMessage = apiCommand({
-  name: 'discussions remove-message', summary: 'Remove a message of a universe discussion as a moderator, citing an article (removeUniverseDiscussionMessage)', kind: 'mutation', op: 'removeUniverseDiscussionMessage', ...onDiscussion, positionals: ['id', 'messageId'],
-  description: 'On the server: deleteMessage by a moderator (no entry of the moderation log yet; the article is not recorded); a reply of a thread is named with --thread-root.',
-  extra: { threadRoot: str('New backend: the root message of the thread that holds the message') },
-  prepare: async (i, ctx) => { const { threadRoot, ...rest } = i; sulfurHint(ctx, 'threadRoot', threadRoot); return byAddress('id')(rest, ctx); },
-  descriptions: { ...ID, messageId: 'The message' }, confirm: (i) => `Remove the message ${String(i.messageId)}?`, examples: ['breakrocks discussions remove-message %paris&general <message id> --article 3 --yes'],
+  name: 'discussions remove-message', summary: 'Remove a message of a universe discussion as a moderator (deleteMessage)', kind: 'mutation', op: 'deleteMessage', positionals: ['id', 'messageId'],
+  description: 'A moderator deletes the message for everyone; a reply of a thread is named with --thread-root. The answer is the message as it is now.',
+  hide: ['discussion', 'forMe'], extra: { id: str(ID.id) }, require: ['id'],
+  prepare: async (i, ctx) => { const { id, ...rest } = i; return { ...rest, discussion: { id: await discussionIdOf(ctx, String(id)) } }; },
+  descriptions: { messageId: 'The message', threadRoot: 'The root message of the thread that holds the message' }, confirm: (i) => `Remove the message ${String(i.messageId)}?`, examples: ['breakrocks discussions remove-message %paris&general <message id> --yes'],
 });
 export const discussionsDelete = apiCommand({
   name: 'discussions delete', summary: 'Delete an archived permanent universe discussion (deleteUniverseDiscussion)', kind: 'mutation', op: 'deleteUniverseDiscussion', ...onDiscussion,

@@ -1,4 +1,4 @@
-// The contract of API v2 in its compact form (scripts/gen-schema.mjs; test/api.test.ts): the SDL files
+// The served schema in its compact form (scripts/gen-sulfur-schema.mjs; test/api.test.ts): the SDL files
 // read in the order of their names, parsed by graphql-js (descriptions and comments dropped), the AppSync
 // scalars declared (the contract does not declare them).
 import { readdirSync, readFileSync } from 'node:fs';

@@ -8,7 +8,8 @@ import { discussionIdOf } from './discussions.js';
 import type { Command } from '../registry.js';
 import { bool, list, object, openObject, str } from '../schema.js';
 import { uuidv7 } from '../ids.js';
-import { api } from '../session.js';
+import { sulfurApi } from '../sulfur/session.js';
+import { doneText } from './shared.js';
 
 const u = { universe: 'The universe (%name)', in: 'The universe (%name)', account: 'The account: @handle or its id' };
 const acc = { accountId: 'account', universe: 'in' };
@@ -48,7 +49,7 @@ export const governanceCommands = [
   apiCommand({ name: 'governance successors', summary: 'Name the successors of the owner (10 at most)', kind: 'mutation', op: 'setUniverseSuccessors', positionals: ['universe', 'accountIds'], descriptions: u, examples: ['breakrocks governance successors %club @alice @bob'] }),
   apiCommand({ name: 'governance transfer', summary: 'Transfer a universe to an account (irreversible once accepted)', kind: 'mutation', op: 'transferUniverse', positionals: ['universe', 'accountId'], rename: { accountId: 'account' }, descriptions: u, confirm: (i) => `Transfer ${i.universe} to ${i.account}?`, examples: ['breakrocks governance transfer %club @alice --yes'] }),
   apiCommand({ name: 'governance field', summary: 'Set the field of a universe', kind: 'mutation', op: 'setUniverseField', positionals: ['universe', 'field'], descriptions: u, depth: 1, examples: ['breakrocks governance field %paris PLACES'] }),
-  apiCommand({ name: 'governance display', summary: 'Set the display name of a universe', kind: 'mutation', op: 'setUniverseDisplay', positionals: ['universe', 'display'], descriptions: u, examples: ['breakrocks governance display %paris "Paris"'] }),
+  apiCommand({ name: 'governance display', summary: 'Set the display name of a universe', kind: 'mutation', op: 'setUniverseDisplay', positionals: ['universe', 'display'], descriptions: u, text: doneText, examples: ['breakrocks governance display %paris "Paris"'] }),
   apiCommand({ name: 'governance territory', summary: 'Set (or --clear) the territory of a universe (the arguments as built; universes territory set is the plain form)', kind: 'mutation', op: 'setUniverseTerritory', positionals: ['universe'], descriptions: { ...u, clear: 'Remove the territory' }, depth: 1, examples: ['breakrocks governance territory %paris --kind city --name Paris'] }),
   apiCommand({ name: 'governance my-vote', summary: 'My votes in a universe (held, lent, received; myStandingIn.vote)', kind: 'query', op: 'myStandingIn', positionals: ['universe'], descriptions: u, select: `{ vote ${selection('MyVote', 1)} }`, map: (d) => (d as { vote?: unknown } | null)?.vote ?? null, examples: ['breakrocks governance my-vote %paris'] }),
   apiCommand({ name: 'governance lend-votes', summary: 'Lend my votes to an account', kind: 'mutation', op: 'lendVotes', positionals: ['universe', 'accountId'], rename: { accountId: 'account' }, descriptions: u, examples: ['breakrocks governance lend-votes %paris @alice'] }),
@@ -68,16 +69,16 @@ export const governanceCommands = [
 ];
 
 type Pinned = { universe: string; private: boolean; pinnedChannels: unknown[] };
-const CHANNEL = selection('Channel', 1);
+const CHANNEL = selection('UniverseDiscussion', 0);
 const pinnedText = (r: Pinned) => (r.pinnedChannels.length ? (r.pinnedChannels as { address: string; unread?: number; joined?: boolean }[]).map((c, i) => `${i + 1}. ${c.address}${c.joined && c.unread ? `  ${c.unread} unread` : ''}`).join('\n') : `${r.universe}: no pinned channel`);
-const pinnedOutput = openObject({ universe: str('The universe'), private: { type: 'boolean', description: 'A private universe (the only ones with pinned channels)' }, pinnedChannels: list('The pinned channels, in their order', outputSchema('Channel', 1)) });
+const pinnedOutput = openObject({ universe: str('The universe'), private: { type: 'boolean', description: 'A private universe (the only ones with pinned channels)' }, pinnedChannels: list('The pinned channels, in their order', outputSchema('UniverseDiscussion', 0)) });
 
 export const governancePinned: Command<{ universe: string }, Pinned> = {
   name: 'governance pinned', summary: 'The pinned channels of a private universe, in their order (Universe.pinnedChannels)',
   description: 'At most 5; [] for a public universe and for a non-member.', examples: ['breakrocks governance pinned %team-fra.'],
   input: object({ universe: str('The universe (%name)') }, ['universe']), output: pinnedOutput, args: { positionals: ['universe'] },
   run: async (ctx, { universe }) => {
-    const r = (await api<{ universe: { name: string; private: boolean; pinnedChannels: unknown[] } | null }>(ctx, `query($n: String!) { universe(name: $n) { name private pinnedChannels ${CHANNEL} } }`, { n: universe })).universe;
+    const r = (await sulfurApi<{ universe: { name: string; private: boolean; pinnedChannels: unknown[] } | null }>(ctx, `query($n: String!) { universe(name: $n) { name private pinnedChannels ${CHANNEL} } }`, { n: universe })).universe;
     if (!r) throw usageError('UNIVERSE_NOT_FOUND', `No universe ${universe}`, { universe });
     return { universe: r.name, private: r.private, pinnedChannels: r.pinnedChannels };
   },
@@ -93,7 +94,7 @@ export const governancePin: Command<{ universe: string; channels?: string[]; non
   run: async (ctx, { universe, channels, none }) => {
     if (!!channels?.length === !!none) throw usageError('INVALID_INPUT', 'The channels to pin, or --none');
     const ids = none ? [] : await Promise.all((channels ?? []).map((c) => discussionIdOf(ctx, c)));
-    const r = (await api<{ setPinnedUniverseDiscussions: { name: string; private: boolean; pinnedChannels: unknown[] } }>(ctx, `mutation($u: String!, $ids: [ID!]!, $r: ID!) { setPinnedUniverseDiscussions(universe: $u, ids: $ids, requestId: $r) { name private pinnedChannels ${CHANNEL} } }`, { u: universe, ids, r: uuidv7(ctx.now()) })).setPinnedUniverseDiscussions;
+    const r = (await sulfurApi<{ setPinnedUniverseDiscussions: { name: string; private: boolean; pinnedChannels: unknown[] } }>(ctx, `mutation($u: String!, $ids: [ID!]!, $r: ID!) { setPinnedUniverseDiscussions(universe: $u, ids: $ids, requestId: $r) { name private pinnedChannels ${CHANNEL} } }`, { u: universe, ids, r: uuidv7(ctx.now()) })).setPinnedUniverseDiscussions;
     return { universe: r?.name ?? universe, private: r?.private ?? true, pinnedChannels: r?.pinnedChannels ?? [] };
   },
   text: pinnedText,
