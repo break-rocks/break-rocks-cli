@@ -468,20 +468,20 @@ deviations), which the command then reports with the server's code.
 
 | Command | On sulfur | Dev | Operations | Note |
 |---|---|---|---|---|
-| `memes list` | works |  | myMemes |  |
-| `memes created` | works |  | myMemes |  |
-| `memes create` | works |  | createMeme |  |
-| `memes show` | works |  | meme |  |
-| `memes keep` | works |  | keepMeme |  |
-| `memes forget` | works |  | forgetMeme |  |
-| `memes delete` | works |  | deleteMeme |  |
-| `memes add` | works |  | addMemeToCollection |  |
-| `memes remove` | works |  | removeMemeFromCollection |  |
-| `memes collection` | works |  | universeMemes |  |
-| `memes picker` | works |  | memePicker |  |
-| `memes platform` | works |  | platformMemes |  |
-| `memes feature` | works |  | setFeaturedMemes |  |
-| `memes adders` | works |  | memeCollectionAdders, setMemeCollectionAdders |  |
+| `memes list` | works |  | myMemes | written against the served schema |
+| `memes created` | works |  | myMemes | written against the served schema |
+| `memes create` | works |  | createMeme | written against the served schema |
+| `memes show` | works |  | meme | written against the served schema |
+| `memes keep` | works |  | keepMeme | written against the served schema |
+| `memes forget` | works |  | forgetMeme | written against the served schema |
+| `memes delete` | works |  | deleteMeme | written against the served schema |
+| `memes add` | works |  | addMemeToCollection | written against the served schema |
+| `memes remove` | works |  | removeMemeFromCollection | written against the served schema |
+| `memes collection` | works |  | universeMemes | written against the served schema |
+| `memes picker` | works |  | memePicker | written against the served schema |
+| `memes platform` | works |  | platformMemes | written against the served schema |
+| `memes feature` | works |  | setFeaturedMemes | written against the served schema |
+| `memes adders` | works |  | memeCollectionAdders, setMemeCollectionAdders | written against the served schema |
 | `messages meetups answer` | works |  | answerMeetUp |  |
 | `messages meetups change` | works |  | changeMeetUp |  |
 | `messages meetups cancel` | works |  | cancelMeetUp |  |

@@ -74,10 +74,12 @@ function classify(c: AnyCommand, scan: Map<string, string[]>): Row {
   const ops = new Set<string>(c.api ? c.api.split(/,\s*/) : []);
   for (const s of sources) for (const o of scan.get(s) ?? []) ops.add(o);
   if (!ops.size) return { command: c.name, state: 'works', ops: '', note: 'no API operation found by the scan: not checked', verified };
-  const missing: string[] = [], adapted: string[] = [], args: string[] = [];
+  const missing: string[] = [], adapted: string[] = [], args: string[] = [], direct: string[] = [];
   for (const op of ops) {
     if (op === '(media upload)') { adapted.push('media upload (requestUpload)'); continue; }
     if (ADAPTERS[op]) { adapted.push(op); continue; }
+    // An operation gone from the former API contract that the server serves: written against the served schema, sent as it is.
+    if (!CONTRACT.query[op] && !CONTRACT.mutation[op] && (SERVER.query[op] || SERVER.mutation[op])) { direct.push(op); continue; }
     const kind = CONTRACT.mutation[op] ? 'mutation' : 'query';
     const served = SERVER[kind][op];
     if (!served) { missing.push(op); continue; }
@@ -92,7 +94,7 @@ function classify(c: AnyCommand, scan: Map<string, string[]>): Row {
   const list = [...ops].join(', ');
   if (missing.length && missing.length === ops.size) return { command: c.name, state: 'not available', ops: list, note: `not served: ${missing.join(', ')}`, verified };
   if (missing.length) return { command: c.name, state: 'partly', ops: list, note: `not served: ${missing.join(', ')}`, verified };
-  const note = [adapted.length ? `adapted: ${adapted.join(', ')}` : '', args.length ? `arguments not taken (refused when given): ${args.join('; ')}` : ''].filter(Boolean).join('; ');
+  const note = [direct.length && direct.length === ops.size ? 'written against the served schema' : '', adapted.length ? `adapted: ${adapted.join(', ')}` : '', args.length ? `arguments not taken (refused when given): ${args.join('; ')}` : ''].filter(Boolean).join('; ');
   return { command: c.name, state: adapted.length ? 'adapted' : 'works', ops: list, note, verified };
 }
 

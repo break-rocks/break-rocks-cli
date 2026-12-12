@@ -5,18 +5,18 @@
 // reaction (messages react --meme, or the reaction meme:<id>). Lot 2: a meme by its id, the whole meme collection of a
 // universe, the platform memes, a meme removed from a meme collection, the featured memes and who adds memes to the meme
 // collection of a private universe; a reply with a meme (posts reply --meme); a meme reported as a copyright infringement
-// (moderation report meme).
+// (moderation report meme). Written against the schema the server serves (`served: true`, SERVED), sent as they are.
 import { basename } from 'node:path';
 import { apiCommand } from '../api/command.js';
-import { selection } from '../api/graphql.js';
+import { SERVED } from '../api/graphql.js';
 import type { Context } from '../context.js';
 import { usageError } from '../errors.js';
 import { uuidv7 } from '../ids.js';
 import { checkImage, IMAGE_TYPES } from '../media.js';
 import type { Command } from '../registry.js';
 import { bool, list, object, str } from '../schema.js';
-import { api } from '../session.js';
 import { sha256Of, sulfurUpload } from '../sulfur/media.js';
+import { sulfurApi } from '../sulfur/session.js';
 import { doneText, listText, pageText } from './shared.js';
 
 /** A meme file at the request: an image (JPEG, PNG, WebP or GIF) of at most 5 MB (a still meme 2 MB at most, checked by the platform). */
@@ -29,7 +29,15 @@ type Meme = { id: string; url?: string | null; width?: number | null; height?: n
 type MemeCreation = { meme?: Meme | null; uploadRequired?: boolean };
 type Picker = { universeId?: string; featured?: Meme[]; popular?: Meme[]; newest?: Meme[]; builtAt?: string };
 
-const MEME = selection('Meme', 1);
+/**
+ * The served schema as the memes commands read it: an account's card (AccountRef) and an image shown with the fields they
+ * have always shown, in that order, so that their answers and output schemas stay as they are when the server adds one.
+ */
+const MEMES = SERVED.view({
+  AccountRef: ['id', 'handle', 'displayName', 'kind', 'avatar', 'deleted', 'disappearsAt'],
+  Image: ['filters', 'maskedAfterPosting', 'aiGenerated', 'id', 'url', 'widths', 'width', 'height', 'blurhash', 'alt', 'altChanged', 'altSuggested', 'altToReview', 'automaticAlt', 'animated'],
+});
+const MEME = MEMES.selection('Meme', 1);
 
 /** One line a meme: its id, its state, its kind and size, its author, its alternative text and keywords, whether kept. */
 export function memeLine(m: Meme): string {
@@ -63,19 +71,19 @@ function checkMemeFile(ctx: Context, i: CreateInput) {
 }
 
 const createMeme = async (ctx: Context, input: Record<string, unknown>) =>
-  (await api<{ createMeme: MemeCreation }>(ctx, `mutation($input: CreateMemeInput!, $requestId: ID!) { createMeme(input: $input, requestId: $requestId) { meme ${MEME} uploadRequired } }`, { input, requestId: uuidv7(ctx.now()) })).createMeme;
+  (await sulfurApi<{ createMeme: MemeCreation }>(ctx, `mutation($input: CreateMemeInput!, $requestId: ID!) { createMeme(input: $input, requestId: $requestId) { meme ${MEME} uploadRequired } }`, { input, requestId: uuidv7(ctx.now()) })).createMeme;
 
 export const memesList = apiCommand({
   name: 'memes list', summary: 'My memes: those I kept and created',
   description: 'myMemes: the memes kept and created, the most recently kept or created first, 1 to 100 a page (30 by default); a meme removed meanwhile is left out. The memes I created, even forgotten: memes created.',
-  kind: 'query', op: 'myMemes', hide: ['created'], select: `{ items ${MEME} next }`, text: pageText(memeLine),
+  served: MEMES, kind: 'query', op: 'myMemes', hide: ['created'], select: `{ items ${MEME} next }`, text: pageText(memeLine),
   examples: ['breakrocks memes list', 'breakrocks memes list --all --json'],
 });
 
 export const memesCreated = apiCommand({
   name: 'memes created', summary: 'The memes I created, even those I forgot',
   description: 'myMemes created: the memes the account created, the newest first, even those it took out of My memes (to delete them: memes delete).',
-  kind: 'query', op: 'myMemes', fixed: { created: true }, select: `{ items ${MEME} next }`, text: pageText(memeLine),
+  served: MEMES, kind: 'query', op: 'myMemes', fixed: { created: true }, select: `{ items ${MEME} next }`, text: pageText(memeLine),
   examples: ['breakrocks memes created', 'breakrocks memes created --all --json'],
 });
 
@@ -118,26 +126,26 @@ const memeId = { id: 'The meme (its id)' };
 export const memesKeep = apiCommand({
   name: 'memes keep', summary: 'Keep a meme in My memes',
   description: 'keepMeme: a reference, never a copy; keeping it again changes nothing. MEME_NOT_FOUND, MEME_REMOVED, MY_MEMES_FULL.',
-  kind: 'mutation', op: 'keepMeme', positionals: ['id'], descriptions: memeId, select: MEME, dry: true, text: memeText,
+  served: MEMES, kind: 'mutation', op: 'keepMeme', positionals: ['id'], descriptions: memeId, select: MEME, dry: true, text: memeText,
   examples: ['breakrocks memes keep 01a166cb-bfff-7237-81a6-fb564222fe97'],
 });
 export const memesForget = apiCommand({
   name: 'memes forget', summary: 'Take a meme out of My memes (it stays for others)',
   description: 'forgetMeme: out of My memes of the account only; a meme not kept: nothing changes. A meme created stays in memes created.',
-  kind: 'mutation', op: 'forgetMeme', positionals: ['id'], descriptions: memeId, dry: true, text: doneText,
+  served: MEMES, kind: 'mutation', op: 'forgetMeme', positionals: ['id'], descriptions: memeId, dry: true, text: doneText,
   examples: ['breakrocks memes forget 01a166cb-bfff-7237-81a6-fb564222fe97'],
 });
 export const memesDelete = apiCommand({
   name: 'memes delete', summary: 'Delete a meme I created, everywhere',
   description: 'deleteMeme, by its author only (MEME_AUTHOR_ONLY): it leaves every meme collection and every My memes, and every message and meme reaction shows it removed within a minute. A meme deleted already: nothing changes.',
-  kind: 'mutation', op: 'deleteMeme', positionals: ['id'], descriptions: memeId, text: doneText,
+  served: MEMES, kind: 'mutation', op: 'deleteMeme', positionals: ['id'], descriptions: memeId, text: doneText,
   confirm: (i) => `Delete the meme ${String(i.id)} everywhere (messages and meme reactions show it removed)?`,
   examples: ['breakrocks memes delete 01a166cb-bfff-7237-81a6-fb564222fe97 --yes'],
 });
 export const memesAdd = apiCommand({
   name: 'memes add', summary: 'Add a meme to the meme collection of a universe',
   description: 'addMemeToCollection (a sub-universe adds to its first level\'s): a resident of a public universe (MEME_COLLECTION_RESIDENTS_ONLY), a member of a private universe as its owner and admins chose (MEME_COLLECTION_ADDERS_ONLY); adding it again changes nothing. MEME_NOT_FOUND, MEME_REMOVED, UNIVERSE_NOT_FOUND.',
-  kind: 'mutation', op: 'addMemeToCollection', positionals: ['universe', 'id'], descriptions: { universe: 'The universe: its id, or its address (%name)', ...memeId }, select: MEME, dry: true, text: memeText,
+  served: MEMES, kind: 'mutation', op: 'addMemeToCollection', positionals: ['universe', 'id'], descriptions: { universe: 'The universe: its id, or its address (%name)', ...memeId }, select: MEME, dry: true, text: memeText,
   examples: ['breakrocks memes add 01a0f2d4-7a3e-7c11-9d2b-5be1c0a2d3e4 01a166cb-bfff-7237-81a6-fb564222fe97', 'breakrocks memes add %france 01a166cb-bfff-7237-81a6-fb564222fe97'],
 });
 
@@ -150,7 +158,7 @@ export function pickerText(r: unknown): string {
 export const memesPicker = apiCommand({
   name: 'memes picker', summary: 'The meme picker of a universe: featured, popular, newest',
   description: 'memePicker (a sub-universe answers its first level\'s): its featured memes, its memes most used recently and its newest memes, the same for every reader, rebuilt within 5 minutes (its most used within 20). A private universe to its members only. UNIVERSE_NOT_FOUND.',
-  kind: 'query', op: 'memePicker', positionals: ['universe'], descriptions: { universe: 'The universe: its id, or its address (%name)' },
+  served: MEMES, kind: 'query', op: 'memePicker', positionals: ['universe'], descriptions: { universe: 'The universe: its id, or its address (%name)' },
   select: `{ universeId featured ${MEME} popular ${MEME} newest ${MEME} builtAt }`, text: pickerText,
   examples: ['breakrocks memes picker 01a0f2d4-7a3e-7c11-9d2b-5be1c0a2d3e4', 'breakrocks memes picker %france --json'],
 });
@@ -158,7 +166,7 @@ export const memesPicker = apiCommand({
 export const memesShow = apiCommand({
   name: 'memes show', summary: 'A meme by its id, with its alternative text',
   description: 'meme: to any signed-in account (a meme is shared by its nature); none when it does not exist, was refused, or is still being checked and you are not its author; a removed meme: "meme removed" and nothing else. The alternative text is its author\'s, else the automatic one the platform wrote; none yet: not written yet.',
-  kind: 'query', op: 'meme', positionals: ['id'], descriptions: memeId, select: MEME, text: memeText,
+  served: MEMES, kind: 'query', op: 'meme', positionals: ['id'], descriptions: memeId, select: MEME, text: memeText,
   examples: ['breakrocks memes show 01a166cb-bfff-7237-81a6-fb564222fe97', 'breakrocks memes show 01a166cb-bfff-7237-81a6-fb564222fe97 --json'],
 });
 
@@ -168,28 +176,28 @@ export const collectionLine = (m: Meme & { addedBy?: { id: string; handle?: stri
 export const memesCollection = apiCommand({
   name: 'memes collection', summary: 'The whole meme collection of a universe, newest first',
   description: 'universeMemes (a sub-universe answers its first level\'s): 1 to 100 a page (30 by default), each with who added it (to remove one: memes remove); a private universe to its members only. UNIVERSE_NOT_FOUND.',
-  kind: 'query', op: 'universeMemes', positionals: ['universe'], descriptions: onUniverse, select: `{ items ${MEME} next }`, text: pageText(collectionLine),
+  served: MEMES, kind: 'query', op: 'universeMemes', positionals: ['universe'], descriptions: onUniverse, select: `{ items ${MEME} next }`, text: pageText(collectionLine),
   examples: ['breakrocks memes collection %france', 'breakrocks memes collection 01a0f2d4-7a3e-7c11-9d2b-5be1c0a2d3e4 --all --json'],
 });
 
 export const memesPlatform = apiCommand({
   name: 'memes platform', summary: 'The platform memes, offered in every meme picker',
   description: 'platformMemes: at most 100, in the order the platform team set; made by the platform team, of its own, never an image of a third party; usable without any universe.',
-  kind: 'query', op: 'platformMemes', select: MEME, text: listText(memeLine),
+  served: MEMES, kind: 'query', op: 'platformMemes', select: MEME, text: listText(memeLine),
   examples: ['breakrocks memes platform', 'breakrocks memes platform --json'],
 });
 
 export const memesRemove = apiCommand({
   name: 'memes remove', summary: 'Remove a meme from the meme collection of a universe',
   description: 'removeMemeFromCollection: the account that added it, without a sanction; a moderator of a public universe with --article (an article of its charter, MEME_REMOVAL_ARTICLE_REQUIRED), a sanction in its moderation log, appealed as the removal of a post; the owner or an admin of a private universe, without an article. Another account: MEME_REMOVAL_MODERATORS_ONLY. A meme not in the meme collection: nothing changes.',
-  kind: 'mutation', op: 'removeMemeFromCollection', positionals: ['universe', 'id'], descriptions: { ...onUniverse, ...memeId, article: 'The article of the charter (a moderator removing the meme of another account)' }, dry: true, text: doneText,
+  served: MEMES, kind: 'mutation', op: 'removeMemeFromCollection', positionals: ['universe', 'id'], descriptions: { ...onUniverse, ...memeId, article: 'The article of the charter (a moderator removing the meme of another account)' }, dry: true, text: doneText,
   examples: ['breakrocks memes remove %france 01a166cb-bfff-7237-81a6-fb564222fe97', 'breakrocks memes remove %france 01a166cb-bfff-7237-81a6-fb564222fe97 --article 3'],
 });
 
 export const memesFeature = apiCommand({
   name: 'memes feature', summary: 'Set the featured memes of a universe (12 at most)',
   description: 'setFeaturedMemes: its leadership (the owner or an admin of a private universe; FEATURED_MEMES_LEADERSHIP_ONLY), each meme of its meme collection (MEME_NOT_IN_COLLECTION), at most 12 (FEATURED_MEMES_LIMIT); the list given replaces the featured memes. A universe without a leadership has none yet.',
-  kind: 'mutation', op: 'setFeaturedMemes', positionals: ['universe', 'ids'], descriptions: { ...onUniverse, ids: 'The memes (their ids), in their order: 12 at most' }, select: MEME, dry: true, text: listText(memeLine),
+  served: MEMES, kind: 'mutation', op: 'setFeaturedMemes', positionals: ['universe', 'ids'], descriptions: { ...onUniverse, ids: 'The memes (their ids), in their order: 12 at most' }, select: MEME, dry: true, text: listText(memeLine),
   prepare: (i) => { if (Array.isArray(i.ids) && i.ids.length > 12) throw usageError('FEATURED_MEMES_LIMIT', 'A universe has at most 12 featured memes', { max: 12 }); return i; },
   examples: ['breakrocks memes feature %france 01a166cb-bfff-7237-81a6-fb564222fe97 01a166cc-0000-7237-81a6-fb564222fe97', 'breakrocks memes feature %france --dry-run'],
 });
@@ -212,10 +220,10 @@ export const memesAdders: Command<AddersInput, unknown> = {
   output: { description: 'The choice in force: MEMBERS, OWNER_AND_ADMINS, or null for a public universe' },
   args: { positionals: ['universe', 'adders'] },
   run: async (ctx, i) => {
-    if (!i.adders) return (await api<{ memeCollectionAdders: string | null }>(ctx, 'query($universe: String!) { memeCollectionAdders(universe: $universe) }', { universe: i.universe })).memeCollectionAdders;
+    if (!i.adders) return (await sulfurApi<{ memeCollectionAdders: string | null }>(ctx, 'query($universe: String!) { memeCollectionAdders(universe: $universe) }', { universe: i.universe })).memeCollectionAdders;
     const vars = { universe: i.universe, adders: i.adders, requestId: i.requestId ?? uuidv7(ctx.now()) };
     if (i.dryRun) return { dryRun: true, operation: 'setMemeCollectionAdders', variables: vars };
-    return (await api<{ setMemeCollectionAdders: string | null }>(ctx, 'mutation($universe: String!, $adders: MemeCollectionAdders!, $requestId: ID!) { setMemeCollectionAdders(universe: $universe, adders: $adders, requestId: $requestId) }', vars)).setMemeCollectionAdders;
+    return (await sulfurApi<{ setMemeCollectionAdders: string | null }>(ctx, 'mutation($universe: String!, $adders: MemeCollectionAdders!, $requestId: ID!) { setMemeCollectionAdders(universe: $universe, adders: $adders, requestId: $requestId) }', vars)).setMemeCollectionAdders;
   },
   text: addersText,
 };
