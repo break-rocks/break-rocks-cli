@@ -4,6 +4,14 @@ All notable changes of break-rocks-cli. The format follows [Keep a Changelog](ht
 the contract is the schema the server serves (`schema/sulfur/server.graphql`; API v2 of the platform until 0.64.0). The
 scope was decided on 2026-10-23.
 
+## [Unreleased]
+
+### Documentation
+
+- README: the examples of `messages react`, `unreact`, `thread`, `reply-thread`, `vote` and `unvote` give
+  `--discussion`; `doctor` lists its current checks; the messaging section names the current commands; the technical
+  debt no longer cites the former API contract and lists the five commands that answer `NOT_AVAILABLE`.
+
 ## [0.65.0] - 2026-12-13
 
 Every command is written against the schema the server serves and sends its documents as they are: the translation of
