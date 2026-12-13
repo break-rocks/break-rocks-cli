@@ -1,4 +1,4 @@
-// The compact form of the GraphQL schema the server serves (scripts/gen-sulfur-schema.mjs writes it in src/sulfur/schema.generated.ts).
+// The compact form of the GraphQL schema the server serves (scripts/gen-api-schema.mjs writes it in src/api/schema.generated.ts).
 
 /** A field or an operation: its type ("[Post!]!") and its arguments (name → type). */
 export type SdlField = [string, Record<string, string>?];

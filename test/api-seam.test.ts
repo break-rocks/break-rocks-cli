@@ -1,13 +1,13 @@
 // The requests of the commands on the server (their documents written against the schema it serves), the uploads
-// (src/sulfur/media.ts) in one form or in parts, and the MP4 header reader (src/mp4.ts).
+// (src/api/media.ts) in one form or in parts, and the MP4 header reader (src/mp4.ts).
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { probeMoov } from '../src/mp4.js';
 import { Context, NO_FLAGS } from '../src/context.js';
-import { saveSulfurSession } from '../src/sulfur/session.js';
-import { sulfurUpload, PART_BYTES } from '../src/sulfur/media.js';
+import { saveApiSession } from '../src/api/session.js';
+import { apiUpload, PART_BYTES } from '../src/api/media.js';
 import { harness } from './helpers.js';
 
 /** A minimal `moov` with an `mvhd` and one `trak/tkhd` (version 0). */
@@ -52,10 +52,10 @@ describe('an upload to the new backend', () => {
       calls.push({ url, method: String(init?.method), body: init?.body, headers });
       return new Response(null, { status: url.includes('/part/') ? 200 : 204, headers: url.includes('/part/') ? { etag: `"e${url.slice(-1)}"` } : {} });
     }) as typeof globalThis.fetch;
-    const h = harness({ fetch, env: { BREAKROCKS_SULFUR_URL: 'https://sulfur.test', ...env } });
-    const ctx = new Context(h.io, { ...NO_FLAGS, backend: 'sulfur' });
+    const h = harness({ fetch, env: { BREAKROCKS_CELL_URL: 'https://server.test', ...env } });
+    const ctx = new Context(h.io, { ...NO_FLAGS, backend: 'api' });
     ctx.saveProfile({ env: 'dev', kind: 'human' });
-    saveSulfurSession(ctx, { backend: 'sulfur', env: 'dev', cell: 'eu', accountId: 'eu_a', kind: 'untrusted', method: 'email', signedInAt: '2026-10-23T10:00:00.000Z', accessExpiresAt: '2026-10-23T11:00:00.000Z', storage: 'file', access: 'at', refresh: 'rt' });
+    saveApiSession(ctx, { backend: 'api', env: 'dev', cell: 'eu', accountId: 'eu_a', kind: 'untrusted', method: 'email', signedInAt: '2026-10-23T10:00:00.000Z', accessExpiresAt: '2026-10-23T11:00:00.000Z', storage: 'file', access: 'at', refresh: 'rt' });
     return { h, ctx, calls };
   }
 
@@ -63,7 +63,7 @@ describe('an upload to the new backend', () => {
     const { h, ctx, calls } = signedIn();
     const path = join(h.dir, 'a.jpg');
     writeFileSync(path, 'jpeg bytes');
-    expect(await sulfurUpload(ctx, { path, name: 'a.jpg', type: 'image/jpeg', bytes: 10 }, 'image', 'post', 'eu_u1')).toBe('eu_m1');
+    expect(await apiUpload(ctx, { path, name: 'a.jpg', type: 'image/jpeg', bytes: 10 }, 'image', 'post', 'eu_u1')).toBe('eu_m1');
     expect((calls[0].body as { variables: unknown }).variables).toEqual({ i: { kind: 'image', type: 'image/jpeg', size: 10, destination: 'post', scope: 'eu_u1', sha256: createHash('sha256').update('jpeg bytes').digest('hex') } });
     expect(calls[1]).toMatchObject({ url: 'https://s3.test/form', method: 'POST' });
   });
@@ -72,7 +72,7 @@ describe('an upload to the new backend', () => {
     const { h, ctx, calls } = signedIn({ BREAKROCKS_MULTIPART_ABOVE: '4' });
     const path = join(h.dir, 'doc.pdf');
     writeFileSync(path, '%PDF-1.4 a document');
-    expect(await sulfurUpload(ctx, { path, name: 'doc.pdf', type: 'application/pdf', bytes: 19 }, 'document', 'playlist', 'pl1')).toBe('eu_m1');
+    expect(await apiUpload(ctx, { path, name: 'doc.pdf', type: 'application/pdf', bytes: 19 }, 'document', 'playlist', 'pl1')).toBe('eu_m1');
     const sha = createHash('sha256').update('%PDF-1.4 a document').digest('hex');
     expect((calls[0].body as { variables: { i: Record<string, unknown> } }).variables.i).toMatchObject({ partSha256: [sha] });
     expect(calls[1]).toMatchObject({ url: 'https://s3.test/part/1', method: 'PUT', headers: { 'x-amz-checksum-sha256': Buffer.from(sha, 'hex').toString('base64') } });
@@ -82,9 +82,9 @@ describe('an upload to the new backend', () => {
 });
 
 describe('the server schema', () => {
-  it('src/sulfur/schema.generated.ts is the one of schema/sulfur/server.graphql', async () => {
+  it('src/api/schema.generated.ts is the one of schema/api/server.graphql', async () => {
     const { spawnSync } = await import('node:child_process');
-    const r = spawnSync(process.execPath, ['scripts/gen-sulfur-schema.mjs', '--check'], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, ['scripts/gen-api-schema.mjs', '--check'], { encoding: 'utf8' });
     expect(r.status, r.stderr).toBe(0);
   });
 });
@@ -97,10 +97,10 @@ describe('commands on the server', () => {
       sent.push(body);
       return Response.json({ data: answers(body.query, body.variables) });
     }) as typeof globalThis.fetch;
-    const h = harness({ fetch, env: { BREAKROCKS_SULFUR_URL: 'https://sulfur.test', BREAKROCKS_BACKEND: 'sulfur' } });
+    const h = harness({ fetch, env: { BREAKROCKS_CELL_URL: 'https://server.test' } });
     const ctx = new Context(h.io, NO_FLAGS);
     ctx.saveProfile({ env: 'dev', kind: 'human' });
-    saveSulfurSession(ctx, { backend: 'sulfur', env: 'dev', cell: 'eu', accountId: 'eu_a', kind: 'untrusted', method: 'email', signedInAt: '2026-10-23T10:00:00.000Z', accessExpiresAt: '2026-10-23T11:00:00.000Z', storage: 'file', access: 'at', refresh: 'rt' });
+    saveApiSession(ctx, { backend: 'api', env: 'dev', cell: 'eu', accountId: 'eu_a', kind: 'untrusted', method: 'email', signedInAt: '2026-10-23T10:00:00.000Z', accessExpiresAt: '2026-10-23T11:00:00.000Z', storage: 'file', access: 'at', refresh: 'rt' });
     return { h, sent };
   }
 
@@ -142,7 +142,7 @@ describe('commands on the server', () => {
 describe('an agent on the new backend (RFC 7523)', () => {
   it('signs an EdDSA assertion: kid the SHA-256 of its raw public key, iss = sub = the agent, aud the token endpoint, 2 minutes', async () => {
     const { generateKeyPairSync, verify } = await import('node:crypto');
-    const { assertionOf, keyIdOf } = await import('../src/sulfur/agent.js');
+    const { assertionOf, keyIdOf } = await import('../src/api/agent.js');
     const { privateKey, publicKey } = generateKeyPairSync('ed25519');
     const jwt = assertionOf('eu_agent1', privateKey, 'https://eu.api.dev.break.rocks/oauth/token', Date.parse('2026-11-25T10:00:00Z'));
     const [h, p, sig] = jwt.split('.');
@@ -168,7 +168,7 @@ describe('an agent on the new backend (RFC 7523)', () => {
       if (path === '/oauth/token') return Response.json({ access_token: token, token_type: 'Bearer', expires_in: 900 });
       return Response.json({ data: { me: { id: 'eu_owner', tier: 'free', card: { handle: 'owner', name: null } } } });
     }) as typeof globalThis.fetch;
-    const h = harness({ fetch, env: { BREAKROCKS_SULFUR_URL: 'https://sulfur.test', BREAKROCKS_BACKEND: 'sulfur', BREAKROCKS_OPERATOR_ID: 'eu_owner', BREAKROCKS_AGENT_ID: 'eu_agent1', BREAKROCKS_AGENT_KEY: pem } });
+    const h = harness({ fetch, env: { BREAKROCKS_CELL_URL: 'https://server.test', BREAKROCKS_OPERATOR_ID: 'eu_owner', BREAKROCKS_AGENT_ID: 'eu_agent1', BREAKROCKS_AGENT_KEY: pem } });
     expect(await h.run('--env', 'dev', 'whoami', '--json')).toBe(0);
     expect(h.values.at(-1)).toMatchObject({ actor: 'delegated-agent', agentId: 'eu_agent1', account: { id: 'eu_owner' }, session: { method: 'agent' } });
     const grant = new URLSearchParams(sent[0].body);

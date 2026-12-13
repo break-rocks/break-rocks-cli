@@ -1,5 +1,5 @@
-// Who acts and the GraphQL requests of the commands. The sessions themselves are the server's (src/sulfur/session.ts: a
-// person's tokens, or an agent's access token from an assertion signed with its key, src/sulfur/agent.ts); the former
+// Who acts and the GraphQL requests of the commands. The sessions themselves are the server's (src/api/session.ts: a
+// person's tokens, or an agent's access token from an assertion signed with its key, src/api/agent.ts); the former
 // backend's (Cognito, the agents host) were retired with it on 2026-11-28. What signs an agent in: the operator's key, or a
 // delegated agent's (its file, or BREAKROCKS_OPERATOR_ID, BREAKROCKS_AGENT_ID and BREAKROCKS_AGENT_KEY: never printed,
 // never stored).
@@ -9,7 +9,7 @@ import type { Profile } from './config.js';
 import { cliRefusal } from './errors.js';
 import { privateKeyFrom, readPrivateKey } from './keys.js';
 import { localAgentKey, requireLocalAgent } from './local-agents.js';
-import { readSulfurSession, sulfurActorOf } from './sulfur/session.js';
+import { readApiSession, apiActorOf } from './api/session.js';
 
 /** What signs in the profile: the operator's key, or a delegated agent's (its file, or the BREAKROCKS_* variables). */
 export type Credentials =
@@ -43,9 +43,9 @@ export function credentialsOf(ctx: Context, profile: Profile): Credentials | und
 
 /** The kind of account the profile's session acts as (an agent operator, a delegated agent, a person), or none. */
 export function sessionKind(ctx: Context): 'human' | 'operator' | 'agent' | undefined {
-  const s = readSulfurSession(ctx);
+  const s = readApiSession(ctx);
   if (!s) return undefined;
-  const { actor } = sulfurActorOf(s);
+  const { actor } = apiActorOf(s);
   return actor === 'delegated-agent' ? 'agent' : actor;
 }
 

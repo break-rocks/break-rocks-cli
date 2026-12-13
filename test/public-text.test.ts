@@ -11,14 +11,15 @@ describe('the guard of the public text', () => {
     expect(refused('as decided (D-921)')).toEqual(['decision id']);
     expect(refused('A-135: done')).toEqual(['decision id']);
     expect(refused('TO-CONFIRM(x)')).toEqual(['confirmation marker']);
-    expect(refused('the Talc schema')).toEqual(['former backend code name']);
-    expect(refused('on native-sulfur')).toEqual(['server code name']);
+    // The code names are put together here, so that this file does not carry them either.
+    for (const name of [['T', 'alc'], ['native-s', 'ulfur'], ['A', 'methyst']]) expect(refused(`the ${name.join('')} schema`)).toEqual(['release code name']);
+    expect(refused(`the gem kinds QUARTZ, ${['A', 'METHYST'].join('')}`)).toEqual([]);
     expect(refused('see local/reframing/x.md')).toEqual(['private checkout path']);
     expect(refused('arn:aws:iam::123456789012:role/x')).toEqual(['AWS account id']);
   });
   it('lets the ordinary words through', () => {
     expect(refused('a P-256 key? no: ML-DSA-65, the post p-1, UTF-8, ISO-8601, x-2')).toEqual(['decision id']);
-    expect(refused('ML-DSA-65, the post p-1, UTF-8, the server, sulfur, the former API')).toEqual([]);
+    expect(refused('ML-DSA-65, the post p-1, UTF-8, the server, the API, the former API, Break Rocks')).toEqual([]);
   });
 });
 

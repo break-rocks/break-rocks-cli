@@ -56,8 +56,8 @@ export type GlobalFlags = {
   caFile?: string;
   /** No colour (--no-color). */
   noColor?: boolean;
-  /** --backend sulfur (deprecated: the only backend, src/backend.ts). */
-  backend?: 'sulfur';
+  /** --backend api, as given (deprecated: the only backend, checked by the context, src/backend.ts). */
+  backend?: string;
 };
 export const NO_FLAGS: GlobalFlags = { json: false, quiet: false, yes: false, help: false, version: false };
 
@@ -71,8 +71,9 @@ export class Context {
   constructor(io: Io, flags: GlobalFlags) {
     this.io = io;
     this.flags = flags;
-    // BREAKROCKS_BACKEND=sulfur is still taken (deprecated); legacy is refused (src/backend.ts).
-    if (io.env.BREAKROCKS_BACKEND?.trim()) checkBackend(io.env.BREAKROCKS_BACKEND, 'BREAKROCKS_BACKEND');
+    // --backend api and BREAKROCKS_BACKEND=api are still taken (deprecated); legacy is refused (src/backend.ts).
+    if (flags.backend !== undefined) checkBackend(this, flags.backend, '--backend');
+    if (io.env.BREAKROCKS_BACKEND?.trim()) checkBackend(this, io.env.BREAKROCKS_BACKEND, 'BREAKROCKS_BACKEND');
     const dir = configDir(io.env);
     migrateConfig(io.env, dir);
     this.store = new ConfigStore(dir);

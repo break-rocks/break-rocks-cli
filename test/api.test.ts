@@ -1,4 +1,4 @@
-// The GraphQL documents of the CLI against the schema the server serves (schema/sulfur/server.graphql): every operation's
+// The GraphQL documents of the CLI against the schema the server serves (schema/api/server.graphql): every operation's
 // document with its selection is valid, and every command sends only documents that schema takes (a fake API validates
 // them with graphql-js), or answers NOT_AVAILABLE before anything is sent.
 import { readFileSync } from 'node:fs';
@@ -6,14 +6,14 @@ import { join } from 'node:path';
 import { buildSchema, execute as run, getNamedType, isEnumType, isListType, isNonNullType, isObjectType, isScalarType, parse, validate, type GraphQLFieldResolver, type GraphQLOutputType, type GraphQLSchema } from 'graphql';
 import { describe, expect, it } from 'vitest';
 import { documentOf, operation, selection } from '../src/api/graphql.js';
-import { SERVER as SCHEMA } from '../src/sulfur/schema.generated.js';
+import { SERVER as SCHEMA } from '../src/api/schema.generated.js';
 import { Context, NO_FLAGS } from '../src/context.js';
 import { commands, execute } from '../src/registry.js';
 import type { JsonSchema } from '../src/schema.js';
-import { harness, sulfurSession } from './helpers.js';
+import { harness, apiSession } from './helpers.js';
 
 /** The server's schema, as the CLI writes its documents against it. */
-const server: GraphQLSchema = buildSchema(readFileSync(join(import.meta.dirname, '..', 'schema', 'sulfur', 'server.graphql'), 'utf8'));
+const server: GraphQLSchema = buildSchema(readFileSync(join(import.meta.dirname, '..', 'schema', 'api', 'server.graphql'), 'utf8'));
 const serverProblems = (doc: string) => validate(server, parse(doc)).map((e) => e.message);
 
 /** A fake answer of the shape of the document: one item per list, the first value of an enum, no next page. */
@@ -88,7 +88,7 @@ describe('every command', () => {
     const notAvailable = new Set<string>();
     let current = '';
     const h = harness({
-      env: { BREAKROCKS_SULFUR_URL: 'https://api.test' },
+      env: { BREAKROCKS_CELL_URL: 'https://api.test' },
       fetch: async (url, init) => {
         if (String(url) !== 'https://api.test/graphql') return new Response('{}', { status: 404 });
         const { query, variables } = JSON.parse(String(init!.body));
@@ -100,7 +100,7 @@ describe('every command', () => {
       },
     });
     const ctx = new Context(h.io, { ...NO_FLAGS, yes: true, env: 'dev' });
-    sulfurSession(ctx.io, 'agent', { env: ctx.profile().env });
+    apiSession(ctx.io, 'agent', { env: ctx.profile().env });
     const skipped = new Set(['mcp', 'batch', 'operator register', 'operator renew', 'operator recover', 'operator recovery-key set', 'operator delete', 'operator login', 'agents login', 'me session', 'login', 'logout', 'update']);
     let ran = 0;
     const operatorOnly = (name: string) => name.startsWith('operator plan ');
@@ -115,7 +115,7 @@ describe('every command', () => {
     }
     // An agent operator: its plan paid by card (the profile of an operator only).
     ctx.saveProfile({ env: 'dev', kind: 'operator', operatorId: 'eu-op' });
-    sulfurSession(ctx.io, 'operator', { env: ctx.profile().env });
+    apiSession(ctx.io, 'operator', { env: ctx.profile().env });
     for (const c of commands().filter((x) => operatorOnly(x.name))) {
       current = c.name;
       const input = Object.fromEntries(Object.entries(c.input.properties).filter(([k]) => (c.input.required ?? []).includes(k)).map(([k, v]) => [k, sample(v, k)]));
@@ -124,7 +124,7 @@ describe('every command', () => {
     }
     // A human: its own whoami, capabilities and logout --everywhere (endAllSessions).
     ctx.saveProfile({ env: 'dev', kind: 'human', accountId: 'eu-human' });
-    sulfurSession(ctx.io, 'human', { accountId: 'eu-human', env: ctx.profile().env });
+    apiSession(ctx.io, 'human', { accountId: 'eu-human', env: ctx.profile().env });
     for (const [name, input] of [['whoami', {}], ['me capabilities', { universe: '%paris' }], ['usage', {}], ['logout', { everywhere: true }]] as const) {
       current = `${name} (human)`;
       await execute(ctx, commands().find((c) => c.name === name)!, input);

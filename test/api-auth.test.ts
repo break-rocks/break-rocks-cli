@@ -7,10 +7,10 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeKeychain, harness, last } from './helpers.js';
 import { Context, NO_FLAGS } from '../src/context.js';
-import { canOpenBrowser, loopbackServer } from '../src/sulfur/browser.js';
-import { saveSulfurSession, sulfurApi, readSulfurSession } from '../src/sulfur/session.js';
+import { canOpenBrowser, loopbackServer } from '../src/api/browser.js';
+import { saveApiSession, callApi, readApiSession } from '../src/api/session.js';
 
-const BASE = 'https://sulfur.test';
+const BASE = 'https://server.test';
 const AUTH_CODE = 'ac-1-0123456789abcdefghij';
 const ACCOUNT = 'eu-0123456789abcdef';
 const jwt = (claims: Record<string, unknown>) => `${Buffer.from('{"alg":"EdDSA"}').toString('base64url')}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
@@ -80,21 +80,21 @@ function fakeCell(options: { pendingPolls?: number; slowDown?: boolean; denied?:
 function setup(options: Parameters<typeof fakeCell>[0] & { keychain?: boolean; interactive?: boolean; answers?: string[]; env?: Record<string, string> } = {}) {
   const cell = fakeCell(options);
   const keychain = fakeKeychain(!!options.keychain);
-  const h = harness({ fetch: cell.fetch, env: { BREAKROCKS_SULFUR_URL: BASE, ...options.env }, keychain, interactive: options.interactive, answers: options.answers });
-  const metaFile = join(h.dir, 'config', 'sessions', 'default.sulfur.json');
-  return { h, cell, keychain, metaFile, sulfur: (...argv: string[]) => h.run('--backend', 'sulfur', ...argv) };
+  const h = harness({ fetch: cell.fetch, env: { BREAKROCKS_CELL_URL: BASE, ...options.env }, keychain, interactive: options.interactive, answers: options.answers });
+  const metaFile = join(h.dir, 'config', 'sessions', 'default.session.json');
+  return { h, cell, keychain, metaFile, cli: (...argv: string[]) => h.run('--backend', 'api', ...argv) };
 }
 
 describe('the backend', () => {
-  it('is the server only: --backend sulfur and BREAKROCKS_BACKEND=sulfur still taken, legacy refused', async () => {
-    const { h, sulfur } = setup();
-    expect(await sulfur('version', '--json')).toBe(0);
+  it('is the API only: --backend api and BREAKROCKS_BACKEND=api still taken, legacy refused', async () => {
+    const { h, cli } = setup();
+    expect(await cli('version', '--json')).toBe(0);
     expect(await h.run('--backend', 'legacy', 'whoami', '--json')).toBe(2);
     expect(last(h)).toMatchObject({ error: { code: 'BACKEND_REMOVED' } });
     const legacyEnv = harness({ env: { BREAKROCKS_BACKEND: 'legacy' } });
     expect(await legacyEnv.run('whoami', '--json')).toBe(2);
     expect(last(legacyEnv)).toMatchObject({ error: { code: 'BACKEND_REMOVED' } });
-    expect(await h.run('config', 'set', 'backend', 'sulfur', '--json')).toBe(2);
+    expect(await h.run('config', 'set', 'backend', 'api', '--json')).toBe(2);
     // A command whose service is not ported yet says so; offline ones work as ever.
     expect(await h.run('agents', 'tier', 'herald', '--tier', 'X10', '--yes', '--json')).toBe(1);
     expect(last(h)).toMatchObject({ error: { code: 'NOT_AVAILABLE', command: 'agents tier' } });
@@ -105,9 +105,9 @@ describe('the backend', () => {
 
 describe('sign-in on the new backend', () => {
   it('by a device code: the address and the code written, the poll slowed when told, the tokens in a 0600 file, never printed', async () => {
-    const { h, cell, metaFile, sulfur } = setup({ pendingPolls: 2, slowDown: true });
-    expect(await sulfur('--env', 'dev', 'login', '--json')).toBe(0);
-    expect(last(h)).toMatchObject({ backend: 'sulfur', env: 'dev', cell: 'eu', accountId: ACCOUNT, handle: 'ada', session: { kind: 'device', method: 'device', storage: 'file' } });
+    const { h, cell, metaFile, cli } = setup({ pendingPolls: 2, slowDown: true });
+    expect(await cli('--env', 'dev', 'login', '--json')).toBe(0);
+    expect(last(h)).toMatchObject({ backend: 'api', env: 'dev', cell: 'eu', accountId: ACCOUNT, handle: 'ada', session: { kind: 'device', method: 'device', storage: 'file' } });
     expect(h.errors.join('\n')).toContain('https://dev.break.rocks/signin/device');
     expect(h.errors.join('\n')).toContain('EU-BCDF-GHJK');
     expect(cell.paths()).toEqual(['/oauth/device_authorization', '/oauth/token', '/oauth/token', '/oauth/token', '/oauth/token', '/graphql']);
@@ -117,51 +117,51 @@ describe('sign-in on the new backend', () => {
     if (process.platform !== 'win32') expect(statSync(metaFile).mode & 0o777).toBe(0o600);
     expect(JSON.parse(readFileSync(metaFile, 'utf8'))).toMatchObject({ storage: 'file', secrets: { refresh: expect.stringMatching(/^rt-/) } });
     // The profile keeps its environment: the next commands need no --env.
-    expect(await sulfur('whoami', '--json')).toBe(0);
-    expect(last(h)).toMatchObject({ backend: 'sulfur', env: 'dev', account: { id: ACCOUNT, handle: 'ada', tier: 'free' }, session: { kind: 'device' } });
+    expect(await cli('whoami', '--json')).toBe(0);
+    expect(last(h)).toMatchObject({ backend: 'api', env: 'dev', account: { id: ACCOUNT, handle: 'ada', tier: 'free' }, session: { kind: 'device' } });
   });
 
   it('by an e-mail code in two runs without a terminal, the tokens in the keychain', async () => {
-    const { h, cell, keychain, metaFile, sulfur } = setup({ keychain: true });
-    expect(await sulfur('--env', 'dev', 'login', '--email', 'ada@example.com', '--json')).toBe(0);
+    const { h, cell, keychain, metaFile, cli } = setup({ keychain: true });
+    expect(await cli('--env', 'dev', 'login', '--email', 'ada@example.com', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ codeSent: true });
     expect(cell.calls[0].body).toMatchObject({ email: 'ada@example.com', intent: 'sign-in', challenge: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) });
-    expect(await sulfur('login', '--email', 'ada@example.com', '--code', '1234 5678', '--json')).toBe(0);
+    expect(await cli('login', '--email', 'ada@example.com', '--code', '1234 5678', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ accountId: ACCOUNT, session: { kind: 'untrusted', method: 'email', storage: 'keychain' } });
     expect(cell.paths()).toEqual(['/auth/email/start', '/auth/email/verify', '/auth/complete', '/oauth/token', '/graphql']);
     expect(cell.calls[2].body).toMatchObject({ clientId: 'cli', ticket: 'pt-1' });
     expect(readFileSync(metaFile, 'utf8')).not.toMatch(/rt-|eyJ|secrets/);
     // The entry of this configuration folder (not the default one): personas in other folders never share it.
-    const entry = [...keychain.entries.keys()].find((k) => k.startsWith('sulfur:default@'));
-    expect(entry).toMatch(/^sulfur:default@[0-9a-f]{12}$/);
+    const entry = [...keychain.entries.keys()].find((k) => k.startsWith('session:default@'));
+    expect(entry).toMatch(/^session:default@[0-9a-f]{12}$/);
     expect(keychain.entries.get(entry!)).toMatch(/rt-1-secret/);
     expect(h.all()).not.toMatch(/rt-\d|eyJ/);
     // A code without a flow started: said.
-    expect(await sulfur('login', '--email', 'bob@example.com', '--code', '12345678', '--json')).toBe(2);
+    expect(await cli('login', '--email', 'bob@example.com', '--code', '12345678', '--json')).toBe(2);
     expect(last(h)).toMatchObject({ error: { code: 'NO_CODE_PENDING' } });
   });
 
   it('by an e-mail code asked in a terminal; a wrong code is the platform\'s refusal', async () => {
-    const { h, sulfur } = setup({ interactive: true, answers: ['8765 4321'] });
-    expect(await sulfur('--env', 'dev', 'login', '--email', 'ada@example.com', '--json')).toBe(1);
+    const { h, cli } = setup({ interactive: true, answers: ['8765 4321'] });
+    expect(await cli('--env', 'dev', 'login', '--email', 'ada@example.com', '--json')).toBe(1);
     expect(last(h)).toMatchObject({ error: { code: 'CODE_INVALID', source: 'platform' } });
     h.io.ask = async () => '12345678';
-    expect(await sulfur('login', '--email', 'ada@example.com', '--json')).toBe(0);
+    expect(await cli('login', '--email', 'ada@example.com', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ handle: 'ada' });
   });
 
   it('refuses passwords there, and two modes at once', async () => {
-    const { h, sulfur } = setup();
-    expect(await sulfur('login', '--password-stdin', '--json')).toBe(2);
+    const { h, cli } = setup();
+    expect(await cli('login', '--password-stdin', '--json')).toBe(2);
     expect(last(h)).toMatchObject({ error: { code: 'NO_PASSWORD' } });
-    expect(await sulfur('login', '--browser', '--device', '--json')).toBe(2);
+    expect(await cli('login', '--browser', '--device', '--json')).toBe(2);
     expect(last(h)).toMatchObject({ error: { code: 'LOGIN_MODES_CONFLICT' } });
-    expect(await sulfur('login', '--browser', '--email', 'a@example.com', '--json')).toBe(2);
+    expect(await cli('login', '--browser', '--email', 'a@example.com', '--json')).toBe(2);
   });
 
   it('a refusal on the other device ends the device poll: DEVICE_CODE_DENIED, exit 1, nothing saved', async () => {
-    const { h, cell, metaFile, sulfur } = setup({ denied: true });
-    expect(await sulfur('--env', 'dev', 'login', '--device', '--json')).toBe(1);
+    const { h, cell, metaFile, cli } = setup({ denied: true });
+    expect(await cli('--env', 'dev', 'login', '--device', '--json')).toBe(1);
     expect(last(h)).toMatchObject({ error: { code: 'DEVICE_CODE_DENIED', source: 'platform' } });
     expect(cell.paths()).toEqual(['/oauth/device_authorization', '/oauth/token']);
     expect(existsSync(metaFile)).toBe(false);
@@ -187,12 +187,12 @@ const cb = (page: URL, query: Record<string, string>, path = '/cb') => fetch(`ht
 describe('the browser sign-in on the new backend', () => {
   it('opens /cli/login with port, state and an S256 challenge, takes the code at /cb (state checked), exchanges it with the redirect URI', async () => {
     const answers: number[] = [];
-    const { h, cell, pages, metaFile, sulfur } = browserSetup({ keychain: false }, async (page) => {
+    const { h, cell, pages, metaFile, cli } = browserSetup({ keychain: false }, async (page) => {
       const state = page.searchParams.get('state')!;
       answers.push((await cb(page, { code: AUTH_CODE, state: 'x'.repeat(43) })).status, (await cb(page, { code: AUTH_CODE, state }, '/callback')).status, (await cb(page, { code: 'short', state })).status);
       answers.push((await cb(page, { code: AUTH_CODE, state })).status);
     });
-    expect(await sulfur('--env', 'dev', 'login', '--browser', '--json')).toBe(0);
+    expect(await cli('--env', 'dev', 'login', '--browser', '--json')).toBe(0);
     await vi.waitFor(() => expect(answers).toEqual([400, 404, 400, 200]));
     expect(pages).toHaveLength(1);
     expect(pages[0].origin + pages[0].pathname).toBe('https://dev.break.rocks/cli/login');
@@ -200,7 +200,7 @@ describe('the browser sign-in on the new backend', () => {
     expect(port).toBeGreaterThan(1023);
     expect(pages[0].searchParams.get('state')).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(pages[0].searchParams.get('challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    expect(last(h)).toMatchObject({ backend: 'sulfur', env: 'dev', accountId: ACCOUNT, handle: 'ada', session: { kind: 'untrusted', method: 'browser' } });
+    expect(last(h)).toMatchObject({ backend: 'api', env: 'dev', accountId: ACCOUNT, handle: 'ada', session: { kind: 'untrusted', method: 'browser' } });
     expect(cell.paths()).toEqual(['/oauth/token', '/graphql']);
     expect(cell.calls[0].body).toMatchObject({ grant_type: 'authorization_code', client_id: 'cli', code: AUTH_CODE, redirect_uri: `http://127.0.0.1:${port}/cb` });
     expect(h.errors.join('\n')).toContain('https://dev.break.rocks/cli/login?port=');
@@ -208,21 +208,21 @@ describe('the browser sign-in on the new backend', () => {
     expect(JSON.parse(readFileSync(metaFile, 'utf8'))).toMatchObject({ method: 'browser', storage: 'file' });
     // The loopback server is closed once the code is taken.
     await expect(fetch(`http://127.0.0.1:${port}/cb`)).rejects.toThrow();
-    expect(await sulfur('whoami', '--json')).toBe(0);
+    expect(await cli('whoami', '--json')).toBe(0);
   });
 
   it('a refusal in the browser (error=access_denied) is BROWSER_LOGIN_DENIED, exit 1, nothing exchanged', async () => {
-    const { h, cell, sulfur } = browserSetup({}, async (page) => { await cb(page, { error: 'access_denied', state: page.searchParams.get('state')! }); });
-    expect(await sulfur('--env', 'dev', 'login', '--browser', '--json')).toBe(1);
+    const { h, cell, cli } = browserSetup({}, async (page) => { await cb(page, { error: 'access_denied', state: page.searchParams.get('state')! }); });
+    expect(await cli('--env', 'dev', 'login', '--browser', '--json')).toBe(1);
     expect(last(h)).toMatchObject({ error: { code: 'BROWSER_LOGIN_DENIED', source: 'platform' } });
     expect(cell.calls).toEqual([]);
   });
 
   it('a code the platform refuses is its refusal; --no-open writes the address only', async () => {
-    const { h, cell, sulfur } = browserSetup({}, async () => undefined);
+    const { h, cell, cli } = browserSetup({}, async () => undefined);
     h.io.openUrl = async () => { throw new Error('must not be opened'); };
     // No page ever calls /cb: play it here from the address written on stderr.
-    const run = sulfur('--env', 'dev', 'login', '--browser', '--no-open', '--json');
+    const run = cli('--env', 'dev', 'login', '--browser', '--no-open', '--json');
     let url: URL | undefined;
     for (let n = 0; n < 200 && !url; n++) { await new Promise((r) => setTimeout(r, 10)); const m = /(https:\/\/dev\.break\.rocks\/cli\/login\?\S+)/.exec(h.errors.join('\n')); if (m) url = new URL(m[1]); }
     expect(url).toBeDefined();
@@ -236,18 +236,18 @@ describe('the browser sign-in on the new backend', () => {
   it('the default of login: the browser when one can be opened (BREAKROCKS_BROWSER), the device code otherwise, the choice forced by --device and BREAKROCKS_NO_BROWSER', async () => {
     const visit = async (page: URL) => { await cb(page, { code: AUTH_CODE, state: page.searchParams.get('state')! }); };
     const a = browserSetup({ env: { BREAKROCKS_BROWSER: '1' } }, visit);
-    expect(await a.sulfur('--env', 'dev', 'login', '--json')).toBe(0);
+    expect(await a.cli('--env', 'dev', 'login', '--json')).toBe(0);
     expect(last(a.h)).toMatchObject({ session: { method: 'browser' } });
     const b = browserSetup({ env: { BREAKROCKS_BROWSER: '1' } }, visit);
-    expect(await b.sulfur('--env', 'dev', 'login', '--device', '--json')).toBe(0);
+    expect(await b.cli('--env', 'dev', 'login', '--device', '--json')).toBe(0);
     expect(last(b.h)).toMatchObject({ session: { method: 'device' } });
     expect(b.pages).toHaveLength(0);
     const c = browserSetup({ env: { BREAKROCKS_NO_BROWSER: '1', BREAKROCKS_BROWSER: '1' }, interactive: true }, visit);
-    expect(await c.sulfur('--env', 'dev', 'login', '--json')).toBe(0);
+    expect(await c.cli('--env', 'dev', 'login', '--json')).toBe(0);
     expect(last(c.h)).toMatchObject({ session: { method: 'device' } });
     // No terminal and no variable: the device code (scripts, CI).
     const d = browserSetup({}, visit);
-    expect(await d.sulfur('--env', 'dev', 'login', '--json')).toBe(0);
+    expect(await d.cli('--env', 'dev', 'login', '--json')).toBe(0);
     expect(last(d.h)).toMatchObject({ session: { method: 'device' } });
   });
 
@@ -274,46 +274,46 @@ describe('the browser sign-in on the new backend', () => {
 
 async function signedIn(options: Parameters<typeof setup>[0] = {}) {
   const s = setup({ interactive: true, answers: ['12345678'], ...options });
-  expect(await s.sulfur('--env', 'dev', 'login', '--email', 'ada@example.com', '--json')).toBe(0);
+  expect(await s.cli('--env', 'dev', 'login', '--email', 'ada@example.com', '--json')).toBe(0);
   s.cell.calls.length = 0;
   return s;
 }
 
 describe('the commands on the new backend', () => {
   it('profile show and set, publish, the timeline, sign-out', async () => {
-    const { h, cell, metaFile, sulfur } = await signedIn();
-    expect(await sulfur('me', 'profile', 'show', '--json')).toBe(0);
+    const { h, cell, metaFile, cli } = await signedIn();
+    expect(await cli('me', 'profile', 'show', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ id: ACCOUNT, handle: 'ada', name: 'Ada' });
-    expect(await sulfur('me', 'profile', 'set', '--display-name', 'Ada L.', '--bio', 'Hi', '--json')).toBe(0);
+    expect(await cli('me', 'profile', 'set', '--display-name', 'Ada L.', '--bio', 'Hi', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ name: 'Ada L.', bio: 'Hi' });
     expect(cell.calls.find((c) => String(c.body.query).includes('updateProfile'))!.body).toMatchObject({ variables: { input: { name: 'Ada L.', bio: 'Hi' } } });
     // No AI description on the profile there: the flag is unknown.
-    expect(await sulfur('me', 'profile', 'set', '--ai-description', 'x', '--json')).toBe(2);
-    expect(await sulfur('posts', 'create', 'Hello sulfur', '--in', '%paris', '--json')).toBe(0);
-    expect(last(h)).toMatchObject({ id: 'eu_post1', universe: '%paris', text: 'Hello sulfur' });
+    expect(await cli('me', 'profile', 'set', '--ai-description', 'x', '--json')).toBe(2);
+    expect(await cli('posts', 'create', 'Hello server', '--in', '%paris', '--json')).toBe(0);
+    expect(last(h)).toMatchObject({ id: 'eu_post1', universe: '%paris', text: 'Hello server' });
     expect(String(cell.calls.at(-1)!.body.query)).toContain('createPost(');
-    expect(await sulfur('posts', 'feed', '--json')).toBe(0);
-    expect(last(h)).toMatchObject({ items: [{ text: 'Hello sulfur', author: { handle: 'ada' } }], next: null });
+    expect(await cli('posts', 'feed', '--json')).toBe(0);
+    expect(last(h)).toMatchObject({ items: [{ text: 'Hello server', author: { handle: 'ada' } }], next: null });
     expect(cell.calls.every((c) => c.path !== '/graphql' || /^Bearer /.test(c.headers['x-authorization']))).toBe(true);
-    expect(await sulfur('logout', '--json')).toBe(0);
+    expect(await cli('logout', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ signedOut: true, revoked: true });
     expect(cell.calls.at(-1)).toMatchObject({ path: '/oauth/revoke', body: { client_id: 'cli', token: expect.stringMatching(/^rt-/) } });
     expect(existsSync(metaFile)).toBe(false);
-    expect(await sulfur('whoami', '--json')).toBe(3);
+    expect(await cli('whoami', '--json')).toBe(3);
   });
 
   it('signs up headless: the code from the standard input or BREAKROCKS_EMAIL_CODE, the handle taken', async () => {
-    const { h, cell, sulfur } = setup({ env: { BREAKROCKS_EMAIL_CODE: '1234 5678' } });
-    expect(await sulfur('--env', 'dev', 'login', '--email', 'bot@example.com', '--sign-up', '--json')).toBe(0);
+    const { h, cell, cli } = setup({ env: { BREAKROCKS_EMAIL_CODE: '1234 5678' } });
+    expect(await cli('--env', 'dev', 'login', '--email', 'bot@example.com', '--sign-up', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ codeSent: true, email: 'bot@example.com' });
     expect(cell.calls[0].body).toMatchObject({ intent: 'sign-up' });
-    expect(await sulfur('login', '--email', 'bot@example.com', '--handle', '@my_bot', '--json')).toBe(0);
+    expect(await cli('login', '--email', 'bot@example.com', '--handle', '@my_bot', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ accountId: ACCOUNT, handle: 'my_bot', session: { method: 'email' } });
     expect(cell.calls.some((c) => String(c.body.query).includes('changeHandle'))).toBe(true);
     const b = setup();
     b.h.io.readStdin = async () => '12345678\n';
-    expect(await b.sulfur('--env', 'dev', 'login', '--email', 'bot@example.com', '--json')).toBe(0);
-    expect(await b.sulfur('login', '--email', 'bot@example.com', '--code', '-', '--json')).toBe(0);
+    expect(await b.cli('--env', 'dev', 'login', '--email', 'bot@example.com', '--json')).toBe(0);
+    expect(await b.cli('login', '--email', 'bot@example.com', '--code', '-', '--json')).toBe(0);
     expect(last(b.h)).toMatchObject({ accountId: ACCOUNT });
     expect(b.h.all()).not.toMatch(/rt-\d|eyJ/);
   });
@@ -321,42 +321,42 @@ describe('the commands on the new backend', () => {
   it('renews an access token that ends, once for concurrent callers', async () => {
     const { h, cell } = await signedIn();
     h.clock.now += 15 * 60_000;
-    const ctx = new Context(h.io, { ...NO_FLAGS, backend: 'sulfur' });
-    await Promise.all([sulfurApi(ctx, '{ me { id card { handle } } }'), sulfurApi(ctx, '{ me { id card { handle } } }'), sulfurApi(ctx, '{ me { id card { handle } } }')]);
+    const ctx = new Context(h.io, { ...NO_FLAGS, backend: 'api' });
+    await Promise.all([callApi(ctx, '{ me { id card { handle } } }'), callApi(ctx, '{ me { id card { handle } } }'), callApi(ctx, '{ me { id card { handle } } }')]);
     expect(cell.paths().filter((p) => p === '/oauth/token')).toHaveLength(1);
-    expect(readSulfurSession(ctx)!.refresh).toBe('rt-2-secret');
+    expect(readApiSession(ctx)!.refresh).toBe('rt-2-secret');
   });
 
   it('waits for another process renewing, and takes its tokens', async () => {
     const { h, cell } = await signedIn();
     h.clock.now += 15 * 60_000;
-    const ctx = new Context(h.io, { ...NO_FLAGS, backend: 'sulfur' });
-    const lock = join(h.dir, 'config', 'sessions', 'default.sulfur.lock');
+    const ctx = new Context(h.io, { ...NO_FLAGS, backend: 'api' });
+    const lock = join(h.dir, 'config', 'sessions', 'default.session.lock');
     mkdirSync(join(h.dir, 'config', 'sessions'), { recursive: true });
     writeFileSync(lock, '');
-    const before = readSulfurSession(ctx)!;
+    const before = readApiSession(ctx)!;
     const sleep = h.io.sleep;
     h.io.sleep = async (ms) => {
       // The other process: its renewal saved, then its lock released.
       const renewed = { ...before, access: jwt({ sub: ACCOUNT, cel: 'eu', g: 99 }), accessExpiresAt: new Date(h.clock.now + 900_000).toISOString() };
-      saveSulfurSession(ctx, renewed);
+      saveApiSession(ctx, renewed);
       const { rmSync } = await import('node:fs');
       rmSync(lock, { force: true });
       await sleep(ms);
     };
-    const session = await (await import('../src/sulfur/session.js')).ensureSulfurSession(ctx);
+    const session = await (await import('../src/api/session.js')).ensureApiSession(ctx);
     expect(session.access).not.toBe(before.access);
     expect(cell.paths()).not.toContain('/oauth/token');
   });
 
   it('renews once when the API refuses the token, and says to sign in again when the renewal is refused', async () => {
-    const { h, cell, metaFile, sulfur } = await signedIn();
+    const { h, cell, metaFile, cli } = await signedIn();
     cell.refuseNext();
-    expect(await sulfur('whoami', '--json')).toBe(0);
+    expect(await cli('whoami', '--json')).toBe(0);
     expect(cell.paths()).toEqual(['/graphql', '/oauth/token', '/graphql']);
     const again = await signedIn({ refreshRefused: true });
     again.h.clock.now += 15 * 60_000;
-    expect(await again.sulfur('whoami', '--json')).toBe(3);
+    expect(await again.cli('whoami', '--json')).toBe(3);
     expect(last(again.h)).toMatchObject({ error: { code: 'SESSION_EXPIRED' } });
     expect(existsSync(again.metaFile)).toBe(false);
     expect(metaFile).toBeTruthy();

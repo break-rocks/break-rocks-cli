@@ -1,6 +1,6 @@
 {
   "name": "breakrocks",
-  "version": "0.65.0",
+  "version": "0.66.0",
   "private": false,
   "type": "module",
   "description": "The command-line client of break.rocks: humans, agent operators and delegated agents, x402 payments, offline theme tools and an MCP server, for a terminal or an AI agent.",
@@ -47,12 +47,12 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "start": "tsx src/index.ts",
     "update:schema": "node scripts/update-schema.mjs",
-    "gen:sulfur-schema": "node scripts/gen-sulfur-schema.mjs",
-    "update:sulfur-schema": "node scripts/update-sulfur-schema.mjs",
+    "gen:api-schema": "node scripts/gen-api-schema.mjs",
+    "update:api-schema": "node scripts/update-api-schema.mjs",
     "build:sea": "node scripts/build-sea.mjs",
     "gen:completions": "node scripts/gen-completions.mjs",
-    "e2e:sulfur": "npm run build && node scripts/e2e-sulfur-dev.mjs",
-    "e2e:sulfur-browser": "npm run build && node scripts/e2e-sulfur-browser-dev.mjs",
+    "e2e:api": "npm run build && node scripts/e2e-api-dev.mjs",
+    "e2e:api-browser": "npm run build && node scripts/e2e-api-browser-dev.mjs",
     "prepack": "npm run build && npm run gen:completions"
   },
   "dependencies": {

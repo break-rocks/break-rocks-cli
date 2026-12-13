@@ -8,7 +8,7 @@
 // The e-mail codes come from the dev e2e mailbox (*@inbox.dev.break.rocks) through the server's helper
 // (tools/e2e-mailbox/cli.ts): BREAKROCKS_SERVER_DIR names the server checkout (default: a sibling checkout named server), AWS_PROFILE its
 // credentials (default breakrocks-dev). A fresh configuration folder in the system's temporary folder, the tokens in a file
-// (no keychain), removed at the end. Never run against prod. Usage: npm run build && node scripts/e2e-sulfur-dev.mjs
+// (no keychain), removed at the end. Never run against prod. Usage: npm run build && node scripts/e2e-api-dev.mjs
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const serverDir = resolve(process.env.BREAKROCKS_SERVER_DIR ?? join(root, '..', 'server'));
-const config = mkdtempSync(join(tmpdir(), 'breakrocks-e2e-sulfur-'));
+const config = mkdtempSync(join(tmpdir(), 'breakrocks-e2e-api-'));
 const env = { ...process.env, BREAKROCKS_CONFIG_DIR: config, BREAKROCKS_KEYCHAIN: 'off', NO_COLOR: '1' };
 delete env.BREAKROCKS_PROFILE;
 

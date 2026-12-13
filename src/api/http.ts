@@ -1,7 +1,7 @@
 // The transport of the server (the server, client port plan § GraphQL transport): one host per cell
 // (`<cell>.api.<site>`) serving `/graphql`, `/auth/*` and `/oauth/*` behind CloudFront with origin access control, so every
 // POST carries `x-amz-content-sha256` (the SHA-256 of the exact bytes sent) and the token travels in `x-authorization`
-// (the function URL's own `Authorization` is CloudFront's signature). BREAKROCKS_SULFUR_URL replaces the host (a cell not
+// (the function URL's own `Authorization` is CloudFront's signature). BREAKROCKS_CELL_URL replaces the host (a cell not
 // on its custom domain yet: its CloudFront address). Refusals: GraphQL `errors[0].extensions {code, reason}`, the
 // reason being the contract's code; OAuth `{error, error_description}`.
 import { createHash } from 'node:crypto';
@@ -9,22 +9,23 @@ import type { Context } from '../context.js';
 import type { Environment } from '../config.js';
 import { CliError, EXIT, networkError, platformRefusal, refusalText } from '../errors.js';
 import { apiRequest } from '../transport.js';
+import { envValue } from '../former-names.js';
 
 /** The web site of an environment: the cells' API hosts live under it (`{cell}.api.{site}`, server config/cells.json). */
-export const SULFUR_SITES: Record<Environment, string> = { dev: 'dev.break.rocks', staging: 'staging.break.rocks', prod: 'break.rocks' };
+export const API_SITES: Record<Environment, string> = { dev: 'dev.break.rocks', staging: 'staging.break.rocks', prod: 'break.rocks' };
 /** The cell a sign-in starts from when nothing names one (the one cell at the opening). */
-export const SULFUR_DEFAULT_CELL = 'eu';
+export const DEFAULT_CELL = 'eu';
 
 /** The base address of [cell] in [env] (no trailing slash). */
-export function sulfurBase(ctx: Context, env: Environment, cell: string = SULFUR_DEFAULT_CELL): string {
-  const override = ctx.env.BREAKROCKS_SULFUR_URL?.trim();
+export function apiBase(ctx: Context, env: Environment, cell: string = DEFAULT_CELL): string {
+  const override = envValue(ctx, 'BREAKROCKS_CELL_URL');
   if (override) return override.replace(/\/+$/, '');
-  return `https://${cell}.api.${SULFUR_SITES[env]}`;
+  return `https://${cell}.api.${API_SITES[env]}`;
 }
 
 export const sha256Hex = (body: string) => createHash('sha256').update(body, 'utf8').digest('hex');
 
-export type SulfurAnswer = { status: number; json: Record<string, unknown> };
+export type ApiAnswer = { status: number; json: Record<string, unknown> };
 
 async function bodyOf(res: Response): Promise<Record<string, unknown>> {
   const text = await res.text();
@@ -36,7 +37,7 @@ async function bodyOf(res: Response): Promise<Record<string, unknown>> {
 }
 
 /** A POST to the server: JSON, or a form for `/oauth/*` ([form]); its answer whatever its status. */
-export async function sulfurPost(ctx: Context, base: string, path: string, payload: Record<string, string | undefined> | Record<string, unknown>, options: { form?: boolean; token?: string } = {}): Promise<SulfurAnswer> {
+export async function apiPost(ctx: Context, base: string, path: string, payload: Record<string, string | undefined> | Record<string, unknown>, options: { form?: boolean; token?: string } = {}): Promise<ApiAnswer> {
   const body = options.form
     ? new URLSearchParams(Object.entries(payload).filter((e): e is [string, string] => typeof e[1] === 'string')).toString()
     : JSON.stringify(payload);
@@ -54,7 +55,7 @@ export async function sulfurPost(ctx: Context, base: string, path: string, paylo
 }
 
 /** The refusal of an auth answer (`/auth/*`: GraphQL-like errors or `{error}`; `/oauth/*`: RFC 6749 errors). */
-export function authRefusal(answer: SulfurAnswer, what: string): CliError {
+export function authRefusal(answer: ApiAnswer, what: string): CliError {
   const j = answer.json as { error?: unknown; error_description?: string; errors?: { message?: string; extensions?: { code?: string; reason?: string } }[]; code?: string; reason?: string; message?: string };
   if (answer.status === 429) return platformRefusal('TOO_MANY_REQUESTS', `${what}: too many requests, try again later`, { status: 429 });
   const e = j.errors?.[0];
@@ -65,7 +66,7 @@ export function authRefusal(answer: SulfurAnswer, what: string): CliError {
 }
 
 /** The answer of an auth call that must succeed (2xx), its body. */
-export function expectAuthOk(answer: SulfurAnswer, what: string): Record<string, unknown> {
+export function expectAuthOk(answer: ApiAnswer, what: string): Record<string, unknown> {
   if (answer.status < 200 || answer.status >= 300) throw authRefusal(answer, what);
   return answer.json;
 }
@@ -81,8 +82,8 @@ export const isTokenRefused = (e: unknown) => e instanceof CliError && e.code ==
  * kind). 401 is TOKEN_REFUSED (the session renewed by the caller), a 403 CREDENTIAL_ACT_REQUIRES_HUMAN or INSUFFICIENT_SCOPE
  * says what the session may not do.
  */
-export async function sulfurGraphql<T>(ctx: Context, base: string, token: string, query: string, variables: Record<string, unknown> = {}, options: { partial?: boolean } = {}): Promise<T> {
-  const answer = await sulfurPost(ctx, base, '/graphql', { query, variables }, { token });
+export async function apiGraphql<T>(ctx: Context, base: string, token: string, query: string, variables: Record<string, unknown> = {}, options: { partial?: boolean } = {}): Promise<T> {
+  const answer = await apiPost(ctx, base, '/graphql', { query, variables }, { token });
   const body = answer.json as { data?: T; errors?: GqlError[] };
   const first = body.errors?.[0];
   if (answer.status === 401) throw new CliError('TOKEN_REFUSED', first?.message ?? 'The access token is refused', EXIT.NETWORK, {}, 'platform');

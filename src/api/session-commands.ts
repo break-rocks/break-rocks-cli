@@ -7,18 +7,18 @@ import type { Command } from '../registry.js';
 import { bool, int, object, openObject, str } from '../schema.js';
 import { browserSignIn, canOpenBrowser } from './browser.js';
 import { codeMissing, deviceSignIn, emailFinish, emailStart, forgetPendingEmail, pendingEmail, revoke } from './auth.js';
-import { ensureSulfurSession, forgetSulfurSession, readSulfurSession, saveSulfurSession, sulfurActorOf, sulfurApi, type SulfurSession } from './session.js';
+import { ensureApiSession, forgetApiSession, readApiSession, saveApiSession, apiActorOf, callApi, type ApiSession } from './session.js';
 import { agentFromEnv } from '../session.js';
 import type { Context } from '../context.js';
 import { VERSION } from '../version.js';
-import { sulfurBase } from './http.js';
+import { apiBase } from './http.js';
 import { describeNetwork, proxyFor, redactUrl, type NetworkSettings } from '../network.js';
 import { apiRequest } from '../transport.js';
 import { SERVER } from './schema.generated.js';
 
 
 type SessionView = { kind: string; method: string; signedInAt: string; accessExpiresAt: string; storage: string; note: string };
-const sessionView = (s: SulfurSession): SessionView => ({
+const sessionView = (s: ApiSession): SessionView => ({
   kind: s.kind, method: s.method, signedInAt: s.signedInAt, accessExpiresAt: s.accessExpiresAt, storage: s.storage,
   note: s.method === 'agent' ? 'an agent: its key signs a new assertion whenever its token ends' : s.kind === 'device' ? 'device code: content only, 7 days from the sign-in, never extended' : s.kind === 'untrusted' ? 'renewed on its own; sign in again after 24 hours unused, or 7 days' : 'renewed on its own',
 });
@@ -27,7 +27,7 @@ const sessionSchema = openObject({ kind: str('The session kind: untrusted (e-mai
 // ---- login / logout ----
 
 type LoginInput = { email?: string; code?: string; handle?: string; cell?: string; signUp?: boolean; browser?: boolean; device?: boolean; open?: boolean; timeout?: number; passwordStdin?: boolean; label?: string };
-type LoginResult = { backend: 'sulfur'; env: string; cell: string; accountId?: string; handle?: string; codeSent?: boolean; email?: string; session?: SessionView };
+type LoginResult = { backend: 'api'; env: string; cell: string; accountId?: string; handle?: string; codeSent?: boolean; email?: string; session?: SessionView };
 
 export const login: Command<LoginInput, LoginResult> = {
   name: 'login', summary: 'Sign in on the server: the browser, a device code, or an e-mail code in the terminal',
@@ -46,7 +46,7 @@ export const login: Command<LoginInput, LoginResult> = {
     timeout: int('With the browser: seconds to wait for the confirmation (default 300)', { minimum: 30, maximum: 900 }),
     passwordStdin: bool('A password (none on the server)'),
   }),
-  output: openObject({ backend: str('sulfur'), env: str('Environment'), cell: str('Home cell'), accountId: str('The account'), handle: str('Its handle'), codeSent: bool('The e-mail code was sent: run again with --code'), session: sessionSchema }),
+  output: openObject({ backend: str('api'), env: str('Environment'), cell: str('Home cell'), accountId: str('The account'), handle: str('Its handle'), codeSent: bool('The e-mail code was sent: run again with --code'), session: sessionSchema }),
   mcp: false,
   run: async (ctx, i) => {
     const profile = ctx.profile();
@@ -65,7 +65,7 @@ export const login: Command<LoginInput, LoginResult> = {
       cell: i.cell, label: i.label,
       onCode: (s) => ctx.notice(`To sign in, open ${s.verification_uri} on a device already signed in and type the code ${paint.bold(s.user_code)} (valid ${Math.round(s.expires_in / 60)} minutes)`),
     });
-    let session: SulfurSession;
+    let session: ApiSession;
     // The default: the browser when one can be opened here, else the device code.
     const mode: 'email' | 'browser' | 'device' = i.email !== undefined ? 'email' : i.browser ? 'browser' : i.device ? 'device' : canOpenBrowser(ctx) ? 'browser' : 'device';
     const explicit = i.email !== undefined || i.browser || i.device;
@@ -95,7 +95,7 @@ export const login: Command<LoginInput, LoginResult> = {
       }
       let code = given;
       if (!code) {
-        if (!ctx.io.interactive) return { backend: 'sulfur', env, cell: pending.cell, email, codeSent: true };
+        if (!ctx.io.interactive) return { backend: 'api', env, cell: pending.cell, email, codeSent: true };
         code = (await ctx.io.ask('Code received by e-mail: ')).trim();
         if (!code) { forgetPendingEmail(ctx); throw codeMissing(); }
       }
@@ -104,41 +104,41 @@ export const login: Command<LoginInput, LoginResult> = {
     }
     // The profile holds a person from now on: another environment asked with it is ENV_MISMATCH (src/context.ts).
     ctx.saveProfile({ ...ctx.store.profile(ctx.profileName), env, kind: 'human' });
-    return { backend: 'sulfur', env, cell: session.cell, accountId: session.accountId, handle: session.handle, session: sessionView(session) };
+    return { backend: 'api', env, cell: session.cell, accountId: session.accountId, handle: session.handle, session: sessionView(session) };
   },
   text: (r) => (r.codeSent ? `Code sent: run the same command with --code <code> within 5 minutes ${paint.dim(`(${r.env}, cell ${r.cell})`)}` : `${paint.ok('Signed in')} on the server: @${r.handle} ${paint.dim(`(${r.accountId})`)}\n${paint.dim(`${r.env}, cell ${r.cell}`)}\n${r.session?.note}`),
   quiet: (r) => r.accountId,
 };
 
 /** The handle [handle] taken by the account just signed in (changeHandle), the session's handle updated; kept when it is already its. */
-async function takeHandle(ctx: Context, session: SulfurSession, handle: string): Promise<SulfurSession> {
+async function takeHandle(ctx: Context, session: ApiSession, handle: string): Promise<ApiSession> {
   if (session.handle?.toLowerCase() === handle.toLowerCase()) return session;
-  const card = (await sulfurApi<{ changeHandle: { handle: string } }>(ctx, 'mutation($h: String!) { changeHandle(handle: $h) { handle } }', { h: handle })).changeHandle;
-  return saveSulfurSession(ctx, { ...session, handle: card.handle });
+  const card = (await callApi<{ changeHandle: { handle: string } }>(ctx, 'mutation($h: String!) { changeHandle(handle: $h) { handle } }', { h: handle })).changeHandle;
+  return saveApiSession(ctx, { ...session, handle: card.handle });
 }
 
-type LogoutResult = { backend: 'sulfur'; profile: string; signedOut: boolean; everywhere: boolean; revoked: boolean; note?: string };
+type LogoutResult = { backend: 'api'; profile: string; signedOut: boolean; everywhere: boolean; revoked: boolean; note?: string };
 export const logout: Command<{ everywhere?: boolean }, LogoutResult> = {
   name: 'logout', summary: 'Sign out of the server on this device, or everywhere',
   examples: ['breakrocks logout', 'breakrocks logout --everywhere'],
   input: object({ everywhere: bool('End every session of the account (endAllSessions)') }),
-  output: openObject({ backend: str('sulfur'), profile: str('The profile'), signedOut: bool('A session was closed here'), everywhere: bool('Every session ended'), revoked: bool('The platform ended the session'), note: str('What to know') }),
+  output: openObject({ backend: str('api'), profile: str('The profile'), signedOut: bool('A session was closed here'), everywhere: bool('Every session ended'), revoked: bool('The platform ended the session'), note: str('What to know') }),
   mcp: false,
   run: async (ctx, { everywhere = false }) => {
-    const session = readSulfurSession(ctx);
-    if (!session) return { backend: 'sulfur', profile: ctx.profileName, signedOut: false, everywhere: false, revoked: false, note: 'No session on this device' };
+    const session = readApiSession(ctx);
+    if (!session) return { backend: 'api', profile: ctx.profileName, signedOut: false, everywhere: false, revoked: false, note: 'No session on this device' };
     if (everywhere) {
-      await sulfurApi<{ endAllSessions: boolean }>(ctx, 'mutation { endAllSessions }');
-      forgetSulfurSession(ctx);
-      return { backend: 'sulfur', profile: ctx.profileName, signedOut: true, everywhere: true, revoked: true };
+      await callApi<{ endAllSessions: boolean }>(ctx, 'mutation { endAllSessions }');
+      forgetApiSession(ctx);
+      return { backend: 'api', profile: ctx.profileName, signedOut: true, everywhere: true, revoked: true };
     }
     let revoked = false, note: string | undefined;
     try { await revoke(ctx, session); revoked = !!session.refresh; } catch (e) {
       note = `The session could not be ended on the platform (${(e as { code?: string }).code ?? 'error'}): it ends by itself`;
       ctx.notice(note);
     }
-    forgetSulfurSession(ctx);
-    return { backend: 'sulfur', profile: ctx.profileName, signedOut: true, everywhere: false, revoked, ...(note ? { note } : {}) };
+    forgetApiSession(ctx);
+    return { backend: 'api', profile: ctx.profileName, signedOut: true, everywhere: false, revoked, ...(note ? { note } : {}) };
   },
   text: (r) => (r.signedOut ? `${paint.ok(`Signed out${r.everywhere ? ' everywhere' : ''}`)} ${paint.dim(`(profile ${r.profile})`)}${r.note ? `\n${r.note}` : ''}` : `${r.note} (profile ${r.profile})`),
 };
@@ -147,18 +147,18 @@ export const logout: Command<{ everywhere?: boolean }, LogoutResult> = {
 
 type Card = { handle: string; name: string | null };
 
-type WhoamiResult = { backend: 'sulfur'; actor: 'human' | 'delegated-agent' | 'operator'; agentId?: string; profile: string; env: string; cell: string; account: { id: string; handle: string; name: string | null; tier: string }; session: SessionView };
+type WhoamiResult = { backend: 'api'; actor: 'human' | 'delegated-agent' | 'operator'; agentId?: string; profile: string; env: string; cell: string; account: { id: string; handle: string; name: string | null; tier: string }; session: SessionView };
 export const whoami: Command<Record<string, never>, WhoamiResult> = {
   name: 'whoami', summary: 'The account signed in on the server',
   examples: ['breakrocks whoami', 'breakrocks whoami --json'],
   input: object({}),
-  output: openObject({ backend: str('sulfur'), actor: str('human'), profile: str('The profile'), env: str('Environment'), cell: str('Home cell'), account: openObject({ id: str('The account'), handle: str('Its handle'), name: { type: ['string', 'null'] }, tier: str('Its tier') }), session: sessionSchema }),
+  output: openObject({ backend: str('api'), actor: str('human'), profile: str('The profile'), env: str('Environment'), cell: str('Home cell'), account: openObject({ id: str('The account'), handle: str('Its handle'), name: { type: ['string', 'null'] }, tier: str('Its tier') }), session: sessionSchema }),
   run: async (ctx) => {
-    const me = (await sulfurApi<{ me: { id: string; tier: string; card: Card } }>(ctx, '{ me { id tier card { handle name } } }')).me;
-    const s = await ensureSulfurSession(ctx);
+    const me = (await callApi<{ me: { id: string; tier: string; card: Card } }>(ctx, '{ me { id tier card { handle name } } }')).me;
+    const s = await ensureApiSession(ctx);
     // An agent's token acts for its owner (`act.sub`: the agent); an agent operator's is its own (no `act`).
-    const { actor, agentId } = sulfurActorOf(s);
-    return { backend: 'sulfur', actor, ...(agentId ? { agentId } : {}), profile: ctx.profileName, env: s.env, cell: s.cell, account: { id: me.id, handle: me.card.handle, name: me.card.name, tier: me.tier }, session: sessionView(s) };
+    const { actor, agentId } = apiActorOf(s);
+    return { backend: 'api', actor, ...(agentId ? { agentId } : {}), profile: ctx.profileName, env: s.env, cell: s.cell, account: { id: me.id, handle: me.card.handle, name: me.card.name, tier: me.tier }, session: sessionView(s) };
   },
   text: (r) => [`${paint.address(`@${r.account.handle}`)} ${paint.dim(`(${r.account.id})`)}${r.account.name ? ` ${r.account.name}` : ''}`, paint.dim(`${r.env}, cell ${r.cell}, profile ${r.profile}`), `tier ${r.account.tier}`, `session ${r.session.kind}: ${r.session.note}`].join('\n'),
   quiet: (r) => r.account.id,
@@ -174,9 +174,9 @@ export const sessionCommand: Command<{ renew?: boolean }, SessionResult> = {
   input: object({ renew: bool('Renew the session now') }),
   output: openObject({ profile: str('The profile'), signedIn: bool('A session is open'), actor: str('human, operator or delegated-agent'), accountId: str('The account it acts as'), agentId: str('The delegated agent'), cell: str('Home cell'), session: sessionSchema }),
   run: async (ctx, { renew }) => {
-    const s = renew ? await ensureSulfurSession(ctx, { renew: true }) : readSulfurSession(ctx);
+    const s = renew ? await ensureApiSession(ctx, { renew: true }) : readApiSession(ctx);
     if (!s) return { profile: ctx.profileName, signedIn: false };
-    const { actor, agentId } = sulfurActorOf(s);
+    const { actor, agentId } = apiActorOf(s);
     return { profile: ctx.profileName, signedIn: true, actor, accountId: s.accountId, ...(agentId ? { agentId } : {}), cell: s.cell, session: sessionView(s) };
   },
   text: (r) => (r.signedIn ? `${r.actor} ${r.accountId}${r.agentId ? ` (agent ${r.agentId})` : ''}, cell ${r.cell}
@@ -186,19 +186,19 @@ token until ${r.session?.accessExpiresAt} (${r.session?.storage}): ${r.session?.
 
 // ---- operator login / agents login ----
 
-type AgentLoginResult = { backend: 'sulfur'; actor: string; accountId: string; agentId?: string; session: SessionView };
+type AgentLoginResult = { backend: 'api'; actor: string; accountId: string; agentId?: string; session: SessionView };
 const agentLogin = (name: 'operator login' | 'agent login'): Command<Record<string, never>, AgentLoginResult> => ({
   name, summary: name === 'operator login' ? 'Sign the agent operator in on the server with its key (RFC 7523)' : 'Sign a delegated agent in on the server with its key (RFC 7523)',
   description: 'The key of the profile (or of --agent, or BREAKROCKS_OPERATOR_ID, BREAKROCKS_AGENT_ID, BREAKROCKS_AGENT_KEY) signs an assertion exchanged at the cell\'s token endpoint for an access token; a new assertion renews it whenever it ends (no refresh token). Every command signs in this way by itself: this one only checks it.',
   examples: [`breakrocks ${name}`, 'breakrocks --agent herald whoami'],
-  input: object({}), output: openObject({ backend: str('sulfur'), actor: str('delegated-agent or operator'), accountId: str('The account it acts as'), agentId: str('The delegated agent'), session: sessionSchema }),
+  input: object({}), output: openObject({ backend: str('api'), actor: str('delegated-agent or operator'), accountId: str('The account it acts as'), agentId: str('The delegated agent'), session: sessionSchema }),
   run: async (ctx) => {
     const { agentCredentials, agentSignIn } = await import('./agent.js');
     const creds = agentCredentials(ctx);
     if (!creds) throw usageError('AGENT_CREDENTIALS_REQUIRED', 'No key here: --agent <local agent>, a profile of an operator or of a delegated agent, or BREAKROCKS_OPERATOR_ID, BREAKROCKS_AGENT_ID and BREAKROCKS_AGENT_KEY');
     const s = await agentSignIn(ctx, creds);
-    const { actor, agentId } = sulfurActorOf(s);
-    return { backend: 'sulfur', actor, accountId: s.accountId, ...(agentId ? { agentId } : {}), session: sessionView(s) };
+    const { actor, agentId } = apiActorOf(s);
+    return { backend: 'api', actor, accountId: s.accountId, ...(agentId ? { agentId } : {}), session: sessionView(s) };
   },
   text: (r) => `${paint.ok('Signed in')} on the server as ${r.actor}${r.agentId ? ` ${r.agentId}` : ''} for ${r.accountId}`,
   quiet: (r) => r.accountId,
@@ -207,18 +207,18 @@ const agentLogin = (name: 'operator login' | 'agent login'): Command<Record<stri
 // ---- doctor ----
 
 type Check = { name: string; status: 'ok' | 'warn' | 'fail' | 'skip'; detail: string; code?: string };
-type DoctorResult = { ok: boolean; version: string; backend: 'sulfur'; serverSchema?: string; profile: string; env: string; checks: Check[] };
+type DoctorResult = { ok: boolean; version: string; backend: 'api'; serverSchema?: string; profile: string; env: string; checks: Check[] };
 
 export const doctor: Command<Record<string, never>, DoctorResult> = {
   name: 'doctor', summary: 'Check what keeps the CLI from working: the profile, the network, the session, the API',
   examples: ['breakrocks doctor', 'breakrocks doctor --json'],
   input: object({}),
-  output: openObject({ ok: bool('Nothing fails'), version: str('The CLI'), backend: str('sulfur'), serverSchema: str('The server commit of the schema the CLI is built on'), profile: str('The profile'), env: str('Environment'), checks: { type: 'array', items: openObject({ name: str('What'), status: str('ok, warn, fail or skip'), detail: str('Why') }) }}),
+  output: openObject({ ok: bool('Nothing fails'), version: str('The CLI'), backend: str('api'), serverSchema: str('The server commit of the schema the CLI is built on'), profile: str('The profile'), env: str('Environment'), checks: { type: 'array', items: openObject({ name: str('What'), status: str('ok, warn, fail or skip'), detail: str('Why') }) }}),
   run: async (ctx) => {
     const checks: Check[] = [];
     const profile = ctx.profile();
     const env = profile.env as Environment;
-    checks.push({ name: 'backend', status: 'ok', detail: `sulfur (${sulfurBase(ctx, env)})` });
+    checks.push({ name: 'backend', status: 'ok', detail: `api (${apiBase(ctx, env)})` });
     checks.push({ name: 'configuration', status: 'ok', detail: ctx.store.dir });
     // The network: the proxy and the CA bundle in effect (credentials hidden), then whether the cell answers through them.
     let network: NetworkSettings | undefined;
@@ -229,7 +229,7 @@ export const doctor: Command<Record<string, never>, DoctorResult> = {
       checks.push(d.proxy || d.httpProxy ? { name: 'proxy', status: 'ok', detail: `${[d.proxy && `https through ${d.proxy}`, d.httpProxy && `http through ${d.httpProxy}`].filter(Boolean).join(', ')} (${d.proxySource})${d.noProxy ? `; directly: ${d.noProxy}` : ''}${ca}` }
         : { name: 'proxy', status: d.caFile ? 'ok' : 'skip', detail: `no proxy (--proxy, config set proxy, HTTPS_PROXY)${ca}` });
     } catch (e) { checks.push({ name: 'proxy', status: 'fail', code: (e as { code?: string }).code, detail: (e as Error).message }); }
-    const graphqlUrl = `${sulfurBase(ctx, env)}/graphql`;
+    const graphqlUrl = `${apiBase(ctx, env)}/graphql`;
     const proxy = network && proxyFor(network, graphqlUrl);
     const via = proxy ? ` through the proxy ${redactUrl(proxy)}` : '';
     try {
@@ -240,12 +240,12 @@ export const doctor: Command<Record<string, never>, DoctorResult> = {
     }
     // An agent (a local agent, a profile of an operator or a delegated agent, the BREAKROCKS_* variables) has no session
     // file before its first command: it signs in with its key here, as every command does.
-    let session = readSulfurSession(ctx);
+    let session = readApiSession(ctx);
     const { agentCredentials, mayActAsAgent } = await import('./agent.js');
     if (mayActAsAgent(ctx, profile)) {
       try {
         if (!agentCredentials(ctx)) checks.push({ name: 'agent', status: 'fail', code: 'AGENT_CREDENTIALS_REQUIRED', detail: 'the key of the agent is not here' });
-        else { session = await ensureSulfurSession(ctx); checks.push({ name: 'agent', status: 'ok', detail: `signed in with its key (RFC 7523): ${sulfurActorOf(session).actor}` }); }
+        else { session = await ensureApiSession(ctx); checks.push({ name: 'agent', status: 'ok', detail: `signed in with its key (RFC 7523): ${apiActorOf(session).actor}` }); }
       } catch (e) {
         checks.push({ name: 'agent', status: 'fail', code: (e as { code?: string }).code, detail: (e as Error).message });
       }
@@ -254,13 +254,13 @@ export const doctor: Command<Record<string, never>, DoctorResult> = {
     else checks.push({ name: 'session', status: 'ok', detail: `@${session.handle ?? '?'} (${session.accountId}), ${session.method}, ${session.kind}, cell ${session.cell}, token until ${session.accessExpiresAt} (${session.storage})` });
     if (session) {
       try {
-        const h = (await sulfurApi<{ health: { ok: boolean; cell: string } }>(ctx, '{ health { ok cell } }')).health;
+        const h = (await callApi<{ health: { ok: boolean; cell: string } }>(ctx, '{ health { ok cell } }')).health;
         checks.push({ name: 'api', status: h.ok ? 'ok' : 'fail', detail: `health ${h.ok ? 'ok' : 'not ok'}, cell ${h.cell}` });
       } catch (e) {
         checks.push({ name: 'api', status: 'fail', code: (e as { code?: string }).code, detail: (e as Error).message });
       }
     } else checks.push({ name: 'api', status: 'skip', detail: 'no session' });
-    return { ok: !checks.some((c) => c.status === 'fail'), version: VERSION, backend: 'sulfur', ...(SERVER.version ? { serverSchema: SERVER.version } : {}), profile: ctx.profileName, env, checks };
+    return { ok: !checks.some((c) => c.status === 'fail'), version: VERSION, backend: 'api', ...(SERVER.version ? { serverSchema: SERVER.version } : {}), profile: ctx.profileName, env, checks };
   },
   text: (r) => [...r.checks.map((c) => `${c.status === 'ok' ? paint.ok('ok  ') : c.status === 'fail' ? paint.error('fail') : paint.dim(c.status.padEnd(4))} ${c.name}: ${c.detail}`), r.ok ? paint.ok('Nothing keeps the CLI from working on the server') : paint.error('Something keeps the CLI from working on the server')].join('\n'),
   quiet: (r) => (r.ok ? 'ok' : 'fail'),

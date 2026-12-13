@@ -3,24 +3,24 @@
 import { describe, expect, it } from 'vitest';
 import { latLngToCell } from '../src/h3.js';
 import { commands } from '../src/registry.js';
-import { harness, last, sulfurSession, sulfurError } from './helpers.js';
+import { harness, last, apiSession, apiError } from './helpers.js';
 
 type Call = { field: string; variables: Record<string, unknown>; query: string };
 /** A fake API: [answers] by field (a function gets the variables), [errors] by field. */
 function fake(answers: Record<string, unknown>, errors: Record<string, { errorType?: string; message: string; errorInfo?: unknown }> = {}) {
   const calls: Call[] = [];
   const h = harness({
-    env: { BREAKROCKS_SULFUR_URL: 'https://api.test' },
+    env: { BREAKROCKS_CELL_URL: 'https://api.test' },
     fetch: async (_url, init) => {
       const { query, variables } = JSON.parse(String(init!.body));
       const field = /\{\s*(\w+)/.exec(query.replace(/^[^{]*/, ''))![1];
       calls.push({ field, query, variables });
-      if (errors[field]) return Response.json({ data: { [field]: null }, errors: [sulfurError(errors[field])] });
+      if (errors[field]) return Response.json({ data: { [field]: null }, errors: [apiError(errors[field])] });
       const answer = answers[field];
       return Response.json({ data: { [field]: typeof answer === 'function' ? answer(variables) : answer ?? null } });
     },
   });
-  sulfurSession(h.io, 'agent');
+  apiSession(h.io, 'agent');
   return { h, calls };
 }
 

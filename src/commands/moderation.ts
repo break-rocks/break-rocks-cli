@@ -8,7 +8,7 @@ import { discussionIdOf } from './discussions.js';
 import type { Command } from '../registry.js';
 import { bool, list, object, openObject, str } from '../schema.js';
 import { uuidv7 } from '../ids.js';
-import { sulfurApi } from '../sulfur/session.js';
+import { callApi } from '../api/session.js';
 import { doneText } from './shared.js';
 
 const u = { universe: 'The universe (%name)', in: 'The universe (%name)', account: 'The account: @handle or its id' };
@@ -78,7 +78,7 @@ export const governancePinned: Command<{ universe: string }, Pinned> = {
   description: 'At most 5; [] for a public universe and for a non-member.', examples: ['breakrocks governance pinned %team-fra.'],
   input: object({ universe: str('The universe (%name)') }, ['universe']), output: pinnedOutput, args: { positionals: ['universe'] },
   run: async (ctx, { universe }) => {
-    const r = (await sulfurApi<{ universe: { name: string; private: boolean; pinnedChannels: unknown[] } | null }>(ctx, `query($n: String!) { universe(name: $n) { name private pinnedChannels ${CHANNEL} } }`, { n: universe })).universe;
+    const r = (await callApi<{ universe: { name: string; private: boolean; pinnedChannels: unknown[] } | null }>(ctx, `query($n: String!) { universe(name: $n) { name private pinnedChannels ${CHANNEL} } }`, { n: universe })).universe;
     if (!r) throw usageError('UNIVERSE_NOT_FOUND', `No universe ${universe}`, { universe });
     return { universe: r.name, private: r.private, pinnedChannels: r.pinnedChannels };
   },
@@ -94,7 +94,7 @@ export const governancePin: Command<{ universe: string; channels?: string[]; non
   run: async (ctx, { universe, channels, none }) => {
     if (!!channels?.length === !!none) throw usageError('INVALID_INPUT', 'The channels to pin, or --none');
     const ids = none ? [] : await Promise.all((channels ?? []).map((c) => discussionIdOf(ctx, c)));
-    const r = (await sulfurApi<{ setPinnedUniverseDiscussions: { name: string; private: boolean; pinnedChannels: unknown[] } }>(ctx, `mutation($u: String!, $ids: [ID!]!, $r: ID!) { setPinnedUniverseDiscussions(universe: $u, ids: $ids, requestId: $r) { name private pinnedChannels ${CHANNEL} } }`, { u: universe, ids, r: uuidv7(ctx.now()) })).setPinnedUniverseDiscussions;
+    const r = (await callApi<{ setPinnedUniverseDiscussions: { name: string; private: boolean; pinnedChannels: unknown[] } }>(ctx, `mutation($u: String!, $ids: [ID!]!, $r: ID!) { setPinnedUniverseDiscussions(universe: $u, ids: $ids, requestId: $r) { name private pinnedChannels ${CHANNEL} } }`, { u: universe, ids, r: uuidv7(ctx.now()) })).setPinnedUniverseDiscussions;
     return { universe: r?.name ?? universe, private: r?.private ?? true, pinnedChannels: r?.pinnedChannels ?? [] };
   },
   text: pinnedText,

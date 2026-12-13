@@ -15,8 +15,8 @@ import { uuidv7 } from '../ids.js';
 import { checkImage, IMAGE_TYPES } from '../media.js';
 import type { Command } from '../registry.js';
 import { bool, list, object, str } from '../schema.js';
-import { sha256Of, sulfurUpload } from '../sulfur/media.js';
-import { sulfurApi } from '../sulfur/session.js';
+import { sha256Of, apiUpload } from '../api/media.js';
+import { callApi } from '../api/session.js';
 import { doneText, listText, pageText } from './shared.js';
 
 /** A meme file at the request: an image (JPEG, PNG, WebP or GIF) of at most 5 MB (a still meme 2 MB at most, checked by the platform). */
@@ -71,7 +71,7 @@ function checkMemeFile(ctx: Context, i: CreateInput) {
 }
 
 const createMeme = async (ctx: Context, input: Record<string, unknown>) =>
-  (await sulfurApi<{ createMeme: MemeCreation }>(ctx, `mutation($input: CreateMemeInput!, $requestId: ID!) { createMeme(input: $input, requestId: $requestId) { meme ${MEME} uploadRequired } }`, { input, requestId: uuidv7(ctx.now()) })).createMeme;
+  (await callApi<{ createMeme: MemeCreation }>(ctx, `mutation($input: CreateMemeInput!, $requestId: ID!) { createMeme(input: $input, requestId: $requestId) { meme ${MEME} uploadRequired } }`, { input, requestId: uuidv7(ctx.now()) })).createMeme;
 
 export const memesList = apiCommand({
   name: 'memes list', summary: 'My memes: those I kept and created',
@@ -107,7 +107,7 @@ export const memesCreate: Command<CreateInput, CreateAnswer> = {
     if (i.dryRun) return { dryRun: true, sha256, file: { name: basename(image.path), type: image.type, bytes: image.bytes, width: image.width ?? null, height: image.height ?? null }, ...(i.alt ? { alt: i.alt } : {}), ...(keywords ? { keywords } : {}) } as CreateAnswer;
     const found = await createMeme(ctx, { sha256 });
     if (!found.uploadRequired) return { ...found, existing: true };
-    const upload = await sulfurUpload(ctx, image, 'image', 'meme');
+    const upload = await apiUpload(ctx, image, 'image', 'meme');
     return { ...(await createMeme(ctx, { sha256, upload, ...(i.alt ? { alt: i.alt } : {}), ...(keywords ? { keywords } : {}) })), existing: false };
   },
   text: (r) => {
@@ -220,10 +220,10 @@ export const memesAdders: Command<AddersInput, unknown> = {
   output: { description: 'The choice in force: MEMBERS, OWNER_AND_ADMINS, or null for a public universe' },
   args: { positionals: ['universe', 'adders'] },
   run: async (ctx, i) => {
-    if (!i.adders) return (await sulfurApi<{ memeCollectionAdders: string | null }>(ctx, 'query($universe: String!) { memeCollectionAdders(universe: $universe) }', { universe: i.universe })).memeCollectionAdders;
+    if (!i.adders) return (await callApi<{ memeCollectionAdders: string | null }>(ctx, 'query($universe: String!) { memeCollectionAdders(universe: $universe) }', { universe: i.universe })).memeCollectionAdders;
     const vars = { universe: i.universe, adders: i.adders, requestId: i.requestId ?? uuidv7(ctx.now()) };
     if (i.dryRun) return { dryRun: true, operation: 'setMemeCollectionAdders', variables: vars };
-    return (await sulfurApi<{ setMemeCollectionAdders: string | null }>(ctx, 'mutation($universe: String!, $adders: MemeCollectionAdders!, $requestId: ID!) { setMemeCollectionAdders(universe: $universe, adders: $adders, requestId: $requestId) }', vars)).setMemeCollectionAdders;
+    return (await callApi<{ setMemeCollectionAdders: string | null }>(ctx, 'mutation($universe: String!, $adders: MemeCollectionAdders!, $requestId: ID!) { setMemeCollectionAdders(universe: $universe, adders: $adders, requestId: $requestId) }', vars)).setMemeCollectionAdders;
   },
   text: addersText,
 };

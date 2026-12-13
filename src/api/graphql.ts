@@ -1,10 +1,10 @@
-// The GraphQL schema the server serves (src/sulfur/schema.generated.ts) at run time: the type of an operation and of its
+// The GraphQL schema the server serves (src/api/schema.generated.ts) at run time: the type of an operation and of its
 // arguments, the selection of an answer built from its type (every field without a required argument nor @deprecated, the
 // nested objects down to a depth, a type never inside itself), the document of a request with the arguments given, and the
 // JSON Schemas of the inputs and the outputs of the commands, for --json, `breakrocks schema` and the MCP tools. Every
 // command is written against it and its requests are sent as they are.
 import type { JsonSchema } from '../schema.js';
-import { SERVER } from '../sulfur/schema.generated.js';
+import { SERVER } from './schema.generated.js';
 import type { Sdl, SdlField } from './sdl.js';
 
 export type TypeRef = { name: string; list: boolean; nonNull: boolean; itemNonNull: boolean };

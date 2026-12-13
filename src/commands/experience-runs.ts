@@ -1,7 +1,7 @@
 // Experiences beyond their documents: the kinds (models) the platform runs, an experience made public, its runs (start,
 // join, a measure, the end, the ranking; a tournament's and a contest's acts), and the place feats (a run at a place, its
 // end with its photo or clip, its publication as a post). Each command is one operation of API v2 (apiCommand), the same on
-// both backends (docs/sulfur.md).
+// both backends (docs/api.md).
 import { apiCommand } from '../api/command.js';
 
 const runId = { runId: 'The run (experienceRun)' };

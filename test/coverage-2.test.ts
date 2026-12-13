@@ -31,7 +31,7 @@ const opOf = (c: AnyCommand) => c.api;
 const pathOf = (c: AnyCommand) => findCommand(c.name.split(' '))!.command.name;
 /** The examples that need more than the command line (a file, the standard input): tested apart. */
 const APART = new Set(['breakrocks universes identity %club. --banner-file ./banner.jpg', 'breakrocks me profile set --avatar-file ./me.png']);
-/** The commands of the auth routes of the server (no GraphQL operation) and the deletion read back: tested apart (sulfur-native.test.ts). */
+/** The commands of the auth routes of the server (no GraphQL operation) and the deletion read back: tested apart (api-native.test.ts). */
 const REST = new Set(['me email change', 'me email confirm', 'me delete confirm']);
 
 describe('the commands of the operations of before v83.1.0', () => {

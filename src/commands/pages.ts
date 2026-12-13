@@ -14,7 +14,7 @@ import type { Command } from '../registry.js';
 import { bool, list, object, openObject, str } from '../schema.js';
 import { uuidv7 } from '../ids.js';
 import { localPath } from '../local-files.js';
-import { sulfurApi } from '../sulfur/session.js';
+import { callApi } from '../api/session.js';
 
 export const PAGES_FORMAT = 'break-rocks-layout/3';
 /** A page without its document (the menu). */
@@ -77,7 +77,7 @@ export const universePages: Command<{ universe: string }, PagesAnswer> = {
   output: openObject({ universe: str('The universe'), pagesVersion: { type: 'integer', description: 'Grows at each change of a page, its order or its hiding' }, pages: list('The pages', outputSchema('PageOfUniverse', 0)) }),
   args: { positionals: ['universe'] },
   run: async (ctx, { universe }) => {
-    const r = (await sulfurApi<{ universe: { name: string; pagesVersion: number; pages: Page[] } | null }>(ctx, `query($n: String!) { universe(name: $n) { name pagesVersion pages ${PAGE} } }`, { n: universe })).universe;
+    const r = (await callApi<{ universe: { name: string; pagesVersion: number; pages: Page[] } | null }>(ctx, `query($n: String!) { universe(name: $n) { name pagesVersion pages ${PAGE} } }`, { n: universe })).universe;
     if (!r) throw usageError('UNIVERSE_NOT_FOUND', `No universe ${universe}`, { universe });
     return { universe: r.name, pagesVersion: r.pagesVersion, pages: r.pages };
   },
@@ -92,7 +92,7 @@ export const pageGet: Command<{ universe: string; name: string; document?: boole
   output: outputSchema('PageOfUniverse', 0), args: { positionals: ['universe', 'name'] },
   run: async (ctx, { universe, name, document }) => {
     const sel = document ? PAGE.replace(' }', ' document }') : PAGE;
-    const p = (await sulfurApi<{ pageOfUniverse: Page | null }>(ctx, `query($u: String!, $n: String!) { pageOfUniverse(universe: $u, name: $n) ${sel} }`, { u: universe, n: name })).pageOfUniverse;
+    const p = (await callApi<{ pageOfUniverse: Page | null }>(ctx, `query($u: String!, $n: String!) { pageOfUniverse(universe: $u, name: $n) ${sel} }`, { u: universe, n: name })).pageOfUniverse;
     if (!p) throw usageError('PAGE_NOT_FOUND', `No page ${name} in ${universe}`, { universe, name });
     return document ? { ...p, document: parsed(p.document) } : p;
   },
@@ -112,20 +112,20 @@ export const pagePublish: Command<FileInput, Page> = {
     const { version, ...page } = pageOfDocument(readJsonFile(ctx, i.file), i.name) as Record<string, unknown>;
     try {
       if (typeof version === 'number') {
-        const current = (await sulfurApi<{ pageOfUniverse: { version?: number | null } | null }>(ctx, 'query($u: String!, $n: String!) { pageOfUniverse(universe: $u, name: $n) { version } }', { u: i.universe, n: String(page.name ?? '') })).pageOfUniverse;
+        const current = (await callApi<{ pageOfUniverse: { version?: number | null } | null }>(ctx, 'query($u: String!, $n: String!) { pageOfUniverse(universe: $u, name: $n) { version } }', { u: i.universe, n: String(page.name ?? '') })).pageOfUniverse;
         if ((current?.version ?? 0) !== version) throw platformRefusal('PAGE_VERSION_CONFLICT', `The page "${String(page.name)}" is at version ${current?.version ?? 0}, the file at ${version}: read it again (universes pages get)`, { errorInfo: { version: current?.version ?? 0 } });
       }
       const document = { ...page, format: PAGE_FORMAT, blocks: Array.isArray(page.blocks) ? page.blocks : [] };
       const requestId = uuidv7(ctx.now());
-      const draft = (await sulfurApi<{ saveStudioDraft: { id: string } | null }>(ctx, 'mutation($u: String, $d: AWSJSON!, $r: ID) { saveStudioDraft(kind: PAGE, universe: $u, document: $d, requestId: $r) { id } }', { u: i.universe, d: JSON.stringify(document), r: requestId })).saveStudioDraft;
+      const draft = (await callApi<{ saveStudioDraft: { id: string } | null }>(ctx, 'mutation($u: String, $d: AWSJSON!, $r: ID) { saveStudioDraft(kind: PAGE, universe: $u, document: $d, requestId: $r) { id } }', { u: i.universe, d: JSON.stringify(document), r: requestId })).saveStudioDraft;
       if (!draft?.id) throw platformRefusal('STUDIO_DRAFT_NOT_SAVED', 'The page was not saved as a draft');
       try {
-        const used = (await sulfurApi<{ useStudioDraft: { page: Page | null } | null }>(ctx, `mutation($id: ID!, $r: ID) { useStudioDraft(draftId: $id, requestId: $r) { page ${PAGE} } }`, { id: draft.id, r: requestId })).useStudioDraft;
+        const used = (await callApi<{ useStudioDraft: { page: Page | null } | null }>(ctx, `mutation($id: ID!, $r: ID) { useStudioDraft(draftId: $id, requestId: $r) { page ${PAGE} } }`, { id: draft.id, r: requestId })).useStudioDraft;
         if (!used?.page) throw platformRefusal('PAGE_NOT_PUBLISHED', 'The draft was used without making a page');
         return used.page;
       } finally {
         // The draft has done its work (published, or refused): never left behind in the studio.
-        await sulfurApi(ctx, 'mutation($id: ID!) { deleteStudioDraft(draftId: $id) }', { id: draft.id }).catch(() => undefined);
+        await callApi(ctx, 'mutation($id: ID!) { deleteStudioDraft(draftId: $id) }', { id: draft.id }).catch(() => undefined);
       }
     } catch (error) { throw explainPageRefusal(error); }
   },
@@ -142,7 +142,7 @@ export const pageCheck: Command<FileInput, Check> = {
   args: { positionals: ['universe'] },
   run: async (ctx, i) => {
     const page = pageOfDocument(readJsonFile(ctx, i.file), i.name);
-    const r = (await sulfurApi<{ checkLayout: { document?: unknown; refusals: Check['refusals'] } }>(ctx, `query($d: AWSJSON!, $u: String!) { checkLayout(document: $d, universe: $u) { document refusals { code path widget limit } } }`, { d: JSON.stringify({ format: PAGES_FORMAT, pages: [page] }), u: i.universe })).checkLayout;
+    const r = (await callApi<{ checkLayout: { document?: unknown; refusals: Check['refusals'] } }>(ctx, `query($d: AWSJSON!, $u: String!) { checkLayout(document: $d, universe: $u) { document refusals { code path widget limit } } }`, { d: JSON.stringify({ format: PAGES_FORMAT, pages: [page] }), u: i.universe })).checkLayout;
     return { ok: !r.refusals.length, refusals: r.refusals, ...(r.document != null ? { document: parsed(r.document) } : {}) };
   },
   text: (r) => (r.ok ? 'ok: no refusal' : r.refusals.map((x) => `${x.code}${x.path ? ` at ${x.path}` : ''}${x.widget ? ` (${x.widget})` : ''}${x.limit != null ? `, limit ${x.limit}` : ''}`).join('\n')),
@@ -187,7 +187,7 @@ export const pagesExport: Command<{ universe: string; out?: string; force?: bool
   run: async (ctx, { universe, out, force }) => {
     const target = out ? localPath(ctx, out) : undefined;
     if (target && existsSync(target) && !force) throw usageError('FILE_EXISTS', `${out} exists: --force to replace it`);
-    const doc = parsed((await sulfurApi<{ exportUniversePages: unknown }>(ctx, 'query($u: String!) { exportUniversePages(universe: $u) }', { u: universe })).exportUniversePages);
+    const doc = parsed((await callApi<{ exportUniversePages: unknown }>(ctx, 'query($u: String!) { exportUniversePages(universe: $u) }', { u: universe })).exportUniversePages);
     const pages = isObject(doc) && Array.isArray(doc.pages) ? doc.pages.length : 0;
     if (!target) return { universe, pages, document: doc };
     mkdirSync(dirname(target), { recursive: true });
@@ -208,7 +208,7 @@ export const pagesImport: Command<{ universe: string; file: string }, Draft[]> =
   run: async (ctx, { universe, file }) => {
     const doc = readJsonFile(ctx, file);
     try {
-      return (await sulfurApi<{ importUniversePages: Draft[] }>(ctx, 'mutation($u: String!, $f: AWSJSON!, $r: ID!) { importUniversePages(universe: $u, file: $f, requestId: $r) { id kind universe savedAt } }', { u: universe, f: JSON.stringify(doc), r: uuidv7(ctx.now()) })).importUniversePages;
+      return (await callApi<{ importUniversePages: Draft[] }>(ctx, 'mutation($u: String!, $f: AWSJSON!, $r: ID!) { importUniversePages(universe: $u, file: $f, requestId: $r) { id kind universe savedAt } }', { u: universe, f: JSON.stringify(doc), r: uuidv7(ctx.now()) })).importUniversePages;
     } catch (error) { throw explainPageRefusal(error); }
   },
   text: (r) => (r.length ? [...r.map((d) => `${d.id}  ${d.kind} ${d.universe ?? ''}  ${d.savedAt}`), '', 'Publish one: breakrocks look studio make-page <draft id>'].join('\n') : '(no draft)'),

@@ -1,4 +1,4 @@
-// The network of the CLI, on fetch alone (the server's transport: src/sulfur/http.ts). A 429 is tried again once, after
+// The network of the CLI, on fetch alone (the server's transport: src/api/http.ts). A 429 is tried again once, after
 // the seconds it gives (Retry-After, at most 60).
 import type { Context } from './context.js';
 import { networkError } from './errors.js';

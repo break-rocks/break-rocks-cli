@@ -58,10 +58,10 @@ describe('a local agent', () => {
     await h.run('agents', 'create', 'herald', '--json');
     expect(await h.run('session', '--agent', 'herald', '--json')).toBe(0);
     await h.run('whoami', '--agent', 'herald', '--json');
-    const first = JSON.parse(readFileSync(join(h.dir, 'config', 'sessions', 'agent.herald.sulfur.json'), 'utf8'));
+    const first = JSON.parse(readFileSync(join(h.dir, 'config', 'sessions', 'agent.herald.session.json'), 'utf8'));
     h.clock.now += 59 * 60_000 + 30_000;
     expect(await h.run('whoami', '--agent', 'herald', '--json')).toBe(0);
-    const renewed = JSON.parse(readFileSync(join(h.dir, 'config', 'sessions', 'agent.herald.sulfur.json'), 'utf8'));
+    const renewed = JSON.parse(readFileSync(join(h.dir, 'config', 'sessions', 'agent.herald.session.json'), 'utf8'));
     expect(Date.parse(renewed.accessExpiresAt)).toBeGreaterThan(Date.parse(first.accessExpiresAt));
   });
 

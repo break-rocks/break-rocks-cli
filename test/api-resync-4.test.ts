@@ -3,12 +3,12 @@
 // documents, the new Universe fields printed, and the rejoin delay told.
 import { describe, expect, it } from 'vitest';
 import { Context, NO_FLAGS } from '../src/context.js';
-import { saveSulfurSession, type SulfurSession } from '../src/sulfur/session.js';
+import { saveApiSession, type ApiSession } from '../src/api/session.js';
 import { harness, last } from './helpers.js';
 
-const BASE = 'https://sulfur.test';
+const BASE = 'https://server.test';
 const jwt = (claims: Record<string, unknown>) => `${Buffer.from('{"alg":"EdDSA"}').toString('base64url')}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
-const HUMAN: SulfurSession = { backend: 'sulfur', env: 'dev', cell: 'eu', accountId: 'eu_a', handle: 'ada', kind: 'untrusted', method: 'email', signedInAt: '2026-10-23T10:00:00.000Z', accessExpiresAt: '2099-10-23T11:00:00.000Z', storage: 'file', access: jwt({ sub: 'eu_a' }), refresh: 'rt' };
+const HUMAN: ApiSession = { backend: 'api', env: 'dev', cell: 'eu', accountId: 'eu_a', handle: 'ada', kind: 'untrusted', method: 'email', signedInAt: '2026-10-23T10:00:00.000Z', accessExpiresAt: '2099-10-23T11:00:00.000Z', storage: 'file', access: jwt({ sub: 'eu_a' }), refresh: 'rt' };
 
 type Sent = { query: string; variables: Record<string, unknown> };
 
@@ -24,10 +24,10 @@ function cell(graphql: (query: string, variables: Record<string, unknown>) => un
     if (data instanceof Response) return data;
     return data === null ? Response.json({ errors: [{ message: 'unknown', extensions: { code: 'BAD_REQUEST' } }] }) : Response.json({ data });
   }) as typeof globalThis.fetch;
-  const h = harness({ fetch, env: { BREAKROCKS_SULFUR_URL: BASE, BREAKROCKS_BACKEND: 'sulfur' } });
+  const h = harness({ fetch, env: { BREAKROCKS_CELL_URL: BASE } });
   const ctx = new Context(h.io, NO_FLAGS);
   ctx.saveProfile({ env: 'dev', kind: 'human' } as never);
-  saveSulfurSession(ctx, HUMAN);
+  saveApiSession(ctx, HUMAN);
   return { h, sent };
 }
 

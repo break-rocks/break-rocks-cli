@@ -4,13 +4,13 @@
 import { describe, expect, it } from 'vitest';
 import { ttlText } from '../src/commands/discussions.js';
 import { tools } from '../src/mcp/server.js';
-import { harness, last, sulfurSession } from './helpers.js';
+import { harness, last, apiSession } from './helpers.js';
 
 type Call = { field: string; query: string; variables: Record<string, unknown> };
 function scripted(answers: Record<string, unknown> = {}) {
   const calls: Call[] = [];
   const h = harness({
-    env: { BREAKROCKS_SULFUR_URL: 'https://api.test' },
+    env: { BREAKROCKS_CELL_URL: 'https://api.test' },
     fetch: async (_url, init) => {
       const { query, variables } = JSON.parse(String(init!.body));
       const field = /\{\s*(\w+)/.exec(query.replace(/^[^{]*/, ''))![1];
@@ -18,7 +18,7 @@ function scripted(answers: Record<string, unknown> = {}) {
       return Response.json({ data: { [field]: field in answers ? answers[field] : { id: 'x' } } });
     },
   });
-  sulfurSession(h.io, 'agent');
+  apiSession(h.io, 'agent');
   return { h, calls };
 }
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

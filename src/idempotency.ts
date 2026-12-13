@@ -9,7 +9,7 @@ import { writePrivate, readJson } from './config.js';
 import type { Context } from './context.js';
 import { CliError, EXIT } from './errors.js';
 import { uuidv7 } from './ids.js';
-import { readSulfurSession } from './sulfur/session.js';
+import { readApiSession } from './api/session.js';
 
 /** How long an unfinished payment keeps its key: a run again within it sends the same key. */
 export const IDEMPOTENCY_WINDOW_MS = 24 * 3600 * 1000;
@@ -34,7 +34,7 @@ function canonical(value: unknown): string {
 /** The intention of a payment: the command, its arguments, the profile, its environment and the account signed in. */
 export function intentionOf(ctx: Context, command: string, args: Record<string, unknown>): string {
   let account = '';
-  try { account = readSulfurSession(ctx)?.accountId ?? ''; } catch { account = ''; }
+  try { account = readApiSession(ctx)?.accountId ?? ''; } catch { account = ''; }
   let env = '';
   try { env = ctx.profile().env; } catch { env = ''; }
   return createHash('sha256').update(canonical({ command, args, profile: ctx.profileName, env, account })).digest('hex');

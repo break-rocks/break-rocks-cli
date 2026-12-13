@@ -20,7 +20,7 @@ import { bool, int, list, object, openObject, str } from '../schema.js';
 import { pages } from '../api/command.js';
 import { served } from './explore-map.js';
 import { localPath } from '../local-files.js';
-import { sulfurApi } from '../sulfur/session.js';
+import { callApi } from '../api/session.js';
 
 const SINCE = 'v136.2.0';
 const isObject = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -82,11 +82,11 @@ const isAddress = (given: string) => /^[@%*]/.test(given.trim());
 async function readExperience(ctx: Context, given: string, selection = EXPERIENCE): Promise<Experience> {
   const value = given.trim();
   if (isAddress(value)) {
-    const r = (await sulfurApi<{ resolveAddress: { experience: Experience | null } | null }>(ctx, `query($a: String!) { resolveAddress(address: $a) { experience ${selection} } }`, { a: value })).resolveAddress;
+    const r = (await callApi<{ resolveAddress: { experience: Experience | null } | null }>(ctx, `query($a: String!) { resolveAddress(address: $a) { experience ${selection} } }`, { a: value })).resolveAddress;
     if (!r?.experience) throw platformRefusal('EXPERIENCE_NOT_FOUND', `No experience at ${value} that you may read (an address of a place feat is read with map place-feats)`, { address: value });
     return r.experience;
   }
-  const x = (await sulfurApi<{ experience: Experience | null }>(ctx, `query($id: ID!) { experience(id: $id) ${selection} }`, { id: value })).experience;
+  const x = (await callApi<{ experience: Experience | null }>(ctx, `query($id: ID!) { experience(id: $id) ${selection} }`, { id: value })).experience;
   if (!x) throw platformRefusal('EXPERIENCE_NOT_FOUND', `No experience ${value} that you may read`, { id: value });
   return x;
 }
@@ -94,7 +94,7 @@ const EXPERIENCE_ARG = str('The experience: its address (@alice*squats-100, %par
 
 /** The handle of the caller (of its operator for a delegated agent): "@alice". */
 async function myHandle(ctx: Context): Promise<string> {
-  const me = (await sulfurApi<{ me: { card: { handle: string } } | null }>(ctx, '{ me { card { handle } } }')).me;
+  const me = (await callApi<{ me: { card: { handle: string } } | null }>(ctx, '{ me { card { handle } } }')).me;
   if (!me) throw cliRefusal('ACCOUNT_NOT_FOUND', 'The account of the profile could not be read');
   return `@${me.card.handle}`;
 }
@@ -118,7 +118,7 @@ export const experiencesList: Command<ListInput, { items: Experience[]; next: st
     const doc = `query($o: String!, $after: String, $l: Int) { experiences(owner: $o, after: $after, limit: $l) { items ${LIST_ITEM} next } }`;
     const vars = { o: owner, after: i.after ?? null, l: i.limit ?? null };
     if (i.all) return await pages(ctx, doc, 'experiences', vars, i.max ?? 10) as { items: Experience[]; next: string | null };
-    return (await sulfurApi<{ experiences: { items: Experience[]; next: string | null } | null }>(ctx, doc, vars)).experiences ?? { items: [], next: null };
+    return (await callApi<{ experiences: { items: Experience[]; next: string | null } | null }>(ctx, doc, vars)).experiences ?? { items: [], next: null };
   }),
   text: (r) => (r.items.length ? [...r.items.map(listLine), ...(r.next ? [`next: ${r.next}`] : [])].join('\n') : '(no experience)'),
 };
@@ -185,7 +185,7 @@ type PlatformCheck = 'done' | 'offline' | 'not signed in' | 'not open' | 'not se
 /** The problems of the platform (checkExperience), or why there are none: not signed in, experiences not open, an older backend. */
 async function platformProblems(ctx: Context, document: unknown): Promise<{ problems: DocumentProblem[]; platform: PlatformCheck }> {
   try {
-    const answer = await servedExperiences(async () => (await sulfurApi<{ checkExperience: DocumentProblem[] | null }>(ctx, 'query($d: AWSJSON!) { checkExperience(document: $d) { code path message } }', { d: JSON.stringify(document) })).checkExperience ?? []);
+    const answer = await servedExperiences(async () => (await callApi<{ checkExperience: DocumentProblem[] | null }>(ctx, 'query($d: AWSJSON!) { checkExperience(document: $d) { code path message } }', { d: JSON.stringify(document) })).checkExperience ?? []);
     return { problems: answer.map((p) => ({ ...p, source: 'platform' as const })), platform: 'done' };
   } catch (error) {
     if (!(error instanceof CliError)) throw error;
@@ -292,12 +292,12 @@ async function importOne(ctx: Context, contract: Contract, source: { name: strin
   let x: Experience;
   try {
     x = existing
-      ? (await sulfurApi<{ updateExperience: Experience }>(ctx, `mutation($id: ID!, $d: AWSJSON!, $r: ID!) { updateExperience(experienceId: $id, document: $d, requestId: $r) ${EXPERIENCE} }`, { id: existing.id, d: JSON.stringify(document), r: requestId })).updateExperience
-      : (await sulfurApi<{ createExperience: Experience }>(ctx, `mutation($d: AWSJSON!, $r: ID!) { createExperience(document: $d, requestId: $r) ${EXPERIENCE} }`, { d: JSON.stringify(document), r: requestId })).createExperience;
+      ? (await callApi<{ updateExperience: Experience }>(ctx, `mutation($id: ID!, $d: AWSJSON!, $r: ID!) { updateExperience(experienceId: $id, document: $d, requestId: $r) ${EXPERIENCE} }`, { id: existing.id, d: JSON.stringify(document), r: requestId })).updateExperience
+      : (await callApi<{ createExperience: Experience }>(ctx, `mutation($d: AWSJSON!, $r: ID!) { createExperience(document: $d, requestId: $r) ${EXPERIENCE} }`, { d: JSON.stringify(document), r: requestId })).createExperience;
   } catch (error) { throw plain(error, address); }
   if (visibility && visibility.toUpperCase() !== x.visibility) {
     try {
-      x = (await sulfurApi<{ publishExperience: Experience }>(ctx, `mutation($id: ID!, $v: ExperienceVisibility!, $r: ID!) { publishExperience(experienceId: $id, visibility: $v, requestId: $r) ${EXPERIENCE} }`, { id: x.id, v: visibility.toUpperCase(), r: uuidv7(ctx.now()) })).publishExperience;
+      x = (await callApi<{ publishExperience: Experience }>(ctx, `mutation($id: ID!, $v: ExperienceVisibility!, $r: ID!) { publishExperience(experienceId: $id, visibility: $v, requestId: $r) ${EXPERIENCE} }`, { id: x.id, v: visibility.toUpperCase(), r: uuidv7(ctx.now()) })).publishExperience;
     } catch (error) {
       const e = plain(error, address);
       if (e instanceof CliError) throw new CliError(e.code, `${existing ? 'Updated' : 'Created'} ${x.address} [${x.id}], ${x.visibility}, but not made ${visibility}: ${e.message}`, e.exit, { ...e.details, id: x.id, address: x.address }, e.source);

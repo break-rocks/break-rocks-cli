@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Context, NO_FLAGS } from '../src/context.js';
-import { sulfurGraphql } from '../src/sulfur/http.js';
+import { apiGraphql } from '../src/api/http.js';
 import { apiRequest, clientHeaders, request } from '../src/transport.js';
 import { VERSION } from '../src/version.js';
 import { harness } from './helpers.js';
@@ -29,7 +29,7 @@ describe('the client headers', () => {
 
   it('are sent on a GraphQL request of the server, the retry after a 429 included', async () => {
     const { fetch, seen } = recorded(respond(429, {}, { 'retry-after': '1' }), respond(200, { data: { ok: 1 } }));
-    await sulfurGraphql(ctxOf(fetch), 'https://api.test', 'tok', '{ health { ok } }');
+    await apiGraphql(ctxOf(fetch), 'https://api.test', 'tok', '{ health { ok } }');
     expect(seen.length).toBe(2);
     for (const s of seen) expect(s.headers).toMatchObject({ ...EXPECTED, 'x-authorization': 'Bearer tok', 'content-type': 'application/json' });
   });

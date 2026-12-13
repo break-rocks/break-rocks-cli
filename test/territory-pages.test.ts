@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { boundsOf, pointOf, radiusOf } from '../src/commands/geo.js';
 import { pageOfDocument } from '../src/commands/pages.js';
 import { tools } from '../src/mcp/server.js';
-import { harness, last, sulfurSession, sulfurError } from './helpers.js';
+import { harness, last, apiSession, apiError } from './helpers.js';
 
 type Call = { field: string; variables: Record<string, unknown>; query: string };
 const PARIS = { type: 'Feature', geometry: { type: 'MultiPolygon', coordinates: [] }, properties: { schema: 1, id: 'R7444', name: 'Paris', level: 8, kind: 'boundary:administrative', wikidata: 'Q90', bbox: [2.22, 48.81, 2.47, 48.9], cells: ['851fb463fffffff', '851fb467fffffff'], attribution: '© OpenStreetMap contributors' } };
@@ -18,7 +18,7 @@ function scripted(handlers: Record<string, (v: Record<string, unknown>) => unkno
   const calls: Call[] = [];
   const map: string[] = [];
   const h = harness({
-    env: { BREAKROCKS_SULFUR_URL: 'https://api.test', BREAKROCKS_MAP_URL: 'https://map.test' },
+    env: { BREAKROCKS_CELL_URL: 'https://api.test', BREAKROCKS_MAP_URL: 'https://map.test' },
     fetch: async (url, init) => {
       const u = String(url);
       if (u.startsWith('https://map.test/')) {
@@ -32,11 +32,11 @@ function scripted(handlers: Record<string, (v: Record<string, unknown>) => unkno
       calls.push({ field, variables, query });
       try { return Response.json({ data: { [field]: handlers[field]?.(variables) ?? null } }); } catch (e) {
         const [code, limit] = (e as Error).message.split(':');
-        return Response.json({ data: null, errors: [sulfurError({ errorType: code, message: 'refused', ...(limit ? { errorInfo: { limit: Number(limit) } } : {}) })] });
+        return Response.json({ data: null, errors: [apiError({ errorType: code, message: 'refused', ...(limit ? { errorInfo: { limit: Number(limit) } } : {}) })] });
       }
     },
   });
-  sulfurSession(h.io, 'agent');
+  apiSession(h.io, 'agent');
   return { h, calls, map };
 }
 const territoryOf = (v: Record<string, unknown>) => (v.i as { territory?: unknown } | undefined)?.territory ?? v.t;

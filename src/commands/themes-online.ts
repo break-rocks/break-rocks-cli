@@ -19,7 +19,7 @@ import { WIDGET_REGISTRY, checkLayout, kindOfLayout } from '../theme/design.js';
 import { catalogText, commandLine, themeText, withLinks, type CatalogPage, type ThemeServed } from '../theme/listing.js';
 import { SIGNED_LINKS_HELP } from '../theme/media-links.js';
 import { localPath } from '../local-files.js';
-import { sulfurApi } from '../sulfur/session.js';
+import { callApi } from '../api/session.js';
 import { doneText, notServedCommand } from './shared.js';
 
 const THEME = selection('Theme', 2);
@@ -49,14 +49,14 @@ export const themesList: Command<ListInput, unknown> = {
     const document = `query($c: UniverseField, $cr: ID, $o: ThemeCatalogOrder, $u: String, $q: String, $v: ThemeVariant, $use: ThemeUse, $g: ThemeCatalogGroup, $wi: Boolean, $after: String) { themeCatalog(collection: $c, creator: $cr, order: $o, universe: $u, query: $q, variant: $v, use: $use, group: $g, withImage: $wi, after: $after) ${selection('ThemeCatalogPage', 2)} }`;
     const variables = { c: i.field ?? null, cr: i.creator ? await accountIdOf(ctx, i.creator) : null, o: i.order ?? null, u: i.universe ?? null, q: i.query ?? null, v: i.variant ?? null, use: i.use ?? null, g: i.group ?? null, wi: i.withImage ? true : i.withoutImage ? false : null, after: i.after ?? null };
     if (i.all) return pages(ctx, document, 'themeCatalog', variables, i.max ?? 10);
-    return (await sulfurApi<{ themeCatalog: unknown }>(ctx, document, variables)).themeCatalog;
+    return (await callApi<{ themeCatalog: unknown }>(ctx, document, variables)).themeCatalog;
   },
   text: (r, input) => catalogText(r as CatalogPage, commandLine('themes list', input as Record<string, unknown>, []), input as Record<string, unknown>),
 };
 
 async function themeOf(ctx: Context, value: string, appliedIn?: string) {
   const r = ref(value);
-  const t = (await sulfurApi<{ theme: Record<string, unknown> | null }>(ctx, `query($u: String!, $n: String!, $in: String) { theme(universe: $u, name: $n, appliedIn: $in) ${THEME} }`, { u: r.universe, n: r.name, in: appliedIn ?? null })).theme;
+  const t = (await callApi<{ theme: Record<string, unknown> | null }>(ctx, `query($u: String!, $n: String!, $in: String) { theme(universe: $u, name: $n, appliedIn: $in) ${THEME} }`, { u: r.universe, n: r.name, in: appliedIn ?? null })).theme;
   if (!t) throw usageError('THEME_NOT_FOUND', `No theme ${value}`, { theme: value });
   return t;
 }
@@ -179,11 +179,11 @@ async function publishThemeFile(ctx: Context, path: string, { images, in: univer
   const { universe: _u, ...rest } = replaceRefs(doc, ids);
   void _u;
   const themeText = JSON.stringify(rest);
-  const universeId = (await sulfurApi<{ universe: { id: string } | null }>(ctx, 'query($n: String!) { universe(name: $n) { id } }', { n: universe })).universe?.id;
+  const universeId = (await callApi<{ universe: { id: string } | null }>(ctx, 'query($n: String!) { universe(name: $n) { id } }', { n: universe })).universe?.id;
   if (!universeId) throw usageError('UNIVERSE_NOT_FOUND', `No universe ${universe}`, { universe });
   // Published while its images are processed (refused until then), then read back whole.
-  const published = await whileProcessing(ctx, async () => (await sulfurApi<{ publishTheme: { themeId: string } }>(ctx, 'mutation($t: String!, $u: ID) { publishTheme(document: $t, universeId: $u) { themeId } }', { t: themeText, u: universeId })).publishTheme, { stepMs: 3000, maxMs: 120_000 });
-  const theme = (await sulfurApi<{ theme: unknown }>(ctx, `query($id: ID) { theme(id: $id) ${THEME} }`, { id: published.themeId })).theme;
+  const published = await whileProcessing(ctx, async () => (await callApi<{ publishTheme: { themeId: string } }>(ctx, 'mutation($t: String!, $u: ID) { publishTheme(document: $t, universeId: $u) { themeId } }', { t: themeText, u: universeId })).publishTheme, { stepMs: 3000, maxMs: 120_000 });
+  const theme = (await callApi<{ theme: unknown }>(ctx, `query($id: ID) { theme(id: $id) ${THEME} }`, { id: published.themeId })).theme;
   return { theme, uploads, warnings: report.warnings, corrected: correctedValues(theme), removed };
 }
 
@@ -217,7 +217,7 @@ export const themeDelete = apiCommand({ name: 'theme delete', summary: 'Delete a
   extra: { theme: { type: 'string', pattern: REF, description: 'The theme: %universe/name' } }, hide: ['id'], require: ['theme'],
   prepare: async (i, ctx) => {
     const r = ref(String(i.theme));
-    const found = (await sulfurApi<{ theme: { id: string } | null }>(ctx, 'query($u: String!, $n: String!) { theme(universe: $u, name: $n) { id } }', { u: r.universe, n: r.name })).theme;
+    const found = (await callApi<{ theme: { id: string } | null }>(ctx, 'query($u: String!, $n: String!) { theme(universe: $u, name: $n) { id } }', { u: r.universe, n: r.name })).theme;
     if (!found) throw platformRefusal('THEME_NOT_FOUND', `No theme ${String(i.theme)}`);
     return { ...i, id: found.id };
   },
@@ -324,7 +324,7 @@ export const layoutsCheck: Command<{ document: string; in?: string; online?: boo
     try { doc = JSON.parse(text); } catch { throw usageError('LAYOUT_FORMAT_INVALID', 'The layout document is not JSON'); }
     if (online) {
       if (!universe) throw usageError('INVALID_INPUT', '--online needs --in %universe');
-      const r = (await sulfurApi<{ checkLayout: { document?: string | null; refusals: LayoutCheckResult['refusals'] } }>(ctx, 'query($d: AWSJSON!, $u: String!) { checkLayout(document: $d, universe: $u) { document refusals { code path widget } } }', { d: JSON.stringify(doc), u: universe })).checkLayout;
+      const r = (await callApi<{ checkLayout: { document?: string | null; refusals: LayoutCheckResult['refusals'] } }>(ctx, 'query($d: AWSJSON!, $u: String!) { checkLayout(document: $d, universe: $u) { document refusals { code path widget } } }', { d: JSON.stringify(doc), u: universe })).checkLayout;
       return { ok: !r.refusals.length, source: 'platform', refusals: r.refusals, document: typeof r.document === 'string' ? JSON.parse(r.document) : r.document ?? null };
     }
     const d = isObject(doc) ? doc : {};

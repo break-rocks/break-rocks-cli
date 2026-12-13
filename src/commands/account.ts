@@ -1,11 +1,11 @@
-// usage and capabilities: what the profile used, what it may do (whoami: src/sulfur/commands.ts).
+// usage and capabilities: what the profile used, what it may do (whoami: src/api/session-commands.ts).
 import { selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
 import { CliError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
 import { DEFAULT_MAX_USD_PER_DAY, formatUsdc, networkOf, spentToday } from '../x402.js';
-import { ensureSulfurSession, sulfurActorOf, sulfurApi } from '../sulfur/session.js';
+import { ensureApiSession, apiActorOf, callApi } from '../api/session.js';
 
 const ME = '{ me { id card { handle } } }';
 type MeAnswer = { id: string; card: { handle: string } };
@@ -23,9 +23,9 @@ type ActorSession = { kind: 'human' | 'operator' | 'agent'; accountId: string; o
  * Who acts, from the session (signed in, or signed in now with an agent's key): a human, a delegated agent (its token's
  * `act.sub`) or an agent operator.
  */
-async function sulfurActor(ctx: Context): Promise<{ actor: 'human' | 'delegated-agent' | 'operator'; session: ActorSession }> {
-  const s = await ensureSulfurSession(ctx);
-  const { actor, agentId } = sulfurActorOf(s);
+async function apiActor(ctx: Context): Promise<{ actor: 'human' | 'delegated-agent' | 'operator'; session: ActorSession }> {
+  const s = await ensureApiSession(ctx);
+  const { actor, agentId } = apiActorOf(s);
   const kind = actor === 'human' ? 'human' : actor === 'operator' ? 'operator' : 'agent';
   return { actor, session: { kind, accountId: s.accountId, ...(kind === 'human' ? {} : { operatorId: s.accountId }), ...(agentId ? { agentId } : {}) } };
 }
@@ -40,12 +40,12 @@ export const usage: Command<Record<string, never>, UsageResult> = {
   input: object({}),
   output: openObject({ actor: str('human, operator or delegated-agent'), tier: { type: ['string', 'null'], description: 'Usage tier' }, minute: windowSchema, hour: windowSchema, quota: windowSchema, byCategory: list('Units by category', openObject({ category: str('Category'), hour: int('This hour'), quota: { type: ['integer', 'null'] } })), allowance: openObject({ allowance: int('Delegated agents allowed'), operated: int('Operated'), createdLast24Hours: int('Created in 24 hours') }) }),
   run: async (ctx) => {
-    // The server: the session of its own (src/sulfur/session.ts) tells who acts; the usage written against the schema
+    // The server: the session of its own (src/api/session.ts) tells who acts; the usage written against the schema
     // the server serves, sent as it is.
-    const { actor } = await sulfurActor(ctx);
-    const { myUsage } = await sulfurApi<{ myUsage: Usage }>(ctx, USAGE);
+    const { actor } = await apiActor(ctx);
+    const { myUsage } = await callApi<{ myUsage: Usage }>(ctx, USAGE);
     let allowance: Allowance | undefined;
-    if (actor === 'operator') allowance = (await sulfurApi<{ delegatedAgentAllowance: Allowance | null }>(ctx, '{ delegatedAgentAllowance { allowance operated createdLast24Hours } }')).delegatedAgentAllowance ?? undefined;
+    if (actor === 'operator') allowance = (await callApi<{ delegatedAgentAllowance: Allowance | null }>(ctx, '{ delegatedAgentAllowance { allowance operated createdLast24Hours } }')).delegatedAgentAllowance ?? undefined;
     return { actor, tier: myUsage.tier, minute: remaining(myUsage.minute), hour: remaining(myUsage.hour), quota: remaining(myUsage.quota), byCategory: myUsage.byCategory, ...(allowance ? { allowance } : {}) };
   },
 };
@@ -79,14 +79,14 @@ export const capabilities: Command<{ universe?: string }, Capabilities> = {
     notes: list('What else to know'),
   }),
   run: async (ctx, { universe }) => {
-    // The server: the session of its own (src/sulfur/session.ts) tells who acts (a human, a delegated agent, an operator).
-    const { actor, session } = await sulfurActor(ctx);
+    // The server: the session of its own (src/api/session.ts) tells who acts (a human, a delegated agent, an operator).
+    const { actor, session } = await apiActor(ctx);
     const at = { env: ctx.profile().env };
     const notes: string[] = [];
     if (session.kind === 'human') {
       // A human: no operator, no delegated agent to manage, no x402 wallet (its payments are in the app).
-      const me = (await sulfurApi<{ me: MeAnswer }>(ctx, ME)).me;
-      const { myUsage } = await sulfurApi<{ myUsage: Usage }>(ctx, USAGE);
+      const me = (await callApi<{ me: MeAnswer }>(ctx, ME)).me;
+      const { myUsage } = await callApi<{ myUsage: Usage }>(ctx, USAGE);
       return {
         actor: 'human', profile: ctx.profileName, env: at.env, account: { id: me.id, handle: me.card?.handle ?? '', kind: 'human' }, canManageAgents: false,
         restrictions: { known: true, interactions: null, universes: null },
@@ -96,18 +96,18 @@ export const capabilities: Command<{ universe?: string }, Capabilities> = {
     }
     let me: MeAnswer | undefined;
     let recoveryKeyRequired = !!session.recoveryKeyRequired;
-    try { me = (await sulfurApi<{ me: MeAnswer }>(ctx, ME)).me; } catch (error) {
+    try { me = (await callApi<{ me: MeAnswer }>(ctx, ME)).me; } catch (error) {
       if (error instanceof CliError && error.code === 'RECOVERY_KEY_REQUIRED') { recoveryKeyRequired = true; notes.push('RECOVERY_KEY_REQUIRED: breakrocks operator recovery-key set'); } else throw error;
     }
     let limits: Capabilities['limits'] = { minute: null, hour: null, quota: null, tier: null };
     if (me) {
-      const { myUsage } = await sulfurApi<{ myUsage: Usage }>(ctx, USAGE);
+      const { myUsage } = await callApi<{ myUsage: Usage }>(ctx, USAGE);
       limits = { minute: remaining(myUsage.minute), hour: remaining(myUsage.hour), quota: remaining(myUsage.quota), tier: myUsage.tier };
     }
     // A delegated agent: the server serves its restrictions to its operator only (agents show); a refusal tells them.
     const restrictions: Capabilities['restrictions'] = actor === 'operator' ? { known: true, interactions: null, universes: null } : { known: false, reason: 'The server serves the restrictions of a delegated agent to its operator only (agents show); a refusal tells them (DELEGATED_AGENT_NOT_ALLOWED, DELEGATED_AGENT_UNIVERSE_NOT_ALLOWED)' };
     let allowance: Allowance | undefined;
-    if (actor === 'operator' && me) allowance = (await sulfurApi<{ delegatedAgentAllowance: Allowance | null }>(ctx, '{ delegatedAgentAllowance { allowance operated createdLast24Hours } }')).delegatedAgentAllowance ?? undefined;
+    if (actor === 'operator' && me) allowance = (await callApi<{ delegatedAgentAllowance: Allowance | null }>(ctx, '{ delegatedAgentAllowance { allowance operated createdLast24Hours } }')).delegatedAgentAllowance ?? undefined;
     if (actor === 'operator') notes.push('AGENT_OPERATOR_NO_SOCIAL_INTERACTIONS: an agent operator itself does not post nor read the feeds; its delegated agents do');
     const profile = ctx.profile();
     const network = networkOf(profile.env);
@@ -129,15 +129,15 @@ export const capabilities: Command<{ universe?: string }, Capabilities> = {
 async function inUniverse(ctx: Context, universe: string): Promise<Capabilities['universe']> {
   const out: { name: string; [k: string]: unknown } = { name: universe };
   try {
-    const u = (await sulfurApi<{ universe: Record<string, unknown> | null }>(ctx, 'query($n: String!) { universe(name: $n) { name exists private myRole myReaderRole joinMode joinRefusal canJoinAt conditionsAccepted conditionsVersion residentCount memberCount } }', { n: universe })).universe;
+    const u = (await callApi<{ universe: Record<string, unknown> | null }>(ctx, 'query($n: String!) { universe(name: $n) { name exists private myRole myReaderRole joinMode joinRefusal canJoinAt conditionsAccepted conditionsVersion residentCount memberCount } }', { n: universe })).universe;
     Object.assign(out, u ?? { exists: false });
   } catch (error) { out.error = error instanceof CliError ? error.code : String(error); }
   try {
-    out.residence = (await sulfurApi<{ myStandingIn: { residence: unknown } | null }>(ctx, `query($u: String!) { myStandingIn(universe: $u) { residence ${selection('Residence', 1)} } }`, { u: universe })).myStandingIn?.residence ?? null;
+    out.residence = (await callApi<{ myStandingIn: { residence: unknown } | null }>(ctx, `query($u: String!) { myStandingIn(universe: $u) { residence ${selection('Residence', 1)} } }`, { u: universe })).myStandingIn?.residence ?? null;
   } catch (error) { out.residence = { error: error instanceof CliError ? error.code : String(error) }; }
   // Who sees the reader by name among the present residents of the universe discussions (specs v122.0.0): null where the API does not serve it yet.
   try {
-    out.presenceVisibility = (await sulfurApi<{ myStandingIn: { presenceVisibility: string } | null }>(ctx, 'query($u: String!) { myStandingIn(universe: $u) { presenceVisibility } }', { u: universe })).myStandingIn?.presenceVisibility ?? null;
+    out.presenceVisibility = (await callApi<{ myStandingIn: { presenceVisibility: string } | null }>(ctx, 'query($u: String!) { myStandingIn(universe: $u) { presenceVisibility } }', { u: universe })).myStandingIn?.presenceVisibility ?? null;
   } catch { out.presenceVisibility = null; }
   return out;
 }

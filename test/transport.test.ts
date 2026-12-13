@@ -1,4 +1,4 @@
-// The network of the CLI on fetch alone (the server's transport: sulfur*.test.ts): a 429 tried again once after its
+// The network of the CLI on fetch alone (the server's transport: api-*.test.ts): a 429 tried again once after its
 // Retry-After, a network failure said with exit 3.
 import { describe, expect, it } from 'vitest';
 import { Context, NO_FLAGS } from '../src/context.js';

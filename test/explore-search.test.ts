@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { bandOf, cellsAround, oneResolution, reasonsText, resolutionForRadius, routeFigures, whenOf } from '../src/commands/explore-map.js';
 import { cellResolution, cellToParent, isCell, latLngToCell } from '../src/h3.js';
-import { harness, last, sulfurSession, sulfurError } from './helpers.js';
+import { harness, last, apiSession, apiError } from './helpers.js';
 import { scripted } from './scripted.js';
 
 type Call = { field: string; variables: Record<string, unknown>; query: string };
@@ -12,7 +12,7 @@ type Call = { field: string; variables: Record<string, unknown>; query: string }
 function fake(answers: Record<string, unknown>, shapes: Record<string, string[]> = {}, errors?: { message: string; errorType?: string }[]) {
   const calls: Call[] = [];
   const h = harness({
-    env: { BREAKROCKS_SULFUR_URL: 'https://api.test', BREAKROCKS_MAP_URL: 'https://map.test' },
+    env: { BREAKROCKS_CELL_URL: 'https://api.test', BREAKROCKS_MAP_URL: 'https://map.test' },
     fetch: async (url, init) => {
       const u = String(url);
       if (u === 'https://map.test/catalog.json') return Response.json({ schema: 1, boundaries: { version: 'b1', url: 'https://map.test/boundaries/b1/{id}.geojson' } });
@@ -21,12 +21,12 @@ function fake(answers: Record<string, unknown>, shapes: Record<string, string[]>
       const { query, variables } = JSON.parse(String(init!.body));
       const field = /\{\s*(\w+)/.exec(query.replace(/^[^{]*/, ''))![1];
       calls.push({ field, query, variables });
-      if (errors && field !== 'places' && field !== 'universe') return Response.json({ data: null, errors: errors.map(sulfurError) });
+      if (errors && field !== 'places' && field !== 'universe') return Response.json({ data: null, errors: errors.map(apiError) });
       const answer = answers[field];
       return Response.json({ data: { [field]: typeof answer === 'function' ? answer(variables) : answer ?? null } });
     },
   });
-  sulfurSession(h.io, 'agent');
+  apiSession(h.io, 'agent');
   return { h, calls };
 }
 

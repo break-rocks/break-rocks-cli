@@ -8,7 +8,7 @@ import type { Context } from '../context.js';
 import { cliRefusal, usageError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { bool, list, object, openObject, str } from '../schema.js';
-import { readSulfurSession, sulfurActorOf } from '../sulfur/session.js';
+import { readApiSession, apiActorOf } from '../api/session.js';
 
 const envSchema = str('The environment', { enum: ENVIRONMENTS });
 const profileOutput = openObject({
@@ -26,8 +26,8 @@ type ProfileView = { name: string; current: boolean } & Partial<Profile> & { ses
 function view(ctx: Context, name: string, profile: Profile): ProfileView {
   const current = (ctx.store.read().current ?? DEFAULT_PROFILE) === name;
   const { wallet, ...rest } = profile;
-  const signedIn = name === ctx.profileName ? readSulfurSession(ctx) : undefined;
-  const session = signedIn ? { expiresAt: signedIn.accessExpiresAt, kind: (({ actor }) => (actor === 'delegated-agent' ? 'agent' : actor))(sulfurActorOf(signedIn)) } : undefined;
+  const signedIn = name === ctx.profileName ? readApiSession(ctx) : undefined;
+  const session = signedIn ? { expiresAt: signedIn.accessExpiresAt, kind: (({ actor }) => (actor === 'delegated-agent' ? 'agent' : actor))(apiActorOf(signedIn)) } : undefined;
   const flags = name === ctx.profileName ? ctx.flags : {};
   let network: ReturnType<typeof describeNetwork> | undefined;
   try { network = describeNetwork(networkSettings(flags, { ...profile, proxy: profileProxy(ctx.store, name, profile) }, ctx.env, ctx.io.cwd)); } catch { network = undefined; }

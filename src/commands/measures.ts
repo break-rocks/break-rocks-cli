@@ -9,7 +9,7 @@ import { selection } from '../api/graphql.js';
 import { bool } from '../schema.js';
 import { usageError } from '../errors.js';
 import { pageText } from './shared.js';
-import { sulfurApi } from '../sulfur/session.js';
+import { callApi } from '../api/session.js';
 
 type Measure = { id: string; kind: string; article?: number; startsAt?: string; endsAt?: string | null; cancelled?: boolean; appealableUntil?: string | null; appeal?: { status?: string; outcome?: string | null } | null; statement?: string; universe?: string | null; snippet?: string | null; subjectWhere?: string | null; targetKind?: string | null; copyrightWork?: string | null; counterNoticeOpen?: boolean; counterNoticeUntil?: string | null };
 /** What a measure targets (PlatformMeasureTargetKind, v126.1.0); a value not known yet: a content without its kind. */
@@ -70,7 +70,7 @@ export const meTermsAccept = apiCommand({
   kind: 'mutation', op: 'acceptTerms', hide: ['terms', 'rules'], extra: { terms: { type: 'string', description: 'The version of the terms of use (default: the latest)' }, rules: { type: 'string', description: 'The version of the platform rules (default: the latest)' } },
   prepare: async (i, ctx) => {
     if (i.terms && i.rules) return i;
-    const t = (await sulfurApi<{ myTermsAcceptance: Terms | null }>(ctx, '{ myTermsAcceptance { latestTerms latestRules } }')).myTermsAcceptance;
+    const t = (await callApi<{ myTermsAcceptance: Terms | null }>(ctx, '{ myTermsAcceptance { latestTerms latestRules } }')).myTermsAcceptance;
     if (!t) throw usageError('INVALID_INPUT', 'No published version read: give --terms and --rules');
     return { ...i, terms: i.terms ?? t.latestTerms, rules: i.rules ?? t.latestRules };
   },
