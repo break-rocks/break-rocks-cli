@@ -10,19 +10,19 @@ import { Context, NO_FLAGS } from '../src/context.js';
 import { callCommand } from '../src/mcp/server.js';
 import { serverFlagsOf } from '../src/commands/mcp.js';
 import { findCommand } from '../src/registry.js';
-import { readSulfurSession, saveSulfurSession, type SulfurSession } from '../src/sulfur/session.js';
-import { sulfurUpload } from '../src/sulfur/media.js';
+import { readApiSession, saveApiSession, type ApiSession } from '../src/api/session.js';
+import { apiUpload } from '../src/api/media.js';
 import { checkLicense } from '../src/media.js';
 import { harness, last } from './helpers.js';
 
-const BASE = 'https://sulfur.test';
+const BASE = 'https://server.test';
 const jwt = (claims: Record<string, unknown>) => `${Buffer.from('{"alg":"EdDSA"}').toString('base64url')}.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
-const HUMAN: SulfurSession = { backend: 'sulfur', env: 'dev', cell: 'eu', accountId: 'eu_a', handle: 'ada', kind: 'untrusted', method: 'email', signedInAt: '2026-10-23T10:00:00.000Z', accessExpiresAt: '2026-10-23T11:00:00.000Z', storage: 'file', access: jwt({ sub: 'eu_a' }), refresh: 'rt' };
+const HUMAN: ApiSession = { backend: 'api', env: 'dev', cell: 'eu', accountId: 'eu_a', handle: 'ada', kind: 'untrusted', method: 'email', signedInAt: '2026-10-23T10:00:00.000Z', accessExpiresAt: '2026-10-23T11:00:00.000Z', storage: 'file', access: jwt({ sub: 'eu_a' }), refresh: 'rt' };
 
 type Sent = { path: string; query?: string; variables?: Record<string, unknown>; form?: URLSearchParams };
 
 /** A cell answering GraphQL with [answer] (null: an error), and the agent token endpoint; every request kept. */
-function cell(answer: (query: string, variables: Record<string, unknown>) => unknown, options: { env?: Record<string, string>; profile?: Record<string, unknown> | null; session?: SulfurSession | null } = {}) {
+function cell(answer: (query: string, variables: Record<string, unknown>) => unknown, options: { env?: Record<string, string>; profile?: Record<string, unknown> | null; session?: ApiSession | null } = {}) {
   const sent: Sent[] = [];
   const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -40,10 +40,10 @@ function cell(answer: (query: string, variables: Record<string, unknown>) => unk
     if (data instanceof Response) return data;
     return data === null ? Response.json({ errors: [{ message: 'unknown', extensions: { code: 'BAD_REQUEST' } }] }) : Response.json({ data });
   }) as typeof globalThis.fetch;
-  const h = harness({ fetch, env: { BREAKROCKS_SULFUR_URL: BASE, BREAKROCKS_BACKEND: 'sulfur', ...options.env } });
+  const h = harness({ fetch, env: { BREAKROCKS_CELL_URL: BASE, ...options.env } });
   const ctx = new Context(h.io, NO_FLAGS);
   if (options.profile !== null) ctx.saveProfile({ env: 'dev', kind: 'human', ...options.profile } as never);
-  if (options.session !== null) saveSulfurSession(ctx, options.session ?? HUMAN);
+  if (options.session !== null) saveApiSession(ctx, options.session ?? HUMAN);
   return { h, ctx, sent, graphqls: () => sent.filter((s) => s.path === '/graphql') };
 }
 
@@ -60,7 +60,7 @@ describe('the environment of a session on the new backend', () => {
 
   it('the sign-in keeps the kind of the profile: another --env with it is ENV_MISMATCH before anything', async () => {
     const { h, ctx } = cell(() => null, { profile: null, session: null });
-    // As sulfurLogin saves it once signed in.
+    // As apiLogin saves it once signed in.
     ctx.saveProfile({ env: 'dev', kind: 'human' });
     expect(await h.run('--env', 'prod', 'login', '--device', '--json')).toBe(2);
     expect(last(h)).toMatchObject({ error: { code: 'ENV_MISMATCH' } });
@@ -73,7 +73,7 @@ describe('an agent and a human on the new backend', () => {
     expect(await h.run('whoami', '--json')).toBe(2);
     expect(last(h)).toMatchObject({ error: { code: 'PROFILE_HOLDS_HUMAN' } });
     expect(sent).toEqual([]);
-    expect(readSulfurSession(ctx)).toMatchObject({ method: 'email', accountId: 'eu_a' });
+    expect(readApiSession(ctx)).toMatchObject({ method: 'email', accountId: 'eu_a' });
   });
 
   it('a profile holding a human, without a session: no agent sign-in into it', async () => {
@@ -88,7 +88,7 @@ describe('an agent and a human on the new backend', () => {
     const first = cell(() => ({ myUsage: { minute: { used: 0, limit: 10, resetAt: 'x' }, hour: { used: 0, limit: 10, resetAt: 'x' }, quota: null, tier: null, byCategory: [] } }), { env: agentEnv('eu_agent1'), profile: { kind: undefined }, session: null });
     expect(await first.h.run('usage', '--json')).toBe(0);
     expect(last(first.h)).toMatchObject({ actor: 'delegated-agent' });
-    expect(readSulfurSession(first.ctx)).toMatchObject({ method: 'agent', agentId: 'eu_agent1' });
+    expect(readApiSession(first.ctx)).toMatchObject({ method: 'agent', agentId: 'eu_agent1' });
     expect(first.sent.filter((s) => s.path === '/oauth/token')).toHaveLength(1);
     // The same agent: its session reused.
     expect(await first.h.run('usage', '--json')).toBe(0);
@@ -97,7 +97,7 @@ describe('an agent and a human on the new backend', () => {
     Object.assign(first.h.io.env, agentEnv('eu_agent2'));
     expect(await first.h.run('usage', '--json')).toBe(0);
     expect(first.sent.filter((s) => s.path === '/oauth/token')).toHaveLength(2);
-    expect(readSulfurSession(first.ctx)).toMatchObject({ agentId: 'eu_agent2' });
+    expect(readApiSession(first.ctx)).toMatchObject({ agentId: 'eu_agent2' });
   });
 
   it('login of a person refuses an agent\'s profile and the agent variables; --handle without --email before any request', async () => {
@@ -174,10 +174,10 @@ describe('usage and capabilities: who acts, from the session', () => {
 });
 
 describe('the MCP server on the backend of its run', () => {
-  it('breakrocks mcp --backend sulfur hands it to every tool', async () => {
+  it('breakrocks mcp --backend api hands it to every tool', async () => {
     const h = harness({ env: {} });
-    expect(serverFlagsOf(new Context(h.io, { ...NO_FLAGS, backend: 'sulfur', env: 'dev' }))).toEqual({ profile: undefined, env: 'dev', agent: undefined, backend: 'sulfur' });
-    const answer = await callCommand(h.io, { backend: 'sulfur' }, findCommand(['whoami'])!.command, {});
+    expect(serverFlagsOf(new Context(h.io, { ...NO_FLAGS, backend: 'api', env: 'dev' }))).toEqual({ profile: undefined, env: 'dev', agent: undefined, backend: 'api' });
+    const answer = await callCommand(h.io, { backend: 'api' }, findCommand(['whoami'])!.command, {});
     expect(JSON.parse(answer.content[0].text)).toMatchObject({ error: { code: 'SIGN_IN_REQUIRED', message: expect.stringContaining('the server') } });
   });
 });
@@ -189,7 +189,7 @@ describe('batch on the new backend', () => {
     writeFileSync(file, `${JSON.stringify({ command: 'whoami' })}\n${JSON.stringify({ command: 'agents tier', input: { agent: 'herald', tier: 'X10' } })}\n`);
     expect(await h.run('batch', '--file', file, '--continue', '--json')).toBe(1);
     const r = last<{ results: { ok: boolean; result?: Record<string, unknown>; error?: { code: string } }[] }>(h);
-    expect(r.results[0]).toMatchObject({ ok: true, result: { backend: 'sulfur', account: { id: 'eu_a' } } });
+    expect(r.results[0]).toMatchObject({ ok: true, result: { backend: 'api', account: { id: 'eu_a' } } });
     expect(r.results[1]).toMatchObject({ ok: false, error: { code: 'NOT_AVAILABLE' } });
   });
 });
@@ -255,24 +255,24 @@ describe('an upload in parts resumed', () => {
       if (body.query.includes('completeUpload')) return Response.json({ errors: [{ message: 'later', extensions: { code: 'REFUSED', reason: 'SERVER_BUSY' } }] });
       return Response.json({ errors: [{ message: 'unknown' }] });
     }) as typeof globalThis.fetch;
-    const h = harness({ fetch, env: { BREAKROCKS_SULFUR_URL: BASE, BREAKROCKS_MULTIPART_ABOVE: '4' } });
-    const ctx = new Context(h.io, { ...NO_FLAGS, backend: 'sulfur' });
+    const h = harness({ fetch, env: { BREAKROCKS_CELL_URL: BASE, BREAKROCKS_MULTIPART_ABOVE: '4' } });
+    const ctx = new Context(h.io, { ...NO_FLAGS, backend: 'api' });
     ctx.saveProfile({ env: 'dev', kind: 'human' });
-    saveSulfurSession(ctx, HUMAN);
+    saveApiSession(ctx, HUMAN);
     const path = join(h.dir, 'doc.pdf');
     writeFileSync(path, '%PDF-1.4 a document');
     const file = { path, name: 'doc.pdf', type: 'application/pdf', bytes: 19 };
     // A first run: its part sent, the completion refused: the state kept.
-    await expect(sulfurUpload(ctx, file, 'document', 'playlist', 'pl1')).rejects.toMatchObject({ code: 'SERVER_BUSY' });
+    await expect(apiUpload(ctx, file, 'document', 'playlist', 'pl1')).rejects.toMatchObject({ code: 'SERVER_BUSY' });
     const uploads = join(h.dir, 'config', 'uploads');
     expect(readdirSync(uploads)).toHaveLength(1);
     // The resume meets no answer: the state kept for the next run.
-    await expect(sulfurUpload(ctx, file, 'document', 'playlist', 'pl1')).rejects.toMatchObject({ exit: 3 });
+    await expect(apiUpload(ctx, file, 'document', 'playlist', 'pl1')).rejects.toMatchObject({ exit: 3 });
     expect(readdirSync(uploads)).toHaveLength(1);
     expect(existsSync(join(uploads, readdirSync(uploads)[0]))).toBe(true);
     // Refused by the platform: a new upload (requestUpload again).
     mode = 'refused';
-    await expect(sulfurUpload(ctx, file, 'document', 'playlist', 'pl1')).rejects.toMatchObject({ code: 'SERVER_BUSY' });
+    await expect(apiUpload(ctx, file, 'document', 'playlist', 'pl1')).rejects.toMatchObject({ code: 'SERVER_BUSY' });
     expect(createHash('sha256').update('x').digest('hex')).toHaveLength(64);
   });
 });

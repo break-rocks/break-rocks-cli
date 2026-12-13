@@ -11,7 +11,7 @@ import type { Context } from '../context.js';
 import { CliError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { object, str } from '../schema.js';
-import { sulfurApi } from '../sulfur/session.js';
+import { callApi } from '../api/session.js';
 import { WATCH_PROPERTIES, watchItems, type WatchInput } from '../watch.js';
 import { listText, pageText } from './shared.js';
 
@@ -107,7 +107,7 @@ export type LiveMoment = { postId: string; state: string; viewerCount: number; v
 const OVER = new Set(['ENDED', 'CUT']);
 
 async function liveMoment(ctx: Context, postId: string): Promise<LiveMoment> {
-  const { post } = await sulfurApi<{ post: LivePost | null }>(ctx, `query($id: ID!) { post(id: $id) { id live { ${LIVE_FIELDS} } } }`, { id: postId });
+  const { post } = await callApi<{ post: LivePost | null }>(ctx, `query($id: ID!) { post(id: $id) { id live { ${LIVE_FIELDS} } } }`, { id: postId });
   if (!post) throw new CliError('POST_NOT_FOUND', `No post ${postId}`, 1, { postId });
   if (!post.live) throw new CliError('LIVE_NOT_FOUND', `${postId} is not a live video`, 1, { postId });
   const l = post.live;

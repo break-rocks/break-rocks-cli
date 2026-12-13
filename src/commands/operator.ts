@@ -1,5 +1,5 @@
-// operator keygen|register|renew|recover|recovery-key set|delete on the server's REST routes (src/sulfur/operators.ts;
-// operator login: src/sulfur/commands.ts).
+// operator keygen|register|renew|recover|recovery-key set|delete on the server's REST routes (src/api/operators.ts;
+// operator login: src/api/session-commands.ts).
 // The private keys stay in the
 // configuration folder (0600); only public keys, signatures and payments leave the device.
 import { existsSync, readFileSync, renameSync } from 'node:fs';
@@ -14,9 +14,9 @@ import type { Command } from '../registry.js';
 import { bool, int, num, object, openObject, str } from '../schema.js';
 import { paidRequest, type Payment } from '../x402.js';
 import { requireOperator } from '../session.js';
-import { agentSignIn } from '../sulfur/agent.js';
-import { forgetSulfurSession } from '../sulfur/session.js';
-import { audienceBase, cellOfId, expectOperatorsOk, fingerprintOfKey, operatorsPost, operatorsRefusal, proofOf, publicPem } from '../sulfur/operators.js';
+import { agentSignIn } from '../api/agent.js';
+import { forgetApiSession } from '../api/session.js';
+import { audienceBase, cellOfId, expectOperatorsOk, fingerprintOfKey, operatorsPost, operatorsRefusal, proofOf, publicPem } from '../api/operators.js';
 import { localPath } from '../local-files.js';
 
 const algorithmSchema = (description: string) => str(description, { enum: ALGORITHMS });
@@ -216,7 +216,7 @@ export const operatorRecover: Command<{ newKey?: string; algorithm?: Algorithm }
     backup(target, ctx.now());
     renameSync(staged, target);
     ctx.saveProfile({ ...ctx.profile(), keys: { ...profile.keys, operator: target }, algorithm: 'Ed25519' });
-    forgetSulfurSession(ctx);
+    forgetApiSession(ctx);
     return { operatorId, fingerprint: fingerprint(pem), file: target, recoveryKeyRequired: true, next: 'breakrocks operator recovery-key set' };
   },
   quiet: (r) => r.fingerprint,
@@ -242,7 +242,7 @@ export const operatorRecoveryKeySet: Command<{ key?: string; algorithm?: Algorit
     backup(target, ctx.now());
     renameSync(staged, target);
     ctx.saveProfile({ ...ctx.profile(), keys: { ...profile.keys, recovery: target }, recoveryAlgorithm: 'Ed25519' });
-    forgetSulfurSession(ctx);
+    forgetApiSession(ctx);
     return { operatorId, recoveryFingerprint: fingerprint(pem), recoveryAlgorithm: 'Ed25519', file: target, recoveryKeyReplaced: body.recoveryKeyReplaced === true };
   },
   quiet: (r) => r.recoveryFingerprint,
@@ -263,7 +263,7 @@ export const operatorDelete: Command<Record<string, never>, { operatorId: string
     const { kind: _k, operatorId: _o, handle: _h, ...rest } = ctx.profile();
     void _k; void _o; void _h;
     ctx.saveProfile(rest);
-    forgetSulfurSession(ctx);
+    forgetApiSession(ctx);
     return { operatorId, deleted: body.deleted === true, ...(body.deletedAt ? { deletedAt: body.deletedAt } : {}) };
   },
   quiet: (r) => r.operatorId,

@@ -11,7 +11,7 @@ import type { Context } from './context.js';
 import { CliError, notServed, platformRefusal, usageError } from './errors.js';
 import { sessionKind } from './session.js';
 import { imageInfo } from './theme/images.js';
-import { sulfurUpload, universeIdOf, waitReady, type SulfurDestination, type SulfurKind } from './sulfur/media.js';
+import { apiUpload, universeIdOf, waitReady, type ApiDestination, type ApiKind } from './api/media.js';
 import { localPath } from './local-files.js';
 
 export const MAX_POST_IMAGES = 4;
@@ -80,7 +80,7 @@ export function checkText(text: string): string {
 export type MediaTarget = { destination: 'POST' | 'DIRECT_MESSAGE' | 'GROUP_MESSAGE' | 'CHANNEL_MESSAGE' | 'THEME' | 'UNIVERSE_BANNER' | 'UNIVERSE_IMAGE'; address?: string | null; post?: 'post' | 'reply' | 'quote' };
 
 /** The media destination of [target] on the server, and its scope (a universe's id) or its posting address (a post's: no lookup, the universe need not exist). */
-async function sulfurTarget(ctx: Context, target: MediaTarget): Promise<{ destination: SulfurDestination; scope: string | null; address: string | null }> {
+async function apiTarget(ctx: Context, target: MediaTarget): Promise<{ destination: ApiDestination; scope: string | null; address: string | null }> {
   switch (target.destination) {
     case 'POST': {
       const address = target.address?.trim();
@@ -93,11 +93,11 @@ async function sulfurTarget(ctx: Context, target: MediaTarget): Promise<{ destin
   }
 }
 
-/** A media sent to the server (src/sulfur/media.ts) for [target]. */
-async function sulfurMedia(ctx: Context, file: { path: string; name: string; type: string; bytes: number }, kind: SulfurKind, target: MediaTarget, choice?: LicenseChoice): Promise<string> {
+/** A media sent to the server (src/api/media.ts) for [target]. */
+async function apiMedia(ctx: Context, file: { path: string; name: string; type: string; bytes: number }, kind: ApiKind, target: MediaTarget, choice?: LicenseChoice): Promise<string> {
   if (choice) throw notServed('a media license (--license)', 'no media license is declared at upload there yet');
-  const { destination, scope, address } = await sulfurTarget(ctx, target);
-  return sulfurUpload(ctx, file, kind, destination, scope, address);
+  const { destination, scope, address } = await apiTarget(ctx, target);
+  return apiUpload(ctx, file, kind, destination, scope, address);
 }
 
 // ---- Media licenses (specs v101.8.0, media-licenses.feature) ----
@@ -142,8 +142,8 @@ export function checkLicense(_ctx: Context, given: { license?: string; attributi
   const attribution = given.attribution?.trim() || undefined;
   if (given.license === undefined) {
     if (attribution) throw usageError('MEDIA_LICENSE_NOT_ALLOWED', 'An attribution goes with a media license: give --license too');
-    // The server takes no media license at upload yet (sulfurMedia refuses one): a delegated agent posts its video
-    // without it there, or it could post none (docs/sulfur.md § Agents).
+    // The server takes no media license at upload yet (apiMedia refuses one): a delegated agent posts its video
+    // without it there, or it could post none (docs/api.md § Agents).
     return undefined;
   }
   const license = licenseOf(given.license);
@@ -179,18 +179,18 @@ export function plainRefusal(error: unknown): unknown {
 
 /** Sends an image checked for [target]: its upload id. */
 export async function uploadImage(ctx: Context, image: CheckedImage, target: MediaTarget): Promise<string> {
-  return sulfurMedia(ctx, image, 'image', target);
+  return apiMedia(ctx, image, 'image', target);
 }
 
 /** Sends a video checked for [target], under its media license if one is declared: its upload id (the clip of a post or a message once converted). */
 export async function uploadVideo(ctx: Context, video: CheckedVideo, target: MediaTarget, kind: 'VIDEO' | 'LONG_VIDEO' = 'VIDEO', choice?: LicenseChoice): Promise<string> {
-  return sulfurMedia(ctx, video, kind === 'VIDEO' ? 'clip' : 'video', target, choice);
+  return apiMedia(ctx, video, kind === 'VIDEO' ? 'clip' : 'video', target, choice);
 }
 
 /** Sends the avatar of the account (requestAvatarUpload: a JPEG, PNG or WebP image): its upload id, for updateProfile. */
 export async function uploadAvatar(ctx: Context, image: CheckedImage): Promise<string> {
   // The avatar is set once processed (updateProfile refuses it before: MEDIA_NOT_READY).
-  const id = await sulfurUpload(ctx, image, 'image', 'avatar');
+  const id = await apiUpload(ctx, image, 'image', 'avatar');
   await waitReady(ctx, id);
   return id;
 }
@@ -210,7 +210,7 @@ export function checkDocument(ctx: Context, path: string): CheckedDocument {
 /** Sends a document checked (requestDocumentUpload; for a course, its playlist): its upload id. */
 export async function uploadDocument(ctx: Context, doc: CheckedDocument, playlistId?: string): Promise<string> {
   if (!playlistId) throw notServed('a post document', 'a document goes to a playlist there');
-  return sulfurUpload(ctx, doc, 'document', 'playlist', playlistId);
+  return apiUpload(ctx, doc, 'document', 'playlist', playlistId);
 }
 
 /**

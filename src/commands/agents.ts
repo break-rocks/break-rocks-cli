@@ -12,7 +12,7 @@ import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
 import { uuidv7 } from '../ids.js';
 import { requireOperator } from '../session.js';
-import { forgetSulfurSession, sulfurApi } from '../sulfur/session.js';
+import { forgetApiSession, callApi } from '../api/session.js';
 import type { Payment } from '../x402.js';
 import { localPath } from '../local-files.js';
 
@@ -33,7 +33,7 @@ const universesSchema = list('The universes allowed (at most 20, each with its s
 const agentRef = str('The delegated agent: its id or its name');
 
 async function listAgents(ctx: Context): Promise<DelegatedAgent[]> {
-  return (await sulfurApi<{ delegatedAgents: DelegatedAgent[] | null }>(ctx, `{ delegatedAgents { ${AGENT_FIELDS} } }`)).delegatedAgents ?? [];
+  return (await callApi<{ delegatedAgents: DelegatedAgent[] | null }>(ctx, `{ delegatedAgents { ${AGENT_FIELDS} } }`)).delegatedAgents ?? [];
 }
 
 /** The id of the delegated agent named by [ref] (its id, or its name regardless of case); DELEGATED_AGENT_NOT_FOUND otherwise. */
@@ -79,7 +79,7 @@ export const agentsCreate: Command<{ name: string; interactions?: string[]; univ
     if (out && existsSync(localPath(ctx, out))) throw usageError('FILE_EXISTS', `${out} exists`, { path: out });
     // The answer holds a private key: never kept by the platform, a replay creates again (DELEGATED_AGENT_NAME_TAKEN).
     const vars: Record<string, unknown> = { name, ...(interactions ? { interactions } : {}), ...(universes ? { universes } : {}), requestId: uuidv7(ctx.now()) };
-    const data = await sulfurApi<{ createDelegatedAgent: Credentials }>(ctx, `mutation($name: String!, $interactions: [DelegatedAgentInteraction!], $universes: [String!], $requestId: ID!) { createDelegatedAgent(name: $name, interactions: $interactions, universes: $universes, requestId: $requestId) { agentId operatorId algorithm privateKey signInUrl agent { ${AGENT_FIELDS} } } }`, vars);
+    const data = await callApi<{ createDelegatedAgent: Credentials }>(ctx, `mutation($name: String!, $interactions: [DelegatedAgentInteraction!], $universes: [String!], $requestId: ID!) { createDelegatedAgent(name: $name, interactions: $interactions, universes: $universes, requestId: $requestId) { agentId operatorId algorithm privateKey signInUrl agent { ${AGENT_FIELDS} } } }`, vars);
     return keep(ctx, data.createDelegatedAgent, local, out, saveProfile, data.createDelegatedAgent.agent.createdAt);
   },
   text: keptText, quiet: (r) => r.agentId,
@@ -101,7 +101,7 @@ export const agentsShow: Command<{ agent: string }, DelegatedAgent> = {
 
 /** changeDelegatedAgent of the agent [id] with [input] (DelegatedAgentChangeInput). */
 const changeAgent = async (ctx: Context, id: string, input: Record<string, unknown>) =>
-  (await sulfurApi<{ changeDelegatedAgent: DelegatedAgent }>(ctx, `mutation($id: ID!, $input: DelegatedAgentChangeInput!, $r: ID!) { changeDelegatedAgent(agentId: $id, input: $input, requestId: $r) { ${AGENT_FIELDS} } }`, { id, input, r: uuidv7(ctx.now()) })).changeDelegatedAgent;
+  (await callApi<{ changeDelegatedAgent: DelegatedAgent }>(ctx, `mutation($id: ID!, $input: DelegatedAgentChangeInput!, $r: ID!) { changeDelegatedAgent(agentId: $id, input: $input, requestId: $r) { ${AGENT_FIELDS} } }`, { id, input, r: uuidv7(ctx.now()) })).changeDelegatedAgent;
 
 const simpleMutation = (verb: 'suspend' | 'reactivate', suspended: boolean, summary: string): Command<{ agent: string }, DelegatedAgent> => ({
   name: `agents ${verb}`, summary, examples: [`breakrocks agents ${verb} herald`],
@@ -134,7 +134,7 @@ export const agentsDelete: Command<{ agent: string }, DelegatedAgent> = {
     requireOperator(ctx);
     const found = await agentIdOf(ctx, agent);
     await ctx.confirm(`Delete the delegated agent "${found.name}" (${found.id})? This cannot be undone.`, { agentId: found.id });
-    return (await sulfurApi<{ deleteDelegatedAgent: DelegatedAgent }>(ctx, `mutation($id: ID!, $r: ID!) { deleteDelegatedAgent(agentId: $id, requestId: $r) { ${AGENT_FIELDS} } }`, { id: found.id, r: uuidv7(ctx.now()) })).deleteDelegatedAgent;
+    return (await callApi<{ deleteDelegatedAgent: DelegatedAgent }>(ctx, `mutation($id: ID!, $r: ID!) { deleteDelegatedAgent(agentId: $id, requestId: $r) { ${AGENT_FIELDS} } }`, { id: found.id, r: uuidv7(ctx.now()) })).deleteDelegatedAgent;
   },
   quiet: (r) => r.id,
 };
@@ -166,7 +166,7 @@ export const agentsRegenerate: Command<{ agent: string; out?: string }, CreatedR
     const found = await agentIdOf(ctx, agent);
     await ctx.confirm(`Make new credentials for "${found.name}"? Its current key stops at once.`, { agentId: found.id });
     // The new key replaces the former one; a replay makes yet another key (never kept by the platform).
-    const data = await sulfurApi<{ regenerateDelegatedAgentCredentials: Credentials }>(ctx, `mutation($id: ID!, $r: ID!) { regenerateDelegatedAgentCredentials(agentId: $id, requestId: $r) { agentId operatorId algorithm privateKey signInUrl agent { ${AGENT_FIELDS} } } }`, { id: found.id, r: uuidv7(ctx.now()) });
+    const data = await callApi<{ regenerateDelegatedAgentCredentials: Credentials }>(ctx, `mutation($id: ID!, $r: ID!) { regenerateDelegatedAgentCredentials(agentId: $id, requestId: $r) { agentId operatorId algorithm privateKey signInUrl agent { ${AGENT_FIELDS} } } }`, { id: found.id, r: uuidv7(ctx.now()) });
     const local = localAgents(ctx.store).find((a) => a.agentId === found.id);
     return keep(ctx, data.regenerateDelegatedAgentCredentials, local?.name ?? checkLocalName(found.name), out ?? (local?.keyStorage === 'file' && !local.keyFile?.startsWith(ctx.store.agentDir(local.name)) ? local.keyFile : undefined), undefined, local?.createdAt);
   },
@@ -187,7 +187,7 @@ export const agentsActivity: Command<{ agent: string; after?: string; all?: bool
     const items: Record<string, unknown>[] = [];
     let cursor = after ?? null;
     for (let page = 0; page < (all ? max : 1); page++) {
-      const data = await sulfurApi<{ delegatedAgentActivity: Activity }>(ctx, 'query($id: ID!, $after: String) { delegatedAgentActivity(agentId: $id, after: $after) { items { id kind at universe postId subjectPostId messageId conversationWith groupChatId groupChatName channel snippet } next } }', { id, after: cursor });
+      const data = await callApi<{ delegatedAgentActivity: Activity }>(ctx, 'query($id: ID!, $after: String) { delegatedAgentActivity(agentId: $id, after: $after) { items { id kind at universe postId subjectPostId messageId conversationWith groupChatId groupChatName channel snippet } next } }', { id, after: cursor });
       items.push(...data.delegatedAgentActivity.items);
       cursor = data.delegatedAgentActivity.next;
       if (!cursor) break;
@@ -240,7 +240,7 @@ export const agentsForget: Command<{ name: string }, { name: string; agentId: st
     const agent = requireLocalAgent(ctx.store, name);
     await ctx.confirm(`Forget the local agent "${name}" (${agent.agentId}) and its key on this device? The delegated agent stays.`, { agent: name });
     const { keyRemoved } = forgetLocalAgent(ctx, agent);
-    forgetSulfurSession(ctx, `agent.${name}`);
+    forgetApiSession(ctx, `agent.${name}`);
     return { name, agentId: agent.agentId, keyRemoved };
   },
   quiet: (r) => r.name,

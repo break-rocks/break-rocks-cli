@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SERVER } from '../src/sulfur/schema.generated.js';
+import { SERVER } from '../src/api/schema.generated.js';
 import { DOMAIN_COLLISIONS, toolName } from '../src/commands/core.js';
 import { domainCollisions } from '../src/help.js';
 import { commandOfTool } from '../src/mcp/server.js';

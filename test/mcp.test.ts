@@ -103,7 +103,7 @@ describe('the MCP server', () => {
     await h.run('agents', 'create', 'relay', '--out', out, '--json');
     const created = h.values[h.values.length - 1] as { agentId: string; operatorId: string };
     const { readFileSync } = await import('node:fs');
-    const agent = harness({ fetch: platform.fetch, env: { BREAKROCKS_SULFUR_URL: 'https://api.test', BREAKROCKS_OPERATOR_ID: created.operatorId, BREAKROCKS_AGENT_ID: created.agentId, BREAKROCKS_AGENT_KEY: readFileSync(out, 'utf8') } });
+    const agent = harness({ fetch: platform.fetch, env: { BREAKROCKS_CELL_URL: 'https://api.test', BREAKROCKS_OPERATOR_ID: created.operatorId, BREAKROCKS_AGENT_ID: created.agentId, BREAKROCKS_AGENT_KEY: readFileSync(out, 'utf8') } });
     agent.clock.now = h.clock.now;
     const client = await connected(agent, { env: 'dev' });
     const login = await client.callTool({ name: 'breakrocks_agents_login', arguments: {} });

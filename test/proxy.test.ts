@@ -173,7 +173,7 @@ describe('the requests', () => {
     proxySeen.length = 0;
     let dispatcher: Awaited<ReturnType<typeof forNodeFetch>> | undefined;
     const h = harness({
-      env: { BREAKROCKS_SULFUR_URL: targetUrl, HTTP_PROXY: 'http://127.0.0.1:9/' },
+      env: { BREAKROCKS_CELL_URL: targetUrl, HTTP_PROXY: 'http://127.0.0.1:9/' },
       fetch: (url, init) => fetch(url, { ...init, ...(dispatcher ? { dispatcher } : {}) } as RequestInit),
     });
     h.io.configureNetwork = async (s) => { dispatcher = await forNodeFetch(s); };
@@ -192,7 +192,7 @@ describe('the requests', () => {
   });
   it('fail with the proxy unreachable, without its credentials in the error', async () => {
     let dispatcher: Awaited<ReturnType<typeof forNodeFetch>> | undefined;
-    const h = harness({ env: { BREAKROCKS_SULFUR_URL: targetUrl }, fetch: (url, init) => fetch(url, { ...init, ...(dispatcher ? { dispatcher } : {}) } as RequestInit) });
+    const h = harness({ env: { BREAKROCKS_CELL_URL: targetUrl }, fetch: (url, init) => fetch(url, { ...init, ...(dispatcher ? { dispatcher } : {}) } as RequestInit) });
     h.io.configureNetwork = async (s) => { dispatcher = await forNodeFetch(s); };
     expect(await h.run('--proxy', 'http://alice:s3cret@127.0.0.1:9', 'universes', 'show', '%paris', '--json')).not.toBe(0);
     expect(h.all()).not.toContain('s3cret');

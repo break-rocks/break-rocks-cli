@@ -6,9 +6,9 @@ the transport work; this page says what each command does there.
 
 ## How the commands run there
 
-Since 0.65.0 every command is written against the schema the server serves (`schema/sulfur/server.graphql`, compacted in
-`src/sulfur/schema.generated.ts` by `npm run update:sulfur-schema` from a checkout of the server) and sends its documents as
-they are (`sulfurApi` of `src/sulfur/session.ts`): its input, its `--json` answer and its output schema (`breakrocks
+Since 0.65.0 every command is written against the schema the server serves (`schema/api/server.graphql`, compacted in
+`src/api/schema.generated.ts` by `npm run update:api-schema` from a checkout of the server) and sends its documents as
+they are (`callApi` of `src/api/session.ts`): its input, its `--json` answer and its output schema (`breakrocks
 schema`, the MCP tools) are those of the served types. The tests check every document a command sends against that
 schema. A message sent (`sendMessage`, `requestConnection`, `replyInThread`, `sendQuickPoll`) refused `MESSAGE_ID_INVALID`
 is sent again once with a fresh message id.
@@ -25,7 +25,7 @@ Where the server serves an act otherwise than one operation, the command does it
   `--avatar`, `--clear AVATAR|BIO|DISPLAY_NAME`).
 - `me email change` / `me email confirm`: the auth service's `POST /auth/email/change/start` and `/verify`, on a fresh
   sign-in (10 minutes at most; else the server's refusal, told with its code); the change started is kept 10 minutes for
-  the profile (`sessions/<profile>.sulfur-email-change.json`, 0600: the new address, never a code) so that `me email
+  the profile (`sessions/<profile>.email-change.json`, 0600: the new address, never a code) so that `me email
   confirm` names it; an account signed in by e-mail gets a second code at its former address: `me email confirm <code>
   --former-code <code>`. The change ends the trust of every session: sign in again (with the new address) before the next
   credential act.
@@ -49,7 +49,7 @@ Where the server serves an act otherwise than one operation, the command does it
 - **Groups**: `messages groups create` with an account not connected: the server makes the group and answers the
   refused invitations beside it (a partial answer: `GROUP_INVITATIONS_REFUSED`, `errorInfo.refused`): the CLI keeps the
   group and tells each invitation refused (`refused` in `--json`).
-- **Media**: `requestUpload` (`src/sulfur/media.ts`): the kind (`image`, `clip` = a post's video of at most 3 minutes, `video`
+- **Media**: `requestUpload` (`src/api/media.ts`): the kind (`image`, `clip` = a post's video of at most 3 minutes, `video`
   = a long video, horizontal, more than 3 minutes, `document`), the destination (`post`, `reply`, `quote` scoped by the
   universe's id; `avatar`; `playlist` scoped by the playlist), the SHA-256 of the file, and for a clip or a long video its
   duration and orientation read from its MP4 header (`src/mp4.ts`; a WebM or a fragmented MP4 is refused before anything is
@@ -61,13 +61,13 @@ Where the server serves an act otherwise than one operation, the command does it
   `operation` named, and sends nothing: `look themes apply`, `look personal saved`, `universes private reputation`
   and `universes private reputation set`; with `command` named: `agents tier` (not sold there). The
   operator's acts (`operator register`, `renew`, `recover`, `recovery-key set`, `delete`) are the server's REST routes
-  `/v1/operators/*` (`src/sulfur/operators.ts`: a JWT proof signed with the operator's key, x402 for the registration and
+  `/v1/operators/*` (`src/api/operators.ts`: a JWT proof signed with the operator's key, x402 for the registration and
   the renewal; Ed25519 only). `me password` was removed with the former backend (no password
   on the server).
 - **Own commands**: `login` (e-mail code, browser, device code), `logout`, `whoami`, `me session`, `doctor` (the network and
   its proxy, the reach of the cell, the session, the API's health),
   `agents login` and `operator login` (below).
-- **Agents** (RFC 7523, `src/sulfur/agent.ts`): a delegated agent (`agents create` keeps its key as a local agent; `--agent
+- **Agents** (RFC 7523, `src/api/agent.ts`): a delegated agent (`agents create` keeps its key as a local agent; `--agent
   <name>`, or BREAKROCKS_OPERATOR_ID, BREAKROCKS_AGENT_ID and BREAKROCKS_AGENT_KEY) or an agent operator signs an EdDSA
   assertion (`kid`: the SHA-256 of its raw public key; `iss` = `sub` = its id; `aud`: the cell's token endpoint; 2 minutes;
   a `jti`) exchanged at `/oauth/token` (`jwt-bearer`) for a token acting for its owner; every command does it by itself and

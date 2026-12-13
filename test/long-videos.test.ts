@@ -1,12 +1,12 @@
 // Specs v122.3.0: the tabs of the long videos, their history (list, remove, clear, pause), hasLongVideos on a
-// universe, and the way a long video is sent (in parts above 500 MB: the server's upload, sulfur tests). The API is
+// universe, and the way a long video is sent (in parts above 500 MB: the server's upload, api-*.test.ts). The API is
 // scripted.
 import { truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Context, NO_FLAGS } from '../src/context.js';
 import { MULTIPART_MIN_BYTES } from '../src/multipart.js';
-import { harness, last, sulfurSession, sulfurError } from './helpers.js';
+import { harness, last, apiSession, apiError } from './helpers.js';
 
 type Call = { field: string; query: string; variables: Record<string, unknown> };
 type Handler = (variables: Record<string, unknown>, n: number) => unknown;
@@ -16,7 +16,7 @@ function scripted(handlers: Record<string, Handler | unknown>, other?: (url: str
   const calls: Call[] = [];
   const counts: Record<string, number> = {};
   const h = harness({
-    env: { BREAKROCKS_SULFUR_URL: 'https://api.test' },
+    env: { BREAKROCKS_CELL_URL: 'https://api.test' },
     fetch: async (url, init) => {
       if (String(url) !== 'https://api.test/graphql') {
         if (!other) throw new Error(`no network in tests: ${String(url)}`);
@@ -30,10 +30,10 @@ function scripted(handlers: Record<string, Handler | unknown>, other?: (url: str
       try {
         const data = typeof handler === 'function' ? (handler as Handler)(variables, counts[field]) : handler;
         return Response.json({ data: { [field]: data === undefined ? { id: 'x' } : data } });
-      } catch (e) { return Response.json({ data: null, errors: [sulfurError({ errorType: (e as Error).message, message: 'refused' })] }); }
+      } catch (e) { return Response.json({ data: null, errors: [apiError({ errorType: (e as Error).message, message: 'refused' })] }); }
     },
   });
-  sulfurSession(h.io, 'agent');
+  apiSession(h.io, 'agent');
   return { h, calls, ctx: new Context(h.io, NO_FLAGS) };
 }
 

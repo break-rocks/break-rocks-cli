@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import { rmSync } from 'node:fs';
 import { readJson, writePrivate } from '../config.js';
 import { outputSchema, selection } from '../api/graphql.js';
-import { readSulfurSession, sulfurApi, sulfurAuthPost } from '../sulfur/session.js';
+import { readApiSession, callApi, apiAuthPost } from '../api/session.js';
+import { currentSessionFile } from '../former-names.js';
 
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
@@ -30,7 +31,7 @@ export const meProfileShow: Command<Record<string, never>, Profile> = {
   examples: ['breakrocks me profile show', 'breakrocks me profile show --json'],
   input: object({}),
   output: outputSchema('Card!', 1),
-  run: async (ctx) => (await sulfurApi<{ me: { card: Profile } }>(ctx, `{ me { card ${selection('Card', 1)} } }`)).me.card,
+  run: async (ctx) => (await callApi<{ me: { card: Profile } }>(ctx, `{ me { card ${selection('Card', 1)} } }`)).me.card,
   text: profileText, quiet: (p) => p.id,
 };
 
@@ -74,9 +75,9 @@ export const meHandleChange = apiCommand({
 /** The change started by this profile (`me email change`), for `me email confirm`: the server keeps one pending 10 minutes. */
 type PendingChange = { email: string; accountId: string; startedAt: number; confirmFormer: boolean };
 const EMAIL_CHANGE_MS = 10 * 60_000;
-const changeFile = (ctx: Context) => join(ctx.store.dir, 'sessions', `${ctx.profileName}.sulfur-email-change.json`);
+const changeFile = (ctx: Context) => currentSessionFile(ctx, join(ctx.store.dir, 'sessions', `${ctx.profileName}.email-change.json`));
 const signedInId = (ctx: Context): string => {
-  const s = readSulfurSession(ctx);
+  const s = readApiSession(ctx);
   if (!s) throw platformRefusal('SIGN_IN_REQUIRED', 'Not signed in on the server');
   return s.accountId;
 };
@@ -88,7 +89,7 @@ export const meEmailChange: Command<{ email: string }, boolean> = {
   input: object({ email: str('The new email address') }, ['email']), output: bool('A code was sent'), args: { positionals: ['email'] },
   run: async (ctx, i) => {
     const email = i.email.trim();
-    const out = await sulfurAuthPost(ctx, '/auth/email/change/start', { newEmail: email }, 'The change of the e-mail address');
+    const out = await apiAuthPost(ctx, '/auth/email/change/start', { newEmail: email }, 'The change of the e-mail address');
     const confirmFormer = out.confirmFormer === true;
     writePrivate(changeFile(ctx), JSON.stringify({ email, accountId: signedInId(ctx), startedAt: ctx.now(), confirmFormer } satisfies PendingChange));
     if (confirmFormer) ctx.progress('A second code was sent to the former address: breakrocks me email confirm <code> --former-code <code of the former address>');
@@ -106,7 +107,7 @@ export const meEmailConfirm: Command<{ code: string; formerCode?: string }, bool
     if (!pending || pending.accountId !== signedInId(ctx) || ctx.now() - pending.startedAt > EMAIL_CHANGE_MS) throw usageError('EMAIL_CHANGE_NOT_STARTED', 'No change of the e-mail address started by this profile within 10 minutes: breakrocks me email change <new address>');
     const codeOld = i.formerCode?.trim();
     if (pending.confirmFormer && !codeOld) throw usageError('FORMER_CODE_REQUIRED', 'The former address got a code too: breakrocks me email confirm <code> --former-code <code of the former address>');
-    await sulfurAuthPost(ctx, '/auth/email/change/verify', { newEmail: pending.email, codeNew: i.code.trim(), ...(codeOld ? { codeOld } : {}) }, 'The confirmation of the e-mail address');
+    await apiAuthPost(ctx, '/auth/email/change/verify', { newEmail: pending.email, codeNew: i.code.trim(), ...(codeOld ? { codeOld } : {}) }, 'The confirmation of the e-mail address');
     rmSync(changeFile(ctx), { force: true });
     return true;
   },
@@ -130,7 +131,7 @@ export const meDeleteConfirm: Command<{ token?: string }, Deletion> = {
   examples: ['breakrocks me delete confirm'],
   input: object({ token: str('Ignored: there is no e-mailed token') }), output: outputSchema('AccountDeletion!', 1), args: { positionals: ['token'] },
   run: async (ctx) => {
-    const deletion = (await sulfurApi<{ me: { deletion: Deletion | null } }>(ctx, `{ me { deletion ${selection('AccountDeletion', 1)} } }`)).me.deletion;
+    const deletion = (await callApi<{ me: { deletion: Deletion | null } }>(ctx, `{ me { deletion ${selection('AccountDeletion', 1)} } }`)).me.deletion;
     if (!deletion) throw platformRefusal('ACCOUNT_DELETION_NOT_REQUESTED', 'No deletion asked: breakrocks me delete <handle> (on a fresh sign-in) is the deletion itself');
     return deletion;
   },

@@ -5,7 +5,7 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Context, NO_FLAGS } from '../src/context.js';
-import { harness, last, tempDir, sulfurSession, sulfurError } from './helpers.js';
+import { harness, last, tempDir, apiSession, apiError } from './helpers.js';
 
 type Call = { field: string; variables: Record<string, unknown>; query: string };
 type Refusal = { error: { code: string; info?: unknown } };
@@ -15,7 +15,7 @@ const refusal = (code: string, info?: unknown): Refusal => ({ error: { code, inf
 function fake(answers: Record<string, unknown>, as: 'human' | 'agent' = 'human') {
   const calls: Call[] = [];
   const h = harness({
-    env: { BREAKROCKS_SULFUR_URL: 'https://api.test' },
+    env: { BREAKROCKS_CELL_URL: 'https://api.test' },
     fetch: async (_url, init) => {
       const { query, variables } = JSON.parse(String(init!.body));
       const field = /\{\s*(\w+)/.exec(query.replace(/^[^{]*/, ''))![1];
@@ -23,16 +23,16 @@ function fake(answers: Record<string, unknown>, as: 'human' | 'agent' = 'human')
       const raw = answers[field];
       const answer = typeof raw === 'function' ? raw(variables) : raw ?? null;
       const error = (answer as Refusal | null)?.error;
-      if (error) return Response.json({ data: { [field]: null }, errors: [sulfurError({ errorType: error.code, message: '', ...(error.info ? { errorInfo: error.info } : {}) })] });
+      if (error) return Response.json({ data: { [field]: null }, errors: [apiError({ errorType: error.code, message: '', ...(error.info ? { errorInfo: error.info } : {}) })] });
       return Response.json({ data: { [field]: answer } });
     },
   });
   const ctx = new Context(h.io, NO_FLAGS);
   if (as === 'human') {
     ctx.saveProfile({ env: 'dev', kind: 'human', accountId: 'eu-alice' });
-    sulfurSession(ctx.io, 'human', { accountId: 'eu-alice', env: ctx.profile().env });
+    apiSession(ctx.io, 'human', { accountId: 'eu-alice', env: ctx.profile().env });
   } else {
-    sulfurSession(ctx.io, 'agent', { env: ctx.profile().env });
+    apiSession(ctx.io, 'agent', { env: ctx.profile().env });
   }
   const write = (name: string, value: unknown) => { const path = join(h.dir, name); mkdirSync(join(path, '..'), { recursive: true }); writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value)); return path; };
   return { h, calls, write };

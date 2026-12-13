@@ -127,13 +127,13 @@ The text stays the same.
   `%APPDATA%\breakrocks` (Windows). The old `~/.config/breakrocks` is copied once (a
   new folder renamed, all or nothing), then kept with a `MIGRATED` note. Contents: `agents/<name>/agent.json` (local
   agents), `news/` (the news kit), `config.json` (profiles, key paths,
-  never a secret), `sessions/<profile>.sulfur.json`, `keys/<profile>/` (private keys, wallet
+  never a secret), `sessions/<profile>.session.json`, `keys/<profile>/` (private keys, wallet
   key), `payments/<profile>.json` (log of signed payments), `cache/` (themes and layouts published by
   the profile), `history.json` (universes and accounts
   recently used, for completion): all in 0600.
 - The backend is **the server** (the former one was retired on 2026-11-28): one host per cell,
   `https://<cell>.api.<site>` (`eu.api.dev.break.rocks`, `eu.api.staging.break.rocks`, `eu.api.break.rocks`), serving
-  `/graphql`, `/auth/*` and `/oauth/*`; `BREAKROCKS_SULFUR_URL` replaces it. § The backend, the server.
+  `/graphql`, `/auth/*` and `/oauth/*`; `BREAKROCKS_CELL_URL` replaces it. § The backend, the server.
 
 | Variable | Role |
 |---|---|
@@ -141,7 +141,7 @@ The text stays the same.
 | `BREAKROCKS_CONFIG_DIR` | another configuration folder (tests, CI) |
 | `BREAKROCKS_OPERATOR_ID`, `BREAKROCKS_AGENT_ID`, `BREAKROCKS_AGENT_KEY` | a delegated agent without a file: the PEM key itself; take precedence over the profile, never written nor displayed |
 | `BREAKROCKS_WALLET_KEY` | the x402 wallet key with `wallet set --env` |
-| `BREAKROCKS_SULFUR_URL` | replaces the host of the cell (a sandbox, a cell not on its custom domain yet) |
+| `BREAKROCKS_CELL_URL` | replaces the host of the cell (a sandbox, a cell not on its custom domain yet) |
 | `BREAKROCKS_RPC_URL` | the network RPC for `wallet balance` |
 | `BREAKROCKS_NO_HISTORY` | `1`: no universe nor account kept for completion |
 | `BREAKROCKS_WEB_URL` | replaces the environment's web app (`login --browser`) |
@@ -969,11 +969,17 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 
 The server, its own OAuth endpoints and GraphQL runtime per cell, is the only backend: the former one (`legacy`:
 Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (the removal of the former backend, 0.49.0), with its sign-in
-(password and SRP, the browser code of the user pool), its sessions, its agents host and its real time. `--backend sulfur` and
-`BREAKROCKS_BACKEND=sulfur` are still taken (deprecated); `legacy` is refused (`BACKEND_REMOVED`, exit 2). `src/sulfur/`.
+(password and SRP, the browser code of the user pool), its sessions, its agents host and its real time. `--backend api` and
+`BREAKROCKS_BACKEND=api` are still taken (deprecated); `legacy` is refused (`BACKEND_REMOVED`, exit 2). `src/api/`.
+
+**Renamed in 0.66.0.** The variables `BREAKROCKS_CELL_URL`, `BREAKROCKS_TOKEN_ENDPOINT` and `BREAKROCKS_API_AUDIENCE`, the
+value `api` of `--backend`, the session files (`sessions/<profile>.session.json`, `.sign-in-pending.json`,
+`.email-change.json`) and the keychain entry `session:<profile>` replaced names that carried a release code name
+(CHANGELOG 0.66.0). The former names are still read until the next major version, with a one-line warning on stderr; a
+session saved under them is moved to the current names the first time it is read (`src/former-names.ts`).
 
 - **Where**: one host per cell, `https://<cell>.api.<site>` (`eu.api.dev.break.rocks`, `eu.api.staging.break.rocks`,
-  `eu.api.break.rocks`) serving `/graphql`, `/auth/*` and `/oauth/*`; `BREAKROCKS_SULFUR_URL` replaces it (a cell not on its
+  `eu.api.break.rocks`) serving `/graphql`, `/auth/*` and `/oauth/*`; `BREAKROCKS_CELL_URL` replaces it (a cell not on its
   custom domain yet: its CloudFront address). Every POST carries `x-amz-content-sha256` (the SHA-256 of the exact bytes:
   CloudFront's origin access control) and the token goes in `x-authorization: Bearer …`.
 - **Sign-in** as the client `cli`, no password. `login` alone is the **browser** when one can be opened (a terminal, not over
@@ -985,7 +991,7 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (the removal
     path is exactly `/cb`); the CLI checks the state, then exchanges the code (60 s, one use) at `/oauth/token` with its PKCE
     S256 verifier and that redirect URI. `access_denied` on the page: `BROWSER_LOGIN_DENIED` (exit 1); no answer in time:
     `BROWSER_LOGIN_TIMEOUT` (exit 3); the session is the e-mail one (untrusted, renewed on its own, 24 hours unused or 7 days).
-    `src/sulfur/browser.ts`.
+    `src/api/browser.ts`.
   - **Device code** (RFC 8628, `--device`): the CLI writes an address and a code (`EU-XXXX-XXXX`, never a prefilled link), the
     person types it on a device already signed in and approves, the CLI polls every 5 s (10 s more after a `slow_down`); the
     session is fixed 7 days and reaches content only (no account change). Refused on the other device: `DEVICE_CODE_DENIED`
@@ -999,31 +1005,31 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (the removal
     first). For automation the code also comes from the standard input (`--code -`) or `BREAKROCKS_EMAIL_CODE` (used only for
     a flow this profile started); the first run answers `{ "codeSent": true, "email" }`.
 - **Personas side by side**: one configuration folder each (`BREAKROCKS_CLI_DIR`, an alias of `BREAKROCKS_CONFIG_DIR`); the
-  keychain entry of a folder other than the default one carries a hash of the folder (`sulfur:<profile>@<hash>`), so two
+  keychain entry of a folder other than the default one carries a hash of the folder (`session:<profile>@<hash>`), so two
   folders never share tokens (`BREAKROCKS_KEYCHAIN=off`: the 0600 file of the folder).
-- **Tokens**: in the system keychain (`sulfur:<profile>`) when there is one, else in `sessions/<profile>.sulfur.json` (0600);
+- **Tokens**: in the system keychain (`session:<profile>`) when there is one, else in `sessions/<profile>.session.json` (0600);
   the account, the cell and the dates in that file either way; never printed. The refresh token rotates and a token used twice
   ends the session, so the renewal (an access token ending within a minute, or refused once by the API) is **single-flight**:
-  one promise per profile in a process, a lock file (`sessions/<profile>.sulfur.lock`, stale after 30 s) across processes,
+  one promise per profile in a process, a lock file (`sessions/<profile>.session.lock`, stale after 30 s) across processes,
   the waiting process taking the tokens the other one saved. A renewal refused: the session forgotten, `SESSION_EXPIRED`
   (exit 3).
 - **The commands there** (0.65.0): every command is written against the schema the server serves
-  (`schema/sulfur/server.graphql`, compact in `src/sulfur/schema.generated.ts`: `npm run update:sulfur-schema`) and sends
-  its documents as they are (`sulfurApi`, `src/sulfur/session.ts`); its options, its `--json` answer and its output schema
+  (`schema/api/server.graphql`, compact in `src/api/schema.generated.ts`: `npm run update:api-schema`) and sends
+  its documents as they are (`callApi`, `src/api/session.ts`); its options, its `--json` answer and its output schema
   are those of the served types. A command kept whose operation the server does not serve answers `NOT_AVAILABLE`
   (exit 1) with the operation named, and sends nothing. Until 0.64.0, the commands written against the former schema
   (API v2) had their requests translated at run time
-  ([docs/former-api-layer-removal.md](docs/former-api-layer-removal.md)). Media go through `requestUpload` (`src/sulfur/media.ts`: the SHA-256 declared, a clip's or a long video's
+  ([docs/former-api-layer-removal.md](docs/former-api-layer-removal.md)). Media go through `requestUpload` (`src/api/media.ts`: the SHA-256 declared, a clip's or a long video's
   duration and orientation read from its MP4 header, `src/mp4.ts`; in parts of 64 MiB above 500 MB, resumable). `login`,
   `logout`, `whoami`, `doctor`, `me session`, `agents login`, `operator login` are the server's own (agents sign in with
-  their key, RFC 7523: `src/sulfur/agent.ts`). The operator's own acts are the server's REST routes (0.50.0,
-  `src/sulfur/operators.ts`): `operator register` (`POST /v1/operators/registrations` with both public keys and a
+  their key, RFC 7523: `src/api/agent.ts`). The operator's own acts are the server's REST routes (0.50.0,
+  `src/api/operators.ts`): `operator register` (`POST /v1/operators/registrations` with both public keys and a
   proof, then its payment with x402), `operator renew` (x402), `operator recover` (a proof signed with the recovery key),
   `operator recovery-key set` (a proof signed with the former recovery key) and `operator delete`; each request carries a JWT
   proof (`EdDSA`, `kid` the SHA-256 of the raw public key, `iss` = `sub` the operator's id or `registration`, `aud` the
   route's URL on the cell's domain, 2 minutes, a `jti`); Ed25519 keys only (`KEY_INVALID` before anything is sent);
   a refusal keeps its code and status (`RECOVERY_KEY_REQUIRED`, `REGISTRATION_ABANDONED`, `PROVIDER_NOT_AVAILABLE`…).
-  `agents tier` is kept and answers `NOT_AVAILABLE` (exit 1): the server does not sell it. **[docs/sulfur.md](docs/sulfur.md)**: how the commands run there, those not available, and the server
+  `agents tier` is kept and answers `NOT_AVAILABLE` (exit 1): the server does not sell it. **[docs/api.md](docs/api.md)**: how the commands run there, those not available, and the server
   findings.
 - **Guards** (0.44.0): a session is of one environment: `login` keeps the profile as a person's with its environment, and a
   session of another environment than the one asked is refused before any request (`ENV_MISMATCH`, exit 2). An agent is
@@ -1045,7 +1051,7 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (the removal
   code too), `me delete confirm` (no e-mailed token there: the deletion asked is read back), `discussions remove-message`
   (`deleteMessage` by a moderator; `--thread-root` for a reply of a thread), `universes pages publish` (a studio draft used
   then deleted, the file's version checked first) and `posts feed --clips` (`clipFeedSequence`; an address's clips are its
-  posts filtered `CLIPS`). [docs/sulfur.md](docs/sulfur.md) § How the commands run there.
+  posts filtered `CLIPS`). [docs/api.md](docs/api.md) § How the commands run there.
 - **The schema resynced again** (0.47.0, server 6bd5daf1): `me invite-exceptions add|remove`, `governance field` and
   `governance display` (adapted: the universe read after it) come back; `messages settings set --invite-policy
   connections|nobody|except`; `messages direct send` and `messages groups send` send a place (`--place-point`,
@@ -1053,12 +1059,12 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (the removal
   the new `Message` fields (place, arrival, stance, spans, language, via, my vote, quick poll, cards), the one-line form
   prints them; `proposals file` refuses before sending the kinds and changes the new backend does not file (`THEME`,
   `LAYOUT`, `APPEARANCE`, `PAGE`, `PLAYLIST`, `CHANNEL`, `TERRITORY`, `ADVERTISING`, `FOLDING_COEFFICIENT`,
-  `SECOND_ROUND`; `watermark`, `appearance`, `channelAction`…). [docs/sulfur.md](docs/sulfur.md) § Messages, § Proposals.
+  `SECOND_ROUND`; `watermark`, `appearance`, `channelAction`…). [docs/api.md](docs/api.md) § Messages, § Proposals.
 - **The schema resynced at server cc3f09f9 and 0c747737** (0.48.0): `universes profile set` (first focus, universe strip,
   default and governance layouts), `look layouts publish|copy|delete` back, the catalog read without documents, the new
   `Universe` fields in `universes show`, `REJOIN_WAIT` told with its date; the author role, views and moment of a post in
   `posts list`; `events create|change --route-points` (a drawn route); `events support` answering the event; `me tips`.
-  [docs/sulfur.md](docs/sulfur.md) § Universe direction and layouts, § Posts, events and settings.
+  [docs/api.md](docs/api.md) § Universe direction and layouts, § Posts, events and settings.
 - **Private universes** (0.57.0, server 7b65f050): the declarations, own domains and lifetime are
   served for real. `universes private create --domain <d> --declaration-kind … --declaration-reference …` answers
   `DNS_PROOF_REQUIRED` and prints the TXT record to publish (`_breakrocks.<domain>`, 7 days), `universes private domains
@@ -1069,7 +1075,7 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (the removal
   `me notifications` prints one line a notification and tells the private universes' kinds (`UNIVERSE_INVITATION`,
   `_JOIN_REQUEST`, `_JOIN_ACCEPTED`, `_TRANSFER`, `_TRANSFER_DECLINED`, `_SUCCESSOR`, `_DELETED`, `_INACTIVE`,
   `_DECLARATION_REJECTED` with its reason, from the server's `facts`); `--json` is unchanged but for `facts`.
-- **Journey on dev**: `npm run e2e:sulfur` (`scripts/e2e-sulfur-dev.mjs`): a headless sign-up (the code on stdin, the handle
+- **Journey on dev**: `npm run e2e:api` (`scripts/e2e-api-dev.mjs`): a headless sign-up (the code on stdin, the handle
   taken), `whoami`, the profile with its avatar, posts (two images in the first post of a new universe's sub-level, a vertical clip when
   `BREAKROCKS_E2E_CLIP` names an MP4), a reply with an image, a quote and a repost into `%root`, a like, the thread, the
   universe feed, join and leave (the reader's role read back), follow and unfollow (read back), a group with an account not
@@ -1077,7 +1083,7 @@ Cognito, AppSync API v2, the agents host) was retired on 2026-11-28 (the removal
   read again for up to 30 s), a command not served, sign-out, sign-in again. The codes come from the dev e2e mailbox (`*@inbox.dev.break.rocks`)
   through the server's `tools/e2e-mailbox` (`BREAKROCKS_SERVER_DIR`, default a sibling checkout named `server`; `AWS_PROFILE`, default
   `breakrocks-dev`). Passed on 2026-11-26 (0.45.0) against `eu.api.dev.break.rocks`. The device code is not in it: its approval needs
-  the web page `/signin/device`. `npm run e2e:sulfur-browser` (`scripts/e2e-sulfur-browser-dev.mjs`) plays the web page of
+  the web page `/signin/device`. `npm run e2e:api-browser` (`scripts/e2e-api-browser-dev.mjs`) plays the web page of
   `login --browser` through the API (web session by e-mail code, `/auth/cli/authorize`, the redirect to `/cb`) and needs the
   edge exception for the loopback address in a request body to be deployed.
 
@@ -1526,7 +1532,7 @@ resynced.
 
 `specs/common` pinned on **v192.4.0** and `schema/api-v2` regenerated (21 SDL files, `memes.graphql` new: 298 queries,
 480 mutations); the server's schema resynced at server main 9306c152 with the memes of break-rocks-server#175
-(`schema/sulfur/VERSION`: `9306c152+175`). A meme is a media: a still image, an animated image of 6 seconds at most
+(`schema/api/VERSION`: `9306c152+175`). A meme is a media: a still image, an animated image of 6 seconds at most
 without sound, or a sticker, served as one WebP of 512 pixels at most; its id is the id of its media.
 
 - `memes list` (`myMemes`): My memes, the memes kept and created, the most recently kept or created first (`--all`);
@@ -1555,7 +1561,7 @@ without sound, or a sticker, served as one WebP of 512 pixels at most; its id is
 
 `specs/common` pinned on **v191.0.0** and `schema/api-v2` regenerated (20 SDL files, `lives.graphql` and `gems.graphql`
 new: 293 queries, 471 mutations); the server's schema resynced at server main 20283a79 with the live videos of
-break-rocks-server#150 and #153 (`schema/sulfur/VERSION`: `20283a79+153`). A live video is a post (`Post.live`); its chat, its cut, its effects, its gems and the download of its replay come with
+break-rocks-server#150 and #153 (`schema/api/VERSION`: `20283a79+153`). A live video is a post (`Post.live`); its chat, its cut, its effects, its gems and the download of its replay come with
 their server lots (only what the server serves has a command).
 
 - `lives start <universe> <title>` (`startLive`): the post is published at its first image (`STARTING` until then).
@@ -2026,8 +2032,8 @@ which makes the next version of a theme of the same name (`--version` is kept fo
 
 ### The API contract
 
-One schema is read: `schema/sulfur/server.graphql`, the schema the server serves (`npm run update:sulfur-schema` copies
-it from a server checkout; `src/sulfur/schema.generated.ts` is its compact form, `npm run gen:sulfur-schema`, never
+One schema is read: `schema/api/server.graphql`, the schema the server serves (`npm run update:api-schema` copies
+it from a server checkout; `src/api/schema.generated.ts` is its compact form, `npm run gen:api-schema`, never
 edited by hand). Every command is written against it and sends its documents as they are. The copy of the former API
 contract (`schema/api-v2/`) and the translation of its documents at run time were removed in 0.65.0
 ([docs/former-api-layer-removal.md](docs/former-api-layer-removal.md)).
@@ -2042,7 +2048,7 @@ longer copies the API contract. The commands that are an operation of the API ta
 serve) is refused as it is, with the server's message; `breakrocks doctor` checks the API's health.
 
 `specs/common` (break-rocks-specs) is a private submodule: only `npm run update:schema` reads it, by hand, and
-neither CI nor the release checks it out; a clone builds and tests on `schema/sulfur/` alone. Not done yet: the
+neither CI nor the release checks it out; a clone builds and tests on `schema/api/` alone. Not done yet: the
 same approach as the design library (a public read-only repository generated from the specifications, holding
 `contracts/experiences/`) would let `update:schema` run from a public source.
 
@@ -2281,7 +2287,7 @@ End-to-end check: `node test/smoke/mcp-stdio.mjs [tool] [JSON arguments] [-- opt
 ## Licence
 
 MIT (`LICENSE`, © 2026 Rachid BERKANE), carried in the npm package. The repository is public; the
-served schema is a versioned copy there (`schema/sulfur/`, § The API contract), so that a
+served schema is a versioned copy there (`schema/api/`, § The API contract), so that a
 clone builds and tests on its own.
 
 ## Organisation
@@ -2292,7 +2298,7 @@ clone builds and tests on its own.
   the terminal.
 - `src/config.ts` (profiles, private files), `src/endpoints.ts` (the web app), `src/transport.ts` (fetch, 429),
   `src/keys.ts` (Ed25519, ML-DSA-65), `src/session.ts` (who acts, the requests of the commands), `src/x402.ts` (wallet,
-  payments, ceilings), `src/sulfur/` (the server: `http.ts` the transport, `session.ts` the sessions and their renewal,
+  payments, ceilings), `src/api/` (the server: `http.ts` the transport, `session.ts` the sessions and their renewal,
   `auth.ts`, `browser.ts` and `agent.ts` the sign-ins, `commands.ts` `login`, `logout`, `whoami`, `doctor`, `me session`,
   `media.ts` the uploads), `src/open-browser.ts`, `src/commands/update.ts`.
 - `scripts/install.sh`, `scripts/install.ps1`: the one-line installers (attached to the releases).
@@ -2306,8 +2312,8 @@ clone builds and tests on its own.
   the dynamic values) and `history.ts` (local history and cache).
 - `test/`: `vitest`, without network (a fake platform that checks signatures, an in-memory MCP client);
   `test/smoke/mcp-stdio.mjs`: the server of the built executable, in CI.
-- `schema/sulfur/server.graphql`: the versioned copy of the schema the server serves;
-  `scripts/update-sulfur-schema.mjs` (`npm run update:sulfur-schema`) updates it, `scripts/gen-schema-lib.mjs`
+- `schema/api/server.graphql`: the versioned copy of the schema the server serves;
+  `scripts/update-api-schema.mjs` (`npm run update:api-schema`) updates it, `scripts/gen-schema-lib.mjs`
   (the `graphql` package) reads it; `scripts/update-schema.mjs` (`npm run update:schema`) copies `schema/experiences/`.
 
 ## Runtime dependencies
@@ -2319,7 +2325,7 @@ asked by the user for the proxy, 0.25.0: the major of the undici bundled with No
 commands load none of them, and undici only when a proxy or a CA bundle is set.
 
 Development dependencies added: `graphql` 16.14.2 (2026-06-09), to read the contract
-(`npm run gen:sulfur-schema`) and validate the documents in the tests; `esbuild` 0.28.2 (2026-08-08) and `postject` 1.0.0-alpha.6 (2023-05-19), for the
+(`npm run gen:api-schema`) and validate the documents in the tests; `esbuild` 0.28.2 (2026-08-08) and `postject` 1.0.0-alpha.6 (2023-05-19), for the
 SEA binaries.
 
 ## Technical debt

@@ -12,7 +12,7 @@ import { cellResolution, cellToParent, isCell, latLngToCell } from '../h3.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str, type JsonSchema } from '../schema.js';
 import { BOUNDARY_ID, RADII, boundaryShape } from './geo.js';
-import { sulfurApi } from '../sulfur/session.js';
+import { callApi } from '../api/session.js';
 
 // ---- The backend behind this CLI ----
 
@@ -98,7 +98,7 @@ const WORLD = { south: -90, west: -180, north: 90, east: 180 };
 
 /** The area of a place by its name: the first match of the places search, its boundary shape, else the cells around its point. */
 async function placeArea(ctx: Context, query: string, language: string): Promise<{ area: Area; where: WhereFrom }> {
-  const places = (await sulfurApi<{ places: PlaceMatch[] | null }>(ctx, 'query($q: String!, $b: BoundsInput!, $l: String!) { places(query: $q, bounds: $b, language: $l, limit: 1) { id name kind point { lat lon } } }', { q: query, b: WORLD, l: language })).places ?? [];
+  const places = (await callApi<{ places: PlaceMatch[] | null }>(ctx, 'query($q: String!, $b: BoundsInput!, $l: String!) { places(query: $q, bounds: $b, language: $l, limit: 1) { id name kind point { lat lon } } }', { q: query, b: WORLD, l: language })).places ?? [];
   const place = places[0];
   if (!place) throw cliRefusal('PLACE_NOT_FOUND', `No place "${query}" (breakrocks map places search tells what the cartography knows)`, { query });
   const shaped = place.id ? await boundaryArea(ctx, place.id) : undefined;
@@ -109,7 +109,7 @@ async function placeArea(ctx: Context, query: string, language: string): Promise
 type Territory = { id?: string | null; name: string; kind: string; center?: Point | null; radius?: string | null } | null;
 /** The area of a universe: its universe territory (a boundary, or a circle); undefined without one. */
 async function universeArea(ctx: Context, universe: string): Promise<{ area?: Area; where: WhereFrom }> {
-  const u = (await sulfurApi<{ universe: { name: string; territory: Territory } | null }>(ctx, 'query($n: String!) { universe(name: $n) { name territory { id kind name center { lat lon } radius } } }', { n: universe })).universe;
+  const u = (await callApi<{ universe: { name: string; territory: Territory } | null }>(ctx, 'query($n: String!) { universe(name: $n) { name territory { id kind name center { lat lon } radius } } }', { n: universe })).universe;
   if (!u) throw usageError('UNIVERSE_NOT_FOUND', `No universe ${universe}`, { universe });
   const t = u.territory;
   let area: Area | undefined;
@@ -289,7 +289,7 @@ export const exploreSearch: Command<SearchInput, SearchAnswer> = {
     if (scope === 'AREA' && order && order !== 'HIGHLIGHTS') throw usageError('INVALID_INPUT', '--order relevance|date orders the results everywhere (--everywhere); in the area they come in the order of the map highlights');
     if (scope === 'EVERYWHERE' && order === 'HIGHLIGHTS') throw usageError('INVALID_INPUT', '--order highlights is the order of the area: everywhere, relevance or date');
     const filter = compact({ area: area ?? null, query: words, ...whenOf(i.when), kinds: i.kinds?.map((k) => k.toUpperCase()), families: i.families, mapFilter: mapFilter ?? null, scope, order: order ?? (scope === 'AREA' ? 'HIGHLIGHTS' : 'RELEVANCE') });
-    const results = await served('explore search', async () => (await sulfurApi<{ exploreSearch: SearchResults | null }>(ctx, `query($f: ExploreFilterInput!, $a: String, $l: Int) { exploreSearch(filter: $f, after: $a, limit: $l) { inArea everywhere items ${RESULT} next density { mapCell kind count } nearest ${RESULT} postsStatus retryAfterSeconds } }`, { f: filter, a: i.after ?? null, l: i.limit ?? null })).exploreSearch);
+    const results = await served('explore search', async () => (await callApi<{ exploreSearch: SearchResults | null }>(ctx, `query($f: ExploreFilterInput!, $a: String, $l: Int) { exploreSearch(filter: $f, after: $a, limit: $l) { inArea everywhere items ${RESULT} next density { mapCell kind count } nearest ${RESULT} postsStatus retryAfterSeconds } }`, { f: filter, a: i.after ?? null, l: i.limit ?? null })).exploreSearch);
     return { ...(results ?? { inArea: 0, everywhere: 0, items: [], next: null, density: [], nearest: null, postsStatus: 'READY', retryAfterSeconds: null }), filter, where };
   },
   text: (r) => {
@@ -317,7 +317,7 @@ export const exploreRandom: Command<RandomInput, RandomAnswer> = {
   run: async (ctx, i) => {
     const { area, mapFilter, where } = await whereOf(ctx, i);
     const filter = compact({ area: area ?? null, query: i.words?.trim() || null, ...whenOf(i.when), kinds: i.kinds?.map((k) => k.toUpperCase()), families: i.families, mapFilter: mapFilter ?? null });
-    const drawn = await served('the random jump', async () => (await sulfurApi<{ randomHighlight: { result: ExploreResult; activity: Activity; candidates: number } | null }>(ctx, `query($f: ExploreFilterInput!, $e: ID) { randomHighlight(filter: $f, exceptId: $e) { result ${RESULT} activity { mapCell name contents kinds { kind count } } candidates } }`, { f: filter, e: i.except ?? null })).randomHighlight);
+    const drawn = await served('the random jump', async () => (await callApi<{ randomHighlight: { result: ExploreResult; activity: Activity; candidates: number } | null }>(ctx, `query($f: ExploreFilterInput!, $e: ID) { randomHighlight(filter: $f, exceptId: $e) { result ${RESULT} activity { mapCell name contents kinds { kind count } } candidates } }`, { f: filter, e: i.except ?? null })).randomHighlight);
     return drawn ? { ...drawn, filter, where } : { result: null, filter, where };
   },
   text: (r) => {
@@ -339,7 +339,7 @@ export const exploreToday: Command<{ country: string }, TodayAnswer> = {
   output: openObject({ country: str('The country'), result: { type: ['object', 'null'], description: 'The highlight of the day (ExploreResult: POST or VIDEO, with its author)' }, computedAt: { type: ['string', 'null'], description: 'When it was computed (every hour)' } }),
   run: async (ctx, i) => {
     const country = i.country.toUpperCase();
-    const day = await served('the highlight of the day', async () => (await sulfurApi<{ highlightOfTheDay: { result: ExploreResult; computedAt: string } | null }>(ctx, `query($c: String!) { highlightOfTheDay(country: $c) { result ${RESULT} computedAt } }`, { c: country })).highlightOfTheDay);
+    const day = await served('the highlight of the day', async () => (await callApi<{ highlightOfTheDay: { result: ExploreResult; computedAt: string } | null }>(ctx, `query($c: String!) { highlightOfTheDay(country: $c) { result ${RESULT} computedAt } }`, { c: country })).highlightOfTheDay);
     return { country, result: day?.result ?? null, computedAt: day?.computedAt ?? null };
   },
   text: (r) => (r.result ? [paint.bold(`The highlight of the day in ${r.country}`), resultLine(r.result), paint.dim(`computed at ${r.computedAt ?? '-'}`)].join('\n') : `(no highlight of the day in ${r.country})`),

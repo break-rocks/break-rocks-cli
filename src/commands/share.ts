@@ -8,7 +8,7 @@ import type { Context } from '../context.js';
 import { usageError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { object, str } from '../schema.js';
-import { SULFUR_SITES } from '../sulfur/http.js';
+import { API_SITES } from '../api/http.js';
 
 export const SHARE_KINDS = ['post', 'universe', 'event', 'profile'] as const;
 export type ShareKind = (typeof SHARE_KINDS)[number];
@@ -19,7 +19,7 @@ type Shared = { kind: ShareKind; url: string; path: string; private?: boolean };
  * The web host of the public pages of the environment: break.rocks in production (the site, never the protected beta host),
  * <env>.break.rocks elsewhere; BREAKROCKS_PAGES_URL replaces it (a test, another host).
  */
-export const pagesOrigin = (ctx: Context) => new URL(ctx.env.BREAKROCKS_PAGES_URL ?? `https://${SULFUR_SITES[ctx.profile().env]}`).origin;
+export const pagesOrigin = (ctx: Context) => new URL(ctx.env.BREAKROCKS_PAGES_URL ?? `https://${API_SITES[ctx.profile().env]}`).origin;
 
 /** The levels of a universe address (%paris/velo → ["paris", "velo"]); a malformed one refused. */
 export function levelsOf(address: string): string[] {

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import '../src/commands/index.js';
 import { run } from '../src/cli.js';
 import { Context, NO_FLAGS, type Io } from '../src/context.js';
-import { saveSulfurSession } from '../src/sulfur/session.js';
+import { saveApiSession } from '../src/api/session.js';
 import type { Output } from '../src/output.js';
 import type { Keychain } from '../src/keychain.js';
 import { buildSchema, parse, validate } from 'graphql';
@@ -13,9 +13,9 @@ import { afterEach } from 'vitest';
 
 /**
  * Every GraphQL document a command sends in the tests is checked against the schema the server serves
- * (schema/sulfur/server.graphql): the test that sent one the server would refuse fails, the document and why told.
+ * (schema/api/server.graphql): the test that sent one the server would refuse fails, the document and why told.
  */
-const SERVED_SCHEMA = buildSchema(readFileSync(new URL('../schema/sulfur/server.graphql', import.meta.url), 'utf8'));
+const SERVED_SCHEMA = buildSchema(readFileSync(new URL('../schema/api/server.graphql', import.meta.url), 'utf8'));
 const REFUSED: string[] = [];
 function checkDocument(url: unknown, init: RequestInit | undefined): void {
   if (!String(url).endsWith('/graphql') || typeof init?.body !== 'string') return;
@@ -73,14 +73,14 @@ const testJwt = (claims: Record<string, unknown>) => `${Buffer.from('{"alg":"EdD
  * A session of the server saved for the profile of [io] (prod unless [env]): a delegated agent's (its token acts for the
  * operator eu-op), an operator's, or a person's ([accountId]); its token lives until 2099.
  */
-export function sulfurSession(io: Io, kind: 'agent' | 'operator' | 'human' = 'agent', options: { accountId?: string; env?: string } = {}): void {
+export function apiSession(io: Io, kind: 'agent' | 'operator' | 'human' = 'agent', options: { accountId?: string; env?: string } = {}): void {
   const accountId = options.accountId ?? (kind === 'human' ? 'eu-human' : 'eu-op');
   const ctx = new Context(io, NO_FLAGS);
-  saveSulfurSession(ctx, {
-    backend: 'sulfur', env: options.env ?? ctx.profile().env, cell: 'eu', accountId, kind: kind === 'human' ? 'untrusted' : 'agent', method: kind === 'human' ? 'email' : 'agent', ...(kind === 'agent' ? { agentId: 'ag' } : kind === 'operator' ? { agentId: accountId } : {}),
+  saveApiSession(ctx, {
+    backend: 'api', env: options.env ?? ctx.profile().env, cell: 'eu', accountId, kind: kind === 'human' ? 'untrusted' : 'agent', method: kind === 'human' ? 'email' : 'agent', ...(kind === 'agent' ? { agentId: 'ag' } : kind === 'operator' ? { agentId: accountId } : {}),
     signedInAt: '2026-10-23T09:00:00.000Z', accessExpiresAt: '2099-01-01T00:00:00.000Z', storage: 'file', access: testJwt({ sub: accountId, ...(kind === 'agent' ? { act: { sub: 'ag' } } : {}) }), ...(kind === 'human' ? { refresh: 'r' } : {}),
   });
 }
 
 /** A refusal written as the former API wrote it (errorType, errorInfo), as the server writes it (extensions.reason). */
-export const sulfurError = (e: { errorType?: string; message?: string; errorInfo?: unknown; partial?: boolean }) => ({ message: e.message ?? e.errorType ?? '', extensions: { code: 'REFUSED', ...(e.errorType ? { reason: e.errorType } : {}), ...(e.errorInfo !== undefined ? { errorInfo: e.errorInfo } : {}), ...(e.partial ? { partial: true } : {}) } });
+export const apiError = (e: { errorType?: string; message?: string; errorInfo?: unknown; partial?: boolean }) => ({ message: e.message ?? e.errorType ?? '', extensions: { code: 'REFUSED', ...(e.errorType ? { reason: e.errorType } : {}), ...(e.errorInfo !== undefined ? { errorInfo: e.errorInfo } : {}), ...(e.partial ? { partial: true } : {}) } });

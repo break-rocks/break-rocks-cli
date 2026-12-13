@@ -1,10 +1,46 @@
 # Changelog
 
 All notable changes of break-rocks-cli. The format follows [Keep a Changelog](https://keepachangelog.com/);
-the contract is the schema the server serves (`schema/sulfur/server.graphql`; API v2 of the platform until 0.64.0). The
+the contract is the schema the server serves (`schema/api/server.graphql`; API v2 of the platform until 0.64.0). The
 scope was decided on 2026-10-23.
 
 ## [Unreleased]
+
+## [0.66.0] - 2026-12-13
+
+The release code names of the server and of the former backend are gone from the CLI: the names people and scripts see
+are functional ones. **The former names are still read until the next major version**, each with a one-line deprecation
+warning on stderr (none with `--quiet`), in one module (`src/former-names.ts`).
+
+### Changed (renamed; the former name deprecated)
+
+- **Environment variables**: `BREAKROCKS_SULFUR_URL` → `BREAKROCKS_CELL_URL` (the host of the cell),
+  `BREAKROCKS_SULFUR_TOKEN_ENDPOINT` → `BREAKROCKS_TOKEN_ENDPOINT` (the audience of an agent's assertion),
+  `BREAKROCKS_SULFUR_AUDIENCE` → `BREAKROCKS_API_AUDIENCE` (the base of the operators' proofs). The current name wins
+  when both are set. `BREAKROCKS_API_URL`, a variable of the former backend, is not reused.
+- **`--backend` and `BREAKROCKS_BACKEND`**: `api` instead of `sulfur` (both still optional and useless: the API is the only
+  backend); `legacy` is still refused.
+- **Session files** of the configuration folder: `sessions/<profile>.sulfur.json` → `sessions/<profile>.session.json`,
+  `.sulfur-pending.json` → `.sign-in-pending.json`, `.sulfur-email-change.json` → `.email-change.json`,
+  `.sulfur.lock` → `.session.lock`; the **keychain entry** of the tokens `sulfur:<profile>` → `session:<profile>`. A
+  session saved under the former names is moved to the current ones the first time it is read (no new sign-in); one whose
+  keychain entry cannot be moved is forgotten (sign in again).
+
+### Changed (outputs)
+
+- The field `backend` of `login`, `logout`, `whoami`, `agent login`, `doctor` and of a `NOT_AVAILABLE` refusal is `"api"`
+  instead of `"sulfur"`; `doctor`'s check `backend` reads `api (<host>)`.
+- An upload interrupted before this release is not resumed: it starts again.
+
+### Internal
+
+- `src/sulfur/` merged into `src/api/` (`commands.ts` → `session-commands.ts`), `schema/sulfur/` → `schema/api/`,
+  `docs/sulfur.md` → `docs/api.md`, the scripts and npm scripts `gen:sulfur-schema`, `update:sulfur-schema`,
+  `e2e:sulfur`, `e2e:sulfur-browser` → `gen:api-schema`, `update:api-schema`, `e2e:api`, `e2e:api-browser`, the tests
+  `sulfur*.test.ts` → `api-*.test.ts`; the identifiers follow (`sulfurApi` → `callApi`, `sulfurGraphql` → `apiGraphql`,
+  `SULFUR_SITES` → `API_SITES`…).
+- The guard of the public text (`npm run lint`) refuses every release code name, the compatibility module and this
+  CHANGELOG apart.
 
 ### Documentation
 

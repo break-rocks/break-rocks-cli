@@ -5,7 +5,7 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fakePayer, onPlatform } from './fake-platform.js';
-import { harness, last, sulfurSession } from './helpers.js';
+import { harness, last, apiSession } from './helpers.js';
 
 const POSIX = process.platform !== 'win32';
 const code = (h: { values: unknown[] }) => last<{ error?: { code: string } }>(h).error?.code;
@@ -21,10 +21,10 @@ async function keysOnPlatform() {
 }
 
 /** An agent operator signed in on the server (its session), whose API answers each request by its first field. */
-function operatorOnSulfur(answers: Record<string, unknown>) {
+function operatorOnApi(answers: Record<string, unknown>) {
   const calls: { field: string; variables: Record<string, unknown> }[] = [];
   const h = harness({
-    env: { BREAKROCKS_SULFUR_URL: 'https://api.test' },
+    env: { BREAKROCKS_CELL_URL: 'https://api.test' },
     fetch: async (url, init) => {
       if (String(url) !== 'https://api.test/graphql') throw new Error(`unexpected ${String(url)}`);
       const { query, variables } = JSON.parse(String(init!.body));
@@ -34,7 +34,7 @@ function operatorOnSulfur(answers: Record<string, unknown>) {
       return Response.json({ data: { [field]: typeof answer === 'function' ? answer(variables) : answer ?? null } });
     },
   });
-  sulfurSession(h.io, 'operator');
+  apiSession(h.io, 'operator');
   return { h, calls };
 }
 
@@ -53,7 +53,7 @@ describe('an agent operator', () => {
   it('keeps agents tier: NOT_AVAILABLE before anything is sent', async () => {
     const h = harness();
     expect(await h.run('agents', 'tier', 'herald', '--tier', 'X10', '--yes', '--json')).toBe(1);
-    expect(last(h)).toMatchObject({ error: { code: 'NOT_AVAILABLE', command: 'agents tier', backend: 'sulfur' } });
+    expect(last(h)).toMatchObject({ error: { code: 'NOT_AVAILABLE', command: 'agents tier', backend: 'api' } });
   });
 
   it('registers with both keys and a proof, pays the 402 with x402, then signs in with its key', async () => {
@@ -120,7 +120,7 @@ describe('an agent operator', () => {
   it('creates a delegated agent, its key in a file (0600), never printed', async () => {
     const { generateKeyPairSync } = await import('node:crypto');
     const privateKey = generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
-    const { h, calls } = operatorOnSulfur({ createDelegatedAgent: (v: Record<string, unknown>) => ({ agentId: 'eu_agent1', operatorId: 'eu-op', algorithm: 'Ed25519', privateKey, signInUrl: null, agent: { id: 'eu_agent1', name: v.name, status: 'ACTIVE', interactions: v.interactions, universes: null, createdAt: '2026-10-23T10:00:00.000Z' } }) });
+    const { h, calls } = operatorOnApi({ createDelegatedAgent: (v: Record<string, unknown>) => ({ agentId: 'eu_agent1', operatorId: 'eu-op', algorithm: 'Ed25519', privateKey, signInUrl: null, agent: { id: 'eu_agent1', name: v.name, status: 'ACTIVE', interactions: v.interactions, universes: null, createdAt: '2026-10-23T10:00:00.000Z' } }) });
     const out = join(h.dir, 'herald.pem');
     expect(await h.run('agents', 'create', 'herald', '--interactions', 'post,reply', '--out', out, '--json'), h.all()).toBe(0);
     expect(last(h)).toMatchObject({ keyFile: out });
@@ -139,7 +139,7 @@ describe('an agent operator', () => {
 
 describe('agent attest', () => {
   it('checks the domain as the platform defines it before asking anything', async () => {
-    const { h, calls } = operatorOnSulfur({});
+    const { h, calls } = operatorOnApi({});
     for (const bad of ['localhost', 'example', '192.168.1.10', '2001:db8::1', 'https://tools.example.com', 'tools.example.com:8443', 'tools.example.com/api']) {
       expect(await h.run('agent', 'attest', bad, '--json'), bad).toBe(2);
       expect(code(h)).toBe('DOMAIN_INVALID');
@@ -148,7 +148,7 @@ describe('agent attest', () => {
   });
 
   it('asks the server for an attestation of the ASCII domain; --quiet prints the token alone', async () => {
-    const { h, calls } = operatorOnSulfur({ requestAgentAttestation: (v: Record<string, unknown>) => ({ token: 'eyJ.h.s', jti: 'eu.0193b0c4-0000-7000-8000-000000000000', service: v.s, expiresAt: '2026-12-04T10:10:00.000Z' }) });
+    const { h, calls } = operatorOnApi({ requestAgentAttestation: (v: Record<string, unknown>) => ({ token: 'eyJ.h.s', jti: 'eu.0193b0c4-0000-7000-8000-000000000000', service: v.s, expiresAt: '2026-12-04T10:10:00.000Z' }) });
     expect(await h.run('agent', 'attest', 'Bücher.example.', '--json'), h.all()).toBe(0);
     expect(last(h)).toMatchObject({ domain: 'bücher.example', ascii: 'xn--bcher-kva.example', token: 'eyJ.h.s', jti: 'eu.0193b0c4-0000-7000-8000-000000000000', expiresAt: '2026-12-04T10:10:00.000Z' });
     expect(calls[0]).toMatchObject({ field: 'requestAgentAttestation', variables: { s: 'xn--bcher-kva.example' } });

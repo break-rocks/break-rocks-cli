@@ -1,5 +1,6 @@
 // What this public repository keeps out of its files: the references to the platform's internal notes (decision and
-// action ids, the planning markers), the code names of the former backend and of the server, and the paths of private
+// action ids, the planning markers), the release code names (the application is Break Rocks; its releases' code names
+// stay out of the code: the API, the server, the former backend), and the paths of private
 // checkouts. PATTERNS is what scripts/check-public-text.mjs refuses (npm run lint); scrub() takes the references out of
 // a text copied from the specifications (scripts/update-schema.mjs: the descriptions of schema/experiences).
 
@@ -7,8 +8,10 @@
 export const PATTERNS = [
   { name: 'decision id', re: /(?<![\w-])[DAPSG]-\d+\b/g },
   { name: 'confirmation marker', re: /TO-CONFIRM/g },
-  { name: 'former backend code name', re: /talc/gi },
-  { name: 'server code name', re: /native-sulfur/gi },
+  // Spelled with a class each, so that this file does not carry them either. The gem kind of the server's contract named
+  // after the mineral (all capitals, an enum value) is not the code name.
+  { name: 'release code name', re: /t[a]lc|s[u]lfur/gi },
+  { name: 'release code name', re: /[Aa][m]ethyst/g },
   { name: 'private checkout path', re: /(?<![\w./-])(?:local\/(?:reframing|decider|notes|audits)|frontends\/(?:react|flutter)|\.\.\/server\b)/g },
   { name: 'AWS account id', re: /\barn:aws[\w-]*:[\w-]*:[\w-]*:\d{12}\b|\b\d{4}-\d{4}-\d{4}\b(?=.*\baccount)/gi },
 ];

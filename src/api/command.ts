@@ -9,7 +9,7 @@ import { usageError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { camel, kebab, type JsonSchema, type ObjectSchema } from '../schema.js';
 import { requestIdOf } from '../ids.js';
-import { MESSAGE_SENDS, sulfurApi } from '../sulfur/session.js';
+import { MESSAGE_SENDS, callApi } from './session.js';
 import { SERVED, typeRef, type Contract, type Operation, type OperationKind } from './graphql.js';
 import { localPath } from '../local-files.js';
 
@@ -92,7 +92,7 @@ export function refOf(value: unknown, what: string): unknown {
 export async function accountIdOf(ctx: Context, value: string): Promise<string> {
   const v = value.trim();
   if (!v.startsWith('@')) return v;
-  const data = await sulfurApi<{ accountByHandle: { id: string } | null }>(ctx, 'query($h: String!) { accountByHandle(handle: $h) { id } }', { h: v.slice(1) });
+  const data = await callApi<{ accountByHandle: { id: string } | null }>(ctx, 'query($h: String!) { accountByHandle(handle: $h) { id } }', { h: v.slice(1) });
   if (!data.accountByHandle) throw usageError('ACCOUNT_NOT_FOUND', `No account ${v}`, { handle: v });
   return data.accountByHandle.id;
 }
@@ -128,7 +128,7 @@ export function argViews(def: Pick<ApiDef, 'kind' | 'op' | 'rename' | 'descripti
 }
 
 /** The answer of a page followed to its end ([max] pages), its items together. */
-export async function pages(ctx: Context, document: string, field: string, variables: Record<string, unknown>, max: number, send: typeof sulfurApi = sulfurApi) {
+export async function pages(ctx: Context, document: string, field: string, variables: Record<string, unknown>, max: number, send: typeof callApi = callApi) {
   const items: unknown[] = [];
   let next: unknown = variables.after ?? null;
   let first: Record<string, unknown> | undefined;
@@ -227,7 +227,7 @@ export function apiCommand<O = unknown>(def: ApiDef<O>): Command<Record<string, 
       const options = MESSAGE_SENDS.has(op.name) && 'requestId' in op.args ? { redate: 'requestId' } : {};
       const data = paged && given.all
         ? { [op.name]: await pages(ctx, doc, op.name, vars, (given.max as number | undefined) ?? 10) }
-        : await sulfurApi<Record<string, unknown>>(ctx, doc, vars, options);
+        : await callApi<Record<string, unknown>>(ctx, doc, vars, options);
       return (def.map ? def.map(data[op.name], given) : data[op.name]) as O;
     },
     ...(def.text ? { text: (r: O, input: Record<string, unknown>) => (def.dry && isObject(r) && r.dryRun === true ? dryRunText(r) : def.text!(r, input)) } : {}),

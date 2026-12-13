@@ -8,14 +8,14 @@ import { selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
 import { usageError } from '../errors.js';
 import { pointOf } from './geo.js';
-import { sulfurApi } from '../sulfur/session.js';
+import { callApi } from '../api/session.js';
 
 /** The id of a universe discussion given by its address (%paris&velo; a channel too) or by its id. */
 export async function discussionIdOf(ctx: Context, value: string): Promise<string> {
   const v = value.trim();
   if (!v.startsWith('%')) return v;
   if (/~[^/~&]+$/.test(v)) throw usageError('INVALID_INPUT', `${v}: a channel is %universe&name ("~" is the sign of a live)`);
-  const d = (await sulfurApi<{ universeDiscussion: { id: string } | null }>(ctx, 'query($a: String!) { universeDiscussion(address: $a) { id } }', { a: v })).universeDiscussion;
+  const d = (await callApi<{ universeDiscussion: { id: string } | null }>(ctx, 'query($a: String!) { universeDiscussion(address: $a) { id } }', { a: v })).universeDiscussion;
   if (!d) throw usageError('CHANNEL_NOT_FOUND', `No universe discussion ${v}`, { address: v });
   return d.id;
 }

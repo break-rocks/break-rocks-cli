@@ -13,7 +13,7 @@ import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
 import { uuidv7 } from '../ids.js';
 import { request } from '../transport.js';
-import { sulfurApi } from '../sulfur/session.js';
+import { callApi } from '../api/session.js';
 
 // ---- The cartography: its catalogue and the shapes of the boundaries ----
 
@@ -123,7 +123,7 @@ export const territoryGet: Command<{ universe: string }, TerritoryAnswer> = {
   examples: ['breakrocks universes territory get %paris', 'breakrocks universes territory get %paris --json'],
   input: object({ universe: str('The universe (%name)') }, ['universe']), output: territoryOutput, args: { positionals: ['universe'] },
   run: async (ctx, { universe }) => {
-    const u = (await sulfurApi<{ universe: { name: string; territory: Territory } | null }>(ctx, `query($n: String!) { universe(name: $n) { name territory ${TERRITORY} } }`, { n: universe })).universe;
+    const u = (await callApi<{ universe: { name: string; territory: Territory } | null }>(ctx, `query($n: String!) { universe(name: $n) { name territory ${TERRITORY} } }`, { n: universe })).universe;
     if (!u) throw usageError('UNIVERSE_NOT_FOUND', `No universe ${universe}`, { universe });
     return { universe: u.name, territory: u.territory };
   },
@@ -138,7 +138,7 @@ export const territorySet: Command<{ universe: string } & TerritoryFlags, Territ
   output: territoryOutput, args: { positionals: ['universe'] },
   run: async (ctx, i) => {
     const territory = await territoryChoice(ctx, i);
-    const u = (await sulfurApi<{ setUniverseTerritory: { name: string; territory: Territory } }>(ctx, `mutation($u: String!, $i: UniverseTerritoryInput!, $r: ID!) { setUniverseTerritory(universe: $u, input: $i, requestId: $r) { name territory ${TERRITORY} } }`, { u: i.universe, i: { territory }, r: uuidv7(ctx.now()) })).setUniverseTerritory;
+    const u = (await callApi<{ setUniverseTerritory: { name: string; territory: Territory } }>(ctx, `mutation($u: String!, $i: UniverseTerritoryInput!, $r: ID!) { setUniverseTerritory(universe: $u, input: $i, requestId: $r) { name territory ${TERRITORY} } }`, { u: i.universe, i: { territory }, r: uuidv7(ctx.now()) })).setUniverseTerritory;
     return { universe: u?.name ?? i.universe, territory: u?.territory ?? null };
   },
   text: territoryText, quiet: (r) => r.territory?.id ?? undefined,
@@ -150,7 +150,7 @@ export const territoryRemove: Command<{ universe: string }, TerritoryAnswer> = {
   examples: ['breakrocks universes territory remove %paris'],
   input: object({ universe: str('The universe (%name)') }, ['universe']), output: territoryOutput, args: { positionals: ['universe'] },
   run: async (ctx, { universe }) => {
-    const u = (await sulfurApi<{ setUniverseTerritory: { name: string; territory: Territory } }>(ctx, `mutation($u: String!, $r: ID!) { setUniverseTerritory(universe: $u, input: { clear: true }, requestId: $r) { name territory ${TERRITORY} } }`, { u: universe, r: uuidv7(ctx.now()) })).setUniverseTerritory;
+    const u = (await callApi<{ setUniverseTerritory: { name: string; territory: Territory } }>(ctx, `mutation($u: String!, $r: ID!) { setUniverseTerritory(universe: $u, input: { clear: true }, requestId: $r) { name territory ${TERRITORY} } }`, { u: universe, r: uuidv7(ctx.now()) })).setUniverseTerritory;
     return { universe: u?.name ?? universe, territory: u?.territory ?? null };
   },
   text: territoryText,
@@ -182,7 +182,7 @@ export const placesSearch: Command<{ query: string; bounds: string; language?: s
   examples: ['breakrocks map places search Paris --bounds 48.81,2.22,48.90,2.47', 'breakrocks map places search "Buttes-Chaumont" --bounds 48.81,2.22,48.90,2.47 --language fr --json'],
   input: object({ query: str('What to search'), bounds: str('The area shown: <south>,<west>,<north>,<east>'), language: str('The language of the names (fr, en…)', { default: 'en' }), limit: int('How many at most', { minimum: 1, maximum: 10 }) }, ['query', 'bounds']),
   output: outputSchema('[PlaceMatch!]!', 1), args: { positionals: ['query'] },
-  run: async (ctx, i) => (await sulfurApi<{ places: PlaceMatch[] }>(ctx, `query($q: String!, $b: BoundsInput!, $l: String!, $n: Int) { places(query: $q, bounds: $b, language: $l, limit: $n) ${selection('PlaceMatch', 1)} }`, { q: i.query, b: boundsOf(i.bounds), l: i.language ?? 'en', n: i.limit ?? null })).places,
+  run: async (ctx, i) => (await callApi<{ places: PlaceMatch[] }>(ctx, `query($q: String!, $b: BoundsInput!, $l: String!, $n: Int) { places(query: $q, bounds: $b, language: $l, limit: $n) ${selection('PlaceMatch', 1)} }`, { q: i.query, b: boundsOf(i.bounds), l: i.language ?? 'en', n: i.limit ?? null })).places,
   text: (r) => (r.length ? r.map((p) => `${p.name}${p.kind ? ` (${p.kind})` : ''}${p.id ? ` [${p.id}]` : ''}  ${p.point.lat},${p.point.lon}${p.address ? `\n  ${p.address}` : ''}\n  universes: ${p.universes.length ? p.universes.join(', ') : '-'}`).join('\n') : '(no place)'),
   quiet: (r) => r[0]?.id ?? undefined,
 };
@@ -209,7 +209,7 @@ export const exploreArea: Command<{ cells?: string[]; boundary?: string }, unkno
       if (cells.length !== all.length) throw usageError('MAP_CELLS_INVALID', `The shape of ${i.boundary} is compacted to coarser map cells (a large boundary): give --cells of resolution 5`, { boundary: i.boundary });
       if (cells.length > MAX_AREA_CELLS) throw usageError('MAP_CELLS_INVALID', `The shape of ${i.boundary} meets ${cells.length} map cells; exploreUniverses takes ${MAX_AREA_CELLS} at most: give --cells`, { boundary: i.boundary, cells: cells.length });
     }
-    return (await sulfurApi<{ exploreUniverses: unknown }>(ctx, `query($c: [String!]!) { exploreUniverses(by: AREA, mapCells: $c) ${AREA_PAGE} }`, { c: cells })).exploreUniverses;
+    return (await callApi<{ exploreUniverses: unknown }>(ctx, `query($c: [String!]!) { exploreUniverses(by: AREA, mapCells: $c) ${AREA_PAGE} }`, { c: cells })).exploreUniverses;
   },
   text: (r) => {
     const page = r as { items?: { universe: string; count?: number | null; residentCount?: number | null; territory?: Territory }[] } | null;

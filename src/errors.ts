@@ -30,7 +30,7 @@ export const usageError = (code: string, message: string, details: Record<string
 export const cliRefusal = (code: string, message: string, details: Record<string, unknown> = {}) => new CliError(code, message, EXIT.REFUSED, details);
 export const platformRefusal = (code: string, message: string, details: Record<string, unknown> = {}) => new CliError(code, message, EXIT.REFUSED, details, 'platform');
 /** A command the CLI keeps whose service the server does not serve yet, or the CLI does not reach yet: NOT_AVAILABLE (exit 1). */
-export const commandNotAvailable = (command: string, why: string) => cliRefusal('NOT_AVAILABLE', `"breakrocks ${command}" is not available yet: ${why}`, { command, backend: 'sulfur' });
+export const commandNotAvailable = (command: string, why: string) => cliRefusal('NOT_AVAILABLE', `"breakrocks ${command}" is not available yet: ${why}`, { command, backend: 'api' });
 export const networkError = (code: string, message: string, details: Record<string, unknown> = {}, source: ErrorSource = 'cli') => new CliError(code, message, EXIT.NETWORK, details, source);
 
 /** The sentence of a platform code the API answers without one (its message empty or the code itself). */

@@ -5,8 +5,8 @@ import { Context, NO_FLAGS } from '../src/context.js';
 import { selection } from '../src/api/graphql.js';
 import { durationText, progressInMinutes, voteProgress, voteRefusalSentence } from '../src/vote-requirement.js';
 import { CliError } from '../src/errors.js';
-import { sulfurGraphql } from '../src/sulfur/http.js';
-import { harness, last, sulfurSession } from './helpers.js';
+import { apiGraphql } from '../src/api/http.js';
+import { harness, last, apiSession } from './helpers.js';
 
 describe('the vote requirement as a person reads it', () => {
   it('shows the requirement in the largest unit that keeps it whole', () => {
@@ -56,7 +56,7 @@ describe('the refusals of the vote requirement', () => {
   };
   it('extensions.reason and extensions.errorInfo', async () => {
     const h = harness({ fetch: async () => Response.json({ errors: [{ message: 'a resident votes here 1440 minutes after joining', extensions: { code: 'REFUSED', reason: 'VOTE_JOINED_TOO_RECENTLY', errorInfo: { days: 1, minutes: 1440, at } } }] }) });
-    const e = await refusal(() => sulfurGraphql(new Context(h.io, NO_FLAGS), 'https://eu.api.test', 't', 'mutation { lendVotes(universe: "%friends", accountId: "eu_b") { holds } }'));
+    const e = await refusal(() => apiGraphql(new Context(h.io, NO_FLAGS), 'https://eu.api.test', 't', 'mutation { lendVotes(universe: "%friends", accountId: "eu_b") { holds } }'));
     expect(e.message).toBe(`You can vote here from ${at}: 1 day since joining is required`);
     expect(e.toJSON()).toMatchObject({ error: { code: 'VOTE_JOINED_TOO_RECENTLY', kind: 'REFUSED', errorInfo: { days: 1, minutes: 1440, at } } });
   });
@@ -75,10 +75,10 @@ describe('universes residences', () => {
   });
   const run = async (item: Record<string, unknown>, ...argv: string[]) => {
     const h = harness({
-      env: { BREAKROCKS_SULFUR_URL: 'https://api.test' },
+      env: { BREAKROCKS_CELL_URL: 'https://api.test' },
       fetch: async () => Response.json({ data: { myPresences: { items: [item], next: null } } }),
     });
-    sulfurSession(h.io, 'agent');
+    apiSession(h.io, 'agent');
     expect(await h.run('universes', 'residences', ...argv)).toBe(0);
     return h;
   };

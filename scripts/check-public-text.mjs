@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fails when a tracked file carries a reference that stays out of this public repository (scripts/public-text.mjs
-// PATTERNS: the ids of internal notes, the code names of the former backend and of the server, private checkout paths,
+// PATTERNS: the ids of internal notes, the release code names, private checkout paths,
 // AWS account ids). Run by npm run lint, so in CI. A justified exception goes in scripts/public-text-allowlist.txt, one per
 // line: `<path> :: <text matched, or * for the whole file> :: <reason>`.
 // Usage: node scripts/check-public-text.mjs

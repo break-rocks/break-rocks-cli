@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { instantOf } from '../src/commands/read.js';
 import { splitCommand } from '../src/watch.js';
-import { harness, last, sulfurSession, sulfurError } from './helpers.js';
+import { harness, last, apiSession, apiError } from './helpers.js';
 
 type Call = { field: string; variables: Record<string, unknown>; query: string };
 type Handler = (variables: Record<string, unknown>, n: number) => unknown;
@@ -18,7 +18,7 @@ function scripted(handlers: Record<string, Handler>, extra: Parameters<typeof ha
   const counts: Record<string, number> = {};
   const h = harness({
     ...extra,
-    env: { BREAKROCKS_SULFUR_URL: 'https://api.test', ...extra.env },
+    env: { BREAKROCKS_CELL_URL: 'https://api.test', ...extra.env },
     fetch: async (url, init) => {
       if (String(url).startsWith('https://s3.test/')) {
         const form = init!.body as FormData;
@@ -33,11 +33,11 @@ function scripted(handlers: Record<string, Handler>, extra: Parameters<typeof ha
       calls.push({ field, variables, query });
       counts[field] = (counts[field] ?? 0) + 1;
       const handler = handlers[field];
-      if (!handler) return Response.json({ data: null, errors: [sulfurError({ errorType: 'NO_HANDLER', message: field })] });
-      try { return Response.json({ data: { [field]: handler(variables, counts[field]) } }); } catch (e) { return Response.json({ data: null, errors: [sulfurError({ errorType: (e as Error).message, message: 'refused' })] }); }
+      if (!handler) return Response.json({ data: null, errors: [apiError({ errorType: 'NO_HANDLER', message: field })] });
+      try { return Response.json({ data: { [field]: handler(variables, counts[field]) } }); } catch (e) { return Response.json({ data: null, errors: [apiError({ errorType: (e as Error).message, message: 'refused' })] }); }
     },
   });
-  sulfurSession(h.io, 'agent');
+  apiSession(h.io, 'agent');
   return { h, calls, uploads };
 }
 const png = (w: number, h: number) => { const b = Buffer.alloc(64); Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13]).copy(b); b.write('IHDR', 12, 'ascii'); b.writeUInt32BE(w, 16); b.writeUInt32BE(h, 20); return b; };
@@ -249,7 +249,7 @@ describe('messages', () => {
       const { query, variables } = JSON.parse(String(init.body));
       calls.push({ field: query.includes('accountByHandle') ? 'accountByHandle' : 'createGroupChat', variables, query });
       if (query.includes('accountByHandle')) return Response.json({ data: { accountByHandle: { id: `eu-${variables.h}` } } });
-      return Response.json({ data: { createGroupChat: { id: 'g1', name: 'relais', memberCount: 1 } }, errors: [sulfurError({ errorType: 'GROUP_INVITATIONS_REFUSED', message: 'x', partial: true, errorInfo: { refused: [{ accountId: 'eu-bob', code: 'NOT_CONNECTED' }] } })] });
+      return Response.json({ data: { createGroupChat: { id: 'g1', name: 'relais', memberCount: 1 } }, errors: [apiError({ errorType: 'GROUP_INVITATIONS_REFUSED', message: 'x', partial: true, errorInfo: { refused: [{ accountId: 'eu-bob', code: 'NOT_CONNECTED' }] } })] });
     }) as typeof fetch;
     expect(await h.run('groups', 'create', 'relais', '@alice', '@bob', '--json')).toBe(0);
     expect(last(h)).toEqual({ group: { id: 'g1', name: 'relais', memberCount: 1 }, refused: [{ accountId: 'eu-bob', code: 'NOT_CONNECTED' }] });

@@ -8,7 +8,7 @@ import { selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
 import { platformRefusal, usageError } from '../errors.js';
 import { str } from '../schema.js';
-import { readSulfurSession, sulfurApi } from '../sulfur/session.js';
+import { readApiSession, callApi } from '../api/session.js';
 import { instantOf } from './read.js';
 import { discussionTarget, doneText, listText, oneDiscussion, pageText, pointOf } from './shared.js';
 
@@ -134,11 +134,11 @@ export const messagesUnsilence = silence(false);
 async function discussionIdOfTarget(ctx: Context, i: Record<string, unknown>): Promise<string> {
   if (typeof i.group === 'string' && i.group) return i.group;
   if (typeof i.with === 'string' && i.with) {
-    const me = readSulfurSession(ctx)?.accountId;
+    const me = readApiSession(ctx)?.accountId;
     if (!me) throw platformRefusal('SIGN_IN_REQUIRED', 'Not signed in on the server');
     return ['dm', ...[me, await accountIdOf(ctx, i.with)].sort()].join('.');
   }
-  const d = (await sulfurApi<{ universeDiscussion: { id: string } | null }>(ctx, 'query($a: String) { universeDiscussion(address: $a) { id } }', { a: i.channel })).universeDiscussion;
+  const d = (await callApi<{ universeDiscussion: { id: string } | null }>(ctx, 'query($a: String) { universeDiscussion(address: $a) { id } }', { a: i.channel })).universeDiscussion;
   if (!d) throw platformRefusal('CHANNEL_NOT_FOUND', `No universe discussion ${String(i.channel)}`);
   return d.id;
 }

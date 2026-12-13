@@ -14,7 +14,6 @@ import { renderText, selectFields } from './render.js';
 import { parseCommandLine } from './schema.js';
 import { VERSION } from './version.js';
 import { applyNetwork, redactText } from './network.js';
-import { checkBackend } from './backend.js';
 import { colourEnabled, highlight, paintErr, setColour, truecolorEnabled } from './colour.js';
 
 /** The global options out of [argv] (anywhere before "--"), and the tokens left in order. */
@@ -42,7 +41,7 @@ export function parseGlobals(argv: readonly string[]): { flags: GlobalFlags; tok
       case '--profile': flags.profile = value(); break;
       case '--proxy': flags.proxy = value(); break;
       case '--ca-file': flags.caFile = value(); break;
-      case '--backend': flags.backend = checkBackend(value(), '--backend'); break;
+      case '--backend': flags.backend = value(); break; // checked by the context (src/backend.ts)
       // --agent before the command is the global one (its value is not the command); after it,
       // takeAgentFlag decides (a command may have an option "agent" of its own).
       case '--agent': if (tokens.some((x) => !x.startsWith('-'))) { tokens.push(t); if (inline === undefined && argv[i + 1] !== undefined) tokens.push(argv[++i]); } else flags.agent = value(); break;

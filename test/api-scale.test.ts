@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Context, NO_FLAGS } from '../src/context.js';
 import { refusalText } from '../src/errors.js';
-import { saveSulfurSession, type SulfurSession } from '../src/sulfur/session.js';
+import { saveApiSession, type ApiSession } from '../src/api/session.js';
 import { harness, last } from './helpers.js';
 
-const HUMAN: SulfurSession = { backend: 'sulfur', env: 'dev', cell: 'eu', accountId: 'eu_a', handle: 'ada', kind: 'untrusted', method: 'email', signedInAt: '2026-10-23T10:00:00.000Z', accessExpiresAt: '2026-10-23T11:00:00.000Z', storage: 'file', access: 'at' } as SulfurSession;
+const HUMAN: ApiSession = { backend: 'api', env: 'dev', cell: 'eu', accountId: 'eu_a', handle: 'ada', kind: 'untrusted', method: 'email', signedInAt: '2026-10-23T10:00:00.000Z', accessExpiresAt: '2026-10-23T11:00:00.000Z', storage: 'file', access: 'at' } as ApiSession;
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
 type Sent = { query: string; variables: Record<string, unknown> };
@@ -26,10 +26,10 @@ function cell(answer: (query: string, variables: Record<string, any>, n: number)
     const data = answer(body.query, body.variables, sent.length);
     return data instanceof Response ? data : Response.json({ data });
   }) as typeof globalThis.fetch;
-  const h = harness({ fetch, env: { BREAKROCKS_SULFUR_URL: 'https://sulfur.test', BREAKROCKS_BACKEND: 'sulfur' } });
+  const h = harness({ fetch, env: { BREAKROCKS_CELL_URL: 'https://server.test' } });
   const ctx = new Context(h.io, NO_FLAGS);
   ctx.saveProfile({ env: 'dev', kind: 'human' } as never);
-  saveSulfurSession(ctx, HUMAN);
+  saveApiSession(ctx, HUMAN);
   return { h, sent };
 }
 const refused = (reason: string, code = 'REFUSED', errorInfo?: unknown, message = reason) => Response.json({ errors: [{ message, extensions: { code, reason, ...(errorInfo ? { errorInfo } : {}) } }] });

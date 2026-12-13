@@ -9,16 +9,16 @@ import type { Context } from '../context.js';
 import type { Environment } from '../config.js';
 import { CliError, EXIT, cliRefusal, platformRefusal } from '../errors.js';
 import { openInBrowser } from '../open-browser.js';
-import { authRefusal, SULFUR_DEFAULT_CELL, SULFUR_SITES, sulfurBase, sulfurPost } from './http.js';
+import { authRefusal, DEFAULT_CELL, API_SITES, apiBase, apiPost } from './http.js';
 import { finish } from './auth.js';
-import { CLIENT_ID, type SulfurSession } from './session.js';
+import { CLIENT_ID, type ApiSession } from './session.js';
 
 export const CALLBACK_PATH = '/cb';
 export const BROWSER_SECONDS = 300;
 const CODE = /^[A-Za-z0-9._~-]{16,512}$/;
 
 /** The web site of the environment (BREAKROCKS_WEB_URL replaces it, a preview for instance). */
-export const sulfurWebOrigin = (ctx: Context, env: Environment) => new URL(ctx.env.BREAKROCKS_WEB_URL?.trim() || `https://${SULFUR_SITES[env]}`).origin;
+export const apiWebOrigin = (ctx: Context, env: Environment) => new URL(ctx.env.BREAKROCKS_WEB_URL?.trim() || `https://${API_SITES[env]}`).origin;
 
 /** The page that confirms the connection: /cli/login?port=&state=&challenge=. */
 export function browserLoginUrl(origin: string, port: number, state: string, challenge: string): string {
@@ -104,19 +104,19 @@ export function browserSecrets(random: (n: number) => Buffer = randomBytes) {
 }
 
 /** The browser sign-in: the page opened (or its address written), the code received, exchanged, the session saved. */
-export async function browserSignIn(ctx: Context, env: Environment, options: { cell?: string; open?: boolean; timeoutSeconds?: number; port?: number } = {}): Promise<SulfurSession> {
-  const cell = options.cell ?? SULFUR_DEFAULT_CELL;
+export async function browserSignIn(ctx: Context, env: Environment, options: { cell?: string; open?: boolean; timeoutSeconds?: number; port?: number } = {}): Promise<ApiSession> {
+  const cell = options.cell ?? DEFAULT_CELL;
   const { state, verifier, challenge } = browserSecrets();
   const server = await loopbackServer({ state, port: options.port, timeoutMs: (options.timeoutSeconds ?? BROWSER_SECONDS) * 1000 });
   let code: string;
   try {
-    const url = browserLoginUrl(sulfurWebOrigin(ctx, env), server.port, state, challenge);
+    const url = browserLoginUrl(apiWebOrigin(ctx, env), server.port, state, challenge);
     ctx.notice(`To sign in, open this address in your browser: ${url}`);
     if (options.open !== false && !(await (ctx.io.openUrl ?? openInBrowser)(url))) ctx.notice('The browser could not be opened: open the address above, or use login --device.');
     ctx.progress('Waiting for the confirmation in the browser (Ctrl-C to cancel)');
     code = (await server.result).code;
   } finally { server.close(); }
-  const tokens = await sulfurPost(ctx, sulfurBase(ctx, env, cell), '/oauth/token', { grant_type: 'authorization_code', client_id: CLIENT_ID, code, code_verifier: verifier, redirect_uri: server.redirectUri }, { form: true });
+  const tokens = await apiPost(ctx, apiBase(ctx, env, cell), '/oauth/token', { grant_type: 'authorization_code', client_id: CLIENT_ID, code, code_verifier: verifier, redirect_uri: server.redirectUri }, { form: true });
   if (tokens.status !== 200) throw authRefusal(tokens, 'The browser sign-in');
   return finish(ctx, env, cell, tokens.json, 'browser');
 }

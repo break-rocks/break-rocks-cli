@@ -17,11 +17,11 @@ import { uuidv7 } from '../ids.js';
 import { describeTerritory } from './geo.js';
 import { WATCH_PROPERTIES, watchItems, type LiveSource, type WatchInput } from '../watch.js';
 import { localPath } from '../local-files.js';
-import { sulfurApi } from '../sulfur/session.js';
+import { callApi } from '../api/session.js';
 
 /** The Event API channels of a reading, from watch (its lease: 10 minutes, renewed by --watch): an address, or a channel of a private universe. */
 export const liveOf = (ctx: Context, target: { address?: string | null; channel?: string }, types: string[], match: (e: Record<string, unknown>) => boolean = () => true): LiveSource => ({
-  channels: async () => ((await sulfurApi<{ watch: { eventChannels: { eventChannel: string }[] } | null }>(ctx, 'mutation($a: String, $c: String) { watch(address: $a, channel: $c) { eventChannels { eventChannel shard } until } }', { a: target.address ?? null, c: target.channel ?? null })).watch?.eventChannels ?? []).map((c) => c.eventChannel),
+  channels: async () => ((await callApi<{ watch: { eventChannels: { eventChannel: string }[] } | null }>(ctx, 'mutation($a: String, $c: String) { watch(address: $a, channel: $c) { eventChannels { eventChannel shard } until } }', { a: target.address ?? null, c: target.channel ?? null })).watch?.eventChannels ?? []).map((c) => c.eventChannel),
   matches: (e) => types.includes(e.type) && match(e),
 });
 /** The channel of the account: /users/<account id>. */
@@ -88,7 +88,7 @@ export const postsList: Command<ListInput, unknown> = {
   }, ['address']),
   output: postsOutput, args: { positionals: ['address'] },
   run: async (ctx, input) => {
-    const read = async (after: string | null) => (await sulfurApi<{ posts: Page<Post> }>(ctx, `query($a: String!, $after: String, $f: PostsFilter, $l: Int) { posts(address: $a, after: $after, filter: $f, limit: $l) ${PAGE_OF_POSTS} }`, { a: input.address, after, f: input.filter ?? null, l: input.limit ?? null })).posts;
+    const read = async (after: string | null) => (await callApi<{ posts: Page<Post> }>(ctx, `query($a: String!, $after: String, $f: PostsFilter, $l: Int) { posts(address: $a, after: $after, filter: $f, limit: $l) ${PAGE_OF_POSTS} }`, { a: input.address, after, f: input.filter ?? null, l: input.limit ?? null })).posts;
     if (input.watch) return watchItems(ctx, input, async () => (await readPosts(ctx, read, { ...input, after: undefined, all: false })).items, (p) => p.id, liveOf(ctx, { address: input.address }, ['posts.new']));
     return readPosts(ctx, read, input);
   },
@@ -119,7 +119,7 @@ export const postsShow: Command<{ id: string; thread?: boolean; reposts?: boolea
     const parts = [`post(id: $id) ${POST}`];
     if (thread || replies) parts.push(`thread(postId: $id) { root { id } items ${POST} next }`);
     if (reposts) parts.push(`reposts(postId: $id) ${PAGE_OF_POSTS}`);
-    return sulfurApi(ctx, `query($id: ID!) { ${parts.join(' ')} }`, { id });
+    return callApi(ctx, `query($id: ID!) { ${parts.join(' ')} }`, { id });
   },
   // The plain text of every field, then the line of the media license of its video, as shown under it.
   text: (r) => { const line = mediaLicenseOf((r as { post?: Post | null }).post); return [renderText(r), ...(line ? [`media license: ${line}`] : [])].join('\n'); },
@@ -141,16 +141,16 @@ export const feed: Command<FeedInput, unknown> = {
   run: async (ctx, input) => {
     if (input.new) {
       const since = new Date(instantOf(input.since ?? '1h', ctx.now())).toISOString();
-      return (await sulfurApi<{ newPosts: unknown }>(ctx, 'query($a: String, $s: AWSDateTime) { newPosts(address: $a, since: $s) { count authors { id handle displayName kind } } }', { a: input.address ?? null, s: since })).newPosts;
+      return (await callApi<{ newPosts: unknown }>(ctx, 'query($a: String, $s: AWSDateTime) { newPosts(address: $a, since: $s) { count authors { id handle displayName kind } } }', { a: input.address ?? null, s: since })).newPosts;
     }
     // The clips of an address are its posts filtered CLIPS; the account's are the sequence of For You, its items' posts.
     const clipsOf = async (after: string | null): Promise<Page<Post>> => {
-      if (input.address) return (await sulfurApi<{ posts: Page<Post> }>(ctx, `query($a: String!, $after: String, $l: Int) { posts(address: $a, filter: CLIPS, after: $after, limit: $l) ${PAGE_OF_POSTS} }`, { a: input.address, after, l: input.limit ?? null })).posts;
-      const page = (await sulfurApi<{ clipFeedSequence: { items: { post: Post }[]; next: string | null } }>(ctx, `query($after: String, $l: Int) { clipFeedSequence(after: $after, limit: $l) { items { post ${POST} } next } }`, { after, l: input.limit ?? null })).clipFeedSequence;
+      if (input.address) return (await callApi<{ posts: Page<Post> }>(ctx, `query($a: String!, $after: String, $l: Int) { posts(address: $a, filter: CLIPS, after: $after, limit: $l) ${PAGE_OF_POSTS} }`, { a: input.address, after, l: input.limit ?? null })).posts;
+      const page = (await callApi<{ clipFeedSequence: { items: { post: Post }[]; next: string | null } }>(ctx, `query($after: String, $l: Int) { clipFeedSequence(after: $after, limit: $l) { items { post ${POST} } next } }`, { after, l: input.limit ?? null })).clipFeedSequence;
       return { items: page.items.map((i) => i.post), next: page.next };
     };
     const read = input.clips ? clipsOf
-      : async (after: string | null) => (await sulfurApi<{ timeline: Page<Post> }>(ctx, `query($after: String) { timeline(after: $after) ${PAGE_OF_POSTS} }`, { after })).timeline;
+      : async (after: string | null) => (await callApi<{ timeline: Page<Post> }>(ctx, `query($after: String) { timeline(after: $after) ${PAGE_OF_POSTS} }`, { after })).timeline;
     if (input.watch) return watchItems(ctx, input, async () => (await read(null)).items, (p) => p.id, input.clips ? liveOf(ctx, { address: input.address ?? null }, ['posts.new']) : liveOf(ctx, {}, ['timeline.new']));
     return readPosts(ctx, read, input);
   },
@@ -174,14 +174,14 @@ export const universesShow: Command<{ universe: string; members?: boolean }, Uni
   output: openObject({ universe: outputSchema('Universe', 2), theme: outputSchema('Theme', 2), governance: outputSchema('UniverseGovernance', 1), members: outputSchema('UniverseMemberPage', 1) }),
   args: { positionals: ['universe'] },
   run: async (ctx, { universe, members }) => {
-    const data = await sulfurApi<{ universe: Record<string, unknown> & { themeRef?: { universe: string; name: string } } }>(ctx, `query($n: String!) { universe(name: $n) ${UNIVERSE} }`, { n: universe });
+    const data = await callApi<{ universe: Record<string, unknown> & { themeRef?: { universe: string; name: string } } }>(ctx, `query($n: String!) { universe(name: $n) ${UNIVERSE} }`, { n: universe });
     if (!data.universe) throw usageError('UNIVERSE_NOT_FOUND', `No universe ${universe}`, { universe });
     const out: UniverseShow = { universe: data.universe };
     const ref = data.universe.themeRef;
     const tasks: Promise<void>[] = [];
-    if (ref) tasks.push(sulfurApi<{ theme: unknown }>(ctx, `query($u: String!, $n: String!, $in: String) { theme(universe: $u, name: $n, appliedIn: $in) ${selection('Theme', 2)} }`, { u: ref.universe, n: ref.name, in: universe }).then((r) => { out.theme = r.theme; }).catch((e) => { out.theme = { error: (e as { code?: string }).code }; }));
-    tasks.push(sulfurApi<{ universeGovernance: unknown }>(ctx, `query($u: String!) { universeGovernance(universe: $u) ${selection('UniverseGovernance', 1)} }`, { u: universe }).then((r) => { out.governance = r.universeGovernance; }).catch((e) => { out.governance = { error: (e as { code?: string }).code }; }));
-    if (members) tasks.push(sulfurApi<{ universeMembers: unknown }>(ctx, `query($u: String!) { universeMembers(universe: $u) ${selection('UniverseMemberPage', 1)} }`, { u: universe }).then((r) => { out.members = r.universeMembers; }));
+    if (ref) tasks.push(callApi<{ theme: unknown }>(ctx, `query($u: String!, $n: String!, $in: String) { theme(universe: $u, name: $n, appliedIn: $in) ${selection('Theme', 2)} }`, { u: ref.universe, n: ref.name, in: universe }).then((r) => { out.theme = r.theme; }).catch((e) => { out.theme = { error: (e as { code?: string }).code }; }));
+    tasks.push(callApi<{ universeGovernance: unknown }>(ctx, `query($u: String!) { universeGovernance(universe: $u) ${selection('UniverseGovernance', 1)} }`, { u: universe }).then((r) => { out.governance = r.universeGovernance; }).catch((e) => { out.governance = { error: (e as { code?: string }).code }; }));
+    if (members) tasks.push(callApi<{ universeMembers: unknown }>(ctx, `query($u: String!) { universeMembers(universe: $u) ${selection('UniverseMemberPage', 1)} }`, { u: universe }).then((r) => { out.members = r.universeMembers; }));
     await Promise.all(tasks);
     return out;
   },
@@ -235,14 +235,14 @@ export const universesList: Command<{ field?: string; language?: string; recent?
   output: { description: 'The list asked: an Explore page (items, next), or the recent universes' },
   run: async (ctx, i) => {
     if ([i.field, i.language, i.recent, i.active, i.new, i.closeToLevel, i.whereFollowed, i.mine].filter(Boolean).length > 1) throw usageError('INVALID_INPUT', 'One list at a time');
-    const explore = async (by: string, vars: { field?: string; language?: string } = {}) => (await sulfurApi<Record<string, unknown>>(ctx, `query($by: ExploreBy!, $f: UniverseField, $l: String) { exploreUniverses(by: $by, field: $f, language: $l) ${EXPLORE_PAGE} }`, { by, f: vars.field ?? null, l: vars.language ?? null })).exploreUniverses;
+    const explore = async (by: string, vars: { field?: string; language?: string } = {}) => (await callApi<Record<string, unknown>>(ctx, `query($by: ExploreBy!, $f: UniverseField, $l: String) { exploreUniverses(by: $by, field: $f, language: $l) ${EXPLORE_PAGE} }`, { by, f: vars.field ?? null, l: vars.language ?? null })).exploreUniverses;
     if (i.field) return explore('FIELD', { field: i.field });
     if (i.language) return explore('LANGUAGE', { language: i.language });
-    if (i.recent) return (await sulfurApi<Record<string, unknown>>(ctx, `{ recentUniverses ${selection('SubUniverse', 1)} }`)).recentUniverses;
+    if (i.recent) return (await callApi<Record<string, unknown>>(ctx, `{ recentUniverses ${selection('SubUniverse', 1)} }`)).recentUniverses;
     if (i.new) return explore('NEW');
     if (i.closeToLevel) return explore('CLOSE_TO_LEVEL');
     if (i.whereFollowed) return explore('WHERE_FOLLOWED_ACCOUNTS_POST');
-    if (i.mine) return (await sulfurApi<Record<string, unknown>>(ctx, `{ myUniverses ${selection('MyUniversePage', 2)} }`)).myUniverses;
+    if (i.mine) return (await callApi<Record<string, unknown>>(ctx, `{ myUniverses ${selection('MyUniversePage', 2)} }`)).myUniverses;
     return explore('ACTIVE');
   },
 };
@@ -263,12 +263,12 @@ export const explore: Command<{ trending?: boolean; forYou?: boolean; happening?
   }),
   output: { description: 'The answer asked (an Explore page)' },
   run: async (ctx, i) => {
-    if (i.trending) return (await sulfurApi<Record<string, unknown>>(ctx, `{ trendingTags ${selection('TrendingTagPage', 2)} }`)).trendingTags;
-    if (i.forYou) return (await sulfurApi<Record<string, unknown>>(ctx, `query($k: RecommendationKind!, $l: String!) { recommendations(kind: $k, language: $l) ${selection('RecommendationPage', 2)} }`, { k: i.kind ?? 'POSTS', l: i.language ?? 'en' })).recommendations;
-    if (i.happening) return (await sulfurApi<Record<string, unknown>>(ctx, `query($u: String!) { timeColumn(universe: $u) ${selection('TimeColumn', 2)} }`, { u: i.happening })).timeColumn;
-    if (i.accounts) return (await sulfurApi<Record<string, unknown>>(ctx, `{ accountsToFollow ${selection('AccountToFollowPage', 2)} }`)).accountsToFollow;
-    if (i.suggestions !== undefined) return (await sulfurApi<Record<string, unknown>>(ctx, `query($t: String!) { suggestions(text: $t) ${selection('Suggestion', 1)} }`, { t: i.suggestions })).suggestions;
-    return (await sulfurApi<Record<string, unknown>>(ctx, `{ suggestedPosts ${PAGE_OF_POSTS} }`)).suggestedPosts;
+    if (i.trending) return (await callApi<Record<string, unknown>>(ctx, `{ trendingTags ${selection('TrendingTagPage', 2)} }`)).trendingTags;
+    if (i.forYou) return (await callApi<Record<string, unknown>>(ctx, `query($k: RecommendationKind!, $l: String!) { recommendations(kind: $k, language: $l) ${selection('RecommendationPage', 2)} }`, { k: i.kind ?? 'POSTS', l: i.language ?? 'en' })).recommendations;
+    if (i.happening) return (await callApi<Record<string, unknown>>(ctx, `query($u: String!) { timeColumn(universe: $u) ${selection('TimeColumn', 2)} }`, { u: i.happening })).timeColumn;
+    if (i.accounts) return (await callApi<Record<string, unknown>>(ctx, `{ accountsToFollow ${selection('AccountToFollowPage', 2)} }`)).accountsToFollow;
+    if (i.suggestions !== undefined) return (await callApi<Record<string, unknown>>(ctx, `query($t: String!) { suggestions(text: $t) ${selection('Suggestion', 1)} }`, { t: i.suggestions })).suggestions;
+    return (await callApi<Record<string, unknown>>(ctx, `{ suggestedPosts ${PAGE_OF_POSTS} }`)).suggestedPosts;
   },
 };
 
@@ -279,7 +279,7 @@ export const timeColumn: Command<{ universe: string; day?: string }, unknown> = 
   input: object({ universe: str('The universe (%name)'), day: str('Only the events of this day', { pattern: '^\\d{4}-\\d{2}-\\d{2}$' }) }, ['universe']),
   output: outputSchema('TimeColumn', 2), args: { positionals: ['universe'] },
   run: async (ctx, { universe, day }) => {
-    const r = (await sulfurApi<{ timeColumn: Record<string, unknown> & { events?: { startsAt?: string }[] } }>(ctx, `query($u: String!) { timeColumn(universe: $u) ${selection('TimeColumn', 2)} }`, { u: universe })).timeColumn;
+    const r = (await callApi<{ timeColumn: Record<string, unknown> & { events?: { startsAt?: string }[] } }>(ctx, `query($u: String!) { timeColumn(universe: $u) ${selection('TimeColumn', 2)} }`, { u: universe })).timeColumn;
     if (day && r?.events) r.events = r.events.filter((e) => (e.startsAt ?? '').slice(0, 10) === day);
     return r;
   },
@@ -290,7 +290,7 @@ export const live: Command<{ universe: string } & WatchInput, unknown> = {
   examples: ['breakrocks universes live %france', 'breakrocks universes live %france --watch --jsonl --interval 20'],
   input: object({ universe: str('The universe (%name)'), ...WATCH_PROPERTIES }, ['universe']), output: outputSchema('LiveLine', 2), args: { positionals: ['universe'] },
   run: async (ctx, input) => {
-    const read = async () => (await sulfurApi<{ liveLine: unknown }>(ctx, `query($u: String!) { liveLine(universe: $u) ${selection('LiveLine', 2)} }`, { u: input.universe })).liveLine;
+    const read = async () => (await callApi<{ liveLine: unknown }>(ctx, `query($u: String!) { liveLine(universe: $u) ${selection('LiveLine', 2)} }`, { u: input.universe })).liveLine;
     if (input.watch) return watchItems(ctx, input, async () => [await read()], (l) => JSON.stringify(l));
     return read();
   },
@@ -302,8 +302,8 @@ export const accountsShow: Command<{ account: string }, unknown> = {
   input: object({ account: str('The account: @handle or its id') }, ['account']), output: outputSchema('Account', 1), args: { positionals: ['account'] },
   run: async (ctx, { account }) => {
     const r = account.startsWith('@')
-      ? (await sulfurApi<{ accountByHandle: unknown }>(ctx, `query($h: String!) { accountByHandle(handle: $h) ${ACCOUNT} }`, { h: account.slice(1) })).accountByHandle
-      : ((await sulfurApi<{ accounts: unknown[] }>(ctx, `query($ids: [ID!]!) { accounts(ids: $ids) ${ACCOUNT} }`, { ids: [account] })).accounts ?? [])[0];
+      ? (await callApi<{ accountByHandle: unknown }>(ctx, `query($h: String!) { accountByHandle(handle: $h) ${ACCOUNT} }`, { h: account.slice(1) })).accountByHandle
+      : ((await callApi<{ accounts: unknown[] }>(ctx, `query($ids: [ID!]!) { accounts(ids: $ids) ${ACCOUNT} }`, { ids: [account] })).accounts ?? [])[0];
     if (!r) throw usageError('ACCOUNT_NOT_FOUND', `No account ${account}`);
     return r;
   },
@@ -357,7 +357,7 @@ export const notifications: Command<{ unread?: boolean; markRead?: boolean; afte
   input: object({ unread: bool('Only the unread ones'), markRead: bool('Mark the ones listed as read'), after: str('The cursor of the next page'), all: bool('Follow the pages'), max: int('Pages at most with --all', { minimum: 1, maximum: 100, default: 10 }), ...WATCH_PROPERTIES }),
   output: openObject({ items: list('Notifications', outputSchema('Notification', 1)), next: { type: ['string', 'null'] }, unread: int('Unread'), marked: int('Marked as read') }),
   run: async (ctx, input) => {
-    const read = async (after: string | null) => (await sulfurApi<{ notifications: Page<Notification> & { unread: number } }>(ctx, `query($after: String) { notifications(after: $after) ${NOTIFICATION_PAGE} }`, { after })).notifications;
+    const read = async (after: string | null) => (await callApi<{ notifications: Page<Notification> & { unread: number } }>(ctx, `query($after: String) { notifications(after: $after) ${NOTIFICATION_PAGE} }`, { after })).notifications;
     if (input.watch) return watchItems(ctx, input, async () => (await read(null)).items.filter((n) => !input.unread || !n.read), (n) => `${n.id}@${n.updatedAt}`, accountChannel(['notification']));
     const items: Notification[] = [];
     let next: string | null = input.after ?? null, unread = 0;
@@ -368,7 +368,7 @@ export const notifications: Command<{ unread?: boolean; markRead?: boolean; afte
     }
     const shown = input.unread ? items.filter((n) => !n.read) : items;
     let marked: number | undefined;
-    if (input.markRead && shown.some((n) => !n.read)) marked = (await sulfurApi<{ markRead: { notificationsMarked: number | null } | null }>(ctx, 'mutation($t: ReadTargetInput!, $r: ID!) { markRead(target: $t, requestId: $r) { notificationsMarked unreadNotifications } }', { t: { notificationIds: shown.filter((n) => !n.read).map((n) => n.id) }, r: uuidv7(ctx.now()) })).markRead?.notificationsMarked ?? 0;
+    if (input.markRead && shown.some((n) => !n.read)) marked = (await callApi<{ markRead: { notificationsMarked: number | null } | null }>(ctx, 'mutation($t: ReadTargetInput!, $r: ID!) { markRead(target: $t, requestId: $r) { notificationsMarked unreadNotifications } }', { t: { notificationIds: shown.filter((n) => !n.read).map((n) => n.id) }, r: uuidv7(ctx.now()) })).markRead?.notificationsMarked ?? 0;
     return { items: shown, next, unread, ...(marked !== undefined ? { marked } : {}) };
   },
   text: (r) => {
@@ -390,7 +390,7 @@ export const exportPosts: Command<{ universe: string; out: string; max?: number;
     const lines: string[] = [];
     let next: string | null = null, pages = 0;
     do {
-      const r: Page<Post> = (await sulfurApi<{ exportUniversePosts: Page<Post> }>(ctx, `query($u: String!, $after: String) { exportUniversePosts(universe: $u, after: $after) ${PAGE_OF_POSTS} }`, { u: universe, after: next })).exportUniversePosts;
+      const r: Page<Post> = (await callApi<{ exportUniversePosts: Page<Post> }>(ctx, `query($u: String!, $after: String) { exportUniversePosts(universe: $u, after: $after) ${PAGE_OF_POSTS} }`, { u: universe, after: next })).exportUniversePosts;
       pages++;
       for (const p of r.items) lines.push(JSON.stringify(p));
       next = r.next;
@@ -410,7 +410,7 @@ export const render: Command<{ id: string }, Rendered> = {
   output: openObject({ id: str('Post'), author: str('@handle'), universe: str('Where'), createdAt: str('When'), text: str('Its text (display)'), images: list('Images', openObject({ url: str('URL'), alt: { type: ['string', 'null'] } })), clip: { type: ['string', 'null'] }, license: { type: ['string', 'null'], description: 'The media license of its video (MediaLicense), null without one' }, attribution: { type: ['string', 'null'], description: 'The attribution of the media license' }, link: { type: ['string', 'null'] }, url: str('Its web address') }),
   args: { positionals: ['id'] },
   run: async (ctx, { id }) => {
-    const p = (await sulfurApi<{ post: Post | null }>(ctx, `query($id: ID!) { post(id: $id) ${POST} }`, { id })).post;
+    const p = (await callApi<{ post: Post | null }>(ctx, `query($id: ID!) { post(id: $id) ${POST} }`, { id })).post;
     if (!p) throw usageError('POST_NOT_FOUND', `No post ${id}`);
     return { id: p.id, author: `@${p.author.handle}`, universe: p.universe, createdAt: p.createdAt, text: p.display, images: p.images.map((i) => ({ url: i.url, alt: i.alt ?? null })), clip: p.clip?.url ?? null, license: p.clip?.license ?? p.longVideo?.license ?? null, attribution: (p.clip?.license ? p.clip.attribution : p.longVideo?.attribution) ?? null, link: p.link?.url ?? null, url: p.url, replies: p.replyCount, likes: p.likeCount, reposts: p.repostCount };
   },

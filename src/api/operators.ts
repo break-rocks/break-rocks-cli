@@ -10,7 +10,8 @@ import type { Environment } from '../config.js';
 import { CliError, EXIT, networkError, platformRefusal } from '../errors.js';
 import { apiRequest, type HttpAnswer } from '../transport.js';
 import { keyIdOf, IAT_BACKDATE_SECONDS } from './agent.js';
-import { sha256Hex, SULFUR_SITES, sulfurBase } from './http.js';
+import { sha256Hex, API_SITES, apiBase } from './http.js';
+import { envValue } from '../former-names.js';
 
 /** The life of a proof (the server takes 5 minutes at most). */
 export const PROOF_SECONDS = 120;
@@ -21,10 +22,10 @@ const b64url = (v: Buffer | string) => Buffer.from(v).toString('base64url');
 export const cellOfId = (id: string | undefined) => (id && /^[a-z]{2}_/.test(id) ? id.slice(0, 2) : undefined);
 
 /**
- * The base of the proofs' audience: the cell's API host on its domain, whatever host is reached (BREAKROCKS_SULFUR_URL);
- * BREAKROCKS_SULFUR_AUDIENCE replaces it (a sandbox whose server names another base).
+ * The base of the proofs' audience: the cell's API host on its domain, whatever host is reached (BREAKROCKS_CELL_URL);
+ * BREAKROCKS_API_AUDIENCE replaces it (a sandbox whose server names another base).
  */
-export const audienceBase = (ctx: Context, env: Environment, cell: string) => (ctx.env.BREAKROCKS_SULFUR_AUDIENCE?.trim() || `https://${cell}.api.${SULFUR_SITES[env]}`).replace(/\/+$/, '');
+export const audienceBase = (ctx: Context, env: Environment, cell: string) => (envValue(ctx, 'BREAKROCKS_API_AUDIENCE') || `https://${cell}.api.${API_SITES[env]}`).replace(/\/+$/, '');
 
 /** A proof signed with [key] for [issuer] and the route [path] (its claims beside: rk, npk, nrk). */
 export function proofOf(ctx: Context, key: KeyObject, issuer: string, audience: string, claims: Record<string, string> = {}): string {
@@ -43,7 +44,7 @@ export const publicPem = (key: KeyObject) => createPublicKey(key).export({ type:
 /** A POST to an operator route of the cell: its answer whatever its status, headers included (402, PAYMENT-RESPONSE). */
 export async function operatorsPost(ctx: Context, env: Environment, cell: string, path: string, body: Record<string, unknown>, headers: Record<string, string> = {}): Promise<HttpAnswer> {
   const text = JSON.stringify(body);
-  const res = await apiRequest(ctx, `${sulfurBase(ctx, env, cell)}${path}`, {
+  const res = await apiRequest(ctx, `${apiBase(ctx, env, cell)}${path}`, {
     method: 'POST', body: text,
     headers: { 'content-type': 'application/json', accept: 'application/json', 'x-amz-content-sha256': sha256Hex(text), ...headers },
   });

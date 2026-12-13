@@ -13,15 +13,15 @@ import type { Context } from '../context.js';
 import { readJson, writePrivate } from '../config.js';
 import { CliError, EXIT, networkError, platformRefusal, removedFileSentence, usageError } from '../errors.js';
 import { probeVideo } from '../mp4.js';
-import { sulfurApi } from './session.js';
+import { callApi } from './session.js';
 
 export const MULTIPART_ABOVE_BYTES = 500 * 1_000_000;
 export const PART_BYTES = 64 * 1024 * 1024;
 const PART_ATTEMPTS = 4;
 
-export type SulfurKind = 'image' | 'clip' | 'video' | 'document';
-export type SulfurDestination = 'post' | 'reply' | 'quote' | 'dm' | 'group' | 'channel' | 'universeImage' | 'universeBanner' | 'theme' | 'avatar' | 'eventCover' | 'pageImage' | 'playlist' | 'feat' | 'meme';
-export type SulfurFile = { path: string; name: string; type: string; bytes: number };
+export type ApiKind = 'image' | 'clip' | 'video' | 'document';
+export type ApiDestination = 'post' | 'reply' | 'quote' | 'dm' | 'group' | 'channel' | 'universeImage' | 'universeBanner' | 'theme' | 'avatar' | 'eventCover' | 'pageImage' | 'playlist' | 'feat' | 'meme';
+export type ApiFile = { path: string; name: string; type: string; bytes: number };
 type Grant = { mediaId: string; uploadId: string; form: { url: string; fields: string } | null; parts: { n: number; url: string }[] | null; expiresAt: string };
 type State = { version: 2; uploadId: string; mediaId: string; size: number; mtimeMs: number; partSha256: string[]; etags: Record<string, string>; expiresAt: string };
 
@@ -45,7 +45,7 @@ export function sha256Of(path: string, start = 0, length?: number): string {
 }
 
 /** The duration and orientation of a clip or a long video, read from its header (VIDEO_HEADER_UNREADABLE otherwise). */
-export function videoFacts(file: SulfurFile): { durationSec: number; orientation: 'h' | 'v' | 's' } {
+export function videoFacts(file: ApiFile): { durationSec: number; orientation: 'h' | 'v' | 's' } {
   const probe = file.type === 'video/webm' ? undefined : probeVideo(file.path);
   if (!probe) throw usageError('VIDEO_HEADER_UNREADABLE', `${file.name}: the server takes an MP4 or a MOV whose header gives its duration and its size (a WebM, or a fragmented file, is not taken)`, { path: file.path });
   return { durationSec: Math.round(probe.durationSec * 1000) / 1000, orientation: probe.orientation };
@@ -53,7 +53,7 @@ export function videoFacts(file: SulfurFile): { durationSec: number; orientation
 
 const multipartAbove = (ctx: Context) => { const v = Number(ctx.env.BREAKROCKS_MULTIPART_ABOVE); return Number.isFinite(v) && v > 0 ? v : MULTIPART_ABOVE_BYTES; };
 
-async function postForm(ctx: Context, grant: Grant, file: SulfurFile): Promise<void> {
+async function postForm(ctx: Context, grant: Grant, file: ApiFile): Promise<void> {
   const form = grant.form!;
   const fields = JSON.parse(form.fields) as Record<string, string>;
   const body = new FormData();
@@ -64,7 +64,7 @@ async function postForm(ctx: Context, grant: Grant, file: SulfurFile): Promise<v
   if (!res.ok) throw networkError('UPLOAD_FAILED', `${file.name}: the storage answered ${res.status}`, { status: res.status });
 }
 
-async function putPart(ctx: Context, file: SulfurFile, blob: Blob, part: { n: number; url: string }, sha256: string): Promise<string> {
+async function putPart(ctx: Context, file: ApiFile, blob: Blob, part: { n: number; url: string }, sha256: string): Promise<string> {
   const start = (part.n - 1) * PART_BYTES, end = Math.min(part.n * PART_BYTES, file.bytes);
   let failure = '';
   for (let attempt = 1; attempt <= PART_ATTEMPTS; attempt++) {
@@ -86,9 +86,9 @@ async function putPart(ctx: Context, file: SulfurFile, blob: Blob, part: { n: nu
   throw networkError('UPLOAD_FAILED', `${file.name}: the part ${part.n} failed after ${PART_ATTEMPTS} tries (${failure})`, { part: part.n });
 }
 
-const stateFile = (ctx: Context, file: SulfurFile, key: string) => join(ctx.store.dir, 'uploads', `${createHash('sha256').update(JSON.stringify(['sulfur', ctx.profileName, file.path, file.bytes, key])).digest('hex').slice(0, 32)}.json`);
+const stateFile = (ctx: Context, file: ApiFile, key: string) => join(ctx.store.dir, 'uploads', `${createHash('sha256').update(JSON.stringify(['api', ctx.profileName, file.path, file.bytes, key])).digest('hex').slice(0, 32)}.json`);
 
-async function multipart(ctx: Context, file: SulfurFile, input: Record<string, unknown>): Promise<string> {
+async function multipart(ctx: Context, file: ApiFile, input: Record<string, unknown>): Promise<string> {
   const at = stateFile(ctx, file, JSON.stringify(input));
   const mtimeMs = Math.round(statSync(file.path).mtimeMs);
   let state = readJson<State>(at);
@@ -96,7 +96,7 @@ async function multipart(ctx: Context, file: SulfurFile, input: Record<string, u
   const blob = await openAsBlob(file.path);
   let grant: Grant;
   if (state) {
-    try { grant = (await sulfurApi<{ resumeUpload: Grant }>(ctx, `mutation($u: ID!, $p: [String!]) { resumeUpload(uploadId: $u, partSha256: $p) { ${GRANT} } }`, { u: state.uploadId, p: state.partSha256 })).resumeUpload; } catch (error) {
+    try { grant = (await callApi<{ resumeUpload: Grant }>(ctx, `mutation($u: ID!, $p: [String!]) { resumeUpload(uploadId: $u, partSha256: $p) { ${GRANT} } }`, { u: state.uploadId, p: state.partSha256 })).resumeUpload; } catch (error) {
       // No answer (the network, the server, the session): the parts done are kept for the next run. Refused by the
       // platform (the upload ended, unknown): a new upload.
       if (!(error instanceof CliError) || error.exit === EXIT.NETWORK) throw error;
@@ -107,7 +107,7 @@ async function multipart(ctx: Context, file: SulfurFile, input: Record<string, u
     const count = Math.ceil(file.bytes / PART_BYTES);
     ctx.progress(`Hashing ${file.name} (${count} part${count > 1 ? 's' : ''})…`);
     const partSha256 = Array.from({ length: count }, (_, i) => sha256Of(file.path, i * PART_BYTES, Math.min(PART_BYTES, file.bytes - i * PART_BYTES)));
-    grant = (await sulfurApi<{ requestUpload: Grant }>(ctx, `mutation($i: UploadInput!) { requestUpload(input: $i) { ${GRANT} } }`, { i: { ...input, partSha256 } })).requestUpload;
+    grant = (await callApi<{ requestUpload: Grant }>(ctx, `mutation($i: UploadInput!) { requestUpload(input: $i) { ${GRANT} } }`, { i: { ...input, partSha256 } })).requestUpload;
     state = { version: 2, uploadId: grant.uploadId, mediaId: grant.mediaId, size: file.bytes, mtimeMs, partSha256, etags: {}, expiresAt: grant.expiresAt };
   }
   const s = state;
@@ -128,7 +128,7 @@ async function multipart(ctx: Context, file: SulfurFile, input: Record<string, u
     ctx.progress(`Part ${part.n}/${parts.length} sent`);
   }
   const done2 = parts.map((p) => ({ n: p.n, etag: s.etags[String(p.n)], sha256: s.partSha256[p.n - 1] }));
-  const mediaId = (await sulfurApi<{ completeUpload: string }>(ctx, 'mutation($u: ID!, $p: [UploadedPart!]!) { completeUpload(uploadId: $u, parts: $p) }', { u: s.uploadId, p: done2 })).completeUpload;
+  const mediaId = (await callApi<{ completeUpload: string }>(ctx, 'mutation($u: ID!, $p: [UploadedPart!]!) { completeUpload(uploadId: $u, parts: $p) }', { u: s.uploadId, p: done2 })).completeUpload;
   rmSync(at, { force: true });
   return mediaId;
 }
@@ -138,12 +138,12 @@ async function multipart(ctx: Context, file: SulfurFile, input: Record<string, u
  * of a universe…) or of the discussion or playlist; [address] the posting address of a post, a reply or a quote (the
  * universe need not exist yet: its first post carries its media). Both together are refused by the server (BAD_DESTINATION).
  */
-export async function sulfurUpload(ctx: Context, file: SulfurFile, kind: SulfurKind, destination: SulfurDestination, scope?: string | null, address?: string | null): Promise<string> {
+export async function apiUpload(ctx: Context, file: ApiFile, kind: ApiKind, destination: ApiDestination, scope?: string | null, address?: string | null): Promise<string> {
   const video = kind === 'clip' || kind === 'video' ? videoFacts(file) : undefined;
   const input: Record<string, unknown> = { kind, type: file.type, size: file.bytes, destination, ...(scope ? { scope } : address ? { address } : {}), ...(video ? { durationSec: video.durationSec, orientation: video.orientation } : {}) };
   if (file.bytes > multipartAbove(ctx)) return multipart(ctx, file, input);
   ctx.progress(`Sending ${file.name} (${file.bytes >= 1048576 ? `${Math.ceil(file.bytes / 1048576)} MB` : `${Math.ceil(file.bytes / 1024)} KB`})…`);
-  const grant = (await sulfurApi<{ requestUpload: Grant }>(ctx, `mutation($i: UploadInput!) { requestUpload(input: $i) { ${GRANT} } }`, { i: { ...input, sha256: sha256Of(file.path) } })).requestUpload;
+  const grant = (await callApi<{ requestUpload: Grant }>(ctx, `mutation($i: UploadInput!) { requestUpload(input: $i) { ${GRANT} } }`, { i: { ...input, sha256: sha256Of(file.path) } })).requestUpload;
   if (!grant.form) throw networkError('UPLOAD_FAILED', `${file.name}: the server gave no upload form`);
   await postForm(ctx, grant, file);
   return grant.mediaId;
@@ -153,13 +153,13 @@ export async function sulfurUpload(ctx: Context, file: SulfurFile, kind: SulfurK
 export async function universeIdOf(ctx: Context, address: string | null | undefined): Promise<string | null> {
   if (!address) return null;
   const name = address.split('#')[0];
-  const u = (await sulfurApi<{ universe: { id: string } | null }>(ctx, 'query($n: String!) { universe(name: $n) { id } }', { n: name.startsWith('%') ? name : `%${name}` })).universe;
+  const u = (await callApi<{ universe: { id: string } | null }>(ctx, 'query($n: String!) { universe(name: $n) { id } }', { n: name.startsWith('%') ? name : `%${name}` })).universe;
   return u?.id ?? null;
 }
 
 /** The state of my media (myMedia): ready, processing, refused… */
 export async function mediaStates(ctx: Context, ids: string[]): Promise<{ id: string; state: string; reason: string | null }[]> {
-  return ((await sulfurApi<{ myMedia: ({ id: string; state: string; reason: string | null } | null)[] }>(ctx, 'query($ids: [ID!]!) { myMedia(ids: $ids) { id state reason } }', { ids })).myMedia ?? []).filter((m): m is { id: string; state: string; reason: string | null } => !!m);
+  return ((await callApi<{ myMedia: ({ id: string; state: string; reason: string | null } | null)[] }>(ctx, 'query($ids: [ID!]!) { myMedia(ids: $ids) { id state reason } }', { ids })).myMedia ?? []).filter((m): m is { id: string; state: string; reason: string | null } => !!m);
 }
 
 /** Waits until the media [id] is processed (myMedia ready), at most [maxMs]: MEDIA_REFUSED or MEDIA_FAILED with its reason. */

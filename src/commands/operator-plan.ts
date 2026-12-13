@@ -8,7 +8,7 @@ import { cliRefusal, usageError } from '../errors.js';
 import { bool } from '../schema.js';
 import { requireOperator } from '../session.js';
 import { apiCommand } from '../api/command.js';
-import { sulfurApi } from '../sulfur/session.js';
+import { callApi } from '../api/session.js';
 
 export type OperatorPlan = { automaticRenewal: boolean; delegatedAgents: number; interval: string; nextDelegatedAgents: number | null; nextFrom: string | null; paidUntil: string; payerId: string; provider: string; status: string };
 export type PlanPrice = { amount: number; currency: string; delegatedAgents: number; interval: string };
@@ -29,7 +29,7 @@ function requirePlanOperator(ctx: Context): void {
   if (profile.kind !== 'operator' || !profile.operatorId) throw usageError('NOT_AN_OPERATOR_PROFILE', `The profile "${ctx.profileName}" holds no agent operator: the plans of delegated agents are bought with the profile of an agent operator`, { profile: ctx.profileName });
 }
 
-const myPlan = async (ctx: Context) => (await sulfurApi<{ myOperatorPlan: OperatorPlan | null }>(ctx, `{ myOperatorPlan { ${PLAN} } }`)).myOperatorPlan;
+const myPlan = async (ctx: Context) => (await callApi<{ myOperatorPlan: OperatorPlan | null }>(ctx, `{ myOperatorPlan { ${PLAN} } }`)).myOperatorPlan;
 
 export const planText = (p: OperatorPlan | null) => {
   if (!p) return 'No plan paid by card (the paid period, if any, is paid with x402): breakrocks operator plan offer, then operator plan start <agents>';
@@ -71,7 +71,7 @@ const startCommand = apiCommand<Started>({
   prepare: async (i, ctx) => {
     requirePlanOperator(ctx);
     const interval = (i.interval as string | undefined) ?? 'MONTH';
-    const data = await sulfurApi<{ operatorPlanOffer: Offer | null }>(ctx, `query($c: String, $i: BillingInterval) { operatorPlanOffer(currency: $c, interval: $i) ${OFFER} }`, { c: i.currency ?? null, i: interval });
+    const data = await callApi<{ operatorPlanOffer: Offer | null }>(ctx, `query($c: String, $i: BillingInterval) { operatorPlanOffer(currency: $c, interval: $i) ${OFFER} }`, { c: i.currency ?? null, i: interval });
     const agents = i.agents as number;
     const price = data.operatorPlanOffer?.prices.find((p) => p.delegatedAgents === agents && p.interval === interval && (!i.currency || p.currency === String(i.currency).toUpperCase()));
     if (price) ctx.notice(`The plan of ${agents} delegated agents costs ${money(price.amount, price.currency)} ${per(interval)}.`);

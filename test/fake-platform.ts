@@ -1,4 +1,4 @@
-// A fake of the server for the tests (no network), at https://api.test (BREAKROCKS_SULFUR_URL): its token endpoint
+// A fake of the server for the tests (no network), at https://api.test (BREAKROCKS_CELL_URL): its token endpoint
 // (an agent or an agent operator signs in with an assertion signed with its key, RFC 7523: the signature verified with the
 // public key it was given) and a small GraphQL API (me, myUsage, the delegated agents, approvedTypefaces, the plans of
 // delegated agents paid by card). An access token is a JWT the fake reads back: `sub` the operator, `act.sub` an agent.
@@ -235,7 +235,7 @@ export const fakePayer = async () => ({ 'PAYMENT-SIGNATURE': 'signed' });
 export async function onPlatform(options: Parameters<typeof import('./helpers.js').harness>[0] = {}) {
   const { harness } = await import('./helpers.js');
   const holder: { platform?: ReturnType<typeof fakePlatform> } = {};
-  const h = harness({ ...options, env: { BREAKROCKS_SULFUR_URL: 'https://api.test', ...options.env }, fetch: (input, init) => holder.platform!.fetch(input, init) });
+  const h = harness({ ...options, env: { BREAKROCKS_CELL_URL: 'https://api.test', ...options.env }, fetch: (input, init) => holder.platform!.fetch(input, init) });
   holder.platform = fakePlatform({ now: () => h.clock.now });
   return { h, platform: holder.platform };
 }

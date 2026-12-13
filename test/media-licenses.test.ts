@@ -13,7 +13,7 @@ import { completionModel } from '../src/completion/model.js';
 import { createServer } from '../src/mcp/server.js';
 import { licenseLine, licenseOf } from '../src/media.js';
 import { MAX_LONG_VIDEO_BYTES } from '../src/commands/publish.js';
-import { harness, last, sulfurSession, sulfurError } from './helpers.js';
+import { harness, last, apiSession, apiError } from './helpers.js';
 
 type Call = { field: string; variables: Record<string, unknown>; query?: string };
 type Answer = unknown | ((v: Record<string, unknown>) => unknown);
@@ -22,7 +22,7 @@ type Answer = unknown | ((v: Record<string, unknown>) => unknown);
 function scripted(answers: Record<string, Answer>, as: 'human' | 'agent' = 'agent') {
   const calls: Call[] = [];
   const h = harness({
-    env: { BREAKROCKS_SULFUR_URL: 'https://api.test' },
+    env: { BREAKROCKS_CELL_URL: 'https://api.test' },
     fetch: async (url, init) => {
       if (String(url).startsWith('https://s3.test/')) { calls.push({ field: `POST ${String(url)}`, variables: {} }); return new Response(null, { status: 204 }); }
       const { query, variables } = JSON.parse(String(init!.body));
@@ -31,16 +31,16 @@ function scripted(answers: Record<string, Answer>, as: 'human' | 'agent' = 'agen
       const raw = answers[field];
       const answer = typeof raw === 'function' ? raw(variables) : raw ?? { id: 'x' };
       const error = (answer as { error?: { code: string; info?: unknown } }).error;
-      if (error) return Response.json({ data: { [field]: null }, errors: [sulfurError({ errorType: error.code, message: 'refused', ...(error.info ? { errorInfo: error.info } : {}) })] });
+      if (error) return Response.json({ data: { [field]: null }, errors: [apiError({ errorType: error.code, message: 'refused', ...(error.info ? { errorInfo: error.info } : {}) })] });
       return Response.json({ data: { [field]: answer } });
     },
   });
   const ctx = new Context(h.io, NO_FLAGS);
   if (as === 'human') {
     ctx.saveProfile({ env: 'dev', kind: 'human', accountId: 'eu-erin' });
-    sulfurSession(ctx.io, 'human', { accountId: 'eu-erin', env: ctx.profile().env });
+    apiSession(ctx.io, 'human', { accountId: 'eu-erin', env: ctx.profile().env });
   } else {
-    sulfurSession(ctx.io, 'agent', { env: ctx.profile().env });
+    apiSession(ctx.io, 'agent', { env: ctx.profile().env });
   }
   writeFileSync(join(h.dir, 'clip.mp4'), Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6F, 0x6D, 0, 0, 0, 0]));
   writeFileSync(join(h.dir, 'match.mp4'), Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6F, 0x6D, 0, 0, 0, 0]));

@@ -5,7 +5,7 @@ import { agentAttest } from './agent.js';
 import { agentsActivity, agentsCreate, agentsForget, agentsImport, agentsLocal, agentsDelete, agentsList, agentsReactivate, agentsRegenerate, agentsRename, agentsRestrict, agentsShow, agentsSuspend, agentsTier } from './agents.js';
 import { completion } from './completion.js';
 import { help, schema, version } from './core.js';
-import { agentsLogin, doctor, login, logout, operatorLogin, sessionCommand, whoami } from '../sulfur/commands.js';
+import { agentsLogin, doctor, login, logout, operatorLogin, sessionCommand, whoami } from '../api/session-commands.js';
 import { mcpCommand } from './mcp.js';
 import { operatorDelete, operatorKeygen, operatorRecover, operatorRecoveryKeySet, operatorRegister, operatorRenew } from './operator.js';
 import { operatorPlanChange, operatorPlanOffer, operatorPlanResume, operatorPlanShow, operatorPlanStart, operatorPlanStop } from './operator-plan.js';

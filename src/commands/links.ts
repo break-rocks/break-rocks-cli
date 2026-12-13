@@ -14,7 +14,7 @@ import { uuidv7 } from '../ids.js';
 import type { Command } from '../registry.js';
 import { bool, list, object, openObject, str } from '../schema.js';
 import { webOrigin } from '../endpoints.js';
-import { sulfurApi } from '../sulfur/session.js';
+import { callApi } from '../api/session.js';
 import { served } from './explore-map.js';
 
 const SINCE = 'v156.0.0';
@@ -46,13 +46,13 @@ function rateLimited(error: unknown): unknown {
 
 async function createShortLink(ctx: Context, url: string): Promise<ShortLink> {
   try {
-    const r = await served('the short links', async () => (await sulfurApi<{ createShortLink: ShortLink | null }>(ctx, 'mutation($u: String!, $r: ID!) { createShortLink(url: $u, requestId: $r) { code url } }', { u: url, r: uuidv7(ctx.now()) })).createShortLink, SINCE);
+    const r = await served('the short links', async () => (await callApi<{ createShortLink: ShortLink | null }>(ctx, 'mutation($u: String!, $r: ID!) { createShortLink(url: $u, requestId: $r) { code url } }', { u: url, r: uuidv7(ctx.now()) })).createShortLink, SINCE);
     if (!r) throw platformRefusal('SHORT_LINK_TARGET_INVALID', `No short link for ${url}`);
     return r;
   } catch (error) { throw rateLimited(error); }
 }
 async function readShortLink(ctx: Context, code: string): Promise<ShortLink> {
-  const r = await served('the short links', async () => (await sulfurApi<{ shortLink: ShortLink | null }>(ctx, 'query($c: String!) { shortLink(code: $c) { code url } }', { c: code })).shortLink, SINCE);
+  const r = await served('the short links', async () => (await callApi<{ shortLink: ShortLink | null }>(ctx, 'query($c: String!) { shortLink(code: $c) { code url } }', { c: code })).shortLink, SINCE);
   if (!r) throw platformRefusal('SHORT_LINK_NOT_FOUND', `No short link /go/${code}: the link is not found`, { shortCode: code });
   return r;
 }

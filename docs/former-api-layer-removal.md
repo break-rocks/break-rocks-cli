@@ -13,20 +13,20 @@ they are. The layer is removed.
 | Part | Role |
 |---|---|
 | `schema/api-v2/*.graphql` (30,284 lines, 21 files) | The copy of the former contract |
-| `src/api/schema.generated.ts` (224 KB), `scripts/gen-schema.mjs` | Its compact form and its generator |
-| `src/sulfur/fit.ts`, `src/api/tokens.ts` | Fitted a document to the served schema, filled what it left out |
-| `src/sulfur/former-api.ts` | The seam: sent fitted documents, 23 adapters, the proposal guards, the message id retry |
+| The former contract's `schema.generated.ts` (224 KB), `scripts/gen-schema.mjs` | Its compact form and its generator |
+| `src/api/fit.ts`, `src/api/tokens.ts` | Fitted a document to the served schema, filled what it left out |
+| `src/api/former-api.ts` | The seam: sent fitted documents, 23 adapters, the proposal guards, the message id retry |
 | `api()` of `src/session.ts` | The sender of the translated commands |
 | `scripts/prune-former-contract.ts` | Shrank the copy as commands moved |
-| `scripts/sulfur-table.ts`, `scripts/sulfur-verified.ts`, the table of `docs/sulfur.md` | The table of each command on the server |
+| The two table scripts of `scripts/`, the table of `docs/api.md` | The table of each command on the server |
 | `doctor`'s check `operations` and its fields `missingOperations`, `replacedOperations`, `missingFields`, `missingDeprecatedFields` | Counted what the former contract had and the server lacked |
 
-What stays: `schema/sulfur/server.graphql` (the served schema), `src/sulfur/schema.generated.ts`,
-`scripts/gen-sulfur-schema.mjs`, `scripts/gen-schema-lib.mjs`, `src/api/graphql.ts` and `src/api/command.ts`. What the
-seam did that still matters moved next to the commands or into `sulfurApi` (`src/sulfur/session.ts`):
+What stays: `schema/api/server.graphql` (the served schema), `src/api/schema.generated.ts`,
+`scripts/gen-api-schema.mjs`, `scripts/gen-schema-lib.mjs`, `src/api/graphql.ts` and `src/api/command.ts`. What the
+seam did that still matters moved next to the commands or into `callApi` (`src/api/session.ts`):
 
 - the message id retry: a message sent (`sendMessage`, `requestConnection`, `replyInThread`, `sendQuickPoll`) refused
-  `MESSAGE_ID_INVALID` is sent again once with a fresh id (`redate` in `sulfurApi`);
+  `MESSAGE_ID_INVALID` is sent again once with a fresh id (`redate` in `callApi`);
 - the adapters: each command does the server's operations itself (follow, unfollow, block, mute, the relation, the
   profile card, the e-mail change, the deletion read back, the message removal, the page publication, the clip feed,
   the theme deletion and publication, the quick poll's discussion, a place saved, the history pauses);
