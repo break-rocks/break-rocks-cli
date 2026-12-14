@@ -57,9 +57,9 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
-    "@x402/core": "2.32.0",
-    "@x402/evm": "2.32.0",
-    "undici": "8.14.0",
+    "@x402/core": "2.33.0",
+    "@x402/evm": "2.33.0",
+    "undici": "8.14.1",
     "viem": "2.58.10"
   },
   "overrides": {
