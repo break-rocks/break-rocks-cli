@@ -103,10 +103,12 @@ expectOk('left: no longer a resident', { code: 0, out: readerRole(), err: '' }, 
 // Follow an author of %root other than this account (an account, or an account in a universe: a universe alone is not followed).
 const other = (cli('posts', 'list', '%root').out?.items ?? []).map((p) => p.author?.handle).find((h) => h && h !== handle);
 if (other) {
-  expectOk(`follow @${other}`, cli('accounts', 'follow', `@${other}`), (o) => o.address === `@${other}`);
-  expectOk('is following', cli('accounts', 'is-following', `@${other}`), (o) => o === true);
-  expectOk('unfollow', cli('accounts', 'unfollow', `@${other}`), (o) => o === null);
-  expectOk('no longer following', cli('accounts', 'is-following', `@${other}`), (o) => o === false);
+  // follow answers a Following (api/graph.graphql: account, everywhere, universes), unfollow a Boolean, is-following
+  // the Relation of the account (relations).
+  expectOk(`follow @${other}`, cli('accounts', 'follow', `@${other}`), (o) => o?.account?.handle === other && o.everywhere === true);
+  expectOk('is following', cli('accounts', 'is-following', `@${other}`), (o) => o?.follows === true);
+  expectOk('unfollow', cli('accounts', 'unfollow', `@${other}`), (o) => o === true);
+  expectOk('no longer following', cli('accounts', 'is-following', `@${other}`), (o) => o?.follows === false);
   // A group with an account not connected: the group made, the invitation refused told beside it (or, on a server
   // without partial answers yet, left out).
   const group = expectOk('a group with an account not connected', cli('messages', 'groups', 'create', `CLI e2e ${stamp}`, `@${other}`), (o) => !!o?.group?.id && Array.isArray(o.refused) && o.refused.every((r) => r.accountId && r.code));
@@ -128,7 +130,8 @@ const inFeed = (o) => o?.items?.some((p) => p.id === post.id);
 let feed = cli('posts', 'feed', '--limit', '20');
 for (let i = 0; i < 15 && feed.code === 0 && !inFeed(feed.out); i++) { pause(); feed = cli('posts', 'feed', '--limit', '20'); }
 expectOk('timeline', feed, inFeed);
-expectOk('not served there', { ...cli('look', 'personal', 'saved'), code: 0 }, (o) => o?.error?.code === 'NOT_AVAILABLE' && o.error.operation === 'personalThemes');
+// A command the CLI keeps for a service no longer served: refused by the CLI itself, nothing sent (src/errors.ts notServed).
+expectOk('not served there', { ...cli('look', 'personal', 'saved'), code: 0 }, (o) => o?.error?.code === 'NOT_AVAILABLE' && o.error.source === 'cli' && o.error.operation === 'the personal themes saved');
 expectOk('logout', cli('logout'), (o) => o.signedOut && o.revoked);
 expectOk('signed out', { ...cli('whoami'), code: 0 }, (o) => o?.error?.code === 'SIGN_IN_REQUIRED');
 signIn('sign-in again', address, false);
