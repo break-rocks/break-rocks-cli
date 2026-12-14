@@ -389,7 +389,7 @@ posts link-preview | = | The preview of a link
 posts reply-policy | = | Set who can reply to your post
 accounts replies | = | The replies of an account
 accounts is-following | = | Whether you follow an account
-map avatar | = | Your map avatar
+map avatar | = | Your map avatar (every part free)
 notifications | me notifications | Your notifications
 events list | = | The events of a universe
 events create | = | Propose an event in a universe

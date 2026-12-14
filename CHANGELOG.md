@@ -6,6 +6,13 @@ scope was decided on 2026-10-23.
 
 ## [Unreleased]
 
+### Changed
+
+- **Every part of the avatar catalog is free** (specs v196.0.0): `map avatar` shows each part of your map avatar by its
+  id, layer and name (`--json`: also its image), without a price, a currency nor whether it is owned; it no longer
+  requests `priceMinor`, `currency`, `free` nor `owned`, deprecated fields the server keeps for compatibility (always
+  free and owned, no price). No command buys a part: `buyAvatarPart`, deprecated, always answers `AVATAR_PART_FREE`.
+
 ## [0.66.0] - 2026-12-13
 
 The release code names of the server and of the former backend are gone from the CLI: the names people and scripts see

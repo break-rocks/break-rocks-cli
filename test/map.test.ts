@@ -1,6 +1,7 @@
 // Specs v84.0.0 to v101.4.0: map presence, live shares (a minor sharer at the center of its map cell), locatable
 // residents, meet-ups, Nearby and the place of a post. Against a scripted API (no network).
 import { describe, expect, it } from 'vitest';
+import { last } from './helpers.js';
 import { scripted } from './scripted.js';
 
 const presence = { allConnections: true, precision: 'NEIGHBOURHOOD', viewers: [{ account: { handle: 'alice' }, accountId: 'eu-a', precision: 'EXACT' }], universes: ['%paris'], ghost: false, endsAt: '2026-11-08T11:00:00.000Z' };
@@ -108,5 +109,25 @@ describe('locatable residents, meet-ups, Nearby and the place of a post', () => 
     expect(calls[2].variables).toMatchObject({ postId: 'p1', place: null });
     expect(h.lines.at(-1)).toBe('p1: no place');
     expect(await h.run('posts', 'place', 'p1', '--remove', '--point', '1,2', '--json')).toBe(2);
+  });
+});
+
+describe('map avatar', () => {
+  it('shows the parts of the avatar without a price nor an ownership: every part of the catalog is free (specs v196.0.0)', async () => {
+    const parts = [{ id: 'p1', name: 'Red cap', layer: 'HEAD', imageUrl: 'https://img/p1.png' }, { id: 'p2', name: 'Blue coat', layer: 'BODY', imageUrl: 'https://img/p2.png' }];
+    const { h, calls } = scripted({ myMapAvatar: { parts, updatedAt: '2026-12-14T10:00:00.000Z' } });
+    expect(await h.run('map', 'avatar')).toBe(0);
+    expect(calls.at(-1)!.field).toBe('myMapAvatar');
+    expect(calls.at(-1)!.query).toContain('parts { id name layer imageUrl }');
+    for (const deprecated of ['priceMinor', 'currency', 'free', 'owned']) expect(calls.at(-1)!.query).not.toMatch(new RegExp(`\\b${deprecated}\\b`));
+    expect(h.lines.at(-1)).toBe('p1  HEAD  Red cap\np2  BODY  Blue coat');
+    expect(h.lines.join('\n')).not.toMatch(/price|paid|owned|EUR/i);
+    expect(await h.run('map', 'avatar', '--json')).toBe(0);
+    expect(last(h)).toEqual({ parts, updatedAt: '2026-12-14T10:00:00.000Z' });
+  });
+  it('offers no command to buy a part', async () => {
+    const { h } = scripted({});
+    expect(await h.run('map', 'avatar', 'buy', 'p1')).not.toBe(0);
+    expect(await h.run('avatar', 'buy', 'p1')).not.toBe(0);
   });
 });

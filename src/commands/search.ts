@@ -3,7 +3,7 @@
 // the tags engaged with, what one is not interested in; and the reading left: a thread, the reposts of a post, the
 // replies of an account, a link preview, whether one follows an address, who may reply to a post, one's map avatar.
 import { accountIdOf, apiCommand } from '../api/command.js';
-import { selection } from '../api/graphql.js';
+import { SERVED, selection } from '../api/graphql.js';
 import { usageError } from '../errors.js';
 import type { JsonSchema } from '../schema.js';
 import { listText, pageText } from './shared.js';
@@ -128,7 +128,19 @@ export const accountsIsFollowing = apiCommand({
   text: (r) => { const x = r as Relation | null; return !x ? '(none)' : !x.follows ? 'not following' : x.universes.length ? `following in ${x.universes.join(', ')}` : 'following everywhere'; },
   examples: ['breakrocks accounts is-following @alice', 'breakrocks accounts is-following @alice --json'],
 });
-export const mapAvatar = apiCommand({ name: 'map avatar', summary: 'Your map avatar: its parts (myMapAvatar; choosing and buying parts are not served yet)', kind: 'query', op: 'myMapAvatar', examples: ['breakrocks map avatar --json'] });
+/**
+ * Every part of the avatar catalog is free (specs v196.0.0): a part is shown without its price, its currency, nor
+ * whether it is free or owned (fields the server keeps for compatibility only, deprecated, always free and owned).
+ */
+const AVATAR = SERVED.view({ AvatarPart: ['id', 'name', 'layer', 'imageUrl'] });
+type AvatarPart = { id: string; name: string; layer: string; imageUrl: string };
+type MapAvatar = { parts: AvatarPart[]; updatedAt: string } | null;
+export const mapAvatar = apiCommand({
+  name: 'map avatar', summary: 'Your map avatar: its parts, all free (myMapAvatar; choosing parts is not served yet)', kind: 'query', op: 'myMapAvatar', schema: AVATAR,
+  description: 'The parts of your map avatar (id, name, layer, image). Every part of the catalog is free: no part is bought.',
+  text: (r) => { const a = r as MapAvatar; return listText<AvatarPart>((p) => `${p.id}  ${p.layer}  ${p.name}`)(a?.parts); },
+  examples: ['breakrocks map avatar', 'breakrocks map avatar --json'],
+});
 
 export const searchCommands = [search, clipsFeed, clipsPlatform, clipsPopular, interestsShow, interestsAdd, interestsFields, interestsForget, interestsTags, interestsNotInterested];
 export const readingCommands = [postsThread, postsReposts, postsLinkPreview, postsReplyPolicy, accountsReplies, accountsIsFollowing, mapAvatar];
