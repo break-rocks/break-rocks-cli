@@ -69,8 +69,9 @@ const since = Date.now() - 2000;
 expectOk('sign-up: code sent', cli('login', '--email', address, '--sign-up'), (o) => o?.codeSent === true);
 const account = expectOk('sign-up: code typed (stdin), handle taken', cli({ input: mailCode(address, since) }, 'login', '--email', address, '--code', '-', '--handle', handle), (o) => o?.session?.kind === 'untrusted' && o.handle === handle);
 expectOk('whoami', cli('whoami'), (o) => o.account?.id === account.accountId && o.account.handle === handle);
-expectOk('profile set (name, bio, avatar)', cli('me', 'profile', 'set', '--display-name', 'CLI E2E', '--bio', 'The CLI journey', '--avatar-file', red), (o) => o.displayName === 'CLI E2E' && !!o.avatar?.id);
-expectOk('profile show', cli('me', 'profile', 'show'), (o) => o.displayName === 'CLI E2E' && o.bio === 'The CLI journey');
+// The answer is the card (api/identity.graphql, type Card): the display name in name, the avatar a string.
+expectOk('profile set (name, bio, avatar)', cli('me', 'profile', 'set', '--display-name', 'CLI E2E', '--bio', 'The CLI journey', '--avatar-file', red), (o) => o.name === 'CLI E2E' && typeof o.avatar === 'string' && o.avatar.length > 0);
+expectOk('profile show', cli('me', 'profile', 'show'), (o) => o.name === 'CLI E2E' && typeof o.avatar === 'string' && o.bio === 'The CLI journey');
 // Every part of the avatar catalog is free: a part comes without a price, a currency nor whether it is owned.
 expectOk('map avatar: parts without a price', cli('map', 'avatar'), (o) => o === null || (Array.isArray(o.parts) && o.parts.every((p) => !!p.id && !['priceMinor', 'currency', 'free', 'owned'].some((k) => k in p))));
 const post = expectOk('post in %root', cli('posts', 'create', `${text} #clie2e`, '--in', '%root'), (o) => !!o.id && o.tags?.includes('clie2e'));
