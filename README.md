@@ -671,7 +671,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `routes privacy-zones` | Your privacy zones | `breakrocks routes privacy-zones` |
 | `routes privacy-zones set` | Set your privacy zones | `breakrocks routes privacy-zones set --zones "48.8566,2.3522,500"` |
 | `routes plan` | Plan a route through points | `breakrocks routes plan --mode FOOT --points "48.871,2.366;48.884,2.370" --snap` |
-| `map avatar` | Your map avatar | `breakrocks map avatar --json` |
+| `map avatar` | Your map avatar (every part free) | `breakrocks map avatar --json` |
 
 #### Events
 
@@ -1621,8 +1621,11 @@ exactly one of `--with` (a conversation), `--group` (a group chat) or `--channel
   show|add|fields|forget|tags|not-interested`, `posts thread|reposts|link-preview|reply-policy`, `accounts
   replies|is-following`, `map avatar`; `look personal saved`. The delegated agents had nothing left.
 
-Not offered (17): what the platform defers (`NOT_IMPLEMENTED`: `avatarParts`, `setMapAvatar`, `buyAvatarPart`,
-`playlistTimeline`, `recordMontageView`, `maskPostMedia`, `answerMaskRequest`, `pointsOfView`); what only an app
+Not offered (17): what the platform defers (`NOT_IMPLEMENTED`: `avatarParts`, `setMapAvatar`, `playlistTimeline`,
+`recordMontageView`, `maskPostMedia`, `answerMaskRequest`, `pointsOfView`); `buyAvatarPart`, deprecated since specs
+v196.0.0: every part of the avatar catalog is free, nothing is bought (it always answers `AVATAR_PART_FREE`), and
+`map avatar` shows a part without a price, a currency nor whether it is owned (`priceMinor`, `currency`, `free` and
+`owned`, kept by the server for compatibility, are not requested); what only an app
 does: `recordAdImpression`, `recordAdClick` (an app that shows ads), `recordClipPlays` (the player of an app),
 `setPushDevice` (a device that receives pushes), `createCliSignInCode` (made by the web app for `login --browser`),
 `createNfcToken`, `confirmNfcConnection`, `checkNfcConnection` (two phones touching), `experienceKinds`

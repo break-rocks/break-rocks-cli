@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The journey of the CLI on the server in dev, by hand or in a host-side check (README § The new
-// backend): a headless sign-up by e-mail code (the code on stdin, the handle taken), whoami, the profile with its avatar,
+// backend): a headless sign-up by e-mail code (the code on stdin, the handle taken), whoami, the profile with its avatar, the map avatar (its parts free),
 // posts (two images in the first post of a new universe and its sub-level, a clip when BREAKROCKS_E2E_CLIP names a vertical MP4), a
 // reply, a quote and a repost into %root, a like, the thread, the universe feed, join and leave (read back), follow and
 // unfollow (read back), a group and a quick poll, its changes (catch-up), delete (read back), another environment refused, the timeline, a
@@ -71,6 +71,8 @@ const account = expectOk('sign-up: code typed (stdin), handle taken', cli({ inpu
 expectOk('whoami', cli('whoami'), (o) => o.account?.id === account.accountId && o.account.handle === handle);
 expectOk('profile set (name, bio, avatar)', cli('me', 'profile', 'set', '--display-name', 'CLI E2E', '--bio', 'The CLI journey', '--avatar-file', red), (o) => o.displayName === 'CLI E2E' && !!o.avatar?.id);
 expectOk('profile show', cli('me', 'profile', 'show'), (o) => o.displayName === 'CLI E2E' && o.bio === 'The CLI journey');
+// Every part of the avatar catalog is free: a part comes without a price, a currency nor whether it is owned.
+expectOk('map avatar: parts without a price', cli('map', 'avatar'), (o) => o === null || (Array.isArray(o.parts) && o.parts.every((p) => !!p.id && !['priceMinor', 'currency', 'free', 'owned'].some((k) => k in p))));
 const post = expectOk('post in %root', cli('posts', 'create', `${text} #clie2e`, '--in', '%root'), (o) => !!o.id && o.tags?.includes('clie2e'));
 const universe = `%clie2e${String(stamp).slice(-6)}`;
 // A public universe and its levels are created by their first post, which carries its images (the upload names the posting
