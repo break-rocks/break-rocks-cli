@@ -45,7 +45,8 @@ export function startText(r: unknown, input: Record<string, unknown>): string {
 export const livesStart = apiCommand<LiveStart>({
   name: 'lives start', summary: 'Go live in a universe, from the app or an encoder',
   description: 'startLive: the post of the live video is published at its first image (STARTING until then). --encoder asks the ingest of an encoder (OBS…): its server and its stream key, answered once to the broadcaster when the server gives one, and never written anywhere else. Refusals: LIVES_NOT_OPEN, LIVES_TESTERS_ONLY, LIVES_HUMANS_ONLY, LIVE_ALREADY_RUNNING, LIVE_DAILY_LIMIT (lives allowance: the time left), LIVE_STARTS_LIMIT, LIVES_CAPACITY, BROADCAST_SUSPENDED.',
-  kind: 'mutation', op: 'startLive', positionals: ['universe', 'text'], dry: true,
+  // The pocket control room's options (studio, source) are the apps'; the CLI goes live without them.
+  kind: 'mutation', op: 'startLive', positionals: ['universe', 'text'], hide: ['studio', 'source'], dry: true,
   descriptions: { universe: 'The universe (%name, %name/sub)', text: 'The title of the live video (1 to 100 characters)', encoder: 'Broadcast from an encoder (OBS…): its ingest answered once' },
   text: startText, quiet: (r) => r?.post?.id ?? undefined,
   examples: ['breakrocks lives start %france "Live from the market"', 'breakrocks lives start %paris/velo "Morning ride" --encoder'],

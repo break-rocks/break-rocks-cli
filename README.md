@@ -161,7 +161,7 @@ Domains (breakrocks <domain>, or breakrocks help <domain>):
   universes   universes (favorite, private, pages, territory)
   content     posts, videos, drafts, polls, playlists
   talk        messages (direct, groups), discussions (channels, debates), memes
-  map         map (presence, live-share, nearby, locatable), routes
+  map         map (presence, live-share, nearby, locatable, effects), routes
   events      events, experiences
   governance  governance, proposals, jury, moderation
   look        look (themes, personal, appearance, layouts, studio)
@@ -387,6 +387,8 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `universes history clear` | Clear the visit history (confirmation: `--yes`) | `breakrocks universes history clear --yes` |
 | `universes history visit` | Record a visit of a universe | `breakrocks universes history visit %paris` |
 | `universes history pause` | Pause or resume the visit history | `breakrocks universes history pause on` |
+| `universes map-effects` | Set the map effects drawn on the map of a universe | `breakrocks universes map-effects %paris STILL` |
+| `universes wardrobe` | The universe wardrobe of a universe | `breakrocks universes wardrobe %paris` |
 
 #### Content
 
@@ -672,6 +674,18 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `routes privacy-zones set` | Set your privacy zones | `breakrocks routes privacy-zones set --zones "48.8566,2.3522,500"` |
 | `routes plan` | Plan a route through points | `breakrocks routes plan --mode FOOT --points "48.871,2.366;48.884,2.370" --snap` |
 | `map avatar` | Your map avatar (every part free) | `breakrocks map avatar --json` |
+| `map effects catalog` | The map effects of the catalog | `breakrocks map effects catalog` |
+| `map effects show` | Your map effects: held, worn, your map emote | `breakrocks map effects show` |
+| `map effects wear` | Wear a ring effect and an aura you hold, or none | `breakrocks map effects wear --ring <effect id> --aura <effect id>` |
+| `map effects emote` | Send a map emote you hold, shown 30 minutes | `breakrocks map effects emote <effect id>` |
+| `map effects add-included` | Add an included effect of the month (Plus, Premium) | `breakrocks map effects add-included <effect id>` |
+| `map effects mute` | Mute the map effects of a person, never told | `breakrocks map effects mute @alice` |
+| `map effects unmute` | See the map effects of a person again | `breakrocks map effects unmute @alice` |
+| `map effects muted` | The people whose map effects you mute | `breakrocks map effects muted` |
+| `map effects collections` | The effect collections on sale and their price | `breakrocks map effects collections` |
+| `map portrait quota` | Your free portrait generations this month | `breakrocks map portrait quota` |
+| `map portrait show` | Your generated portrait, and whether the map shows it | `breakrocks map portrait show` |
+| `map outfits` | Your universe outfits, and the one shown on Explore | `breakrocks map outfits` |
 
 #### Events
 

@@ -6,7 +6,36 @@ scope was decided on 2026-10-23.
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-16
+
+The schema the server serves is copied again (`schema/api/server.graphql`): the living map avatars' operations, the
+portrait, marks and effects of each person on the map reads, the live control room's options of `startLive`. A
+deprecation keeps its mark in the copy, without its reason.
+
+### Added
+
+- **Map effects** (`map effects …`): `catalog` (the ring effects, auras and map emotes of the catalog), `show` (those you
+  hold and wear, your map emote, the included effects left this month, the map emotes sent today), `wear [--ring] [--aura]`
+  (one of each among those you hold; none given takes both off), `emote <effect>` (shown 30 minutes, 10 a UTC day),
+  `add-included <effect>` (with Plus or Premium), `mute <account>` and `unmute <account>` (their map effects no longer
+  drawn for you, never told), `muted`, and `collections` (the effect collections on sale and their price; nothing is bought
+  from the CLI, `EFFECT_SALES_NOT_OPEN` while they are not sold).
+- **`universes map-effects <universe> ALL|STILL|NONE`**: the map effects drawn on the map of a universe, by its leadership
+  (public) or its owner and admins (private).
+- **`universes wardrobe <universe>`**: its universe coat of arms, ring color, wardrobe pieces, universe map effects and, to
+  its governance, the approved pieces to add. **`map outfits`**: your universe outfits and the one shown on Explore.
+- **`map portrait quota`** and **`map portrait show`**: the free portrait generations of the month, your generated
+  portrait and whether the map shows it.
+- The map reads (`map locatable`, `map locatable residents`, `map presences`, `map live-share positions`) answer each
+  person's `portrait`, `marks` and `effects` (`--json`).
+- The journey on dev (`scripts/e2e-api-dev.mjs`) covers them: the catalog, wearing and sending refused while none is held,
+  the collections not on sale, a mute read back, the quota, the wardrobe and its universe map effects, the outfits, and its
+  own pin on the map with its portrait and no effect.
+
 ### Changed
+
+- `lives start` keeps its options: the live control room's (`studio`, `source`), which the server now takes, are the
+  apps'.
 
 - **Every part of the avatar catalog is free** (specs v196.0.0): `map avatar` shows each part of your map avatar by its
   id, layer and name (`--json`: also its image), without a price, a currency nor whether it is owned; it no longer

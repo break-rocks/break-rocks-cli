@@ -10,7 +10,11 @@ import { buildSchema, isEnumType, isInputObjectType, isInterfaceType, isObjectTy
  * and the arguments only; the descriptions of the server cite its internal notes, which stay out of this repository).
  */
 export function withoutDescriptions(sdl) {
-  const doc = visit(parseSdl(sdl, { noLocation: true }), { enter: (node) => ('description' in node && node.description ? { ...node, description: undefined } : undefined) });
+  // A deprecation keeps its mark without its reason (a reason cites the server's internal notes as a description does).
+  const doc = visit(parseSdl(sdl, { noLocation: true }), {
+    enter: (node) => ('description' in node && node.description ? { ...node, description: undefined } : undefined),
+    Directive: (node) => (node.name.value === 'deprecated' && node.arguments?.length ? { ...node, arguments: [] } : undefined),
+  });
   return `${print(doc)}\n`;
 }
 
