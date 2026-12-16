@@ -67,6 +67,9 @@ type Query {
   myConnections(after: String, limit: Int): AccountRefPage!
   liveChatHiddenAccounts(postId: ID!, after: String, limit: Int): AccountRefPage
   liveChatHiddenMessages(postId: ID!, after: String, limit: Int): MessagePage
+  liveQuestions(postId: ID!, after: String, limit: Int): LiveQuestionPage
+  myLiveQuestion(postId: ID!): MyLiveQuestion
+  liveMessage(postId: ID!, messageId: ID!): Message
   connectionStates(accountIds: [ID!]!): [ConnectionState!]
   groupChat(id: ID!): GroupChat
   groupChatInvitations(after: String, limit: Int, sent: Boolean): GroupInvitationPage!
@@ -217,7 +220,10 @@ type Query {
   liveToken(postId: ID!, accessKinds: [LivePlaybackAccess!]): LivePlayback
   livesNow(universe: String!, after: String, limit: Int): PostPage
   myLivesNow: [Post!]
+  livesInRegion: [Post!]
   myLiveAllowance: LiveAllowance
+  liveControlRoom(postId: ID!): LiveControlRoom
+  experienceRunLives(runId: ID!, after: String, limit: Int): PostPage
   liveReplayDownload(postId: ID!): LiveReplayDownload
   personalInvitationLink: PersonalInvitationLink
   publicInvitationLink(code: String!): PublicInvitationLink
@@ -225,7 +231,7 @@ type Query {
   checkNfcConnection(token: String!): NfcCheck
   myNearbyLabel: String
   myMapPresence: MyMapPresence
-  mapPresences(parentMapCells: [String!]!): [MapPresence!]
+  mapPresences(parentMapCells: [String!]!, universe: String): [MapPresence!]
   mapPresenceGroups(parentMapCells: [String!]!, universe: String): [MapPresenceGroup!]
   livePositions(shareIds: [ID!]!): [LivePosition!]
   liveShares(discussion: DiscussionRefInput!): [LiveShare!]
@@ -241,6 +247,7 @@ type Query {
   dataCopyDownload(dataRequestId: ID!, part: Int!): DataCopyDownload
   myInteractions: MyInteractions
   mySubscription: PaidSubscription
+  myAdvertiserVerification: AdvertiserVerification
   subscriptionOffer(currency: String): SubscriptionOffer
   billingDayOffer(input: BillingDayChoiceInput!, subscription: SubscriptionRefInput!): BillingDayOffer
   giftCodeOffer(currency: String): [GiftCodePrice!]
@@ -256,6 +263,7 @@ type Query {
   myGemEarningMonths(after: String, limit: Int): GemEarningMonthPage
   myGemPayouts(after: String, limit: Int): GemPayoutPage
   liveGems(postId: ID!, after: String, limit: Int): GemPage
+  myGemDecision(id: ID!): GemDecision
   mapRoute(id: ID!): MapRoute
   mapRouteByUrl(url: String!): MapRoute
   mapRouteGpx(id: ID!): String
@@ -276,12 +284,24 @@ type Query {
   adWhy(token: ID!): AdWhy
   myAdCampaigns(after: String, limit: Int): AdCampaignPage
   myAdInterests: AdInterestSettings
+  mapAdPin(language: String, parentMapCells: [String!]!, universe: String, zoom: Float!): MapAdPin
+  spotlightQuote(input: SpotlightInput!): SpotlightQuote
   myPlaces(after: String, inCommonPlaylistIds: [ID!], limit: Int, mapCells: [String!], tagId: ID): SavedItemPage
   myPlacesPlaylist: Playlist
   myPlacesTags: [MyPlacesTag!]
   mySavedItem(kind: SavedItemKind!, targetId: String!): SavedItem
   avatarParts(after: String, language: String, layer: AvatarLayer, limit: Int): AvatarPartPage
   myMapAvatar: MapAvatar
+  portraitTraits(language: String): [PortraitTrait!]
+  myPortraitQuota: PortraitQuota
+  portraitGeneration(id: ID!): PortraitGeneration
+  myGeneratedPortrait: MyGeneratedPortrait
+  mapEffectCatalog(language: String, after: String, limit: Int): MapEffectPage
+  myMapEffects(language: String): MyMapEffects
+  myMutedMapEffects(after: String, limit: Int): AccountRefPage
+  effectCollections(store: PaymentStore, language: String, after: String, limit: Int): EffectCollectionPage
+  myEffectSpending: EffectSpending
+  myEffectStatements(after: String, limit: Int): EffectStatementPage
   mapPosts(parentMapCells: [String!]!, universe: String, videosOnly: Boolean): [MapPost!]
   pointsOfView(postId: ID!): [PointOfView!]
   videoPlaceNearHome(place: PostPlaceInput!): Boolean
@@ -323,18 +343,29 @@ type Query {
   experienceKinds: [ExperienceKind!]
   creationTemplates: AWSJSON
   routeLinks(after: String, limit: Int, routeId: ID!): RouteLinkPage
+  sponsorshipQuote(level: SponsorLevel!, runId: ID!, target: SponsorshipTarget): SponsorshipQuote
+  sponsorshipOffers(after: String, limit: Int, runId: ID): SponsorshipOfferPage
+  universeWardrobe(universe: String!): UniverseWardrobe
+  myUniverseOutfits: MyUniverseOutfits
+  myWardrobePieces(after: String, limit: Int): WardrobePiecePage
+  mySponsoredMarks: [SponsoredMark!]
   resolveAddress(address: String!): ResolvedAddress
   myAffinities(after: String, limit: Int, kind: AffinityTargetKind, direction: AffinityDirection): AffinityPage
   myAffinitiesOf(targets: [AffinityTargetInput!]!): [Affinity!]
   affinitySettings: AffinitySettings
   myPersonalReminders: [PersonalReminder!]
   listeningQueue(source: ListeningQueueInput!, after: String, limit: Int): ListeningQueuePage
+  generatedPlaylists(universe: String, after: String, limit: Int): PlaylistPage
   myMemes(after: String, limit: Int, created: Boolean): MemePage
   meme(id: ID!): Meme
   memePicker(universe: String!): MemePicker
   universeMemes(universe: String!, after: String, limit: Int): MemePage
   platformMemes: [Meme!]
   memeCollectionAdders(universe: String!): MemeCollectionAdders
+  stewardshipLog(after: String, limit: Int, universe: String!): StewardActPage
+  stewardMandate(version: Int, language: String): StewardMandate
+  stewardDrafts(after: String, limit: Int, universe: String!): StewardDraftPage
+  postingBanRequests(after: String, limit: Int, universe: String!): PostingBanRequestPage
 }
 
 type Health {
@@ -703,6 +734,7 @@ type Mutation {
   answerConnectionRequest(accountId: ID!, accept: Boolean!, openly: Boolean, reason: String, requestId: ID): ConnectionState!
   removeConnection(accountId: ID!, requestId: ID): ConnectionState!
   sendMessage(input: SendMessageInput!, requestId: ID!): Message!
+  askLiveQuestion(postId: ID!, text: String!, requestId: ID!): Message
   changeMessage(discussion: DiscussionRefInput!, messageId: ID!, threadRoot: ID, text: String!, authorship: AgentAuthorship, requestId: ID): Message!
   deleteMessage(discussion: DiscussionRefInput!, messageId: ID!, threadRoot: ID, forMe: Boolean, requestId: ID): Message!
   markRead(target: ReadTargetInput!, requestId: ID): ReadState!
@@ -806,7 +838,7 @@ type Mutation {
   answerJuryDraw(sanctionId: ID!, accept: Boolean!, requestId: ID): JuryDuty!
   voteAsJuror(sanctionId: ID!, outcome: AppealOutcome, reducedToDays: Int, reasons: String, dismiss: Boolean, requestId: ID): JuryDuty!
   withdrawFromJury(sanctionId: ID!, requestId: ID): JuryDuty!
-  removePlatformAgentText(agentText: PlatformAgentText!, article: Int, imageId: ID, postId: ID, proposalId: ID, requestId: ID): ModerationLogEntry
+  removePlatformAgentText(agentText: PlatformAgentText!, article: Int, imageId: ID, postId: ID, proposalId: ID, questionId: ID, universe: String, requestId: ID): ModerationLogEntry
   proposeUniverseDiscussion(universe: String!, name: String!, subject: String!, hours: Int, requestId: ID!): UniverseDiscussion!
   supportUniverseDiscussion(id: ID!, requestId: ID): UniverseDiscussion!
   extendUniverseDiscussion(id: ID!, hours: Int!, requestId: ID): UniverseDiscussion!
@@ -942,7 +974,7 @@ type Mutation {
   forceHigherQualities(postId: ID!, requestId: ID): LongVideo
   setReplyPinned(postId: ID!, pinned: Boolean!, requestId: ID!): Post
   removeFromVideoHistory(postId: ID, requestId: ID): Boolean
-  startLive(universe: String!, text: String!, encoder: Boolean, ingestKinds: [LiveIngestKind!], requestId: ID!): LiveStart
+  startLive(universe: String!, text: String!, encoder: Boolean, ingestKinds: [LiveIngestKind!], studio: LiveStudioInput, source: LiveSource, requestId: ID!): LiveStart
   endLive(postId: ID!, requestId: ID!): Post
   setLiveReplayKept(postId: ID!, kept: Boolean!, requestId: ID!): Post
   reactToLive(postId: ID!, count: Int!, reactions: [LiveReactionCountInput!], hammerTaps: Int, gemId: ID, requestId: ID!): Int
@@ -955,6 +987,12 @@ type Mutation {
   thankOnLive(postId: ID!, gemId: ID, punchAccountId: ID, requestId: ID!): Boolean
   makeSomeNoise(postId: ID!, requestId: ID!): LiveVideo
   setLiveEffects(postId: ID!, input: LiveEffectsInput!, requestId: ID!): LiveVideo
+  controlLive(postId: ID!, commands: [LiveCommandInput!]!, requestId: ID!, device: LiveDeviceInput): LiveControlRoom
+  setLivePreparedPolls(postId: ID!, polls: [LivePollInput!]!, requestId: ID!, baseVersion: Int): [LivePreparedPoll!]!
+  reportLiveDevice(postId: ID!, device: LiveDeviceInput!, requestId: ID!): LiveControlRoom
+  voteLivePoll(postId: ID!, pollId: ID!, choice: Int!, requestId: ID!): LivePoll
+  sendLiveCaptions(postId: ID!, lines: [LiveCaptionInput!]!, requestId: ID!): Boolean
+  showMeasureInLives(runId: ID!, shown: Boolean!, requestId: ID!): Boolean
   renewPersonalInvitationLink(requestId: ID!): PersonalInvitationLink
   createNearbyToken(requestId: ID!): ConnectionToken
   recordNearbySightings(requestId: ID!, sightings: [NearbySightingInput!]!): [NearbyPerson!]
@@ -994,7 +1032,8 @@ type Mutation {
   withdrawSubscriptionTier(requestId: ID!, tierId: ID!, universe: String!): SubscriptionTier
   startTierSubscription(input: TierSubscriptionStartInput!, requestId: ID!, universe: String!): PaymentPage
   setTierSubscriptionRenewal(enabled: Boolean!, requestId: ID!, universe: String!): TierSubscription
-  verifySellerIdentity(requestId: ID!, returnPath: String): PaymentPage
+  verifySellerIdentity(contactEmail: String, requestId: ID!, returnPath: String): PaymentPage
+  verifyAdvertiserIdentity(requestId: ID!, returnPath: String): AdvertiserVerification
   buyGiftCode(currency: String, months: Int!, requestId: ID!, returnPath: String, tier: PaidTier!): PaymentPage
   redeemGiftCode(code: String!, requestId: ID!): PaidSubscription
   refundGiftCode(code: String!, requestId: ID!): GiftCode
@@ -1036,6 +1075,7 @@ type Mutation {
   setAdInterests(enabled: Boolean!, interests: [AdInterest!]!, requestId: ID!): AdInterestSettings
   submitAdCampaign(campaignId: ID!, requestId: ID!): AdCampaign
   updateAdCampaign(campaignId: ID!, input: AdCampaignInput!, requestId: ID!): AdCampaign
+  createSpotlight(input: SpotlightInput!, requestId: ID!, returnPath: String): Spotlight
   saveToMyPlaces(input: SaveToMyPlacesInput!, requestId: ID!): SavedItem
   updateSavedItem(input: SavedItemChangeInput!, itemId: ID!, requestId: ID!): SavedItem
   removeSavedItem(itemId: ID!, requestId: ID!): Boolean
@@ -1045,7 +1085,20 @@ type Mutation {
   deleteMyPlacesTag(requestId: ID!, tagId: ID!): Boolean
   shareMyPlaces(name: String!, requestId: ID!, tagId: ID, visibility: PlaylistVisibility): Playlist
   setMapAvatar(partIds: [ID!]!, requestId: ID!): MapAvatar
-  buyAvatarPart(currency: String, partId: ID!, requestId: ID!, returnPath: String): PaymentPage
+  buyAvatarPart(currency: String, partId: ID!, requestId: ID!, returnPath: String): PaymentPage @deprecated
+  generatePortraits(input: PortraitGenerationInput!, requestId: ID!): PortraitGeneration
+  choosePortraitProposal(proposalId: ID!, requestId: ID!): MyGeneratedPortrait
+  chooseMapPortrait(choice: MapPortraitChoice!, requestId: ID!): MapPortrait
+  deleteGeneratedPortrait(requestId: ID!): Boolean
+  wearMapEffects(ringId: ID, auraId: ID, requestId: ID!): MyMapEffects
+  sendMapEmote(effectId: ID!, requestId: ID!): MyMapEffects
+  addIncludedEffect(effectId: ID!, requestId: ID!): MyMapEffects
+  setMapEffectsMuted(accountId: ID!, muted: Boolean!, requestId: ID!): Boolean
+  setUniverseMapEffects(universe: String!, value: UniverseMapEffects!, requestId: ID!): UniverseMapEffects
+  buyEffectCollection(collectionId: ID!, returnPath: String, paymentSource: EffectPaymentSource, requestId: ID!): PaymentPage
+  submitEffectStorePurchase(collectionId: ID!, input: StorePurchaseInput!, requestId: ID!): EffectCollection
+  refundEffectCollection(collectionId: ID!, requestId: ID!): EffectCollection
+  setEffectSpendingLimit(amount: Int, requestId: ID!): EffectSpending
   setPostPlace(place: PostPlaceInput, postId: ID!, requestId: ID!): Post
   rateAreaSummary(requestId: ID!, useful: Boolean!): Boolean
   setUniverseTerritory(input: UniverseTerritoryInput!, requestId: ID!, universe: String!): Universe
@@ -1088,6 +1141,16 @@ type Mutation {
   actOnContest(act: ContestActInput!, requestId: ID!, runId: ID!): ExperienceRun
   detachRouteLink(experienceId: ID!, requestId: ID!, routeId: ID!): RouteLink
   allowRouteLink(experienceId: ID!, requestId: ID!, routeId: ID!): RouteLink
+  proposeSponsorship(input: SponsorshipProposalInput!, requestId: ID!): SponsorshipOffer
+  answerSponsorship(answer: SponsorshipAnswer!, offerId: ID!, requestId: ID!): SponsorshipOffer
+  paySponsorship(offerId: ID!, requestId: ID!, returnPath: String): PaymentPage
+  withdrawSponsorship(offerId: ID!, requestId: ID!): SponsorshipOffer
+  addWardrobePiece(universe: String!, pieceId: ID!, requestId: ID!): UniverseWardrobe
+  removeWardrobePiece(universe: String!, pieceId: ID!, requestId: ID!): UniverseWardrobe
+  proposeWardrobePiece(universe: String!, kind: PortraitMarkKind!, description: String!, expectedCredits: Int!, requestId: ID!): WardrobePiece
+  setUniverseOutfit(universe: String!, input: UniverseOutfitInput!, requestId: ID!): UniverseOutfit
+  setExploreOutfit(universe: String, requestId: ID!): MyUniverseOutfits
+  wearSponsoredMark(markId: ID, requestId: ID!): [SponsoredMark!]
   setAffinity(target: AffinityTargetInput!, direction: AffinityDirection, requestId: ID!): Affinity
   forgetAffinities(requestId: ID!): Boolean
   setAffinityMode(enabled: Boolean!, consent: Boolean, requestId: ID!): AffinitySettings
@@ -1097,6 +1160,7 @@ type Mutation {
   deletePersonalReminder(id: ID!, requestId: ID!): PersonalReminder
   replacePersonalReminder(id: ID!, input: PersonalReminderInput!, requestId: ID!): PersonalReminder
   requestListeningCriteria(prompt: String!, requestId: ID!): AiAction
+  setGeneratedPlaylistHidden(universe: String!, name: GeneratedPlaylistName!, hidden: Boolean!, requestId: ID!): Playlist
   setAttestationPermission(agentId: ID!, enabled: Boolean!, requestId: ID!, services: [String!]): DelegatedAgent
   requestAgentAttestation(requestId: ID!, service: String!): AgentAttestation
   createMeme(input: CreateMemeInput!, requestId: ID!): MemeCreation
@@ -1107,6 +1171,9 @@ type Mutation {
   removeMemeFromCollection(id: ID!, universe: String!, article: Int, requestId: ID!): Boolean
   setFeaturedMemes(universe: String!, ids: [ID!]!, requestId: ID!): [Meme!]
   setMemeCollectionAdders(universe: String!, adders: MemeCollectionAdders!, requestId: ID!): MemeCollectionAdders
+  publishStewardDraft(draftId: ID!, text: String, requestId: ID!): StewardDraft
+  discardStewardDraft(draftId: ID!, requestId: ID!): StewardDraft
+  decidePostingBanRequest(banRequestId: ID!, days: Int, article: Int, requestId: ID!): PostingBanRequest
 }
 
 input AccountDeletionSuccessorInput {
@@ -2048,6 +2115,9 @@ type Notification {
   status: String
   note: String
   platformTeamQuestionId: ID
+  questionId: ID
+  stewardDraftId: ID
+  postingBanRequestId: ID
   confirmationId: ID
   draftFailure: String
   draftId: ID
@@ -2120,6 +2190,8 @@ type NotificationMeasure {
   countedWithin90Days: Int
   endsAt: AWSDateTime
   kind: String
+  measureKind: String
+  decisionId: ID
   measureId: ID
   overdueSince: AWSDateTime
   ruleNumber: String
@@ -2352,6 +2424,25 @@ type ReporterAppeal {
 type ReportPage {
   items: [Report!]!
   next: String
+}
+
+type LiveQuestionPage {
+  items: [Message!]!
+  next: String
+}
+
+enum LiveQuestionState {
+  WAITING
+  ON_AIR
+  ANSWERED
+  DISMISSED
+}
+
+type MyLiveQuestion {
+  message: Message!
+  state: LiveQuestionState!
+  position: Int
+  decidedAt: AWSDateTime
 }
 
 input DiscussionRefInput {
@@ -2828,6 +2919,16 @@ type UniverseDiscussion {
   moderator: Boolean!
   presentCount: Int!
   supportedByMe: Boolean!
+  origin: UniverseDiscussionOrigin
+  openedBy: AccountRef
+  support: ProposalSupport
+  closedBy: UniverseDiscussionClosedBy
+  runningSummary: Summary
+  summary: Post
+  summaryAnswer: DebateSummaryAnswer
+  summaryDraft: Summary
+  stanceGauge: StanceGauge
+  decisionProposal: Proposal
   place: UniverseDiscussionPlace
 }
 
@@ -3059,6 +3160,10 @@ type LeadershipQuestion {
   author: Account!
   createdAt: AWSDateTime!
   archivedAt: AWSDateTime!
+  answeredBySteward: Boolean!
+  answerSources: [StewardSource!]!
+  answerSuggests: StewardSuggestion
+  answerWrittenWithAi: Boolean!
 }
 
 type LeadershipQuestionPage {
@@ -3090,6 +3195,7 @@ enum ProposalKind {
   RECALL
   SECOND_ROUND
   SHOWCASE
+  STEWARDSHIP
   SUB_UNIVERSE_GOVERNANCE_WITHDRAWAL
   TERRITORY
   THEME
@@ -3138,6 +3244,7 @@ enum SanctionKind {
   PLATFORM_AGENT_TEXT_REMOVAL
   POSTING_BAN
   POST_REMOVAL
+  STEWARD_REMOVAL
   WRITING_BAN
 }
 
@@ -3155,6 +3262,7 @@ enum AppealStatus {
 enum AppealDecider {
   JURY
   LEADERSHIP
+  MODERATORS
   PLATFORM
 }
 
@@ -3211,6 +3319,8 @@ enum SubUniversePower {
 enum PlatformAgentText {
   AUTOMATIC_ALT
   PROPOSAL_SUMMARY
+  STEWARD_ANSWER
+  STEWARD_WELCOME
   VOTE_MINUTES
 }
 
@@ -3287,6 +3397,8 @@ input ProposalChangeInput {
   channelAction: ChannelActionInput
   clear: [UniverseIdentityPart!]
   playlistAction: PlaylistActionInput
+  stewardship: StewardshipChange
+  stewardPower: StewardPower
 }
 
 enum ChannelProposalAction {
@@ -3326,6 +3438,8 @@ input ReportTargetInput {
   threadRoot: ID
   playlistId: ID
   agentText: PlatformAgentText
+  questionId: ID
+  actId: ID
   proposalId: ID
   imageId: ID
   name: String
@@ -3359,6 +3473,8 @@ type UniverseGovernance {
   folding: UniverseFolding!
   subUniverses: [SubUniverseGovernance!]!
   votingMethod: VotingMethod!
+  regime: GovernanceRegime
+  stewardship: Stewardship
 }
 
 type Leadership {
@@ -3434,6 +3550,12 @@ type UniverseStanding {
   presenceVisibility: PresenceVisibility!
   residence: Residence
   vote: MyVote
+  reputation: UniverseReputation
+}
+
+type UniverseReputation {
+  postingBanUntil: AWSDateTime
+  universe: String!
 }
 
 type Residence {
@@ -3517,6 +3639,13 @@ type Proposal {
   fromDiscussion: String
   notApplied: String
   discussion: UniverseDiscussion
+  summary: Summary
+  bySteward: Boolean!
+}
+
+type Summary {
+  at: AWSDateTime!
+  text: String!
 }
 
 type ProposalChange {
@@ -3544,6 +3673,8 @@ type ProposalChange {
   channelAction: ChannelAction
   clear: [UniverseIdentityPart!]!
   playlistAction: PlaylistAction
+  stewardship: StewardshipChange
+  stewardPower: StewardPower
 }
 
 type ProposalSupport {
@@ -3621,6 +3752,7 @@ type GovernanceRecord {
   channel: String
   proposal: Proposal
   explanation: String
+  minutes: Summary
 }
 
 type Sanction {
@@ -3669,6 +3801,7 @@ type ModerationLogEntry {
   appealReasons: String
   appealReviews: [SanctionReview!]!
   agentText: PlatformAgentText
+  stewardActId: ID
 }
 
 type SanctionReview {
@@ -3746,6 +3879,7 @@ type ReportTargetRef {
   discussionId: ID
   universe: String
   accountId: ID
+  questionId: ID
   playlistId: ID
   discussion: DiscussionRef
   agentText: PlatformAgentText
@@ -3781,6 +3915,7 @@ type WelcomeWall {
   count: Int!
   items: [NewResident!]!
   next: String
+  stewardWelcome: StewardWelcome
 }
 
 type NewResident {
@@ -3853,6 +3988,32 @@ type JuryDutyPage {
 type ReportedContentPage {
   items: [ReportedContent!]!
   next: String
+}
+
+enum UniverseDiscussionOrigin {
+  EVENT
+  GOVERNANCE
+  PROPOSAL
+  RESIDENT_PROPOSAL
+}
+
+enum UniverseDiscussionClosedBy {
+  EMPTY
+  END
+  LEADERSHIP
+  LEVEL
+  OPENER
+}
+
+enum DebateSummaryAnswer {
+  APPROVED
+  DECLINED
+}
+
+type StanceGauge {
+  forCount: Int!
+  againstCount: Int!
+  forPercent: Int!
 }
 
 type Agenda {
@@ -4266,6 +4427,7 @@ type UniverseEvent {
   universeId: ID!
   zone: Zone
   route: Route
+  bySteward: Boolean!
 }
 
 input UniverseEventPriceInput {
@@ -5944,6 +6106,7 @@ enum MomentKind {
   PROJECT_DONE
   PROPOSAL_ANNULLED
   RESIDENTS_MILESTONE
+  STEWARDSHIP_CHANGED
   VOTE_CLOSED
   VOTE_OPENED
 }
@@ -5961,6 +6124,7 @@ type MomentData {
   secondRound: Boolean
   winner: AccountRef
   yes: Int
+  stewardship: StewardshipEvent
 }
 
 input DraftMediaInput {
@@ -6087,6 +6251,7 @@ input PostDraftInput {
 
 enum PlaylistKind {
   ACCOUNT
+  GENERATED
   SERIES
   UNIVERSE
   WATCH_LATER
@@ -6157,6 +6322,7 @@ type Playlist {
   entries(after: String, limit: Int, track: String): PlaylistEntryPage
   route: MapRoute
   mapItems(after: String, inCommon: Boolean, limit: Int, mapCells: [String!]): MapPlaylistItemPage
+  generated: GeneratedPlaylist
 }
 
 type PlaylistPage {
@@ -6488,6 +6654,10 @@ type LiveVideo {
   punchCount: Int
   myPunch: Boolean!
   effects: LiveEffects!
+  experienceMeasures(after: String, limit: Int): LiveMeasurePage!
+  onAir: LiveOnAir
+  graphicsTrack: String
+  experienceRunId: ID
   replayKeptUntil: AWSDateTime
   replayFrozen: Boolean!
   replayGone: Boolean!
@@ -6551,6 +6721,11 @@ type LiveIngest {
   expiresAt: AWSDateTime!
   kind: LiveIngestKind
   segments: LiveSegmentsIngest
+}
+
+enum LiveSource {
+  APP
+  ENCODER
 }
 
 enum LiveIngestKind {
@@ -6621,6 +6796,186 @@ input LiveEffectsInput {
   punches: Boolean
   hammer: Boolean
   gemScenes: Boolean
+}
+
+type LiveControlRoom {
+  onAir: LiveOnAir!
+  markers: [LiveMarker!]!
+  questionsWaiting: Int!
+  attemptStartedAt: AWSDateTime
+  preparedPolls: [LivePreparedPoll!]!
+  preparedPollsVersion: Int!
+  drivers: [LiveDriver!]!
+}
+
+type LivePreparedPoll {
+  id: ID!
+  question: String!
+  choices: [String!]!
+}
+
+type LiveDriver {
+  id: ID!
+  name: String
+  client: String
+  agent: String
+  lastAt: AWSDateTime!
+  last: Boolean!
+  current: Boolean!
+  filming: Boolean!
+  quality: LiveSignal
+}
+
+enum LiveSignal {
+  GOOD
+  FAIR
+  POOR
+}
+
+input LiveDeviceInput {
+  name: String
+  filming: Boolean
+  quality: LiveSignal
+}
+
+input LivePollInput {
+  question: String!
+  choices: [String!]!
+}
+
+type LiveMeasure {
+  account: AccountRef!
+  value: Int!
+  measuredAt: AWSDateTime
+}
+
+type LiveMeasurePage {
+  items: [LiveMeasure!]!
+  next: String
+}
+
+type LiveOnAir {
+  version: Int!
+  at: Int!
+  scene: LiveScene!
+  format: LiveFormat!
+  graphics: [LiveGraphic!]!
+  poll: LivePoll
+  burnedInGraphics: Boolean!
+  captionsLanguage: String
+}
+
+enum LiveScene {
+  CAMERA
+  BOTH_CAMERAS
+  SCREEN
+  RIGHT_BACK
+  ENCODER
+}
+
+enum LiveFormat {
+  NONE
+  CHALLENGE
+  QUESTIONS
+}
+
+enum LiveGraphicKind {
+  TITLE_STRAP
+  NAME_STRAP
+  TEXT_BANNER
+  COUNTDOWN
+  ON_AIR_MESSAGE
+  POLL
+  TIMER
+  COUNTER
+  EXPERIENCE_STRAP
+}
+
+type LiveGraphic {
+  id: ID!
+  kind: LiveGraphicKind!
+  at: Int!
+  text: String
+  account: AccountRef
+  messageId: ID
+  messageText: String
+  question: Boolean!
+  time: AWSDateTime
+  value: Int
+  target: Int
+  label: String
+}
+
+type LivePoll {
+  id: ID!
+  question: String!
+  choices: [String!]!
+  shares: [Int!]!
+  voters: Int!
+  myChoice: Int
+  open: Boolean!
+  closesAt: AWSDateTime!
+}
+
+type LiveMarker {
+  id: ID!
+  at: Int!
+  title: String
+}
+
+enum LiveCommandType {
+  SET_FORMAT
+  SET_SCENE
+  SHOW_GRAPHIC
+  UPDATE_GRAPHIC
+  HIDE_GRAPHIC
+  OPEN_POLL
+  CLOSE_POLL
+  PUT_QUESTION_ON_AIR
+  ANSWER_QUESTION
+  DISMISS_QUESTION
+  ADD_MARKER
+  START_ATTEMPT
+  END_ATTEMPT
+  SET_CAPTIONS
+  SET_BURNED_IN
+  ABANDON_ATTEMPT
+}
+
+input LiveCommandInput {
+  type: LiveCommandType!
+  format: LiveFormat
+  scene: LiveScene
+  kind: LiveGraphicKind
+  graphicId: ID
+  text: String
+  messageId: ID
+  time: AWSDateTime
+  seconds: Int
+  value: Int
+  measuredBy: MeasureSource
+  question: String
+  choices: [String!]
+  title: String
+  language: String
+  enabled: Boolean
+  label: String
+  preparedPollId: ID
+  baseVersion: Int
+}
+
+input LiveStudioInput {
+  format: LiveFormat
+  experienceRunId: ID
+  burnedInGraphics: Boolean
+  captionsLanguage: String
+  polls: [LivePollInput!]
+}
+
+input LiveCaptionInput {
+  text: String!
+  at: Int!
+  final: Boolean!
 }
 
 type LiveReplayDownload {
@@ -6764,15 +7119,67 @@ enum MapThumbnails {
   WITH_PHOTO
 }
 
+enum CalmMap {
+  DEVICE
+  NONE
+  REDUCED
+}
+
+enum MapPortraitSource {
+  GENERATED
+  INITIAL
+  PARTS
+  PHOTO
+}
+
+type MapPortrait {
+  source: MapPortraitSource!
+  baseUrl: String
+}
+
+enum LiveStateRingKind {
+  CHALLENGE
+  FEAT
+  ON_AIR
+}
+
+type LiveStateRing {
+  kind: LiveStateRingKind!
+  postId: ID
+  runId: ID
+  featId: ID
+  since: AWSDateTime!
+}
+
+type PortraitMarks {
+  coatOfArmsUrl: String
+  ringColor: String
+  frame: PortraitMarkImage
+  heldObject: PortraitMarkImage
+  universe: String
+}
+
+type PortraitMarkImage {
+  id: ID!
+  baseUrl: String!
+  name: String!
+  sponsorName: String
+}
+
+enum PortraitMarkKind {
+  FRAME
+  HELD_OBJECT
+}
+
 type AvatarPart {
-  currency: String
-  free: Boolean!
+  currency: String @deprecated
+  free: Boolean! @deprecated
   id: ID!
   imageUrl: String!
   layer: AvatarLayer!
   name: String!
-  owned: Boolean!
-  priceMinor: Int
+  owned: Boolean! @deprecated
+  priceMinor: Int @deprecated
 }
 
 type MapAvatar {
@@ -6817,6 +7224,11 @@ type MapPresence {
   precision: MapPresencePrecision!
   state: MapAvatarState!
   updatedAt: AWSDateTime!
+  portrait: MapPortrait
+  liveRing: LiveStateRing
+  atEventId: ID
+  marks: PortraitMarks
+  effects: MapEffectsShown
   channel: String!
 }
 
@@ -6850,7 +7262,7 @@ type LivePosition {
   accountId: ID!
   at: AWSDateTime!
   mapAvatar: MapAvatar
-  mapCell: String
+  mapCell: String @deprecated
   meetUpEstimated: Boolean!
   meetUpMode: RouteMode
   point: Point!
@@ -6858,6 +7270,11 @@ type LivePosition {
   secondsToMeetingPoint: Int
   shareId: ID!
   state: MapAvatarState
+  portrait: MapPortrait
+  liveRing: LiveStateRing
+  atEventId: ID
+  marks: PortraitMarks
+  effects: MapEffectsShown
 }
 
 type Locatable {
@@ -6870,18 +7287,25 @@ type Locatable {
   state: MapAvatarState
   universe: String!
   updatedAt: AWSDateTime!
+  portrait: MapPortrait
+  liveRing: LiveStateRing
+  atEventId: ID
+  marks: PortraitMarks
+  effects: MapEffectsShown
 }
 
 type MapSettings {
   densityMarkDisplay: DensityMarkDisplay!
   mapThumbnails: MapThumbnails!
   placeNameDisplay: PlaceNameDisplay!
+  calmMap: CalmMap!
 }
 
 input MapSettingsInput {
   densityMarkDisplay: DensityMarkDisplay
   mapThumbnails: MapThumbnails
   placeNameDisplay: PlaceNameDisplay
+  calmMap: CalmMap
 }
 
 enum TranslatableKind {
@@ -7305,6 +7729,22 @@ type SubscriptionPrice {
   tier: PaidTier!
 }
 
+enum AdvertiserVerificationState {
+  NOT_STARTED
+  REQUIRES_INPUT
+  PROCESSING
+  VERIFIED
+  CANCELED
+}
+
+type AdvertiserVerification {
+  state: AdvertiserVerificationState!
+  url: String
+  verifiedAt: AWSDateTime
+  name: String
+  country: String
+}
+
 type PaymentPage {
   accessFrom: AWSDateTime
   expiresAt: AWSDateTime!
@@ -7472,6 +7912,7 @@ type GemBalance {
   spentThisMonth: Int!
   spendingLimit: Int
   spendingLimitNext: GemSpendingLimitChange
+  debt: Int!
 }
 
 type GemSpendingLimitChange {
@@ -7599,6 +8040,66 @@ type GemEarnings {
   pendingDays: Int!
   payoutMinimum: Int!
   otherCurrencies: [GemCurrencyEarnings!]!
+  waiting: [GemEarningsWait!]!
+  pendingPeriod: GemPendingPeriod!
+}
+
+type GemEarningsWait {
+  reason: GemEarningsWaitReason!
+  amount: Int!
+  currency: String!
+  availableOn: String
+  decisionId: ID
+}
+
+enum GemEarningsWaitReason {
+  PENDING_PERIOD
+  MONTH_CLOSE
+  CHECK
+  TEAM_DECISION
+  BELOW_MINIMUM
+}
+
+type GemPendingPeriod {
+  days: Int!
+  standardDays: Int!
+  trustedDays: Int!
+  trustedAfterPayouts: Int!
+  payoutsWithoutDispute: Int!
+}
+
+type GemDecision {
+  id: ID!
+  kind: GemDecisionKind!
+  reason: String
+  amount: Int
+  currency: String
+  postId: ID
+  at: AWSDateTime
+  done: Boolean!
+  annulled: Boolean!
+  appeal: GemDecisionAppeal
+}
+
+type GemDecisionAppeal {
+  measureId: ID!
+  status: GemDecisionAppealStatus!
+  appealableUntil: AWSDateTime
+  appeal: PlatformAppeal
+}
+
+enum GemDecisionAppealStatus {
+  OPEN
+  FILED
+  DECIDED
+  CLOSED
+}
+
+enum GemDecisionKind {
+  RECLAIM
+  WITHHOLDING
+  LIVE_CUT
+  LIVE_REFUND
 }
 
 type GemCurrencyEarnings {
@@ -7720,6 +8221,16 @@ type NotificationGems {
   agreementVersion: Int
   at: AWSDateTime
   payoutStatus: GemPayoutStatus
+  earningsState: GemEarningsState
+  decisionId: ID
+}
+
+enum GemEarningsState {
+  WITHHELD
+  RELEASED
+  TAKEN_BACK
+  RECLAIMED
+  DEBT_WRITTEN_OFF
 }
 
 enum GemConditionKind {
@@ -8061,6 +8572,7 @@ enum AdCampaignState {
 
 enum AdFormat {
   IMAGE
+  MAP_PIN
   VERTICAL_VIDEO
 }
 
@@ -8171,7 +8683,10 @@ type AdRepositoryEntry {
   interests: [AdInterest!]!
   languages: [String!]!
   lastShownAt: AWSDateTime!
+  mapCells: [String!]
   removedReason: String
+  subjectId: ID
+  subjectKind: String
   territories: [String!]!
   universeGroups: [String!]!
   universes: [String!]!
@@ -8210,6 +8725,7 @@ type AdWhy {
   advertiser: String!
   interest: AdInterest
   language: String
+  mapCells: [String!]
   payer: String!
   territory: String
   universe: String
@@ -8237,8 +8753,43 @@ input AdCreativeInput {
   destinationUrl: String!
   format: AdFormat!
   headline: String!
+  mapPin: MapPinSubjectInput
   mediaId: ID!
   text: String!
+}
+
+input MapPinSubjectInput {
+  eventId: ID
+  placeId: ID
+  postId: ID
+}
+
+type MapAdPin {
+  ad: Ad!
+  point: Point!
+  subjectId: ID!
+  subjectKind: String!
+  token: String!
+}
+
+input SpotlightInput {
+  days: Int!
+  eventId: ID
+  expectedPrice: Int
+  postId: ID
+  source: AdBudgetSource
+  startsOn: String!
+}
+
+type SpotlightQuote {
+  cells: [String!]!
+  currency: String!
+  price: Int!
+}
+
+type Spotlight {
+  campaignId: ID!
+  payment: PaymentPage
 }
 
 input AdUniverseSuggestionsInput {
@@ -8332,6 +8883,171 @@ input SavedItemChangeInput {
 
 type AvatarPartPage {
   items: [AvatarPart!]!
+  next: String
+}
+
+input PortraitGenerationInput {
+  source: PortraitSource!
+  description: String
+  traits: [PortraitTraitInput!]
+  universes: [String!]
+  fromPortraitId: ID
+  expectedCredits: Int!
+}
+
+input PortraitTraitInput {
+  trait: String!
+  value: String!
+}
+
+enum PortraitSource {
+  DESCRIPTION
+  HANDLE
+  UNIVERSES
+}
+
+type PortraitTrait {
+  trait: String!
+  name: String!
+  values: [String!]!
+}
+
+type PortraitGeneration {
+  id: ID!
+  state: PortraitGenerationState!
+  proposals: [PortraitImage!]!
+  free: Boolean!
+  credits: Int!
+  createdAt: AWSDateTime!
+}
+
+enum PortraitGenerationState {
+  FAILED
+  READY
+  REFUSED
+  RUNNING
+}
+
+type PortraitImage {
+  id: ID!
+  baseUrl: String!
+  alt: String!
+  expiresAt: AWSDateTime
+}
+
+type PortraitQuota {
+  freePerMonth: Int!
+  freeLeft: Int!
+  resetsAt: AWSDateTime!
+  priceCredits: Int
+  usedToday: Int!
+}
+
+type MyGeneratedPortrait {
+  portrait: PortraitImage!
+  isMapPortrait: Boolean!
+}
+
+enum MapPortraitChoice {
+  GENERATED
+  PHOTO
+}
+
+enum EffectPaymentSource {
+  AI_CREDITS
+  CARD
+  GEM_BALANCE
+}
+
+type MapEffect {
+  id: ID!
+  kind: MapEffectKind!
+  name: String!
+  baseUrl: String!
+  included: Boolean!
+  collectionId: ID
+}
+
+enum MapEffectKind {
+  AURA
+  EMOTE
+  RING
+}
+
+type MapEffectsShown {
+  ring: ID
+  aura: ID
+  emote: ID
+  emoteEndsAt: AWSDateTime
+  still: Boolean!
+}
+
+type MyMapEffects {
+  held: [MapEffect!]!
+  shown: MapEffectsShown!
+  includedLeft: Int!
+  emotesToday: Int!
+}
+
+enum UniverseMapEffects {
+  ALL
+  NONE
+  STILL
+}
+
+type MapEffectPage {
+  items: [MapEffect!]!
+  next: String
+}
+
+type EffectCollection {
+  id: ID!
+  name: String!
+  effects: [MapEffect!]!
+  rung: EffectRung!
+  price: Int!
+  currency: String!
+  storeProductId: String
+  held: Boolean!
+}
+
+enum EffectRung {
+  CALCITE
+  FLUORITE
+  MICA
+  OBSIDIAN
+}
+
+type EffectCollectionPage {
+  items: [EffectCollection!]!
+  next: String
+}
+
+type EffectSpending {
+  limit: Int
+  pendingLimit: Int
+  pendingFrom: AWSDateTime
+  spent: Int!
+  left: Int
+  currency: String!
+}
+
+type EffectStatement {
+  month: String!
+  lines: [EffectStatementLine!]!
+  total: Int!
+  currency: String!
+}
+
+type EffectStatementLine {
+  collectionName: String!
+  at: AWSDateTime!
+  amount: Int!
+  channel: String!
+}
+
+type EffectStatementPage {
+  items: [EffectStatement!]!
   next: String
 }
 
@@ -9649,6 +10365,199 @@ input ContestVoteInput {
   entryId: ID!
 }
 
+type SponsorshipOffer {
+  callToAction: SponsorCallToAction
+  currency: String!
+  dueAt: AWSDateTime
+  endReason: SponsorshipEndReason
+  held: Boolean!
+  id: ID!
+  level: SponsorLevel!
+  mark: PortraitMarkImage
+  measures: [SponsorshipDayCounts!]!
+  organizerShare: Int!
+  payoutAt: AWSDateTime
+  price: Int!
+  refunded: Int!
+  runId: ID!
+  sector: SponsorSector!
+  sponsor: AccountRef!
+  state: SponsorshipState!
+  target: SponsorshipTarget!
+}
+
+type SponsorshipDayCounts {
+  callToActionOpenings: Int
+  cardViews: Int
+  day: String!
+  pageViews: Int
+}
+
+type SponsorCallToAction {
+  label: SponsorCallToActionLabel!
+  url: String
+}
+
+input SponsorCallToActionInput {
+  label: SponsorCallToActionLabel!
+  url: String
+}
+
+input SponsorshipProposalInput {
+  callToAction: SponsorCallToActionInput
+  currency: String!
+  level: SponsorLevel!
+  mark: SponsoredMarkInput
+  price: Int!
+  runId: ID!
+  sector: SponsorSector!
+  target: SponsorshipTarget
+}
+
+input SponsoredMarkInput {
+  imageId: ID!
+  kind: PortraitMarkKind!
+}
+
+type SponsorshipQuote {
+  currency: String!
+  floor: Boolean!
+  level: SponsorLevel!
+  organizerShare: Int!
+  price: Int!
+  sectorsTaken: [SponsorSector!]!
+}
+
+type SponsorshipOfferPage {
+  items: [SponsorshipOffer!]!
+  next: String
+}
+
+enum SponsorLevel {
+  MAIN
+  PARTNER
+}
+
+enum SponsorshipTarget {
+  PLACE_EXPERIENCE
+  RUN
+}
+
+enum SponsorSector {
+  AUTOMOTIVE
+  BEAUTY
+  EDUCATION
+  ENERGY
+  FASHION
+  FOOD_AND_DRINK
+  HOME_AND_GARDEN
+  LOCAL_SERVICES
+  MEDIA_AND_ENTERTAINMENT
+  OTHER
+  REAL_ESTATE
+  RESTAURANTS
+  RETAIL
+  SPORTS_AND_FITNESS
+  TECHNOLOGY
+  TRAVEL
+}
+
+enum SponsorshipState {
+  ACCEPTED
+  CONSENT_ASKED
+  ENDED
+  IN_REVIEW
+  PAID
+  PROPOSED
+}
+
+enum SponsorshipEndReason {
+  CONSENT_DECLINED
+  EDITION_CANCELLED
+  EDITION_ENDED
+  EXPIRED
+  FORBIDDEN_BY_UNIVERSE
+  NOT_PAID
+  REFUSED
+  REFUSED_AT_REVIEW
+  REMOVED
+  SECTOR_TAKEN
+  WITHDRAWN_BY_ORGANIZER
+  WITHDRAWN_BY_SPONSOR
+}
+
+enum SponsorshipAnswer {
+  ACCEPT
+  CONSENT
+  DECLINE
+  REFUSE
+}
+
+enum SponsorCallToActionLabel {
+  DISCOVER
+  LEARN_MORE
+  VISIT
+}
+
+type WardrobePiece {
+  id: ID!
+  kind: PortraitMarkKind!
+  universe: String!
+  image: PortraitMarkImage
+  state: WardrobePieceState!
+  refusedRule: String
+  proposer: AccountRef
+}
+
+enum WardrobePieceState {
+  APPROVED
+  IN_REVIEW
+  IN_WARDROBE
+  REFUSED
+  RUNNING
+}
+
+type WardrobePiecePage {
+  items: [WardrobePiece!]!
+  next: String
+}
+
+type UniverseWardrobe {
+  universe: String!
+  coatOfArmsUrl: String
+  ringColor: String!
+  pieces: [WardrobePiece!]!
+  approved: [WardrobePiece!]!
+  mapEffects: UniverseMapEffects!
+}
+
+input UniverseOutfitInput {
+  coatOfArms: Boolean!
+  ringColor: Boolean!
+  framePieceId: ID
+  heldObjectPieceId: ID
+}
+
+type UniverseOutfit {
+  universe: String!
+  coatOfArms: Boolean!
+  ringColor: Boolean!
+  frame: WardrobePiece
+  heldObject: WardrobePiece
+}
+
+type MyUniverseOutfits {
+  outfits: [UniverseOutfit!]!
+  exploreUniverse: String
+}
+
+type SponsoredMark {
+  mark: PortraitMarkImage!
+  kind: PortraitMarkKind!
+  worn: Boolean!
+  wearableUntil: AWSDateTime!
+}
+
 type ResolvedAddress {
   address: String!
   parameters: [AddressParameter!]!
@@ -9809,6 +10718,11 @@ enum ListeningQueueSourceKind {
   DISCOVERY
   MIX
   CRITERIA
+  FOLLOWING
+  UNFINISHED
+  UNIVERSE_BEST
+  UNIVERSE_RADIO
+  PLAYLIST
 }
 
 input ListeningQueueInput {
@@ -9817,6 +10731,26 @@ input ListeningQueueInput {
   accountId: ID
   criteria: ListeningCriteriaInput
   minutes: Int
+  playlist: String
+}
+
+enum GeneratedPlaylistName {
+  FOR_YOU
+  AFFINITY
+  DISCOVER
+  FOLLOWING
+  CONTINUE
+  MIX
+  NEW
+  BEST_OF_WEEK
+  RADIO
+}
+
+type GeneratedPlaylist {
+  name: GeneratedPlaylistName
+  source: ListeningQueueSourceKind!
+  criteria: ListeningCriteria
+  hidden: Boolean!
 }
 
 input ListeningCriteriaInput {
@@ -9850,6 +10784,9 @@ enum ListeningItemReason {
   AFFINITY
   DISCOVERY
   CRITERIA
+  FOLLOWING
+  BEST_OF_WEEK
+  RADIO
 }
 
 type ListeningQueueItem {
@@ -9985,4 +10922,198 @@ input CreateMemeInput {
   upload: ID
   alt: String
   keywords: [String!]
+}
+
+enum GovernanceRegime {
+  AI_STEWARDSHIP
+  LEADERSHIP
+  RESIDENTS
+}
+
+enum StewardPower {
+  ANSWERS
+  CHARTER_DRAFT
+  DEMOCRATIC_LIFE
+  EVENT_PROPOSALS
+  MODERATION
+  WELCOME
+}
+
+enum StewardTask {
+  ANSWERS
+  CHARTER_DRAFT
+  EVENT_PROPOSALS
+  LETTER
+  MODERATION
+  SECRETARY
+  WELCOME
+}
+
+enum StewardshipChange {
+  GIVE_BACK
+  GIVE_BACK_POWER
+  SECRETARY_OFF
+  SECRETARY_ON
+  TAKE_BACK
+  WITHDRAW_POWER
+}
+
+enum StewardshipEvent {
+  CAME_BACK
+  GIVEN_BACK
+  LEADERSHIP_TOOK_OVER
+  TAKEN_BACK
+}
+
+enum StewardSuggestion {
+  POLL
+  PROPOSAL
+}
+
+enum StewardActKind {
+  ANSWERED
+  CHARTER_PROPOSED
+  CONTENT_KEPT
+  CONTENT_REMOVED
+  DRAFTED
+  EVENT_PROPOSED
+  LETTER_POSTED
+  POSTING_BAN_REQUESTED
+  PROPOSAL_FILED
+  TASK_FROZEN
+  WELCOME_WRITTEN
+}
+
+enum StewardSourceKind {
+  AGENDA
+  CHARTER
+  DAILY_DIGEST
+  EVENT_CATALOG
+  GOVERNANCE_HISTORY
+  MOMENT
+  PLATFORM_RULES
+  POLL
+  POST
+  QUESTION
+  REPORT
+  RULES_POST
+}
+
+enum StewardDraftKind {
+  ANSWER
+  REPORT_TRIAGE
+  UNIVERSE_EVENT
+  WEEKLY_LETTER
+}
+
+enum StewardDraftStatus {
+  DISCARDED
+  EXPIRED
+  PUBLISHED
+  WAITING
+}
+
+enum PostingBanRequestStatus {
+  BANNED
+  DECLINED
+  OPEN
+}
+
+type Stewardship {
+  budgetLeft: Int!
+  frozenTasks: [StewardTask!]!
+  inForce: Boolean!
+  mandateVersion: Int!
+  powers: [StewardPower!]!
+  secretary: Boolean!
+  since: AWSDateTime
+  takenBack: Boolean!
+  withdrawnPowers: [StewardPower!]!
+}
+
+type StewardMandate {
+  agent: String!
+  appliesAt: AWSDateTime!
+  language: String!
+  modelVersion: String!
+  never: [String!]!
+  next: StewardMandate
+  powers: [StewardPower!]!
+  publishedAt: AWSDateTime!
+  text: String!
+  version: Int!
+}
+
+type StewardSource {
+  id: ID
+  kind: StewardSourceKind!
+  title: String
+}
+
+type StewardAct {
+  article: Int
+  automated: Boolean!
+  clause: String
+  createdAt: AWSDateTime!
+  id: ID!
+  kind: StewardActKind!
+  mandateVersion: Int!
+  modelVersion: String!
+  read: [StewardSource!]!
+  reasons: String!
+  targetId: ID
+  undoneAt: AWSDateTime
+  universe: String!
+}
+
+type StewardActPage {
+  items: [StewardAct!]!
+  next: String
+}
+
+type StewardDraft {
+  createdAt: AWSDateTime!
+  eventStartsAt: AWSDateTime
+  eventType: String
+  expiresAt: AWSDateTime!
+  id: ID!
+  kind: StewardDraftKind!
+  publishedBy: Account
+  questionId: ID
+  reportIds: [ID!]!
+  status: StewardDraftStatus!
+  text: String!
+  title: String
+  universe: String!
+}
+
+type StewardDraftPage {
+  items: [StewardDraft!]!
+  next: String
+}
+
+type PostingBanRequest {
+  account: Account!
+  article: Int!
+  createdAt: AWSDateTime!
+  decidedAt: AWSDateTime
+  decider: AppealDecider!
+  days: Int
+  id: ID!
+  postIds: [ID!]!
+  reasons: String!
+  status: PostingBanRequestStatus!
+  universe: String!
+}
+
+type PostingBanRequestPage {
+  items: [PostingBanRequest!]!
+  next: String
+}
+
+type StewardWelcome {
+  actId: ID!
+  language: String!
+  text: String!
+  writtenAt: AWSDateTime!
 }
