@@ -134,6 +134,18 @@ describe('the proposals the server does not file', () => {
     expect(last(h)).toMatchObject({ id: 'eu_p1' });
     expect(JSON.stringify(sent[0].variables)).toContain('"field":"PLACES"');
   });
+
+  it('files the universe map effects it sets (UNIVERSE_MAP_EFFECTS) and tells its refusals', async () => {
+    const { h, sent } = cell((q) => (q.includes('fileProposal') ? { fileProposal: { id: 'eu_p2', kind: 'UNIVERSE_MAP_EFFECTS', title: 'Still effects', status: 'WAITING_SUPPORT', change: { mapEffects: 'STILL' } } } : null));
+    expect(await h.run('proposals', 'file', '%lyon', '--kind', 'UNIVERSE_MAP_EFFECTS', '--title', 'Still effects', '--map-effects', 'STILL', '--json')).toBe(0);
+    expect(last(h)).toMatchObject({ id: 'eu_p2' });
+    expect(sent[0].variables).toMatchObject({ input: { universe: '%lyon', kind: 'UNIVERSE_MAP_EFFECTS', change: { mapEffects: 'STILL' } } });
+    expect(sent[0].query).toMatch(/ clear mapEffects /);
+    const refused = { errors: [{ message: 'the leadership sets them', extensions: { code: 'REFUSED', reason: 'UNIVERSE_MAP_EFFECTS_PROPOSAL_NOT_OFFERED' } }] };
+    const led = cell((q) => (q.includes('fileProposal') ? Response.json(refused) : null));
+    expect(await led.h.run('proposals', 'file', '%paris', '--kind', 'UNIVERSE_MAP_EFFECTS', '--title', 'None', '--map-effects', 'NONE', '--json')).toBe(1);
+    expect(last(led.h)).toMatchObject({ error: { code: 'UNIVERSE_MAP_EFFECTS_PROPOSAL_NOT_OFFERED' } });
+  });
 });
 
 describe('messages changes --since', () => {
