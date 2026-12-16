@@ -6,6 +6,19 @@ scope was decided on 2026-10-23.
 
 ## [Unreleased]
 
+## [0.68.0] - 2026-12-17
+
+The schema the server serves is copied again (`schema/api/server.graphql`), with the specifications pinned on v203.1.0.
+
+### Added
+
+- **`proposals file <universe> --kind UNIVERSE_MAP_EFFECTS --map-effects ALL|STILL|NONE`**: the residents of a public
+  universe without leadership propose its universe map effects (a light change, the majority of the votes cast);
+  `PROPOSAL_UNIVERSE_MAP_EFFECTS_REQUIRED` without a value, `UNIVERSE_MAP_EFFECTS_PROPOSAL_NOT_OFFERED` with a leadership
+  (which sets them with `universes map-effects`), `MAP_EFFECTS_NOT_OPEN` while the map effects are closed. A proposal read
+  back (`proposals show`) answers the value it sets (`change.mapEffects`).
+- The server's newer reads in the copied schema: `ideasForNow`, `closeOnes` and `sponsorshipOffer`.
+
 ## [0.67.0] - 2026-12-16
 
 The schema the server serves is copied again (`schema/api/server.graphql`): the living map avatars' operations, the
