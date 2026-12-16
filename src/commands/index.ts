@@ -28,6 +28,7 @@ import * as playlists from './playlists.js';
 import * as routes from './routes.js';
 import * as exploreMap from './explore-map.js';
 import * as map from './map.js';
+import { avatarCommands } from './avatars.js';
 import { myPlacesCommands } from './my-places.js';
 import { experiencesCommands } from './experiences.js';
 import { experienceRunCommands } from './experience-runs.js';
@@ -84,7 +85,7 @@ register(
   map.liveShareList, map.liveShareIn, map.liveShareStart, map.liveShareStop, map.liveSharePositions, map.liveShareSend,
   map.locatableShow, map.locatableResidents, map.locatableOn, map.locatableOff, map.locatableMove,
   map.meetupsAnswer, map.meetupsChange, map.meetupsCancel,
-  map.nearbyToken, map.nearbyRequest, map.nearbyRequests, map.nearbyAccept, map.nearbyDecline, map.nearbyLeave, map.nearbySightings, map.postsPlace,
+  map.nearbyToken, map.nearbyRequest, map.nearbyRequests, map.nearbyAccept, map.nearbyDecline, map.nearbyLeave, map.nearbySightings, map.postsPlace, ...avatarCommands,
   ...myPlacesCommands,
   ...experiencesCommands, ...experienceRunCommands, ...linkCommands,
   routes.routesList, routes.routesShow, routes.routesNearby, routes.routesCreate, routes.routesEdit, routes.routesDelete, routes.routesCopy, routes.routesGpxExport, routes.routesGpxImport, routes.routesPrivacyZones, routes.routesPrivacyZonesSet, routes.routesPlan, read.timeColumn, read.live, read.accountsShow, read.accountsFollowers, read.accountsFollowing, ...readingCommands, read.notifications,
