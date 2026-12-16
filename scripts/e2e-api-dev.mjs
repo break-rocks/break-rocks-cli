@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // The journey of the CLI on the server in dev, by hand or in a host-side check (README § The new
 // backend): a headless sign-up by e-mail code (the code on stdin, the handle taken), whoami, the profile with its avatar, the map avatar (its parts free),
+// the map effects (the catalog, wearing and sending refused while none is held, the collections not on sale, a mute read back), the
+// portrait generator's quota, the universe wardrobe and the outfits, its pin on the map with its portrait and effects,
 // posts (two images in the first post of a new universe and its sub-level, a clip when BREAKROCKS_E2E_CLIP names a vertical MP4), a
 // reply, a quote and a repost into %root, a like, the thread, the universe feed, join and leave (read back), follow and
 // unfollow (read back), a group and a quick poll, its changes (catch-up), delete (read back), another environment refused, the timeline, a
@@ -98,6 +100,29 @@ expectOk('universe feed', cli('posts', 'list', `${universe}/sub`), (o) => o.item
 const readerRole = () => cli('universes', 'show', universe).out?.universe?.myReaderRole;
 expectOk('join', cli('universes', 'join', universe), (o) => o !== null && typeof o === 'object');
 expectOk('joined: a resident', { code: 0, out: readerRole(), err: '' }, (role) => role === 'RESIDENT');
+// The living map avatars: the map effects (open in dev, nothing sold there: no effect is held, so wearing and sending one are
+// refused), the portrait generator's quota, the universe wardrobe and its universe map effects, the outfits, and the map read
+// back with each person's portrait and effects. Nothing paid: the effect collections are not on sale (EFFECT_SALES_NOT_OPEN).
+const refusedWith = (code) => (o) => o?.error?.code === code;
+const catalog = expectOk('map effects: the catalog', cli('map', 'effects', 'catalog', '--limit', '100'), (o) => Array.isArray(o?.items) && o.items.length > 0 && o.items.every((e) => e.id && ['RING', 'AURA', 'EMOTE'].includes(e.kind)));
+const ring = catalog.items.find((e) => e.kind === 'RING');
+const emote = catalog.items.find((e) => e.kind === 'EMOTE');
+expectOk('map effects: none held, none worn', cli('map', 'effects', 'show'), (o) => Array.isArray(o?.held) && o.held.length === 0 && o.shown?.ring === null && o.shown?.aura === null && o.shown?.emote === null);
+if (ring) expectOk('map effects: wearing a ring effect not held, refused', { ...cli('map', 'effects', 'wear', '--ring', ring.id), code: 0 }, refusedWith('MAP_EFFECT_NOT_HELD'));
+if (emote) expectOk('map effects: a map emote not held, refused', { ...cli('map', 'effects', 'emote', emote.id), code: 0 }, refusedWith('MAP_EFFECT_NOT_HELD'));
+const included = catalog.items.find((e) => e.included);
+if (included) expectOk('map effects: an included effect without Plus, refused', { ...cli('map', 'effects', 'add-included', included.id), code: 0 }, refusedWith('INCLUDED_EFFECTS_TIER_REQUIRED'));
+expectOk('map effects: the effect collections are not on sale', { ...cli('map', 'effects', 'collections'), code: 0 }, refusedWith('EFFECT_SALES_NOT_OPEN'));
+expectOk('map effects: wear none', cli('map', 'effects', 'wear'), (o) => o?.shown?.ring === null && o.shown.aura === null);
+expectOk('map portrait: the free generations of the month', cli('map', 'portrait', 'quota'), (o) => Number.isInteger(o?.freePerMonth) && Number.isInteger(o.freeLeft) && o.freeLeft <= o.freePerMonth);
+expectOk('map portrait: no generated portrait', cli('map', 'portrait', 'show'), (o) => o === null);
+expectOk('universe wardrobe: empty, its universe map effects ALL', cli('universes', 'wardrobe', universe), (o) => o?.universe === universe && Array.isArray(o.pieces) && o.pieces.length === 0 && /^#[0-9A-F]{6}$/i.test(o.ringColor) && o.mapEffects === 'ALL');
+expectOk('universe outfits: none', cli('map', 'outfits'), (o) => Array.isArray(o?.outfits) && o.outfits.length === 0 && o.exploreUniverse === null);
+// The map read back: locatable in the universe, its own pin carries its portrait (its profile photo) and no map effect.
+expectOk('locatable in the universe', cli('map', 'locatable', 'on', universe, '--activity', 'CLI journey', '--point', '48.8566,2.3522', '--minutes', '15'), (o) => o?.universe === universe);
+const pinOf = (o) => (Array.isArray(o) ? o.find((l) => l.universe === universe) : undefined);
+expectOk('the map: its pin with its portrait and no map effect', cli('map', 'locatable'), (o) => { const pin = pinOf(o); return !!pin && ['PHOTO', 'INITIAL', 'PARTS'].includes(pin.portrait?.source) && pin.effects === null; });
+expectOk('no longer locatable', cli('map', 'locatable', 'off', universe), () => true);
 expectOk('leave', cli('universes', 'leave', universe, '--yes'), (o) => o?.name === universe);
 expectOk('left: no longer a resident', { code: 0, out: readerRole(), err: '' }, (role) => !!role && role !== 'RESIDENT');
 // Follow an author of %root other than this account (an account, or an account in a universe: a universe alone is not followed).
@@ -109,6 +134,11 @@ if (other) {
   expectOk('is following', cli('accounts', 'is-following', `@${other}`), (o) => o?.follows === true);
   expectOk('unfollow', cli('accounts', 'unfollow', `@${other}`), (o) => o === true);
   expectOk('no longer following', cli('accounts', 'is-following', `@${other}`), (o) => o?.follows === false);
+  // Muting another person's map effects (never told), read back, then seen again.
+  expectOk(`map effects: mute @${other}`, cli('map', 'effects', 'mute', `@${other}`), (o) => o === true);
+  expectOk('map effects: muted, read back', cli('map', 'effects', 'muted'), (o) => o?.items?.some((a) => a.handle === other));
+  expectOk(`map effects: unmute @${other}`, cli('map', 'effects', 'unmute', `@${other}`), (o) => o === false);
+  expectOk('map effects: no longer muted', cli('map', 'effects', 'muted'), (o) => Array.isArray(o?.items) && !o.items.some((a) => a.handle === other));
   // A group with an account not connected: the group made, the invitation refused told beside it (or, on a server
   // without partial answers yet, left out).
   const group = expectOk('a group with an account not connected', cli('messages', 'groups', 'create', `CLI e2e ${stamp}`, `@${other}`), (o) => !!o?.group?.id && Array.isArray(o.refused) && o.refused.every((r) => r.accountId && r.code));
