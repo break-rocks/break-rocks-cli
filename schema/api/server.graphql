@@ -338,13 +338,16 @@ type Query {
   contestVoteSignals(after: String, limit: Int, runId: ID!): ContestVoteSignalPage
   experienceEditions(after: String, experienceId: ID!, limit: Int): ExperienceEditionPage
   mapExperiences(inProgress: Boolean, parentMapCells: [String!]!, universe: String): [MapExperience!]
+  ideasForNow(parentMapCells: [String!]!): [MapExperience!]
+  closeOnes: [CloseOne!]
   myPlaceFeatsDone(placeFeatIds: [ID!]!): [ID!]
   exploreResume: ExploreResume
   experienceKinds: [ExperienceKind!]
   creationTemplates: AWSJSON
   routeLinks(after: String, limit: Int, routeId: ID!): RouteLinkPage
   sponsorshipQuote(level: SponsorLevel!, runId: ID!, target: SponsorshipTarget): SponsorshipQuote
-  sponsorshipOffers(after: String, limit: Int, runId: ID): SponsorshipOfferPage
+  sponsorshipOffers(after: String, consentAsked: Boolean, limit: Int, runId: ID, target: SponsorshipTarget): SponsorshipOfferPage
+  sponsorshipOffer(offerId: ID!): SponsorshipOffer
   universeWardrobe(universe: String!): UniverseWardrobe
   myUniverseOutfits: MyUniverseOutfits
   myWardrobePieces(after: String, limit: Int): WardrobePiecePage
@@ -3199,6 +3202,7 @@ enum ProposalKind {
   SUB_UNIVERSE_GOVERNANCE_WITHDRAWAL
   TERRITORY
   THEME
+  UNIVERSE_MAP_EFFECTS
   VOTING_METHOD
 }
 
@@ -3396,6 +3400,7 @@ input ProposalChangeInput {
   foldingCoefficient: Float
   channelAction: ChannelActionInput
   clear: [UniverseIdentityPart!]
+  mapEffects: UniverseMapEffects
   playlistAction: PlaylistActionInput
   stewardship: StewardshipChange
   stewardPower: StewardPower
@@ -3672,6 +3677,7 @@ type ProposalChange {
   foldingCoefficient: Float
   channelAction: ChannelAction
   clear: [UniverseIdentityPart!]!
+  mapEffects: UniverseMapEffects
   playlistAction: PlaylistAction
   stewardship: StewardshipChange
   stewardPower: StewardPower
@@ -4534,6 +4540,7 @@ type LookPage {
 type LookCard {
   h: String
   n: String
+  deleted: Boolean
 }
 
 type Look {
@@ -9456,6 +9463,7 @@ type PlaceFeat {
   photoRules: [String!]!
   place: PlaceFeatPlace!
   placeWarnings: [String!]!
+  sponsors: [ExperienceSponsor!]!
   templateVersion: String!
   title: String!
   url: String!
@@ -9496,6 +9504,7 @@ type ExperienceFeat {
   placement: FeatPlacement
   postId: ID
   provenance: FeatProvenance!
+  sponsors: [ExperienceSponsor!]!
   universe: String
   visibility: FeatVisibility!
 }
@@ -9613,6 +9622,25 @@ enum ExperienceEngineName {
   VISIT
 }
 
+type CloseOne {
+  accountId: ID!
+  account: AccountRef
+  run: CloseOneRun!
+}
+
+type CloseOneRun {
+  id: ID!
+  experienceId: ID!
+  title: String
+  state: ExperienceRunState!
+  startedAt: AWSDateTime!
+  endsAt: AWSDateTime
+  measure: ExperienceMeasure
+  unit: String
+  target: Int
+  progress: Float
+}
+
 type MapExperienceRun {
   canJoin: Boolean!
   eventId: ID!
@@ -9656,6 +9684,7 @@ type ExperienceRun {
   participants: [ExperienceParticipation!]!
   place: ExperienceRunPlace!
   routeSessionId: ID
+  sponsors: [ExperienceSponsor!]!
   startsAt: AWSDateTime
   state: ExperienceRunState!
   timeZone: String
@@ -10391,6 +10420,14 @@ type SponsorshipDayCounts {
   cardViews: Int
   day: String!
   pageViews: Int
+}
+
+type ExperienceSponsor {
+  accountId: ID!
+  callToAction: SponsorCallToAction
+  image: String
+  level: SponsorLevel!
+  name: String!
 }
 
 type SponsorCallToAction {

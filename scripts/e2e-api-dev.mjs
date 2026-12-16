@@ -2,6 +2,7 @@
 // The journey of the CLI on the server in dev, by hand or in a host-side check (README § The new
 // backend): a headless sign-up by e-mail code (the code on stdin, the handle taken), whoami, the profile with its avatar, the map avatar (its parts free),
 // the map effects (the catalog, wearing and sending refused while none is held, the collections not on sale, a mute read back), the
+// universe map effects proposal of a universe without leadership, the
 // portrait generator's quota, the universe wardrobe and the outfits, its pin on the map with its portrait and effects,
 // posts (two images in the first post of a new universe and its sub-level, a clip when BREAKROCKS_E2E_CLIP names a vertical MP4), a
 // reply, a quote and a repost into %root, a like, the thread, the universe feed, join and leave (read back), follow and
@@ -100,6 +101,12 @@ expectOk('universe feed', cli('posts', 'list', `${universe}/sub`), (o) => o.item
 const readerRole = () => cli('universes', 'show', universe).out?.universe?.myReaderRole;
 expectOk('join', cli('universes', 'join', universe), (o) => o !== null && typeof o === 'object');
 expectOk('joined: a resident', { code: 0, out: readerRole(), err: '' }, (role) => role === 'RESIDENT');
+// The universe map effects proposal in this public universe without leadership (map effects open in dev). Without a
+// value it is refused; with one it is filed, or refused by the voting requirement of a new account, never by a map effects code.
+const MAP_EFFECTS_CODES = ['PROPOSAL_UNIVERSE_MAP_EFFECTS_REQUIRED', 'UNIVERSE_MAP_EFFECTS_PROPOSAL_NOT_OFFERED', 'MAP_EFFECTS_NOT_OPEN'];
+expectOk('map effects proposal: no value, refused', { ...cli('proposals', 'file', universe, '--kind', 'UNIVERSE_MAP_EFFECTS', '--title', 'Map effects'), code: 0 }, (o) => o?.error?.code === 'PROPOSAL_UNIVERSE_MAP_EFFECTS_REQUIRED');
+expectOk('map effects proposal: STILL, filed or refused by the voting requirement', { ...cli('proposals', 'file', universe, '--kind', 'UNIVERSE_MAP_EFFECTS', '--title', 'Still map effects', '--map-effects', 'STILL'), code: 0 },
+  (o) => (o?.error ? !!o.error.code && !MAP_EFFECTS_CODES.includes(o.error.code) : o?.kind === 'UNIVERSE_MAP_EFFECTS' && o.change?.mapEffects === 'STILL'));
 // The living map avatars: the map effects (open in dev, nothing sold there: no effect is held, so wearing and sending one are
 // refused), the portrait generator's quota, the universe wardrobe and its universe map effects, the outfits, and the map read
 // back with each person's portrait and effects. Nothing paid: the effect collections are not on sale (EFFECT_SALES_NOT_OPEN).

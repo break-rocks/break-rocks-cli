@@ -307,6 +307,7 @@ export const proposalsFile = apiCommand({
     'Kind APPEARANCE: --appearance, the appearance built (UniverseAppearanceInput JSON: imageId, imageShows NONE|SUBTLE|THROUGH, accent, character, logo, watermark, clear; see breakrocks universes show).',
     'Kind SHOWCASE: --tag-conventions, the tag conventions of the universe (at most 10).',
     'Kind CHANNEL: --channel-action as ChannelActionInput JSON ({"action":"OPEN","universe":"%paris","name":"velo"}); the action PLACE sets the place of the channel: --place-point <lat>,<lon> (or --place-zone as ZoneInput JSON) with --place-name, or neither to remove it.',
+    'Kind UNIVERSE_MAP_EFFECTS: --map-effects ALL|STILL|NONE, the universe map effects it sets, in a public universe without leadership (UNIVERSE_MAP_EFFECTS_PROPOSAL_NOT_OFFERED with a leadership, which sets them with universes map-effects; MAP_EFFECTS_NOT_OPEN while the map effects are closed).',
     'Kind TERRITORY sets a universe territory: --boundary <id> (its name read from its shape), or --circle <lat>,<lon> --radius <m> --territory-name <place>, or --no-territory to propose none; at any governance level, with or without leadership (the support, then the majority of the votes cast). Read the current one first: breakrocks universes territory get.',
   ].join(' '),
   descriptions: {
@@ -314,7 +315,7 @@ export const proposalsFile = apiCommand({
     clear: 'The parts removed (TERRITORY: no universe territory, as --no-territory; LOGO, WATERMARK)', channelAction: 'Kind CHANNEL: the action on a channel (ChannelActionInput JSON: action OPEN, ARCHIVE, UNARCHIVE, DELETE or PLACE, universe, name)',
     tags: 'Its free tags (repeat --tags, or commas): 1 to 5 for ACTION and OTHER, at most 5 otherwise', fromDiscussion: 'The id of the temporary universe discussion it comes from',
     appearance: 'Kind APPEARANCE: the appearance (UniverseAppearanceInput JSON)', tagConventions: 'Kind SHOWCASE: the tag conventions of the universe (at most 10)',
-    playlistAction: 'Kind PLAYLIST: the action on a universe playlist (PlaylistActionInput JSON)', restoreLayoutVersion: 'Kind LAYOUT: the version of the layout of the universe to restore',
+    playlistAction: 'Kind PLAYLIST: the action on a universe playlist (PlaylistActionInput JSON)', mapEffects: 'Kind UNIVERSE_MAP_EFFECTS: the universe map effects it sets (ALL, STILL or NONE)', restoreLayoutVersion: 'Kind LAYOUT: the version of the layout of the universe to restore',
   },
   extra: {
     boundary: str('Kind TERRITORY: a boundary, the id of its place (R7444)', { pattern: BOUNDARY_ID }), circle: str('Kind TERRITORY: a circle, its center <lat>,<lon>'),
@@ -345,6 +346,7 @@ export const proposalsFile = apiCommand({
     'breakrocks proposals file %paris --kind CHANNEL --title "A place for &velo" --channel-action \'{"action":"PLACE","universe":"%paris","name":"velo"}\' --place-point 48.853,2.369 --place-name Bastille',
     'breakrocks proposals file %paris --kind SHOWCASE --title "Our tags" --tag-conventions velo --tag-conventions marche',
     'breakrocks proposals file %paris --kind APPEARANCE --title "A new look" --appearance \'{"imageId":"<upload id>","imageShows":"SUBTLE"}\'',
+    'breakrocks proposals file %lyon --kind UNIVERSE_MAP_EFFECTS --title "Still map effects" --map-effects STILL',
     'breakrocks proposals file %paris --kind TERRITORY --title "The city of Paris" --boundary R7444',
     'breakrocks proposals file %marche --kind TERRITORY --title "The neighbourhood" --circle 48.8566,2.3522 --radius 1km --territory-name "Market square"',
   ],
