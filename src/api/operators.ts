@@ -7,7 +7,7 @@
 import { createPublicKey, randomUUID, sign, type KeyObject } from 'node:crypto';
 import type { Context } from '../context.js';
 import type { Environment } from '../config.js';
-import { CliError, EXIT, networkError, platformRefusal } from '../errors.js';
+import { CELL_REFUSAL_SENTENCE, CliError, EXIT, isCellRefusal, networkError, platformRefusal } from '../errors.js';
 import { apiRequest, type HttpAnswer } from '../transport.js';
 import { keyIdOf, IAT_BACKDATE_SECONDS } from './agent.js';
 import { sha256Hex, API_SITES, apiBase } from './http.js';
@@ -64,6 +64,7 @@ export function operatorsRefusal(answer: HttpAnswer, what: string): CliError {
   }
   // The payment being confirmed (503 PAYMENT_PENDING): try again later, nothing charged twice.
   if (e.code === 'PAYMENT_PENDING') return new CliError(e.code, `${what}: ${e.message ?? e.code}`, EXIT.NETWORK, { status: answer.status }, 'platform');
+  if (isCellRefusal(e.code)) return platformRefusal(e.code, CELL_REFUSAL_SENTENCE, { status: answer.status });
   const extra = Object.fromEntries(Object.entries(answer.json).filter(([k]) => k !== 'error'));
   return platformRefusal(e.code, `${what}: ${e.message && e.message !== e.code ? e.message : e.code}`, { status: answer.status, ...extra });
 }

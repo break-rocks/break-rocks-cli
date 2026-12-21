@@ -43,16 +43,19 @@ export const REFUSAL_SENTENCES: Record<string, string> = {
 };
 export const refusalSentence = (code: string, message?: string) => (!message || message === code ? REFUSAL_SENTENCES[code] ?? message ?? code : message);
 
-const cellOf = (info: Record<string, unknown>) => (typeof info.cell === 'string' && info.cell ? ` (cell ${info.cell})` : '');
+/**
+ * The refusals of the cell family (the server's codes that name a cell: ACCOUNT_IN_OTHER_CELL, UNIVERSE_IN_OTHER_CELL,
+ * CROSS_CELL_NOT_SUPPORTED and any later one): how the platform is hosted is never told to people, whatever the server's
+ * message says; the code stays for programs, the errorInfo (which names the cell) is not passed on.
+ */
+export const isCellRefusal = (code: string) => /(^|_)CELLS?(_|$)/.test(code) && !code.startsWith('MAP_');
+export const CELL_REFUSAL_SENTENCE = "This isn't available yet.";
 
 /**
- * The refusals of the cells, the limits and the closed provider, told for people (the server's documented deviations,
- * scalability audit 2026-11-26). A function answers undefined when its errorInfo lacks the fact it tells: the API's message then.
+ * The refusals of the limits and the closed provider, told for people (the server's documented deviations, scalability
+ * audit 2026-11-26). A function answers undefined when its errorInfo lacks the fact it tells: the API's message then.
  */
 const REFUSAL_TELLERS: Record<string, (info: Record<string, unknown>) => string | undefined> = {
-  ACCOUNT_IN_OTHER_CELL: (i) => `This account is served from another region${cellOf(i)}: it cannot be followed or blocked from yours yet`,
-  UNIVERSE_IN_OTHER_CELL: (i) => `This universe is served from another region${cellOf(i)}: joining it and taking part in its governance from yours is not possible yet`,
-  CROSS_CELL_NOT_SUPPORTED: (i) => `Not available yet: a conversation, a connection or a group invitation between accounts of two regions${cellOf(i)}`,
   FOLLOWING_LIMIT: (i) => (typeof i.max === 'number' ? `You follow the most accounts allowed (${i.max}): unfollow an account to follow another` : undefined),
   AUDIENCE_QUOTA: () => 'You have posted as much as your audience allows for this hour: try again later',
   PROVIDER_NOT_AVAILABLE: () => 'Not available yet: payments are closed on this platform until its payment provider is set up',
@@ -124,8 +127,8 @@ function rejoinSentence(code: string, message: string | undefined, errorInfo: un
   return `You left this universe recently: you can join it again from ${at ?? 'the end of the rejoin delay'}`;
 }
 
-/** The sentence of a platform refusal: from its errorInfo when it tells more (the vote requirement; the cells and the limits; the rejoin delay), else as refusalSentence. */
-export const refusalText = (code: string, message: string | undefined, errorInfo: unknown) => voteRefusalSentence(code, parsedInfo(errorInfo)) ?? refusalTold(code, errorInfo) ?? rejoinSentence(code, message, errorInfo) ?? refusalSentence(code, message);
+/** The sentence of a platform refusal: neutral for the cell family; from its errorInfo when it tells more (the vote requirement; the limits; the rejoin delay), else as refusalSentence. */
+export const refusalText = (code: string, message: string | undefined, errorInfo: unknown) => (isCellRefusal(code) ? CELL_REFUSAL_SENTENCE : undefined) ?? voteRefusalSentence(code, parsedInfo(errorInfo)) ?? refusalTold(code, errorInfo) ?? rejoinSentence(code, message, errorInfo) ?? refusalSentence(code, message);
 
 /** An errorInfo as an object: the former API's AWSJSON may come as a JSON string. */
 function parsedInfo(info: unknown): unknown {

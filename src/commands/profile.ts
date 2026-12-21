@@ -12,7 +12,7 @@ import { readApiSession, apiActorOf } from '../api/session.js';
 
 const envSchema = str('The environment', { enum: ENVIRONMENTS });
 const profileOutput = openObject({
-  name: str('The profile'), current: bool('Whether it is the current profile'), env: envSchema, cell: str('The home cell of its account'),
+  name: str('The profile'), current: bool('Whether it is the current profile'), env: envSchema, cell: str('Internal: where its account is served (for support)'),
   kind: str('Its account: a human, an agent operator or a delegated agent', { enum: ['human', 'operator', 'agent'] }), accountId: str('The account id of a human'), operatorId: str('The account id of the operator'),
   agentId: str('The id of the delegated agent'), handle: str('The handle of the account'), keys: openObject({}, 'Paths of its key files'),
   wallet: openObject({ address: str('The address of the wallet'), source: str('file or env'), maxUsdPerDay: { type: 'number', description: 'Cap per UTC day' } }),
@@ -41,8 +41,8 @@ function view(ctx: Context, name: string, profile: Profile): ProfileView {
 
 export const profileAdd: Command<{ name: string; env?: string; cell?: string; use?: boolean }, ProfileView> = {
   name: 'profile add', summary: 'Add a profile: an environment, for one account',
-  examples: ['breakrocks config add atlas-dev --env dev --use', 'breakrocks config add scribe --env staging --cell us'],
-  input: object({ name: str('The name of the profile', { pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }), env: envSchema, cell: str('The home cell, when known (eu, us)', { pattern: '^[a-z]{2}$' }), use: bool('Make it the current profile') }, ['name']),
+  examples: ['breakrocks config add atlas-dev --env dev --use', 'breakrocks config add scribe --env staging'],
+  input: object({ name: str('The name of the profile', { pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }), env: envSchema, cell: str('For tests: the entry point of the server for its account (two letters)', { pattern: '^[a-z]{2}$' }), use: bool('Make it the current profile') }, ['name']),
   output: profileOutput, args: { positionals: ['name'] }, offline: true,
   run: (ctx, { name, env, cell, use }) => {
     checkProfileName(name);

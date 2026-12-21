@@ -2,7 +2,7 @@
 // agent login.
 import { paint } from '../colour.js';
 import type { Environment } from '../config.js';
-import { usageError } from '../errors.js';
+import { EXIT, usageError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { bool, int, object, openObject, str } from '../schema.js';
 import { browserSignIn, canOpenBrowser } from './browser.js';
@@ -37,7 +37,7 @@ export const login: Command<LoginInput, LoginResult> = {
     email: str('Sign in with a code sent to this e-mail address'),
     code: str('The 8-digit code received by e-mail (a second run, without a terminal); spaces allowed; "-": read from the standard input. BREAKROCKS_EMAIL_CODE gives it too, used only when a code was asked by this profile', { pattern: '^(-|[0-9][0-9 -]{6,12}[0-9])$' }),
     handle: str('With --email: the handle to take once signed in (a sign-up gets a handle of its own first; changeHandle)', { pattern: '^@?[A-Za-z0-9_.]{1,40}$' }),
-    cell: str('The cell to start from (default eu)', { pattern: '^[a-z]{2}$' }),
+    cell: str('For tests: the entry point of the server to start from (two letters; chosen by the server by default)', { pattern: '^[a-z]{2}$' }),
     signUp: bool('With --email: create the account (the address has none yet)'),
     label: str('With the device code: the name of this device shown on the approval screen'),
     browser: bool('Sign in through the web app (the default in a terminal with a browser)'),
@@ -46,7 +46,7 @@ export const login: Command<LoginInput, LoginResult> = {
     timeout: int('With the browser: seconds to wait for the confirmation (default 300)', { minimum: 30, maximum: 900 }),
     passwordStdin: bool('A password (none on the server)'),
   }),
-  output: openObject({ backend: str('api'), env: str('Environment'), cell: str('Home cell'), accountId: str('The account'), handle: str('Its handle'), codeSent: bool('The e-mail code was sent: run again with --code'), session: sessionSchema }),
+  output: openObject({ backend: str('api'), env: str('Environment'), cell: str('Internal: where the session is served (for support)'), accountId: str('The account'), handle: str('Its handle'), codeSent: bool('The e-mail code was sent: run again with --code'), session: sessionSchema }),
   mcp: false,
   run: async (ctx, i) => {
     const profile = ctx.profile();
@@ -106,7 +106,7 @@ export const login: Command<LoginInput, LoginResult> = {
     ctx.saveProfile({ ...ctx.store.profile(ctx.profileName), env, kind: 'human' });
     return { backend: 'api', env, cell: session.cell, accountId: session.accountId, handle: session.handle, session: sessionView(session) };
   },
-  text: (r) => (r.codeSent ? `Code sent: run the same command with --code <code> within 5 minutes ${paint.dim(`(${r.env}, cell ${r.cell})`)}` : `${paint.ok('Signed in')} on the server: @${r.handle} ${paint.dim(`(${r.accountId})`)}\n${paint.dim(`${r.env}, cell ${r.cell}`)}\n${r.session?.note}`),
+  text: (r) => (r.codeSent ? `Code sent: run the same command with --code <code> within 5 minutes ${paint.dim(`(${r.env})`)}` : `${paint.ok('Signed in')} on the server: @${r.handle} ${paint.dim(`(${r.accountId})`)}\n${paint.dim(r.env)}\n${r.session?.note}`),
   quiet: (r) => r.accountId,
 };
 
@@ -152,7 +152,7 @@ export const whoami: Command<Record<string, never>, WhoamiResult> = {
   name: 'whoami', summary: 'The account signed in on the server',
   examples: ['breakrocks whoami', 'breakrocks whoami --json'],
   input: object({}),
-  output: openObject({ backend: str('api'), actor: str('human'), profile: str('The profile'), env: str('Environment'), cell: str('Home cell'), account: openObject({ id: str('The account'), handle: str('Its handle'), name: { type: ['string', 'null'] }, tier: str('Its tier') }), session: sessionSchema }),
+  output: openObject({ backend: str('api'), actor: str('human'), profile: str('The profile'), env: str('Environment'), cell: str('Internal: where the session is served (for support)'), account: openObject({ id: str('The account'), handle: str('Its handle'), name: { type: ['string', 'null'] }, tier: str('Its tier') }), session: sessionSchema }),
   run: async (ctx) => {
     const me = (await callApi<{ me: { id: string; tier: string; card: Card } }>(ctx, '{ me { id tier card { handle name } } }')).me;
     const s = await ensureApiSession(ctx);
@@ -160,7 +160,7 @@ export const whoami: Command<Record<string, never>, WhoamiResult> = {
     const { actor, agentId } = apiActorOf(s);
     return { backend: 'api', actor, ...(agentId ? { agentId } : {}), profile: ctx.profileName, env: s.env, cell: s.cell, account: { id: me.id, handle: me.card.handle, name: me.card.name, tier: me.tier }, session: sessionView(s) };
   },
-  text: (r) => [`${paint.address(`@${r.account.handle}`)} ${paint.dim(`(${r.account.id})`)}${r.account.name ? ` ${r.account.name}` : ''}`, paint.dim(`${r.env}, cell ${r.cell}, profile ${r.profile}`), `tier ${r.account.tier}`, `session ${r.session.kind}: ${r.session.note}`].join('\n'),
+  text: (r) => [`${paint.address(`@${r.account.handle}`)} ${paint.dim(`(${r.account.id})`)}${r.account.name ? ` ${r.account.name}` : ''}`, paint.dim(`${r.env}, profile ${r.profile}`), `tier ${r.account.tier}`, `session ${r.session.kind}: ${r.session.note}`].join('\n'),
   quiet: (r) => r.account.id,
 };
 
@@ -172,14 +172,14 @@ export const sessionCommand: Command<{ renew?: boolean }, SessionResult> = {
   description: 'The session of the profile on this device: who it acts as, how it was signed in, when its access token ends (every command renews it on its own) and where its tokens are kept. Never shows a token. --renew renews it now (an agent signs a new assertion with its key).',
   examples: ['breakrocks me session', 'breakrocks me session --renew --json'],
   input: object({ renew: bool('Renew the session now') }),
-  output: openObject({ profile: str('The profile'), signedIn: bool('A session is open'), actor: str('human, operator or delegated-agent'), accountId: str('The account it acts as'), agentId: str('The delegated agent'), cell: str('Home cell'), session: sessionSchema }),
+  output: openObject({ profile: str('The profile'), signedIn: bool('A session is open'), actor: str('human, operator or delegated-agent'), accountId: str('The account it acts as'), agentId: str('The delegated agent'), cell: str('Internal: where the session is served (for support)'), session: sessionSchema }),
   run: async (ctx, { renew }) => {
     const s = renew ? await ensureApiSession(ctx, { renew: true }) : readApiSession(ctx);
     if (!s) return { profile: ctx.profileName, signedIn: false };
     const { actor, agentId } = apiActorOf(s);
     return { profile: ctx.profileName, signedIn: true, actor, accountId: s.accountId, ...(agentId ? { agentId } : {}), cell: s.cell, session: sessionView(s) };
   },
-  text: (r) => (r.signedIn ? `${r.actor} ${r.accountId}${r.agentId ? ` (agent ${r.agentId})` : ''}, cell ${r.cell}
+  text: (r) => (r.signedIn ? `${r.actor} ${r.accountId}${r.agentId ? ` (agent ${r.agentId})` : ''}
 token until ${r.session?.accessExpiresAt} (${r.session?.storage}): ${r.session?.note}` : `Not signed in (profile ${r.profile})`),
   quiet: (r) => r.accountId,
 };
@@ -189,7 +189,7 @@ token until ${r.session?.accessExpiresAt} (${r.session?.storage}): ${r.session?.
 type AgentLoginResult = { backend: 'api'; actor: string; accountId: string; agentId?: string; session: SessionView };
 const agentLogin = (name: 'operator login' | 'agent login'): Command<Record<string, never>, AgentLoginResult> => ({
   name, summary: name === 'operator login' ? 'Sign the agent operator in on the server with its key (RFC 7523)' : 'Sign a delegated agent in on the server with its key (RFC 7523)',
-  description: 'The key of the profile (or of --agent, or BREAKROCKS_OPERATOR_ID, BREAKROCKS_AGENT_ID, BREAKROCKS_AGENT_KEY) signs an assertion exchanged at the cell\'s token endpoint for an access token; a new assertion renews it whenever it ends (no refresh token). Every command signs in this way by itself: this one only checks it.',
+  description: 'The key of the profile (or of --agent, or BREAKROCKS_OPERATOR_ID, BREAKROCKS_AGENT_ID, BREAKROCKS_AGENT_KEY) signs an assertion exchanged at the server\'s token endpoint for an access token; a new assertion renews it whenever it ends (no refresh token). Every command signs in this way by itself: this one only checks it.',
   examples: [`breakrocks ${name}`, 'breakrocks --agent herald whoami'],
   input: object({}), output: openObject({ backend: str('api'), actor: str('delegated-agent or operator'), accountId: str('The account it acts as'), agentId: str('The delegated agent'), session: sessionSchema }),
   run: async (ctx) => {
@@ -220,7 +220,7 @@ export const doctor: Command<Record<string, never>, DoctorResult> = {
     const env = profile.env as Environment;
     checks.push({ name: 'backend', status: 'ok', detail: `api (${apiBase(ctx, env)})` });
     checks.push({ name: 'configuration', status: 'ok', detail: ctx.store.dir });
-    // The network: the proxy and the CA bundle in effect (credentials hidden), then whether the cell answers through them.
+    // The network: the proxy and the CA bundle in effect (credentials hidden), then whether the server answers through them.
     let network: NetworkSettings | undefined;
     try {
       network = ctx.network();
@@ -251,11 +251,11 @@ export const doctor: Command<Record<string, never>, DoctorResult> = {
       }
     }
     if (!session) checks.push({ name: 'session', status: 'fail', code: 'SIGN_IN_REQUIRED', detail: mayActAsAgent(ctx, profile) ? 'the agent could not sign in (above)' : 'not signed in: breakrocks login' });
-    else checks.push({ name: 'session', status: 'ok', detail: `@${session.handle ?? '?'} (${session.accountId}), ${session.method}, ${session.kind}, cell ${session.cell}, token until ${session.accessExpiresAt} (${session.storage})` });
+    else checks.push({ name: 'session', status: 'ok', detail: `@${session.handle ?? '?'} (${session.accountId}), ${session.method}, ${session.kind}, token until ${session.accessExpiresAt} (${session.storage})` });
     if (session) {
       try {
         const h = (await callApi<{ health: { ok: boolean; cell: string } }>(ctx, '{ health { ok cell } }')).health;
-        checks.push({ name: 'api', status: h.ok ? 'ok' : 'fail', detail: `health ${h.ok ? 'ok' : 'not ok'}, cell ${h.cell}` });
+        checks.push({ name: 'api', status: h.ok ? 'ok' : 'fail', detail: `health ${h.ok ? 'ok' : 'not ok'}` });
       } catch (e) {
         checks.push({ name: 'api', status: 'fail', code: (e as { code?: string }).code, detail: (e as Error).message });
       }
@@ -264,6 +264,8 @@ export const doctor: Command<Record<string, never>, DoctorResult> = {
   },
   text: (r) => [...r.checks.map((c) => `${c.status === 'ok' ? paint.ok('ok  ') : c.status === 'fail' ? paint.error('fail') : paint.dim(c.status.padEnd(4))} ${c.name}: ${c.detail}`), r.ok ? paint.ok('Nothing keeps the CLI from working on the server') : paint.error('Something keeps the CLI from working on the server')].join('\n'),
   quiet: (r) => (r.ok ? 'ok' : 'fail'),
+  // A check that fails: exit 1 (README § MCP, doctor), the report written all the same.
+  exitCode: (r) => (r.ok ? EXIT.OK : EXIT.REFUSED),
 };
 
 export const operatorLogin = agentLogin('operator login');

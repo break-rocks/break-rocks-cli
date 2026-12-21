@@ -1,37 +1,14 @@
 // The GraphQL documents of the CLI against the schema the server serves (schema/api/server.graphql): every operation's
 // document with its selection is valid, and every command sends only documents that schema takes (a fake API validates
 // them with graphql-js), or answers NOT_AVAILABLE before anything is sent.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { buildSchema, execute as run, getNamedType, isEnumType, isListType, isNonNullType, isObjectType, isScalarType, parse, validate, type GraphQLFieldResolver, type GraphQLOutputType, type GraphQLSchema } from 'graphql';
+import { execute as run, parse } from 'graphql';
 import { describe, expect, it } from 'vitest';
 import { documentOf, operation, selection } from '../src/api/graphql.js';
 import { SERVER as SCHEMA } from '../src/api/schema.generated.js';
 import { Context, NO_FLAGS } from '../src/context.js';
 import { commands, execute } from '../src/registry.js';
-import type { JsonSchema } from '../src/schema.js';
 import { harness, apiSession } from './helpers.js';
-
-/** The server's schema, as the CLI writes its documents against it. */
-const server: GraphQLSchema = buildSchema(readFileSync(join(import.meta.dirname, '..', 'schema', 'api', 'server.graphql'), 'utf8'));
-const serverProblems = (doc: string) => validate(server, parse(doc)).map((e) => e.message);
-
-/** A fake answer of the shape of the document: one item per list, the first value of an enum, no next page. */
-function mock(type: GraphQLOutputType, field: string): unknown {
-  if (isNonNullType(type)) return mock(type.ofType, field);
-  if (isListType(type)) return [mock(type.ofType, field)];
-  if (isEnumType(type)) return type.getValues()[0].value;
-  if (isScalarType(type)) {
-    if (field === 'next') return null;
-    switch (type.name) {
-      case 'Int': return 1; case 'Float': return 1.5; case 'Boolean': return true; case 'AWSJSON': return '{}';
-      case 'AWSDateTime': return '2026-10-23T10:00:00.000Z'; case 'AWSDate': return '2026-10-23'; default: return field === 'id' ? 'id-1' : 'x';
-    }
-  }
-  return {};
-}
-const fieldResolver: GraphQLFieldResolver<unknown, unknown> = (_source, _args, _ctx, info) => mock(info.returnType, info.fieldName);
-const typeResolver = (_v: unknown, _c: unknown, info: { returnType: GraphQLOutputType; schema: GraphQLSchema }) => { const t = getNamedType(info.returnType); return isObjectType(t) ? t.name : (info.schema.getPossibleTypes(t as never)[0]?.name); };
+import { fieldResolver, sampleInput, server, serverProblems, typeResolver } from './samples.js';
 
 describe('the schema the server serves', () => {
   it('gives each operation a valid document and selection', () => {
@@ -46,41 +23,6 @@ describe('the schema the server serves', () => {
     expect(selection('Post', 1)).toContain('author {');
   });
 });
-
-/** A sample value of a JSON Schema: enough to run a command. */
-function sample(s: JsonSchema, name: string): unknown {
-  if (s.anyOf) return sample(s.anyOf[0], name);
-  if (s.enum) return s.enum[0];
-  const type = Array.isArray(s.type) ? s.type.find((t) => t !== 'null') : s.type;
-  if (type === 'integer' || type === 'number') return s.minimum ?? 1;
-  if (type === 'boolean') return true;
-  if (type === 'array') return [sample(s.items ?? { type: 'string' }, name)];
-  if (type === 'object') return Object.fromEntries(Object.entries(s.properties ?? {}).filter(([k]) => s.required?.includes(k)).map(([k, v]) => [k, sample(v, k)]));
-  if (s.pattern?.startsWith('^%\\S+/')) return '%x/name';
-  if (s.pattern?.startsWith('^%')) return '%x';
-  if (s.pattern?.includes('[0-9a-fA-F-]{36}')) return '00000000-0000-4000-8000-000000000000';
-  if (s.format === 'date-time') return '2026-10-23T10:00:00.000Z';
-  if (/universe|^in$|^to$|address/i.test(name)) return '%x';
-  if (/account/i.test(name)) return 'eu-1';
-  return 'x';
-}
-
-/** Inputs of the commands whose required properties are not enough to send a request. */
-const SAMPLES: Record<string, Record<string, unknown>> = {
-  'lives watch': { postId: 'p', duration: 1 }, 'me measures counter-notice': { measureId: 'm', goodFaith: true }, 'me tour set': { mode: 'BOTH', voiceLanguage: 'fr', autoAdvance: true },   'my-places playlist': { playlist: '@erin>places', inCommon: true }, 'my-places share': { name: 'Bakeries', tag: 'to-try' },
-  'messages groups meeting-point': { id: 'g', clear: true }, 'governance backup-delegate': { universe: '%x', clear: true }, 'interests add': { tags: ['x'] }, 'interests forget': { all: true },
-  'posts create': { text: 'x', in: '%x' }, 'messages direct send': { account: '@x', text: 'x' }, 'messages groups send': { id: 'g', text: 'x' }, 'discussions send': { channel: '%x&a', text: 'x' }, 'posts reply': { id: 'p', text: 'x' }, 'posts quote': { id: 'p', text: 'x' }, 'proposals vote': { id: 'p', choice: 'for' }, 'proposals file': { universe: '%x', kind: 'ACTION', title: 'x', tags: ['x'] }, 'look layouts check': { document: '{}', in: '%x', online: true },
-  'universes territory set': { universe: '%x', circle: '48.85,2.35', radius: '500', name: 'Place' }, 'explore area': { cells: ['851fb463fffffff'] },
-  'explore search': { words: 'jazz', near: 'Paris', when: 'tonight', kinds: ['posts', 'events'] }, 'explore random': { where: '%x#y', when: '7d' }, 'explore today': { country: 'FR' },
-  'messages reply-thread': { messageId: 'm', discussion: 'd', text: 'x' }, 'messages react': { messageId: 'm', discussion: 'd', emoji: '👍' }, 'messages delete': { messageId: 'm', channel: '%x&general' }, 'messages unreact': { messageId: 'm', discussion: 'd', emoji: '👍' }, 'map places search': { query: 'x', bounds: '48.8,2.2,48.9,2.4' }, 'governance pin': { universe: '%x', channels: ['%x&a'] },
-  'drafts schedule': { draftId: 'd', at: '2026-11-10T08:00:00Z' }, 'videos chapters set': { postId: 'p', chapters: '0=Intro' }, 'look appearance palette': { media: 'u' }, 'universes tags conventions': { universe: '%x', tags: ['x'] }, 'universes tags view': { universe: '%x#y' }, 'discussions place set': { discussion: 'd', point: '48.85,2.35', name: 'x' },
-  'map presence start': { point: '48.85,2.35', duration: 'ONE_HOUR', connections: true }, 'map presence update': { point: '48.85,2.35' }, 'map presence audience': { connections: true },
-  'map live-share in': { group: 'g' }, 'map live-share start': { group: 'g', minutes: 60 }, 'map live-share send': { shareId: 's', positions: '48.85,2.35' },
-  'map locatable on': { universe: '%x', point: '48.85,2.35', activity: 'x', minutes: 60 }, 'map locatable move': { universe: '%x', point: '48.85,2.35' },
-  'messages meetups answer': { messageId: 'm', answer: 'ACCEPTED', group: 'g' }, 'messages meetups change': { messageId: 'm', group: 'g', at: '2026-11-12T18:00:00Z', point: '48.85,2.35', placeName: 'x' }, 'messages meetups cancel': { messageId: 'm', group: 'g' },
-  'posts place': { postId: 'p', point: '48.85,2.35' }, 'routes create': { name: 'x', mode: 'FOOT', points: '48.85,2.35;48.86,2.36' }, 'routes edit': { id: 'r', name: 'x', mode: 'FOOT', points: '48.85,2.35;48.86,2.36' },
-  'routes privacy-zones set': { zones: '48.85,2.35,500' }, 'routes plan': { mode: 'FOOT', points: '48.85,2.35;48.86,2.36' }, 'posts subtitles correct': { postId: 'p', file: '[{"startMs":0,"endMs":1,"text":"x"}]' }, 'posts mask': { postId: 'p', imageId: 'i', area: ['0.1,0.2,0.3,0.3'] },
-};
 
 describe('every command', () => {
   it('sends only documents the server takes, or answers NOT_AVAILABLE', async () => {
@@ -107,9 +49,7 @@ describe('every command', () => {
     for (const c of commands()) {
       if (skipped.has(c.name) || operatorOnly(c.name)) continue;
       current = c.name;
-      const input = SAMPLES[c.name] ?? Object.fromEntries(Object.entries(c.input.properties).filter(([k]) => (c.input.required ?? []).includes(k)).map(([k, v]) => [k, sample(v, k)]));
-      // A discussion named by one of --channel, --group or --with (DiscussionRefInput).
-      if (!SAMPLES[c.name] && ['channel', 'group', 'with'].every((k) => k in c.input.properties) && !['channel', 'group', 'with'].some((k) => k in input)) input.channel = '%x&general';
+      const input = sampleInput(c);
       try { await execute(ctx, c, input); } catch (e) { if ((e as { code?: string }).code === 'NOT_AVAILABLE') notAvailable.add(c.name); /* local checks (files, inputs) may stop a command */ }
       ran++;
     }
@@ -118,7 +58,7 @@ describe('every command', () => {
     apiSession(ctx.io, 'operator', { env: ctx.profile().env });
     for (const c of commands().filter((x) => operatorOnly(x.name))) {
       current = c.name;
-      const input = Object.fromEntries(Object.entries(c.input.properties).filter(([k]) => (c.input.required ?? []).includes(k)).map(([k, v]) => [k, sample(v, k)]));
+      const input = sampleInput(c);
       try { await execute(ctx, c, { ...input, ...(c.name === 'operator plan start' ? { open: false } : {}) }); } catch { /* local checks may stop a command */ }
       ran++;
     }

@@ -102,7 +102,7 @@ export const operatorRegister: Command<RegisterInput, RegisterResult> = {
     maxUsd: num('With x402: the most this command may pay, in US dollars', { minimum: 0, default: 1 }),
   }, ['country']),
   output: openObject({
-    operatorId: str('The account id (the id of the registration while it is not paid)'), handle: str('Its generated handle'), paidUntil: str('End of the paid period'), delegatedAgentAllowance: int('Delegated agents allowed'), env: str('Environment'), cell: str('Home cell'), session: sessionSchema, payment: paymentSchema, alreadyPaid: bool('The registration was paid before: signed in'),
+    operatorId: str('The account id (the id of the registration while it is not paid)'), handle: str('Its generated handle'), paidUntil: str('End of the paid period'), delegatedAgentAllowance: int('Delegated agents allowed'), env: str('Environment'), cell: str('Internal: where it is served (for support)'), session: sessionSchema, payment: paymentSchema, alreadyPaid: bool('The registration was paid before: signed in'),
   }),
   interactive: true,
   run: async (ctx, input) => {
@@ -164,7 +164,7 @@ export const operatorRegister: Command<RegisterInput, RegisterResult> = {
 };
 
 function registerText(r: RegisterResult): string {
-  const lines = [`Agent operator ${r.operatorId}${r.handle ? ` (@${r.handle})` : ''} registered on ${r.env} (cell ${r.cell})${r.alreadyPaid ? ': it was paid before, signed in' : ''}`];
+  const lines = [`Agent operator ${r.operatorId}${r.handle ? ` (@${r.handle})` : ''} registered on ${r.env}${r.alreadyPaid ? ': it was paid before, signed in' : ''}`];
   if (r.paidUntil) lines.push(`  paid until ${r.paidUntil}`);
   if (r.delegatedAgentAllowance != null) lines.push(`  delegated agents allowed: ${r.delegatedAgentAllowance}`);
   if (r.payment) lines.push(`  paid ${r.payment.usd} USDC on ${r.payment.networkName ?? r.payment.network}${r.payment.explorer ? `: ${r.payment.explorer}` : ''}`);

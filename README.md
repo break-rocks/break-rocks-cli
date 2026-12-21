@@ -1052,11 +1052,12 @@ session saved under them is moved to the current names the first time it is read
 - **The server's scalability changes** (0.45.0, server 3e3a9fba): `messages changes` is the catch-up of a discussion: the new,
   changed and deleted messages since a time, the pages followed to the end by default (`--max`, `--after`; merge by message
   id: a message near `--since` may come twice). A cursor is opaque: `CURSOR_INVALID` means starting again without `--after`.
-  The new refusals are told for people and keep their code, kind and `errorInfo` in `--json`: `ACCOUNT_IN_OTHER_CELL`,
-  `UNIVERSE_IN_OTHER_CELL`, `CROSS_CELL_NOT_SUPPORTED` (`errorInfo.cell`), `FOLLOWING_LIMIT` (`errorInfo.max`), `AUDIENCE_QUOTA`
+  The new refusals are told for people and keep their code, kind and `errorInfo` in `--json`: `FOLLOWING_LIMIT` (`errorInfo.max`), `AUDIENCE_QUOTA`
   (`THROTTLED`), `PROVIDER_NOT_AVAILABLE` (payments closed while Stripe is not wired), `MESSAGE_ID_INVALID`. A message
   (`sendMessage`, `requestConnection`, `replyInThread`, a quick poll) refused `MESSAGE_ID_INVALID` is sent again once with an id
-  of now (the server answers a stored message whatever the age of its id, so nothing is made twice). A post's, reply's or
+  of now (the server answers a stored message whatever the age of its id, so nothing is made twice). A refusal of the cell family (a code
+  that names a cell: `ACCOUNT_IN_OTHER_CELL`, `UNIVERSE_IN_OTHER_CELL`, `CROSS_CELL_NOT_SUPPORTED`, `WRONG_CELL`…) never tells how
+  the platform is hosted: its message is "This isn't available yet.", its code stays for programs, its `errorInfo` is left out. A post's, reply's or
   quote's media name the posting address at upload: no universe lookup, the first post of a new universe carries its images.
 - **The schema resynced** (0.46.0, server b822c90a): ten commands come back as the server now serves their operations
   (`universes agent-posts`, `discussions channels levels`, `discussions place set` and `remove`, `discussions move`,
@@ -1093,8 +1094,15 @@ session saved under them is moved to the current names the first time it is read
   taken), `whoami`, the profile with its avatar, posts (two images in the first post of a new universe's sub-level, a vertical clip when
   `BREAKROCKS_E2E_CLIP` names an MP4), a reply with an image, a quote and a repost into `%root`, a like, the thread, the
   universe feed, join and leave (the reader's role read back), follow and unfollow (read back), a group with an account not
-  connected, a quick poll and a message in it, its changes (the catch-up), delete (read back), another environment refused, the timeline (written asynchronously:
-  read again for up to 30 s), a command not served, sign-out, sign-in again. The codes come from the dev e2e mailbox (`*@inbox.dev.break.rocks`)
+  connected, a quick poll and a message in it, its changes (the catch-up), delete (read back), another environment refused, the home feed (written asynchronously:
+  read again for up to 30 s); with a second account of the mailbox: a connection asked and accepted, direct messages both ways
+  (read back by the other, one deleted for both), a block and an unblock (read back on both sides), the connection ended; a command
+  not served, sign-out, sign-in again, and both accounts deleted (on a fresh sign-in the request is the deletion, in its recovery
+  window) and signed out. Each run makes its own accounts; what the server writes a moment later is read again until a deadline,
+  never after a fixed delay; no address, code nor token is printed; exit 1 at the first step that fails. The delegated agents are
+  not in it: an agent operator registers with an x402 payment (test USDC) or a card, which no unattended run on dev holds.
+  The server's deployment to dev runs it after each deployment (its job "CLI journey (dev)": `node scripts/e2e-api-dev.mjs`, this
+  path and its variables are a contract). The codes come from the dev e2e mailbox (`*@inbox.dev.break.rocks`)
   through the server's `tools/e2e-mailbox` (`BREAKROCKS_SERVER_DIR`, default a sibling checkout named `server`; `AWS_PROFILE`, default
   `breakrocks-dev`). Passed on 2026-11-26 (0.45.0) against `eu.api.dev.break.rocks`. The device code is not in it: its approval needs
   the web page `/signin/device`. `npm run e2e:api-browser` (`scripts/e2e-api-browser-dev.mjs`) plays the web page of
@@ -2264,7 +2272,7 @@ only.
   command that has its own `--agent` option (`agents login`, `agents import`, `agents show`…) keeps it.
 - `agents local`, `agents import <name> --operator … --agent … --key <file> [--delete-file]`,
   `agents forget <name>`.
-- `doctor [--json]`: profile, proxy, the cell reached, local agent, session, the API's health; code 1 if a check
+- `doctor [--json]`: profile, proxy, the server reached, local agent, session, the API's health; code 1 if a check
   fails.
 
 Plugging it in (one line per client):
@@ -2328,7 +2336,10 @@ clone builds and tests on its own.
   `scripts.ts` (the four shells), independent of the CLI; `model.ts` (the model drawn from the registry,
   the dynamic values) and `history.ts` (local history and cache).
 - `test/`: `vitest`, without network (a fake platform that checks signatures, an in-memory MCP client);
-  `test/smoke/mcp-stdio.mjs`: the server of the built executable, in CI.
+  `test/smoke/mcp-stdio.mjs`: the server of the built executable, in CI. `test/command-sweep.test.ts` runs every
+  command through its command line against a fake API (success, a refusal of the server passed on, bad usage), its
+  exceptions in `test/sweep-exceptions.ts`; `docs/coverage.md` maps each command to its unit tests, the sweep and the
+  dev journey (`npm run gen:coverage` writes it, `test/coverage-map.test.ts` fails when it is not up to date).
 - `schema/api/server.graphql`: the versioned copy of the schema the server serves;
   `scripts/update-api-schema.mjs` (`npm run update:api-schema`) updates it, `scripts/gen-schema-lib.mjs`
   (the `graphql` package) reads it; `scripts/update-schema.mjs` (`npm run update:schema`) copies `schema/experiences/`.

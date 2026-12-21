@@ -8,7 +8,7 @@ import { uuidv7 } from '../ids.js';
 import { accountIdOf, apiCommand } from '../api/command.js';
 import { outputSchema, selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
-import { usageError } from '../errors.js';
+import { isCellRefusal, usageError } from '../errors.js';
 import { whileProcessing } from '../media.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
@@ -105,7 +105,7 @@ async function sendTo(ctx: Context, to: Discussion, i: ComposeInput & PlaceSend 
   return whileProcessing(ctx, async () => (await callApi<{ sendMessage: unknown }>(ctx, `mutation($input: SendMessageInput!, $requestId: ID!) { sendMessage(input: $input, requestId: $requestId) ${MESSAGE} }`, { input, requestId: p.requestId }, { redate: 'requestId' })).sendMessage, wait(p));
 }
 
-const messageRequestId = { requestId: str('An idempotency key (a UUIDv7 of the last 24 hours; one is made when absent): sent again, the message is made once; its id is <cell>-<requestId>', { pattern: '^[0-9a-fA-F-]{36}$' }) };
+const messageRequestId = { requestId: str('An idempotency key (a UUIDv7 of the last 24 hours; one is made when absent): sent again, the message is made once; its id ends with the requestId', { pattern: '^[0-9a-fA-F-]{36}$' }) };
 
 type DmInput = ComposeInput & PlaceSend & MemeSend & { account: string; respondsTo?: string; unblock?: boolean };
 export const dm: Command<DmInput, unknown> = {
@@ -192,7 +192,7 @@ export const groupsCreate: Command<{ name: string; accounts?: string[]; descript
   },
   text: (r) => {
     const { group, refused } = r as { group?: { id?: string; name?: string } | null; refused: { accountId?: string; code?: string }[] };
-    return [`Group ${group?.name ?? ''} created${group?.id ? ` (${group.id})` : ''}`, ...refused.map((x) => `invitation refused: ${x.accountId ?? '?'} (${x.code ?? 'refused'})`)].join('\n');
+    return [`Group ${group?.name ?? ''} created${group?.id ? ` (${group.id})` : ''}`, ...refused.map((x) => `invitation refused: ${x.accountId ?? '?'} (${x.code && isCellRefusal(x.code) ? 'not available yet' : x.code ?? 'refused'})`)].join('\n');
   },
   quiet: (r) => (r as { group?: { id?: string } }).group?.id,
 };

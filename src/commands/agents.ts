@@ -196,7 +196,7 @@ export const agentsActivity: Command<{ agent: string; after?: string; all?: bool
   },
 };
 
-const localSchema = openObject({ name: str('The local agent'), operatorId: str('Its operator'), agentId: str('The delegated agent'), env: str('Its environment'), cell: str('Its home cell'), createdAt: str('Created'), keyStorage: str('keychain or file'), keychain: str('The keychain that holds its key'), keyFile: str('Its key file, when not in the keychain') });
+const localSchema = openObject({ name: str('The local agent'), operatorId: str('Its operator'), agentId: str('The delegated agent'), env: str('Its environment'), cell: str('Internal: where it is served (for support)'), createdAt: str('Created'), keyStorage: str('keychain or file'), keychain: str('The keychain that holds its key'), keyFile: str('Its key file, when not in the keychain') });
 const localText = (a: LocalAgent) => `${a.name.padEnd(16)} ${a.env.padEnd(8)} operator ${a.operatorId}  agent ${a.agentId}  key: ${a.keyStorage === 'keychain' ? a.keychain ?? 'keychain' : a.keyFile}`;
 
 export const agentsLocal: Command<Record<string, never>, LocalAgent[]> = {
