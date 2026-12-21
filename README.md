@@ -1052,11 +1052,12 @@ session saved under them is moved to the current names the first time it is read
 - **The server's scalability changes** (0.45.0, server 3e3a9fba): `messages changes` is the catch-up of a discussion: the new,
   changed and deleted messages since a time, the pages followed to the end by default (`--max`, `--after`; merge by message
   id: a message near `--since` may come twice). A cursor is opaque: `CURSOR_INVALID` means starting again without `--after`.
-  The new refusals are told for people and keep their code, kind and `errorInfo` in `--json`: `ACCOUNT_IN_OTHER_CELL`,
-  `UNIVERSE_IN_OTHER_CELL`, `CROSS_CELL_NOT_SUPPORTED` (`errorInfo.cell`), `FOLLOWING_LIMIT` (`errorInfo.max`), `AUDIENCE_QUOTA`
+  The new refusals are told for people and keep their code, kind and `errorInfo` in `--json`: `FOLLOWING_LIMIT` (`errorInfo.max`), `AUDIENCE_QUOTA`
   (`THROTTLED`), `PROVIDER_NOT_AVAILABLE` (payments closed while Stripe is not wired), `MESSAGE_ID_INVALID`. A message
   (`sendMessage`, `requestConnection`, `replyInThread`, a quick poll) refused `MESSAGE_ID_INVALID` is sent again once with an id
-  of now (the server answers a stored message whatever the age of its id, so nothing is made twice). A post's, reply's or
+  of now (the server answers a stored message whatever the age of its id, so nothing is made twice). A refusal of the cell family (a code
+  that names a cell: `ACCOUNT_IN_OTHER_CELL`, `UNIVERSE_IN_OTHER_CELL`, `CROSS_CELL_NOT_SUPPORTED`, `WRONG_CELL`…) never tells how
+  the platform is hosted: its message is "This isn't available yet.", its code stays for programs, its `errorInfo` is left out. A post's, reply's or
   quote's media name the posting address at upload: no universe lookup, the first post of a new universe carries its images.
 - **The schema resynced** (0.46.0, server b822c90a): ten commands come back as the server now serves their operations
   (`universes agent-posts`, `discussions channels levels`, `discussions place set` and `remove`, `discussions move`,
@@ -2264,7 +2265,7 @@ only.
   command that has its own `--agent` option (`agents login`, `agents import`, `agents show`…) keeps it.
 - `agents local`, `agents import <name> --operator … --agent … --key <file> [--delete-file]`,
   `agents forget <name>`.
-- `doctor [--json]`: profile, proxy, the cell reached, local agent, session, the API's health; code 1 if a check
+- `doctor [--json]`: profile, proxy, the server reached, local agent, session, the API's health; code 1 if a check
   fails.
 
 Plugging it in (one line per client):

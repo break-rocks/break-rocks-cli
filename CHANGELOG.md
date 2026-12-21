@@ -6,6 +6,15 @@ scope was decided on 2026-10-23.
 
 ## [Unreleased]
 
+### Changed
+
+- **No message names a cell or a hosting region.** A refusal of the cell family (a code that names a cell:
+  `ACCOUNT_IN_OTHER_CELL`, `UNIVERSE_IN_OTHER_CELL`, `CROSS_CELL_NOT_SUPPORTED`, `WRONG_CELL`, `TARGET_IN_OTHER_CELL`…, on
+  GraphQL, the sign-in routes and the operators' routes) says "This isn't available yet."; its code stays in `--json`, its
+  `errorInfo` (which named the cell) is left out. `login`, `whoami`, `me session`, `doctor` and `operator register` no longer
+  write the cell in their text; the descriptions of `--cell` (`login`, `config add`) and of the `cell` fields say what they
+  are for without naming a region; a code not checked at sign-in says to ask a new one.
+
 ## [0.68.0] - 2026-12-17
 
 The schema the server serves is copied again (`schema/api/server.graphql`), with the specifications pinned on v203.1.0.

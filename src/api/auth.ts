@@ -119,7 +119,7 @@ export async function emailFinish(ctx: Context, pending: PendingEmail, typed: st
   const code = typed.replace(/[\s-]/g, '');
   if (!/^[0-9]{8}$/.test(code)) throw new CliError('CODE_INVALID', 'The code has 8 digits', EXIT.USAGE);
   const verified = expectAuthOk(await apiPost(ctx, apiBase(ctx, pending.env, pending.cell), '/auth/email/verify', { email: pending.email, flowId: pending.flowId, code, verifier: pending.verifier }), 'The code') as { ticket?: string; cell?: string; otpCell?: string };
-  if (!verified.ticket) throw networkError('EMAIL_VERIFY_FAILED', `The code was not checked by the address's cell${verified.otpCell ? ` (${verified.otpCell})` : ''}`, {}, 'platform');
+  if (!verified.ticket) throw networkError('EMAIL_VERIFY_FAILED', 'The code was not checked: run login --email again for a new code', {}, 'platform');
   const home = verified.cell ?? pending.cell;
   const codeVerifier = newVerifier();
   const completed = expectAuthOk(await apiPost(ctx, apiBase(ctx, pending.env, home), '/auth/complete', { ticket: verified.ticket, verifier: pending.verifier, clientId: CLIENT_ID, codeChallenge: s256(codeVerifier), locale: 'en' }), 'The sign-in') as { code?: string; status?: string };

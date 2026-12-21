@@ -1,11 +1,13 @@
 // The server's scalability audit of 2026-11-26 as the CLI sees it on the new backend (the server's documented deviations, the "Client
-// change" column): the refusals of the cells and the limits told for people, a message sent again with a new id when the
+// change" column): the refusals of the cells (never naming one) and the limits told for people, a message sent again with a new id when the
 // platform dates it too far, the catch-up followed to its end, a post's media sent with its posting address.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Context, NO_FLAGS } from '../src/context.js';
-import { refusalText } from '../src/errors.js';
+import { isCellRefusal, refusalText } from '../src/errors.js';
+import { authRefusal } from '../src/api/http.js';
+import { operatorsRefusal } from '../src/api/operators.js';
 import { saveApiSession, type ApiSession } from '../src/api/session.js';
 import { harness, last } from './helpers.js';
 
@@ -35,11 +37,17 @@ function cell(answer: (query: string, variables: Record<string, any>, n: number)
 const refused = (reason: string, code = 'REFUSED', errorInfo?: unknown, message = reason) => Response.json({ errors: [{ message, extensions: { code, reason, ...(errorInfo ? { errorInfo } : {}) } }] });
 
 describe('the new refusals, told for people', () => {
-  it('says what the cells, the limits and the closed provider mean', () => {
-    expect(refusalText('ACCOUNT_IN_OTHER_CELL', 'x', { cell: 'us' })).toBe('This account is served from another region (cell us): it cannot be followed or blocked from yours yet');
-    expect(refusalText('UNIVERSE_IN_OTHER_CELL', 'x', { cell: 'us' })).toContain('served from another region (cell us)');
-    expect(refusalText('CROSS_CELL_NOT_SUPPORTED', 'x', { cell: 'us' })).toContain('two regions (cell us)');
-    expect(refusalText('CROSS_CELL_NOT_SUPPORTED', 'x', undefined)).toBe('Not available yet: a conversation, a connection or a group invitation between accounts of two regions');
+  it('never names a cell nor a region: the cell family is "This isn\'t available yet."', () => {
+    for (const code of ['ACCOUNT_IN_OTHER_CELL', 'UNIVERSE_IN_OTHER_CELL', 'CROSS_CELL_NOT_SUPPORTED', 'WRONG_CELL', 'TARGET_IN_OTHER_CELL', 'AI_NOT_AVAILABLE_IN_CELL', 'CELL_CLOSED_TO_NEW_ACCOUNTS']) {
+      expect(refusalText(code, 'Served from the cell us (us-east-1)', { cell: 'us', region: 'us-east-1' })).toBe("This isn't available yet.");
+      expect(refusalText(code, code, undefined)).toBe("This isn't available yet.");
+    }
+    expect(isCellRefusal('MAP_CELLS_INVALID')).toBe(false);
+    // The sign-in routes and the operators' routes too.
+    expect(authRefusal({ status: 400, json: { reason: 'WRONG_CELL', message: 'Sign in at the cell us' } }, 'The code').message).toBe("This isn't available yet.");
+    expect(operatorsRefusal({ status: 409, json: { error: { code: 'TARGET_IN_OTHER_CELL', message: 'In the cell us' } }, headers: new Headers() }, 'The registration').message).toBe("This isn't available yet.");
+  });
+  it('says what the limits and the closed provider mean', () => {
     expect(refusalText('FOLLOWING_LIMIT', 'x', { max: 10000 })).toBe('You follow the most accounts allowed (10000): unfollow an account to follow another');
     expect(refusalText('FOLLOWING_LIMIT', 'at most 10 playlists followed', undefined)).toBe('at most 10 playlists followed');
     expect(refusalText('AUDIENCE_QUOTA', 'at most 4 an hour', undefined)).toContain('as much as your audience allows');
@@ -56,6 +64,16 @@ describe('the new refusals, told for people', () => {
     const posts = cell(() => refused('AUDIENCE_QUOTA', 'THROTTLED'));
     expect(await posts.h.run('posts', 'create', 'hello', '--in', '%root', '--json')).toBe(1);
     expect(last(posts.h)).toMatchObject({ error: { code: 'AUDIENCE_QUOTA', kind: 'THROTTLED' } });
+  });
+  it('keeps the code of a cell refusal in --json, never its message nor its errorInfo', async () => {
+    const { h } = cell(() => refused('ACCOUNT_IN_OTHER_CELL', 'REFUSED', { cell: 'us' }, 'The account is served from the cell us'));
+    expect(await h.run('accounts', 'follow', '@bob', '--json')).toBe(1);
+    const error = last<{ error: Record<string, unknown> }>(h).error;
+    expect(error).toMatchObject({ code: 'ACCOUNT_IN_OTHER_CELL', source: 'platform', message: "This isn't available yet." });
+    expect(error.errorInfo).toBeUndefined();
+    const text = cell(() => refused('CROSS_CELL_NOT_SUPPORTED', 'REFUSED', { cell: 'us' }, 'Between two cells'));
+    expect(await text.h.run('accounts', 'follow', '@bob')).toBe(1);
+    expect(text.h.errors.join('\n')).not.toMatch(/\bcells?\b|region|\bus\b/i);
   });
 });
 

@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import type { Context } from '../context.js';
 import type { Environment } from '../config.js';
-import { CliError, EXIT, networkError, platformRefusal, refusalText } from '../errors.js';
+import { CELL_REFUSAL_SENTENCE, CliError, EXIT, isCellRefusal, networkError, platformRefusal, refusalText } from '../errors.js';
 import { apiRequest } from '../transport.js';
 import { envValue } from '../former-names.js';
 
@@ -62,6 +62,7 @@ export function authRefusal(answer: ApiAnswer, what: string): CliError {
   const code = e?.extensions?.reason ?? e?.extensions?.code ?? j.reason ?? (typeof j.error === 'string' ? (j.error_description && /^[A-Z_]+$/.test(j.error_description) ? j.error_description : j.error) : undefined) ?? j.code;
   if (answer.status >= 500 && !code) return networkError('SERVER_ERROR', `${what}: the server answered ${answer.status}`, { status: answer.status }, 'platform');
   if (answer.status === 403 && !code) return networkError('FORBIDDEN', `${what}: the server refused the request (403; its edge or its origin access)`, { status: 403 }, 'platform');
+  if (code && isCellRefusal(code)) return platformRefusal(code, CELL_REFUSAL_SENTENCE, { status: answer.status });
   return platformRefusal(code ?? `HTTP_${answer.status}`, `${what}: ${e?.message ?? j.message ?? j.error_description ?? code ?? `HTTP ${answer.status}`}`, { status: answer.status });
 }
 
@@ -90,14 +91,19 @@ export async function apiGraphql<T>(ctx: Context, base: string, token: string, q
   // A partial answer (the server's `answerPartially`: every error marked `partial`, the data standing), when asked: the
   // data, the refusals beside it in the former API's shape (src/transport.ts graphql, the former backend's partial answers).
   if (options.partial && first && body.data && body.errors!.every((e) => e.extensions?.partial === true)) {
-    const errors = body.errors!.map((e) => ({ errorType: e.extensions?.reason ?? e.extensions?.code, message: e.message, ...(e.extensions?.errorInfo !== undefined ? { errorInfo: e.extensions.errorInfo } : {}), ...(e.path ? { path: e.path } : {}) }));
+    // A refusal of the cell family keeps its code only: its message and its errorInfo name the cell (src/errors.ts).
+    const errors = body.errors!.map((e) => {
+      const errorType = e.extensions?.reason ?? e.extensions?.code;
+      if (errorType && isCellRefusal(errorType)) return { errorType, message: CELL_REFUSAL_SENTENCE, ...(e.path ? { path: e.path } : {}) };
+      return { errorType, message: e.message, ...(e.extensions?.errorInfo !== undefined ? { errorInfo: e.extensions.errorInfo } : {}), ...(e.path ? { path: e.path } : {}) };
+    });
     return { ...(body.data as object), _errors: errors } as T;
   }
   if (first) {
     const code = first.extensions?.reason ?? first.extensions?.code ?? 'GRAPHQL_ERROR';
     if (code === 'CREDENTIAL_ACT_REQUIRES_HUMAN') throw platformRefusal(code, 'This session may not do that (a device-code session reaches content only): sign in with the email code (login --email) for account changes');
     // The facts of the refusal (`extensions.errorInfo`: a bound, a date…) kept for --json, and told when they say more.
-    const errorInfo = first.extensions?.errorInfo;
+    const errorInfo = isCellRefusal(code) ? undefined : first.extensions?.errorInfo;
     throw platformRefusal(code, refusalText(code, first.message && first.message !== code ? first.message : code, errorInfo), { ...(first.extensions?.code ? { kind: first.extensions.code } : {}), ...(errorInfo ? { errorInfo } : {}) });
   }
   if (answer.status >= 500) throw networkError('SERVER_ERROR', `the server answered ${answer.status}`, { status: answer.status }, 'platform');
