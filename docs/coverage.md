@@ -481,7 +481,7 @@ Not swept: `mcp` (serves MCP on stdio until closed (test/mcp.test.ts, the stdio 
 | `discussions read` | discussions-v101, publish | yes | yes | yes | - |
 | `discussions channels levels` | discussions-v101 | yes | yes | yes | - |
 | `messages inbox` | memes-lot2 | yes | yes | yes | e2e-api-dev |
-| `messages direct send` | api-resync-3, api-scale, media-licenses, memes +1 | yes | yes | yes | e2e-api-dev |
+| `messages direct send` | api-resync-3, api-scale, media-licenses, memes +2 | yes | yes | yes | e2e-api-dev |
 | `messages direct read` | - | yes | yes | yes | e2e-api-dev |
 | `messages direct delete` | - | yes | yes | yes | e2e-api-dev |
 | `messages direct ephemeral` | publish | yes | yes | yes | - |

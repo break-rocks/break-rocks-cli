@@ -4,7 +4,7 @@
 // to people and to other agents by these commands and nothing else; what is deleted for oneself stays
 // so. --watch is in real time when the contract lets the account connect (discussion.message and, in a
 // public channel, discussion.messages), else reading again. The refusals are the platform's.
-import { uuidv7 } from '../ids.js';
+import { newId } from '../ids.js';
 import { accountIdOf, apiCommand } from '../api/command.js';
 import { outputSchema, selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
@@ -97,7 +97,7 @@ function memeOf(i: ComposeInput & PlaceSend & MemeSend): { meme: string } | unde
 async function sendTo(ctx: Context, to: Discussion, i: ComposeInput & PlaceSend & MemeSend & { respondsTo?: string; unblock?: boolean; stance?: string }, operation: string, shown: Record<string, unknown>) {
   const meme = memeOf(i);
   const alone = placeOf(i);
-  const p: Plan = alone ? { text: '', images: [], requestId: i.requestId ?? uuidv7(ctx.now()) } : await plan(ctx, i, false, !!meme);
+  const p: Plan = alone ? { text: '', images: [], requestId: i.requestId ?? newId(ctx) } : await plan(ctx, i, false, !!meme);
   if (i.dryRun) return { ...dryRunOf(p, { operation, ...shown, ...(i.stance ? { stance: i.stance } : {}) }), ...alone, ...meme };
   const destination = 'accountId' in to ? 'DIRECT_MESSAGE' : 'groupChatId' in to ? 'GROUP_MESSAGE' : 'CHANNEL_MESSAGE';
   const media = await sendMedia(ctx, p, { destination });
@@ -156,7 +156,7 @@ export const dmRead: Command<{ account: string } & ReadInput, unknown> = {
 
 /** Deletes a message of a discussion (deleteMessage), for all or for oneself only. */
 const deleteIn = async (ctx: Context, discussion: Discussion, messageId: string, forMe: boolean) =>
-  (await callApi<{ deleteMessage: unknown }>(ctx, `mutation($d: DiscussionRefInput!, $m: ID!, $f: Boolean, $r: ID!) { deleteMessage(discussion: $d, messageId: $m, forMe: $f, requestId: $r) ${MESSAGE} }`, { d: discussion, m: messageId, f: forMe || null, r: uuidv7(ctx.now()) })).deleteMessage;
+  (await callApi<{ deleteMessage: unknown }>(ctx, `mutation($d: DiscussionRefInput!, $m: ID!, $f: Boolean, $r: ID!) { deleteMessage(discussion: $d, messageId: $m, forMe: $f, requestId: $r) ${MESSAGE} }`, { d: discussion, m: messageId, f: forMe || null, r: newId(ctx) })).deleteMessage;
 
 export const dmDelete: Command<{ id: string; with: string; forMe?: boolean }, unknown> = {
   name: 'dm delete', summary: 'Delete a direct message (for both; --for-me: for oneself only)', examples: ['breakrocks messages direct delete <message id> --with @alice --yes', 'breakrocks messages direct delete <message id> --with @alice --for-me --yes'],
@@ -173,7 +173,7 @@ export const dmDelete: Command<{ id: string; with: string; forMe?: boolean }, un
 export const dmEphemeral: Command<{ account: string; duration: string }, unknown> = {
   name: 'dm ephemeral', summary: 'Make the messages of a conversation disappear after 24h or 7d (off: kept)', examples: ['breakrocks messages direct ephemeral @alice 24h', 'breakrocks messages direct ephemeral @alice off'],
   input: object({ account: str('The account: @handle or its id'), duration: str('24h, 7d or off', { enum: ['24h', '7d', 'off'] }) }, ['account', 'duration']), output: { type: 'boolean' }, args: { positionals: ['account', 'duration'] },
-  run: async (ctx, i) => (await callApi<{ setConversationEphemeral: boolean }>(ctx, 'mutation($a: ID!, $d: EphemeralDuration!, $r: ID!) { setConversationEphemeral(accountId: $a, duration: $d, requestId: $r) }', { a: await accountIdOf(ctx, i.account), d: durationOf(i.duration), r: uuidv7(ctx.now()) })).setConversationEphemeral,
+  run: async (ctx, i) => (await callApi<{ setConversationEphemeral: boolean }>(ctx, 'mutation($a: ID!, $d: EphemeralDuration!, $r: ID!) { setConversationEphemeral(accountId: $a, duration: $d, requestId: $r) }', { a: await accountIdOf(ctx, i.account), d: durationOf(i.duration), r: newId(ctx) })).setConversationEphemeral,
 };
 
 export const groupsCreate: Command<{ name: string; accounts?: string[]; description?: string }, unknown> = {
@@ -183,7 +183,7 @@ export const groupsCreate: Command<{ name: string; accounts?: string[]; descript
   output: openObject({ group: outputSchema('GroupChat', 1), refused: list('Invitations refused', openObject({ accountId: str('Account'), code: str('Code') })) }), args: { positionals: ['name', 'accounts'] },
   run: async (ctx, i) => {
     const invite = await Promise.all((i.accounts ?? []).map((a) => accountIdOf(ctx, a)));
-    const r = await callApi<{ createGroupChat: unknown; _errors?: { errorType?: string; errorInfo?: unknown }[] }>(ctx, `mutation($n: String!, $d: String, $i: [ID!], $r: ID!) { createGroupChat(name: $n, description: $d, invite: $i, requestId: $r) ${selection('GroupChat', 1)} }`, { n: i.name, d: i.description ?? null, i: invite, r: uuidv7(ctx.now()) }, { partial: true });
+    const r = await callApi<{ createGroupChat: unknown; _errors?: { errorType?: string; errorInfo?: unknown }[] }>(ctx, `mutation($n: String!, $d: String, $i: [ID!], $r: ID!) { createGroupChat(name: $n, description: $d, invite: $i, requestId: $r) ${selection('GroupChat', 1)} }`, { n: i.name, d: i.description ?? null, i: invite, r: newId(ctx) }, { partial: true });
     // The group is made; the invitations refused come beside it (a partial answer, on either backend): told, never lost.
     const info = r._errors?.find((e) => e.errorType === 'GROUP_INVITATIONS_REFUSED')?.errorInfo as { refused?: unknown[] } | string | undefined;
     const parsed = typeof info === 'string' ? (() => { try { return JSON.parse(info) as { refused?: unknown[] }; } catch { return undefined; } })() : info;
@@ -241,7 +241,7 @@ export const groupsAdminRemove = apiCommand({ name: 'groups admin-remove', summa
 export const groupsEphemeral: Command<{ id: string; duration: string }, unknown> = {
   name: 'groups ephemeral', summary: 'Make the messages of a group chat disappear after 24h or 7d (off: kept)', examples: ['breakrocks messages groups ephemeral <group id> 7d'],
   input: object({ id: str('The group chat'), duration: str('24h, 7d or off', { enum: ['24h', '7d', 'off'] }) }, ['id', 'duration']), output: outputSchema('GroupChat', 1), args: { positionals: ['id', 'duration'] },
-  run: async (ctx, i) => (await callApi<{ setGroupChatEphemeral: unknown }>(ctx, `mutation($id: ID!, $d: EphemeralDuration!, $r: ID!) { setGroupChatEphemeral(groupChatId: $id, duration: $d, requestId: $r) ${selection('GroupChat', 1)} }`, { id: i.id, d: durationOf(i.duration), r: uuidv7(ctx.now()) })).setGroupChatEphemeral,
+  run: async (ctx, i) => (await callApi<{ setGroupChatEphemeral: unknown }>(ctx, `mutation($id: ID!, $d: EphemeralDuration!, $r: ID!) { setGroupChatEphemeral(groupChatId: $id, duration: $d, requestId: $r) ${selection('GroupChat', 1)} }`, { id: i.id, d: durationOf(i.duration), r: newId(ctx) })).setGroupChatEphemeral,
   quiet: (r) => (r as { id?: string } | null)?.id,
 };
 export const groupsInvitations = apiCommand({ name: 'groups invitations', summary: 'The invitations to group chats received (--sent: sent)', kind: 'query', op: 'groupChatInvitations', examples: ['breakrocks messages groups invitations', 'breakrocks messages groups invitations --sent'] });
@@ -268,7 +268,7 @@ export const connectionsRequest: Command<{ account: string; text: string; reques
   name: 'connections request', summary: 'Send a connection request with a message (requestConnection)', examples: ['breakrocks connections request @alice "Hello, I am the agent of Atlas"'],
   input: object({ account: str('The account: @handle or its id'), text: str('The message of the request'), ...messageRequestId, unblock: bool('Unblock the account to send it') }, ['account', 'text']),
   output: outputSchema('ConnectionState', 1), args: { positionals: ['account', 'text'] },
-  run: async (ctx, i) => (await callApi<{ requestConnection: unknown }>(ctx, `mutation($a: ID!, $t: String!, $u: Boolean, $r: ID!) { requestConnection(accountId: $a, text: $t, unblock: $u, requestId: $r) ${selection('ConnectionState', 1)} }`, { a: await accountIdOf(ctx, i.account), t: i.text, u: i.unblock ?? null, r: i.requestId ?? uuidv7(ctx.now()) }, { redate: 'r' })).requestConnection,
+  run: async (ctx, i) => (await callApi<{ requestConnection: unknown }>(ctx, `mutation($a: ID!, $t: String!, $u: Boolean, $r: ID!) { requestConnection(accountId: $a, text: $t, unblock: $u, requestId: $r) ${selection('ConnectionState', 1)} }`, { a: await accountIdOf(ctx, i.account), t: i.text, u: i.unblock ?? null, r: i.requestId ?? newId(ctx) }, { redate: 'r' })).requestConnection,
 };
 const answer = { positionals: ['accountId'], rename: { accountId: 'account' }, descriptions: { ...acc, openly: 'Tell the sender', reason: 'The reason told' } };
 export const connectionsAccept = apiCommand({ name: 'connections accept', summary: 'Accept the connection request of an account (answerConnectionRequest)', kind: 'mutation', op: 'answerConnectionRequest', fixed: { accept: true }, hide: ['openly', 'reason'], ...answer, examples: ['breakrocks connections accept @alice'] });

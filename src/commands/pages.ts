@@ -12,7 +12,7 @@ import type { Context } from '../context.js';
 import { CliError, platformRefusal, usageError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { bool, list, object, openObject, str } from '../schema.js';
-import { uuidv7 } from '../ids.js';
+import { newId } from '../ids.js';
 import { localPath } from '../local-files.js';
 import { callApi } from '../api/session.js';
 
@@ -116,7 +116,7 @@ export const pagePublish: Command<FileInput, Page> = {
         if ((current?.version ?? 0) !== version) throw platformRefusal('PAGE_VERSION_CONFLICT', `The page "${String(page.name)}" is at version ${current?.version ?? 0}, the file at ${version}: read it again (universes pages get)`, { errorInfo: { version: current?.version ?? 0 } });
       }
       const document = { ...page, format: PAGE_FORMAT, blocks: Array.isArray(page.blocks) ? page.blocks : [] };
-      const requestId = uuidv7(ctx.now());
+      const requestId = newId(ctx);
       const draft = (await callApi<{ saveStudioDraft: { id: string } | null }>(ctx, 'mutation($u: String, $d: AWSJSON!, $r: ID) { saveStudioDraft(kind: PAGE, universe: $u, document: $d, requestId: $r) { id } }', { u: i.universe, d: JSON.stringify(document), r: requestId })).saveStudioDraft;
       if (!draft?.id) throw platformRefusal('STUDIO_DRAFT_NOT_SAVED', 'The page was not saved as a draft');
       try {
@@ -208,7 +208,7 @@ export const pagesImport: Command<{ universe: string; file: string }, Draft[]> =
   run: async (ctx, { universe, file }) => {
     const doc = readJsonFile(ctx, file);
     try {
-      return (await callApi<{ importUniversePages: Draft[] }>(ctx, 'mutation($u: String!, $f: AWSJSON!, $r: ID!) { importUniversePages(universe: $u, file: $f, requestId: $r) { id kind universe savedAt } }', { u: universe, f: JSON.stringify(doc), r: uuidv7(ctx.now()) })).importUniversePages;
+      return (await callApi<{ importUniversePages: Draft[] }>(ctx, 'mutation($u: String!, $f: AWSJSON!, $r: ID!) { importUniversePages(universe: $u, file: $f, requestId: $r) { id kind universe savedAt } }', { u: universe, f: JSON.stringify(doc), r: newId(ctx) })).importUniversePages;
     } catch (error) { throw explainPageRefusal(error); }
   },
   text: (r) => (r.length ? [...r.map((d) => `${d.id}  ${d.kind} ${d.universe ?? ''}  ${d.savedAt}`), '', 'Publish one: breakrocks look studio make-page <draft id>'].join('\n') : '(no draft)'),

@@ -4,6 +4,7 @@ import type { Context } from './context.js';
 import { networkError } from './errors.js';
 import { VERSION } from './version.js';
 import { redactText } from './network.js';
+import { observeServerDate } from './ids.js';
 
 export const MAX_RETRY_SECONDS = 60;
 
@@ -33,9 +34,14 @@ export function clientHeaders(): Record<string, string> {
   return { 'user-agent': `breakrocks/${VERSION}`, 'x-breakrocks-client': 'CLI', 'x-breakrocks-app-version': VERSION };
 }
 
-/** A request to the break-rocks API: [request] with the client headers, those of [init] winning. */
-export function apiRequest(ctx: Context, url: string, init: RequestInit): Promise<Response> {
-  return request(ctx, url, { ...init, headers: { ...clientHeaders(), ...(init.headers as Record<string, string> | undefined) } });
+/**
+ * A request to the break-rocks API: [request] with the client headers, those of [init] winning. The Date header of its
+ * answer (auth and API alike) tells the server's clock, that dates the ids made now (src/ids.ts).
+ */
+export async function apiRequest(ctx: Context, url: string, init: RequestInit): Promise<Response> {
+  const res = await request(ctx, url, { ...init, headers: { ...clientHeaders(), ...(init.headers as Record<string, string> | undefined) } });
+  observeServerDate(res.headers?.get('date'), ctx.now());
+  return res;
 }
 
 /** A request, tried again once after a 429 (when the wait is at most 60 seconds). */

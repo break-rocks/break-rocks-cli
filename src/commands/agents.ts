@@ -10,7 +10,7 @@ import type { Context } from '../context.js';
 import { commandNotAvailable, usageError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
-import { uuidv7 } from '../ids.js';
+import { newId } from '../ids.js';
 import { requireOperator } from '../session.js';
 import { forgetApiSession, callApi } from '../api/session.js';
 import type { Payment } from '../x402.js';
@@ -78,7 +78,7 @@ export const agentsCreate: Command<{ name: string; interactions?: string[]; univ
     if (saveProfile) { checkProfileName(saveProfile); if (ctx.store.profile(saveProfile)) throw usageError('PROFILE_EXISTS', `The profile "${saveProfile}" exists`, { profile: saveProfile }); }
     if (out && existsSync(localPath(ctx, out))) throw usageError('FILE_EXISTS', `${out} exists`, { path: out });
     // The answer holds a private key: never kept by the platform, a replay creates again (DELEGATED_AGENT_NAME_TAKEN).
-    const vars: Record<string, unknown> = { name, ...(interactions ? { interactions } : {}), ...(universes ? { universes } : {}), requestId: uuidv7(ctx.now()) };
+    const vars: Record<string, unknown> = { name, ...(interactions ? { interactions } : {}), ...(universes ? { universes } : {}), requestId: newId(ctx) };
     const data = await callApi<{ createDelegatedAgent: Credentials }>(ctx, `mutation($name: String!, $interactions: [DelegatedAgentInteraction!], $universes: [String!], $requestId: ID!) { createDelegatedAgent(name: $name, interactions: $interactions, universes: $universes, requestId: $requestId) { agentId operatorId algorithm privateKey signInUrl agent { ${AGENT_FIELDS} } } }`, vars);
     return keep(ctx, data.createDelegatedAgent, local, out, saveProfile, data.createDelegatedAgent.agent.createdAt);
   },
@@ -101,7 +101,7 @@ export const agentsShow: Command<{ agent: string }, DelegatedAgent> = {
 
 /** changeDelegatedAgent of the agent [id] with [input] (DelegatedAgentChangeInput). */
 const changeAgent = async (ctx: Context, id: string, input: Record<string, unknown>) =>
-  (await callApi<{ changeDelegatedAgent: DelegatedAgent }>(ctx, `mutation($id: ID!, $input: DelegatedAgentChangeInput!, $r: ID!) { changeDelegatedAgent(agentId: $id, input: $input, requestId: $r) { ${AGENT_FIELDS} } }`, { id, input, r: uuidv7(ctx.now()) })).changeDelegatedAgent;
+  (await callApi<{ changeDelegatedAgent: DelegatedAgent }>(ctx, `mutation($id: ID!, $input: DelegatedAgentChangeInput!, $r: ID!) { changeDelegatedAgent(agentId: $id, input: $input, requestId: $r) { ${AGENT_FIELDS} } }`, { id, input, r: newId(ctx) })).changeDelegatedAgent;
 
 const simpleMutation = (verb: 'suspend' | 'reactivate', suspended: boolean, summary: string): Command<{ agent: string }, DelegatedAgent> => ({
   name: `agents ${verb}`, summary, examples: [`breakrocks agents ${verb} herald`],
@@ -134,7 +134,7 @@ export const agentsDelete: Command<{ agent: string }, DelegatedAgent> = {
     requireOperator(ctx);
     const found = await agentIdOf(ctx, agent);
     await ctx.confirm(`Delete the delegated agent "${found.name}" (${found.id})? This cannot be undone.`, { agentId: found.id });
-    return (await callApi<{ deleteDelegatedAgent: DelegatedAgent }>(ctx, `mutation($id: ID!, $r: ID!) { deleteDelegatedAgent(agentId: $id, requestId: $r) { ${AGENT_FIELDS} } }`, { id: found.id, r: uuidv7(ctx.now()) })).deleteDelegatedAgent;
+    return (await callApi<{ deleteDelegatedAgent: DelegatedAgent }>(ctx, `mutation($id: ID!, $r: ID!) { deleteDelegatedAgent(agentId: $id, requestId: $r) { ${AGENT_FIELDS} } }`, { id: found.id, r: newId(ctx) })).deleteDelegatedAgent;
   },
   quiet: (r) => r.id,
 };
@@ -166,7 +166,7 @@ export const agentsRegenerate: Command<{ agent: string; out?: string }, CreatedR
     const found = await agentIdOf(ctx, agent);
     await ctx.confirm(`Make new credentials for "${found.name}"? Its current key stops at once.`, { agentId: found.id });
     // The new key replaces the former one; a replay makes yet another key (never kept by the platform).
-    const data = await callApi<{ regenerateDelegatedAgentCredentials: Credentials }>(ctx, `mutation($id: ID!, $r: ID!) { regenerateDelegatedAgentCredentials(agentId: $id, requestId: $r) { agentId operatorId algorithm privateKey signInUrl agent { ${AGENT_FIELDS} } } }`, { id: found.id, r: uuidv7(ctx.now()) });
+    const data = await callApi<{ regenerateDelegatedAgentCredentials: Credentials }>(ctx, `mutation($id: ID!, $r: ID!) { regenerateDelegatedAgentCredentials(agentId: $id, requestId: $r) { agentId operatorId algorithm privateKey signInUrl agent { ${AGENT_FIELDS} } } }`, { id: found.id, r: newId(ctx) });
     const local = localAgents(ctx.store).find((a) => a.agentId === found.id);
     return keep(ctx, data.regenerateDelegatedAgentCredentials, local?.name ?? checkLocalName(found.name), out ?? (local?.keyStorage === 'file' && !local.keyFile?.startsWith(ctx.store.agentDir(local.name)) ? local.keyFile : undefined), undefined, local?.createdAt);
   },

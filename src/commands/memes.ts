@@ -11,7 +11,7 @@ import { apiCommand } from '../api/command.js';
 import { SERVED } from '../api/graphql.js';
 import type { Context } from '../context.js';
 import { usageError } from '../errors.js';
-import { uuidv7 } from '../ids.js';
+import { newId } from '../ids.js';
 import { checkImage, IMAGE_TYPES } from '../media.js';
 import type { Command } from '../registry.js';
 import { bool, list, object, str } from '../schema.js';
@@ -71,7 +71,7 @@ function checkMemeFile(ctx: Context, i: CreateInput) {
 }
 
 const createMeme = async (ctx: Context, input: Record<string, unknown>) =>
-  (await callApi<{ createMeme: MemeCreation }>(ctx, `mutation($input: CreateMemeInput!, $requestId: ID!) { createMeme(input: $input, requestId: $requestId) { meme ${MEME} uploadRequired } }`, { input, requestId: uuidv7(ctx.now()) })).createMeme;
+  (await callApi<{ createMeme: MemeCreation }>(ctx, `mutation($input: CreateMemeInput!, $requestId: ID!) { createMeme(input: $input, requestId: $requestId) { meme ${MEME} uploadRequired } }`, { input, requestId: newId(ctx) })).createMeme;
 
 export const memesList = apiCommand({
   name: 'memes list', summary: 'My memes: those I kept and created',
@@ -221,7 +221,7 @@ export const memesAdders: Command<AddersInput, unknown> = {
   args: { positionals: ['universe', 'adders'] },
   run: async (ctx, i) => {
     if (!i.adders) return (await callApi<{ memeCollectionAdders: string | null }>(ctx, 'query($universe: String!) { memeCollectionAdders(universe: $universe) }', { universe: i.universe })).memeCollectionAdders;
-    const vars = { universe: i.universe, adders: i.adders, requestId: i.requestId ?? uuidv7(ctx.now()) };
+    const vars = { universe: i.universe, adders: i.adders, requestId: i.requestId ?? newId(ctx) };
     if (i.dryRun) return { dryRun: true, operation: 'setMemeCollectionAdders', variables: vars };
     return (await callApi<{ setMemeCollectionAdders: string | null }>(ctx, 'mutation($universe: String!, $adders: MemeCollectionAdders!, $requestId: ID!) { setMemeCollectionAdders(universe: $universe, adders: $adders, requestId: $requestId) }', vars)).setMemeCollectionAdders;
   },

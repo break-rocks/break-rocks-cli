@@ -13,7 +13,7 @@ import { licenseLine } from '../media.js';
 import { renderText } from '../render.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
-import { uuidv7 } from '../ids.js';
+import { newId } from '../ids.js';
 import { describeTerritory } from './geo.js';
 import { WATCH_PROPERTIES, watchItems, type LiveSource, type WatchInput } from '../watch.js';
 import { localPath } from '../local-files.js';
@@ -368,7 +368,7 @@ export const notifications: Command<{ unread?: boolean; markRead?: boolean; afte
     }
     const shown = input.unread ? items.filter((n) => !n.read) : items;
     let marked: number | undefined;
-    if (input.markRead && shown.some((n) => !n.read)) marked = (await callApi<{ markRead: { notificationsMarked: number | null } | null }>(ctx, 'mutation($t: ReadTargetInput!, $r: ID!) { markRead(target: $t, requestId: $r) { notificationsMarked unreadNotifications } }', { t: { notificationIds: shown.filter((n) => !n.read).map((n) => n.id) }, r: uuidv7(ctx.now()) })).markRead?.notificationsMarked ?? 0;
+    if (input.markRead && shown.some((n) => !n.read)) marked = (await callApi<{ markRead: { notificationsMarked: number | null } | null }>(ctx, 'mutation($t: ReadTargetInput!, $r: ID!) { markRead(target: $t, requestId: $r) { notificationsMarked unreadNotifications } }', { t: { notificationIds: shown.filter((n) => !n.read).map((n) => n.id) }, r: newId(ctx) })).markRead?.notificationsMarked ?? 0;
     return { items: shown, next, unread, ...(marked !== undefined ? { marked } : {}) };
   },
   text: (r) => {

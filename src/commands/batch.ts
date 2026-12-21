@@ -52,7 +52,7 @@ export const batch: Command<{ file: string; continue?: boolean }, BatchResult> =
         let requestId: string | undefined;
         // A UUIDv7 made at the line's run when none is given (the platform refuses another, BAD_ID); a UUID given is sent in
         // lowercase (the platform's form).
-        if (command.input.properties.requestId) { requestId = requestIdOf((line.requestId ?? input.requestId) as string | undefined, ctx.now()); input.requestId = requestId; }
+        if (command.input.properties.requestId) { requestId = requestIdOf((line.requestId ?? input.requestId) as string | undefined, ctx); input.requestId = requestId; }
         // Each line on a context of its own (what a command keeps for its run, a hint, stays there).
         const lineCtx = new Context(ctx.io, ctx.flags);
         const result = await execute(lineCtx, command, input);

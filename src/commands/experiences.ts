@@ -13,7 +13,7 @@ import { CliError, EXIT, cliRefusal, platformRefusal, usageError, type ExitCode 
 import { engineOf, keyOf, loadContract, platformFields, templateFormat, type Contract, type Json } from '../experiences/contract.js';
 import { addressOf, checkLocally, documentText, onePerPath, parseDocument, portable, problemLines, sentBytes, type DocumentProblem } from '../experiences/document.js';
 import { experiencePrompt, placesOf, type Place, type PromptResult } from '../experiences/prompt.js';
-import { uuidv7 } from '../ids.js';
+import { newId } from '../ids.js';
 import { actsAsDelegatedAgent } from '../media.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
@@ -288,7 +288,7 @@ async function importOne(ctx: Context, contract: Contract, source: { name: strin
     if (remote.platform !== 'done') ctx.notice(`${source.name}: ${PLATFORM_NOTES[remote.platform]}`);
     return { file: source.name, result: remote.problems.length ? 'failed' : 'checked', address, would: existing ? 'update' : 'create', visibility: (visibility ?? (existing ? existing.visibility : 'private')).toUpperCase(), ...(left.length ? { left } : {}), ...(remote.problems.length ? { problems: remote.problems, code: 'EXPERIENCE_DOCUMENT_INVALID' } : {}), ...(existing ? { id: existing.id } : {}) };
   }
-  const requestId = o.requestId ?? uuidv7(ctx.now());
+  const requestId = o.requestId ?? newId(ctx);
   let x: Experience;
   try {
     x = existing
@@ -297,7 +297,7 @@ async function importOne(ctx: Context, contract: Contract, source: { name: strin
   } catch (error) { throw plain(error, address); }
   if (visibility && visibility.toUpperCase() !== x.visibility) {
     try {
-      x = (await callApi<{ publishExperience: Experience }>(ctx, `mutation($id: ID!, $v: ExperienceVisibility!, $r: ID!) { publishExperience(experienceId: $id, visibility: $v, requestId: $r) ${EXPERIENCE} }`, { id: x.id, v: visibility.toUpperCase(), r: uuidv7(ctx.now()) })).publishExperience;
+      x = (await callApi<{ publishExperience: Experience }>(ctx, `mutation($id: ID!, $v: ExperienceVisibility!, $r: ID!) { publishExperience(experienceId: $id, visibility: $v, requestId: $r) ${EXPERIENCE} }`, { id: x.id, v: visibility.toUpperCase(), r: newId(ctx) })).publishExperience;
     } catch (error) {
       const e = plain(error, address);
       if (e instanceof CliError) throw new CliError(e.code, `${existing ? 'Updated' : 'Created'} ${x.address} [${x.id}], ${x.visibility}, but not made ${visibility}: ${e.message}`, e.exit, { ...e.details, id: x.id, address: x.address }, e.source);

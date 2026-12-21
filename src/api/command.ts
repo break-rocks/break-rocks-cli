@@ -218,7 +218,7 @@ export function apiCommand<O = unknown>(def: ApiDef<O>): Command<Record<string, 
       for (const key of def.hide ?? []) if (given[key] !== undefined) setPath(vars, key.split('.'), given[key]);
       // A flattened input that is required is sent, even empty (its fields optional).
       for (const key of def.flatten ?? ['input']) if (!key.includes('.') && op.args[key]?.endsWith('!') && vars[key] === undefined) vars[key] = {};
-      if ('requestId' in op.args) vars.requestId = requestIdOf(vars.requestId as string | undefined, ctx.now());
+      if ('requestId' in op.args) vars.requestId = requestIdOf(vars.requestId as string | undefined, ctx);
       if (def.dry && given.dryRun) return { dryRun: true, operation: op.name, variables: vars } as O;
       if (def.confirm) await ctx.confirm(def.confirm(given));
       const names = Object.keys(vars).concat(paged && given.all && !('after' in vars) ? ['after'] : []);

@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { writePrivate, readJson } from './config.js';
 import type { Context } from './context.js';
 import { CliError, EXIT } from './errors.js';
-import { uuidv7 } from './ids.js';
+import { newId } from './ids.js';
 import { readApiSession } from './api/session.js';
 
 /** How long an unfinished payment keeps its key: a run again within it sends the same key. */
@@ -61,7 +61,7 @@ export async function withIdempotencyKey<T>(ctx: Context, command: string, args:
   const intention = intentionOf(ctx, command, args);
   const store = read(ctx);
   const remembered = store[intention];
-  const key = remembered?.key ?? uuidv7(ctx.now());
+  const key = remembered?.key ?? newId(ctx);
   if (remembered) ctx.notice(`Idempotency key: ${key} (the same as the unfinished attempt of ${new Date(remembered.at).toISOString()}: the platform makes this payment once)`);
   else {
     store[intention] = { key, at: ctx.now() };

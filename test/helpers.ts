@@ -6,6 +6,7 @@ import '../src/commands/index.js';
 import { run } from '../src/cli.js';
 import { Context, NO_FLAGS, type Io } from '../src/context.js';
 import { saveApiSession } from '../src/api/session.js';
+import { resetIdClock } from '../src/ids.js';
 import type { Output } from '../src/output.js';
 import type { Keychain } from '../src/keychain.js';
 import { buildSchema, parse, validate } from 'graphql';
@@ -52,6 +53,7 @@ export type Harness = ReturnType<typeof capture> & { io: Io; dir: string; clock:
 export function harness(options: { fetch?: typeof fetch; env?: Record<string, string>; interactive?: boolean; answers?: string[]; payer?: Io['payer']; cwd?: string; keychain?: Keychain } = {}): Harness {
   const c = capture();
   const dir = tempDir();
+  resetIdClock();
   const clock = { now: Date.parse('2026-10-23T10:00:00.000Z') };
   const slept: number[] = [];
   const answers = [...(options.answers ?? [])];
