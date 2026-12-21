@@ -12,7 +12,7 @@ describe('the guard of the public text', () => {
     expect(refused('A-135: done')).toEqual(['decision id']);
     expect(refused('TO-CONFIRM(x)')).toEqual(['confirmation marker']);
     // The code names are put together here, so that this file does not carry them either.
-    for (const name of [['T', 'alc'], ['native-s', 'ulfur'], ['A', 'methyst']]) expect(refused(`the ${name.join('')} schema`)).toEqual(['release code name']);
+    for (const name of [['T', 'alc'], ['native-s', 'ulfur'], ['A', 'methyst'], ['M', 'arble'], ['e2e:m', 'arble']]) expect(refused(`the ${name.join('')} schema`)).toEqual(['release code name']);
     expect(refused(`the gem kinds QUARTZ, ${['A', 'METHYST'].join('')}`)).toEqual([]);
     expect(refused('see local/reframing/x.md')).toEqual(['private checkout path']);
     expect(refused('arn:aws:iam::123456789012:role/x')).toEqual(['AWS account id']);
