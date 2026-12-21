@@ -213,33 +213,37 @@ const account2 = expectOk('second account: code typed, handle taken', cli('login
 as = first;
 const A = { as: first };
 const B = { as: second };
+// A handle just taken is found a moment later (the handles' index): read again until it is, then each account by its id.
+expectOk('second account: found by its handle', poll(() => cli('accounts', 'show', `@${handle2}`), (r) => r.code === 0 && r.out?.id === account2.accountId, 60), (o) => o?.id === account2.accountId);
+const idA = account.accountId;
+const idB = account2.accountId;
 const relation = (who, of) => cli(who, 'accounts', 'is-following', of);
 // The connection: asked with a message, seen by the other, accepted, read back on both sides.
-expectOk('connection: it can be asked', cli('connections', 'state', `@${handle2}`), (o) => o?.accountId === account2.accountId && o.connected === false && o.canRequest === true);
-expectOk('connection: asked', cli('connections', 'request', `@${handle2}`, 'Hello from the CLI journey'), (o) => o?.accountId === account2.accountId && o.requestSent === true);
+expectOk('connection: it can be asked', cli('connections', 'state', idB), (o) => o?.accountId === account2.accountId && o.connected === false && o.canRequest === true);
+expectOk('connection: asked', cli('connections', 'request', idB, 'Hello from the CLI journey'), (o) => o?.accountId === account2.accountId && o.requestSent === true);
 expectOk('connection: the request received', poll(() => cli(B, 'connections', 'requests'), (r) => r.code !== 0 || r.out?.items?.some((q) => q.account?.id === account.accountId), 30), (o) => o.items.some((q) => q.account?.id === account.accountId));
-expectOk('connection: accepted', cli(B, 'connections', 'accept', `@${handle}`), (o) => o?.accountId === account.accountId);
-expectOk('connection: connected, read back', poll(() => relation(A, `@${handle2}`), (r) => r.code !== 0 || r.out?.connected === true, 30), (o) => o?.connected === true);
+expectOk('connection: accepted', cli(B, 'connections', 'accept', idA), (o) => o?.accountId === account.accountId);
+expectOk('connection: connected, read back', poll(() => relation(A, idB), (r) => r.code !== 0 || r.out?.connected === true, 30), (o) => o?.connected === true);
 // Direct messages both ways, read back by the other, one deleted for both (read back).
-const dm = expectOk('direct message: sent', cli('messages', 'direct', 'send', `@${handle2}`, `Hello ${stamp}`), (o) => !!o?.id && o.text === `Hello ${stamp}`);
+const dm = expectOk('direct message: sent', cli('messages', 'direct', 'send', idB, `Hello ${stamp}`), (o) => !!o?.id && o.text === `Hello ${stamp}`);
 const hasMessage = (id) => (r) => r.code !== 0 || r.out?.items?.some((m) => m.id === id);
-expectOk('direct message: read by the other', poll(() => cli(B, 'messages', 'direct', 'read', `@${handle}`), hasMessage(dm.id), 30), (o) => o.items.some((m) => m.id === dm.id && m.author?.id === account.accountId));
+expectOk('direct message: read by the other', poll(() => cli(B, 'messages', 'direct', 'read', idA), hasMessage(dm.id), 30), (o) => o.items.some((m) => m.id === dm.id && m.author?.id === account.accountId));
 expectOk('direct message: the conversation in the inbox of the other', poll(() => cli(B, 'messages', 'inbox'), (r) => r.code !== 0 || r.out?.items?.some((x) => x.account?.id === account.accountId), 30), (o) => o.items.some((x) => x.account?.id === account.accountId));
-const answer = expectOk('direct message: answered', cli(B, 'messages', 'direct', 'send', `@${handle}`, 'Hello back'), (o) => !!o?.id);
-expectOk('direct message: the answer read', poll(() => cli('messages', 'direct', 'read', `@${handle2}`), hasMessage(answer.id), 30), (o) => o.items.some((m) => m.id === answer.id));
-expectOk('direct message: deleted for both', cli('messages', 'direct', 'delete', dm.id, '--with', `@${handle2}`, '--yes'), (o) => o?.id === dm.id);
+const answer = expectOk('direct message: answered', cli(B, 'messages', 'direct', 'send', idA, 'Hello back'), (o) => !!o?.id);
+expectOk('direct message: the answer read', poll(() => cli('messages', 'direct', 'read', idB), hasMessage(answer.id), 30), (o) => o.items.some((m) => m.id === answer.id));
+expectOk('direct message: deleted for both', cli('messages', 'direct', 'delete', dm.id, '--with', idB, '--yes'), (o) => o?.id === dm.id);
 const goneFor = (id) => (o) => !o?.items?.some((m) => m.id === id && !m.deleted);
-expectOk('direct message: deleted, read back by the other', poll(() => cli(B, 'messages', 'direct', 'read', `@${handle}`), (r) => r.code !== 0 || goneFor(dm.id)(r.out), 30), goneFor(dm.id));
+expectOk('direct message: deleted, read back by the other', poll(() => cli(B, 'messages', 'direct', 'read', idA), (r) => r.code !== 0 || goneFor(dm.id)(r.out), 30), goneFor(dm.id));
 // A block and its unblock: read back on both sides (the other side is written by the relations reader, a moment later).
-expectOk('block', cli('accounts', 'block', `@${handle2}`), (o) => o === true);
-expectOk('blocked, read back', relation(A, `@${handle2}`), (o) => o?.blocked === true);
-expectOk('blocked: the other side', poll(() => relation(B, `@${handle}`), (r) => r.code !== 0 || r.out?.blockedBy === true, 30), (o) => o?.blockedBy === true);
-expectOk('unblock', cli('accounts', 'unblock', `@${handle2}`), (o) => o === true || o === false);
-expectOk('unblocked, read back', relation(A, `@${handle2}`), (o) => o?.blocked === false);
-expectOk('unblocked: the other side', poll(() => relation(B, `@${handle}`), (r) => r.code !== 0 || r.out?.blockedBy === false, 30), (o) => o?.blockedBy === false);
+expectOk('block', cli('accounts', 'block', idB), (o) => o === true);
+expectOk('blocked, read back', relation(A, idB), (o) => o?.blocked === true);
+expectOk('blocked: the other side', poll(() => relation(B, idA), (r) => r.code !== 0 || r.out?.blockedBy === true, 30), (o) => o?.blockedBy === true);
+expectOk('unblock', cli('accounts', 'unblock', idB), (o) => o === true || o === false);
+expectOk('unblocked, read back', relation(A, idB), (o) => o?.blocked === false);
+expectOk('unblocked: the other side', poll(() => relation(B, idA), (r) => r.code !== 0 || r.out?.blockedBy === false, 30), (o) => o?.blockedBy === false);
 // The connection ended when the block left it standing (a block may end it), read back.
-if (relation(A, `@${handle2}`).out?.connected) expectOk('connection: ended', cli('connections', 'remove', `@${handle2}`, '--yes'), (o) => o?.accountId === account2.accountId);
-expectOk('connection: no longer connected, read back', poll(() => relation(A, `@${handle2}`), (r) => r.code !== 0 || r.out?.connected === false, 30), (o) => o?.connected === false);
+if (relation(A, idB).out?.connected) expectOk('connection: ended', cli('connections', 'remove', idB, '--yes'), (o) => o?.accountId === account2.accountId);
+expectOk('connection: no longer connected, read back', poll(() => relation(A, idB), (r) => r.code !== 0 || r.out?.connected === false, 30), (o) => o?.connected === false);
 // The second account deleted (a fresh sign-up: the request is the deletion itself, in its recovery window), signed out.
 const deletion = (o) => typeof o?.requestedAt === 'string' && Date.parse(o.effectiveAt) > Date.now();
 expectOk('second account: deleted', cli(B, 'me', 'delete', handle2, '--yes'), deletion);
