@@ -51,6 +51,7 @@
     "update:api-schema": "node scripts/update-api-schema.mjs",
     "build:sea": "node scripts/build-sea.mjs",
     "gen:completions": "node scripts/gen-completions.mjs",
+    "gen:coverage": "tsx scripts/gen-coverage.ts",
     "e2e:api": "npm run build && node scripts/e2e-api-dev.mjs",
     "e2e:api-browser": "npm run build && node scripts/e2e-api-browser-dev.mjs",
     "prepack": "npm run build && npm run gen:completions"

@@ -1,0 +1,110 @@
+// The coverage map of the commands (docs/coverage.md): one row per command of the registry, the dedicated unit tests
+// that run it (found in test/*.test.ts by its words), what the sweep of every command proves of it against a fake API
+// (test/command-sweep.test.ts and its exceptions), and whether a dev journey (scripts/e2e-*.mjs) runs it.
+// test/coverage-map.test.ts fails when docs/coverage.md differs from it; npm run gen:coverage writes it again.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import '../src/commands/index.js';
+import { commandOfTool } from '../src/mcp/server.js';
+import { commands, findCommand, withDefaultAction, type AnyCommand } from '../src/registry.js';
+import { NOT_SWEPT, REFUSAL_EXCEPTIONS, SUCCESS_EXCEPTIONS, USAGE_EXCEPTIONS } from './sweep-exceptions.js';
+
+const root = join(import.meta.dirname, '..');
+
+/** The string literals of a list of arguments, up to the first that is not a plain one ('a', 'b', `c`…). */
+function literals(args: string): string[] {
+  const out: string[] = [];
+  const re = /\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`([^`$\\]*)`)\s*(,|\)|$)/y;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(args))) {
+    out.push(m[1] ?? m[2] ?? m[3]);
+    if (m[4] !== ',') break;
+  }
+  return out;
+}
+
+/** The command named by the words of a command line (global options and their values skipped), if any. */
+function commandOfLine(tokens: string[]): AnyCommand | undefined {
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].startsWith('-')) continue;
+    const found = findCommand(withDefaultAction(tokens.slice(i)));
+    if (found) return found.command;
+  }
+  return undefined;
+}
+
+/**
+ * The commands a source runs: its command lines (`run('posts', 'create', …)`, `cli('posts', …)` and `[…, 'whoami']`
+ * argument lists, after a first argument that is an object or a name: who runs it), the commands it names (`c.name === 'whoami'`, `{ command: 'whoami' }`), its MCP tools (breakrocks_…).
+ */
+export function commandsRunBy(source: string): Set<string> {
+  const found = new Set<string>();
+  const add = (c: AnyCommand | undefined) => { if (c) found.add(c.name); };
+  for (const m of source.matchAll(/\b(?:run|cli|runCli)\((?:(?:\{[^{}]*\}|[A-Za-z_]\w*),\s*)?/g)) add(commandOfLine(literals(source.slice(m.index + m[0].length))));
+  for (const m of source.matchAll(/'breakrocks\.js'\),\s*/g)) add(commandOfLine(literals(source.slice(m.index + m[0].length))));
+  for (const m of source.matchAll(/(?:\.name === |command: |name: )'([a-z][a-z0-9 -]*)'/g)) add(findCommand(m[1].split(' '))?.command.name === m[1] ? findCommand(m[1].split(' '))!.command : undefined);
+  for (const m of source.matchAll(/\bbreakrocks_[a-z0-9_]+/g)) add(commandOfTool(m[0]));
+  return found;
+}
+
+const read = (dir: string, keep: (f: string) => boolean) => readdirSync(join(root, dir)).filter(keep).sort().map((f) => ({ name: f, text: readFileSync(join(root, dir, f), 'utf8') }));
+
+/** The dedicated unit tests (test/*.test.ts but the sweep) by command. */
+export function unitTestsByCommand(): Map<string, string[]> {
+  const by = new Map<string, string[]>();
+  for (const f of read('test', (f) => f.endsWith('.test.ts') && f !== 'command-sweep.test.ts' && f !== 'coverage-map.test.ts')) {
+    for (const name of commandsRunBy(f.text)) by.set(name, [...(by.get(name) ?? []), f.name.replace(/\.test\.ts$/, '')]);
+  }
+  return by;
+}
+
+/** The dev journeys (scripts/e2e-*.mjs) by command. */
+export function journeysByCommand(): Map<string, string[]> {
+  const by = new Map<string, string[]>();
+  for (const f of read('scripts', (f) => /^e2e-.*\.mjs$/.test(f))) {
+    for (const name of commandsRunBy(f.text)) by.set(name, [...(by.get(name) ?? []), f.name.replace(/\.mjs$/, '')]);
+  }
+  return by;
+}
+
+const cell = (text: string) => text.replace(/\|/g, '\\|');
+const sweepCell = (name: string, exceptions: Readonly<Record<string, string>>) => (name in NOT_SWEPT ? '-' : name in exceptions ? `no: ${cell(exceptions[name])}` : 'yes');
+
+/** docs/coverage.md as the registry, the tests and the journeys make it now. */
+export function coverageMarkdown(): string {
+  const units = unitTestsByCommand();
+  const journeys = journeysByCommand();
+  const all = commands();
+  const withUnit = all.filter((c) => units.has(c.name)).length;
+  const inJourney = all.filter((c) => journeys.has(c.name)).length;
+  const rows = all.map((c) => {
+    const tests = units.get(c.name) ?? [];
+    const shown = tests.length > 4 ? `${tests.slice(0, 4).join(', ')} +${tests.length - 4}` : tests.join(', ');
+    return `| \`${c.name}\` | ${shown || '-'} | ${sweepCell(c.name, SUCCESS_EXCEPTIONS)} | ${sweepCell(c.name, REFUSAL_EXCEPTIONS)} | ${sweepCell(c.name, USAGE_EXCEPTIONS)} | ${(journeys.get(c.name) ?? []).join(', ') || '-'} |`;
+  });
+  const notSwept = Object.entries(NOT_SWEPT).map(([n, why]) => `\`${n}\` (${why})`).join('; ');
+  return [
+    '# Coverage of the commands',
+    '',
+    'Generated by `npm run gen:coverage` (test/coverage-map.ts); `npm test` fails when this file is not up to date',
+    '(test/coverage-map.test.ts). One row per command of the registry:',
+    '',
+    '- **Unit tests**: the files of `test/` (without `.test.ts`) that run the command against a fake API, found by its words.',
+    '- **Success**, **Refusal**, **Bad usage**: the sweep of every command through its command line',
+    '  (test/command-sweep.test.ts), signed in on dev against a fake API: exit 0 on an answer of the served schema\'s shape;',
+    '  a refusal of the server passed on (exit 1, its code, source `platform`); exit 2 on an unknown option, and on its',
+    '  required input missing (every command that has one). "no: …" is an exception of test/sweep-exceptions.ts and its',
+    '  reason; the case is then left to the unit tests of the row.',
+    '- **Dev journey**: the scripts of `scripts/` that run it against dev (`e2e-api-dev` runs after each deployment of the',
+    '  server to dev).',
+    '',
+    `Not swept: ${notSwept}.`,
+    '',
+    `${all.length} commands: ${withUnit} with a dedicated unit test, ${all.length - Object.keys(NOT_SWEPT).length} swept, ${inJourney} in a dev journey.`,
+    '',
+    '| Command | Unit tests | Success | Refusal | Bad usage | Dev journey |',
+    '|---|---|---|---|---|---|',
+    ...rows,
+    '',
+  ].join('\n');
+}

@@ -2336,7 +2336,10 @@ clone builds and tests on its own.
   `scripts.ts` (the four shells), independent of the CLI; `model.ts` (the model drawn from the registry,
   the dynamic values) and `history.ts` (local history and cache).
 - `test/`: `vitest`, without network (a fake platform that checks signatures, an in-memory MCP client);
-  `test/smoke/mcp-stdio.mjs`: the server of the built executable, in CI.
+  `test/smoke/mcp-stdio.mjs`: the server of the built executable, in CI. `test/command-sweep.test.ts` runs every
+  command through its command line against a fake API (success, a refusal of the server passed on, bad usage), its
+  exceptions in `test/sweep-exceptions.ts`; `docs/coverage.md` maps each command to its unit tests, the sweep and the
+  dev journey (`npm run gen:coverage` writes it, `test/coverage-map.test.ts` fails when it is not up to date).
 - `schema/api/server.graphql`: the versioned copy of the schema the server serves;
   `scripts/update-api-schema.mjs` (`npm run update:api-schema`) updates it, `scripts/gen-schema-lib.mjs`
   (the `graphql` package) reads it; `scripts/update-schema.mjs` (`npm run update:schema`) copies `schema/experiences/`.
