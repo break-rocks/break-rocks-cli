@@ -1094,8 +1094,15 @@ session saved under them is moved to the current names the first time it is read
   taken), `whoami`, the profile with its avatar, posts (two images in the first post of a new universe's sub-level, a vertical clip when
   `BREAKROCKS_E2E_CLIP` names an MP4), a reply with an image, a quote and a repost into `%root`, a like, the thread, the
   universe feed, join and leave (the reader's role read back), follow and unfollow (read back), a group with an account not
-  connected, a quick poll and a message in it, its changes (the catch-up), delete (read back), another environment refused, the timeline (written asynchronously:
-  read again for up to 30 s), a command not served, sign-out, sign-in again. The codes come from the dev e2e mailbox (`*@inbox.dev.break.rocks`)
+  connected, a quick poll and a message in it, its changes (the catch-up), delete (read back), another environment refused, the home feed (written asynchronously:
+  read again for up to 30 s); with a second account of the mailbox: a connection asked and accepted, direct messages both ways
+  (read back by the other, one deleted for both), a block and an unblock (read back on both sides), the connection ended; a command
+  not served, sign-out, sign-in again, and both accounts deleted (on a fresh sign-in the request is the deletion, in its recovery
+  window) and signed out. Each run makes its own accounts; what the server writes a moment later is read again until a deadline,
+  never after a fixed delay; no address, code nor token is printed; exit 1 at the first step that fails. The delegated agents are
+  not in it: an agent operator registers with an x402 payment (test USDC) or a card, which no unattended run on dev holds.
+  The server's deployment to dev runs it after each deployment (its job "CLI journey (dev)": `node scripts/e2e-api-dev.mjs`, this
+  path and its variables are a contract). The codes come from the dev e2e mailbox (`*@inbox.dev.break.rocks`)
   through the server's `tools/e2e-mailbox` (`BREAKROCKS_SERVER_DIR`, default a sibling checkout named `server`; `AWS_PROFILE`, default
   `breakrocks-dev`). Passed on 2026-11-26 (0.45.0) against `eu.api.dev.break.rocks`. The device code is not in it: its approval needs
   the web page `/signin/device`. `npm run e2e:api-browser` (`scripts/e2e-api-browser-dev.mjs`) plays the web page of

@@ -6,12 +6,17 @@
 // portrait generator's quota, the universe wardrobe and the outfits, its pin on the map with its portrait and effects,
 // posts (two images in the first post of a new universe and its sub-level, a clip when BREAKROCKS_E2E_CLIP names a vertical MP4), a
 // reply, a quote and a repost into %root, a like, the thread, the universe feed, join and leave (read back), follow and
-// unfollow (read back), a group and a quick poll, its changes (catch-up), delete (read back), another environment refused, the timeline, a
-// command not served, sign-out, sign-in again.
+// unfollow (read back), a group and a quick poll, its changes (catch-up), delete (read back), another environment refused, the timeline;
+// with a second account of the mailbox: a connection asked and accepted, direct messages both ways (read back, one deleted), a
+// block and an unblock (read back on both sides), the connection ended; a command not served, sign-out, sign-in again, and both
+// accounts deleted (a fresh sign-in: the deletion itself, in its recovery window), signed out.
+// Each run makes its own accounts (a handle of the time), so a run never depends on an earlier one; what is waited for (media
+// processed, an index written, a reader's side of a block) is read again until a deadline, never after a fixed delay.
 // The e-mail codes come from the dev e2e mailbox (*@inbox.dev.break.rocks) through the server's helper
 // (tools/e2e-mailbox/cli.ts): BREAKROCKS_SERVER_DIR names the server checkout (default: a sibling checkout named server), AWS_PROFILE its
-// credentials (default breakrocks-dev). A fresh configuration folder in the system's temporary folder, the tokens in a file
-// (no keychain), removed at the end. Never run against prod. Usage: npm run build && node scripts/e2e-api-dev.mjs
+// credentials (default breakrocks-dev). A fresh configuration folder per account in the system's temporary folder, the tokens in
+// a file (no keychain), removed at the end. No address, code nor token is printed. Never run against prod. Exit 0 when every
+// step passed, 1 at the first that failed. Usage: npm run build && node scripts/e2e-api-dev.mjs
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -21,34 +26,70 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const serverDir = resolve(process.env.BREAKROCKS_SERVER_DIR ?? join(root, '..', 'server'));
-const config = mkdtempSync(join(tmpdir(), 'breakrocks-e2e-api-'));
-const env = { ...process.env, BREAKROCKS_CONFIG_DIR: config, BREAKROCKS_KEYCHAIN: 'off', NO_COLOR: '1' };
-delete env.BREAKROCKS_PROFILE;
+const started = Date.now();
+const configs = [];
+/** A person of the journey: its own configuration folder (its profile, its session). */
+function person() {
+  const config = mkdtempSync(join(tmpdir(), 'breakrocks-e2e-api-'));
+  configs.push(config);
+  const env = { ...process.env, BREAKROCKS_CONFIG_DIR: config, BREAKROCKS_KEYCHAIN: 'off', NO_COLOR: '1' };
+  delete env.BREAKROCKS_PROFILE;
+  return { config, env };
+}
+const cleanUp = () => { for (const c of configs) rmSync(c, { recursive: true, force: true }); };
+const first = person();
+const config = first.config;
+let as = first;
 
+/** Runs the CLI as [as] (or as the person given first) with --env dev and --json: its exit code, its JSON answer, its stderr. */
 function cli(...args) {
-  const options = typeof args[0] === 'object' ? args.shift() : {};
-  const r = spawnSync(process.execPath, [join(root, 'bin', 'breakrocks.js'), '--env', 'dev', ...args, '--json'], { env, encoding: 'utf8', input: options.input });
+  const options = typeof args[0] === 'object' && !Array.isArray(args[0]) ? args.shift() : {};
+  const who = options.as ?? as;
+  const r = spawnSync(process.execPath, [join(root, 'bin', 'breakrocks.js'), '--env', 'dev', ...args, '--json'], { env: who.env, encoding: 'utf8', input: options.input });
   let out;
   try { out = JSON.parse(r.stdout || 'null'); } catch { out = r.stdout; }
   return { code: r.status, out, err: r.stderr };
 }
+/** [text] with its e-mail addresses masked: no address is printed. */
+const masked = (text) => text.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '<address>');
+function fail(step, detail) {
+  console.log(`FAIL ${step}${detail ? `: ${masked(detail)}` : ''}`);
+  cleanUp();
+  process.exit(1);
+}
 function expectOk(step, r, check = () => true) {
   const ok = r.code === 0 && check(r.out);
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${step}${ok ? '' : `: exit ${r.code} ${JSON.stringify(r.out)} ${r.err.trim()}`}`);
-  if (!ok) { rmSync(config, { recursive: true, force: true }); process.exit(1); }
+  if (!ok) fail(step, `exit ${r.code} ${JSON.stringify(r.out)} ${r.err.trim()}`);
+  console.log(`ok   ${step}`);
   return r.out;
 }
-function mailCode(address, since) {
+/** A refusal expected: the answer's error and its code, whatever the exit code. */
+const refusal = (r) => ({ ...r, code: 0 });
+/** Waits [ms] without spinning nor starting a process. */
+const wait = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+/**
+ * Runs [run] again until [done] holds for its result or [seconds] have passed (from 0.5 s between tries up to 3 s): the
+ * last result, for expectOk to judge. For what the server writes a moment later (media processed, an index, a reader).
+ */
+function poll(run, done, seconds = 60) {
+  const deadline = Date.now() + seconds * 1000;
+  let delay = 500;
+  let r = run();
+  while (!done(r) && Date.now() < deadline) { wait(Math.min(delay, Math.max(0, deadline - Date.now()))); delay = Math.min(delay * 2, 3000); r = run(); }
+  return r;
+}
+function mailCode(step, address, since) {
   const r = spawnSync('npx', ['tsx', 'tools/e2e-mailbox/cli.ts', 'code', address, '--since', String(since), '--timeout', '90'], { cwd: serverDir, env: { ...process.env, AWS_PROFILE: process.env.AWS_PROFILE ?? 'breakrocks-dev' }, encoding: 'utf8', shell: process.platform === 'win32' });
   const code = r.stdout.trim();
-  if (r.status !== 0 || !/^[0-9]{8}$/.test(code)) { console.log(`FAIL e-mail code for ${address}: ${r.stderr.trim()}`); rmSync(config, { recursive: true, force: true }); process.exit(1); }
+  // Neither the address nor the code is printed: the helper's message only (fail masks its addresses).
+  if (r.status !== 0 || !/^[0-9]{8}$/.test(code)) fail(`${step}: the e-mail code`, r.stderr.trim());
   // As the e-mail shows it: two groups of four.
   return `${code.slice(0, 4)} ${code.slice(4)}`;
 }
 function signIn(step, address, signUp) {
   const since = Date.now() - 2000;
   expectOk(`${step}: code sent`, cli('login', '--email', address, ...(signUp ? ['--sign-up'] : [])), (o) => o?.codeSent === true);
-  return expectOk(`${step}: code typed`, cli('login', '--email', address, '--code', mailCode(address, since)), (o) => o?.session?.kind === 'untrusted');
+  return expectOk(`${step}: code typed`, cli('login', '--email', address, '--code', mailCode(step, address, since)), (o) => o?.session?.kind === 'untrusted');
 }
 
 /** A PNG of [w]×[h] pixels of one colour (no file in git, no dependency). */
@@ -70,7 +111,7 @@ const blue = png(join(config, 'blue.png'), 48, 64, [30, 30, 200]);
 // The sign-up: the code given on the standard input, the handle taken.
 const since = Date.now() - 2000;
 expectOk('sign-up: code sent', cli('login', '--email', address, '--sign-up'), (o) => o?.codeSent === true);
-const account = expectOk('sign-up: code typed (stdin), handle taken', cli({ input: mailCode(address, since) }, 'login', '--email', address, '--code', '-', '--handle', handle), (o) => o?.session?.kind === 'untrusted' && o.handle === handle);
+const account = expectOk('sign-up: code typed (stdin), handle taken', cli({ input: mailCode('sign-up', address, since) }, 'login', '--email', address, '--code', '-', '--handle', handle), (o) => o?.session?.kind === 'untrusted' && o.handle === handle);
 expectOk('whoami', cli('whoami'), (o) => o.account?.id === account.accountId && o.account.handle === handle);
 // The answer is the card (api/identity.graphql, type Card): the display name in name, the avatar a string.
 expectOk('profile set (name, bio, avatar)', cli('me', 'profile', 'set', '--display-name', 'CLI E2E', '--bio', 'The CLI journey', '--avatar-file', red), (o) => o.name === 'CLI E2E' && typeof o.avatar === 'string' && o.avatar.length > 0);
@@ -84,14 +125,10 @@ const universe = `%clie2e${String(stamp).slice(-6)}`;
 const images = expectOk('a new universe and its sub-level, by a first post with two images', cli('posts', 'create', 'Two images', '--in', `${universe}/sub`, '--image', red, '--alt', 'Red', '--image', blue, '--alt', 'Blue'), (o) => o.universe === `${universe}/sub` && o.images?.length === 2);
 expectOk('resolve an address (resolveAddress)', cli('explore', 'resolve', `${universe}/sub`), (o) => typeof o?.address === 'string' && typeof o.url === 'string');
 if (process.env.BREAKROCKS_E2E_CLIP) expectOk('post with a vertical clip', cli('posts', 'create', 'A clip', '--in', universe, '--video', process.env.BREAKROCKS_E2E_CLIP), (o) => !!o.clip?.id);
-// A post is published once its media are processed: replies wait for it (NOT_PUBLISHED meanwhile).
-const pause = () => spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 2000)']);
 // The first post carried images: its universe is placed once the media are processed, a moment later.
-let made = cli('universes', 'show', universe);
-for (let i = 0; i < 30 && made.out?.universe?.exists !== true; i++) { pause(); made = cli('universes', 'show', universe); }
-expectOk('the new universe (placed when its first post is published)', made, (o) => o.universe?.exists === true);
-let reply = cli('posts', 'reply', images.id, 'A reply', '--image', blue);
-for (let i = 0; i < 30 && reply.out?.error?.code === 'NOT_PUBLISHED'; i++) { pause(); reply = cli('posts', 'reply', images.id, 'A reply', '--image', blue); }
+expectOk('the new universe (placed when its first post is published)', poll(() => cli('universes', 'show', universe), (r) => r.out?.universe?.exists === true), (o) => o.universe?.exists === true);
+// A post is published once its media are processed: replies wait for it (NOT_PUBLISHED meanwhile).
+const reply = poll(() => cli('posts', 'reply', images.id, 'A reply', '--image', blue), (r) => r.out?.error?.code !== 'NOT_PUBLISHED');
 expectOk('reply with an image (once the post is published)', reply, (o) => o.parentId === images.id);
 expectOk('quote into %root', cli('posts', 'quote', images.id, 'A quote', '--in', '%root'), (o) => o.universe === '%root');
 expectOk('repost into %root', cli('posts', 'repost', images.id, '--universe', '%root'), (o) => o.universe === '%root');
@@ -153,26 +190,70 @@ if (other) {
   const said = expectOk('a message in the group', cli('messages', 'groups', 'send', group.group.id, 'Catching up'), (o) => !!o?.id);
   // The catch-up: the new messages since a time, the pages followed to the end (messageChanges; its index lags a moment).
   const sinceHour = new Date(Date.now() - 3600_000).toISOString();
-  let changes = cli('messages', 'changes', '--group', group.group.id, '--since', sinceHour);
-  for (let i = 0; i < 10 && changes.code === 0 && !changes.out?.items?.length; i++) { pause(); changes = cli('messages', 'changes', '--group', group.group.id, '--since', sinceHour); }
+  const changes = poll(() => cli('messages', 'changes', '--group', group.group.id, '--since', sinceHour), (r) => r.code !== 0 || r.out?.items?.some((m) => m.id === said.id), 30);
   expectOk('the changes of the group since an hour (the catch-up)', changes, (o) => o?.items?.some((m) => m.id === said.id) && !o.next);
 }
 const gone = expectOk('a post to delete', cli('posts', 'create', 'To delete', '--in', '%root'), (o) => !!o.id);
 expectOk('delete', cli('posts', 'delete', gone.id, '--yes'), (o) => o?.id === gone.id && o.deleted === true);
 expectOk('deleted: no longer read', cli('posts', 'show', gone.id), (o) => o?.post === null);
 // A session of dev is never used for another environment (nothing sent).
-expectOk('another environment refused', { ...cli('--env', 'prod', 'whoami'), code: 0 }, (o) => o?.error?.code === 'ENV_MISMATCH');
-// The timeline is written after the post (asynchronously): read again for up to 30 s.
+expectOk('another environment refused', refusal(cli('--env', 'prod', 'whoami')), (o) => o?.error?.code === 'ENV_MISMATCH');
+// The home feed (the timeline) is written after the post (asynchronously): read again for up to 30 s.
 const inFeed = (o) => o?.items?.some((p) => p.id === post.id);
-let feed = cli('posts', 'feed', '--limit', '20');
-for (let i = 0; i < 15 && feed.code === 0 && !inFeed(feed.out); i++) { pause(); feed = cli('posts', 'feed', '--limit', '20'); }
-expectOk('timeline', feed, inFeed);
+expectOk('the home feed: the post in it', poll(() => cli('posts', 'feed', '--limit', '20'), (r) => r.code !== 0 || inFeed(r.out), 30), inFeed);
+// A second person of the mailbox (its own configuration folder): a connection, direct messages, a block. Each run makes its
+// own two accounts, so nothing is left from an earlier run to read.
+const second = person();
+const address2 = `cli-e2e-${stamp}-b@inbox.dev.break.rocks`;
+const handle2 = `cli_e2e_${String(stamp).slice(-8)}b`;
+as = second;
+const since2 = Date.now() - 2000;
+expectOk('second account: sign-up, code sent', cli('login', '--email', address2, '--sign-up'), (o) => o?.codeSent === true);
+const account2 = expectOk('second account: code typed, handle taken', cli('login', '--email', address2, '--code', mailCode('second account', address2, since2), '--handle', handle2), (o) => o?.session?.kind === 'untrusted' && o.handle === handle2);
+as = first;
+const A = { as: first };
+const B = { as: second };
+const relation = (who, of) => cli(who, 'accounts', 'is-following', of);
+// The connection: asked with a message, seen by the other, accepted, read back on both sides.
+expectOk('connection: it can be asked', cli('connections', 'state', `@${handle2}`), (o) => o?.accountId === account2.accountId && o.connected === false && o.canRequest === true);
+expectOk('connection: asked', cli('connections', 'request', `@${handle2}`, 'Hello from the CLI journey'), (o) => o?.accountId === account2.accountId && o.requestSent === true);
+expectOk('connection: the request received', poll(() => cli(B, 'connections', 'requests'), (r) => r.code !== 0 || r.out?.items?.some((q) => q.account?.id === account.accountId), 30), (o) => o.items.some((q) => q.account?.id === account.accountId));
+expectOk('connection: accepted', cli(B, 'connections', 'accept', `@${handle}`), (o) => o?.accountId === account.accountId);
+expectOk('connection: connected, read back', poll(() => relation(A, `@${handle2}`), (r) => r.code !== 0 || r.out?.connected === true, 30), (o) => o?.connected === true);
+// Direct messages both ways, read back by the other, one deleted for both (read back).
+const dm = expectOk('direct message: sent', cli('messages', 'direct', 'send', `@${handle2}`, `Hello ${stamp}`), (o) => !!o?.id && o.text === `Hello ${stamp}`);
+const hasMessage = (id) => (r) => r.code !== 0 || r.out?.items?.some((m) => m.id === id);
+expectOk('direct message: read by the other', poll(() => cli(B, 'messages', 'direct', 'read', `@${handle}`), hasMessage(dm.id), 30), (o) => o.items.some((m) => m.id === dm.id && m.author?.id === account.accountId));
+expectOk('direct message: the conversation in the inbox of the other', poll(() => cli(B, 'messages', 'inbox'), (r) => r.code !== 0 || r.out?.items?.some((x) => x.account?.id === account.accountId), 30), (o) => o.items.some((x) => x.account?.id === account.accountId));
+const answer = expectOk('direct message: answered', cli(B, 'messages', 'direct', 'send', `@${handle}`, 'Hello back'), (o) => !!o?.id);
+expectOk('direct message: the answer read', poll(() => cli('messages', 'direct', 'read', `@${handle2}`), hasMessage(answer.id), 30), (o) => o.items.some((m) => m.id === answer.id));
+expectOk('direct message: deleted for both', cli('messages', 'direct', 'delete', dm.id, '--with', `@${handle2}`, '--yes'), (o) => o?.id === dm.id);
+const goneFor = (id) => (o) => !o?.items?.some((m) => m.id === id && !m.deleted);
+expectOk('direct message: deleted, read back by the other', poll(() => cli(B, 'messages', 'direct', 'read', `@${handle}`), (r) => r.code !== 0 || goneFor(dm.id)(r.out), 30), goneFor(dm.id));
+// A block and its unblock: read back on both sides (the other side is written by the relations reader, a moment later).
+expectOk('block', cli('accounts', 'block', `@${handle2}`), (o) => o === true);
+expectOk('blocked, read back', relation(A, `@${handle2}`), (o) => o?.blocked === true);
+expectOk('blocked: the other side', poll(() => relation(B, `@${handle}`), (r) => r.code !== 0 || r.out?.blockedBy === true, 30), (o) => o?.blockedBy === true);
+expectOk('unblock', cli('accounts', 'unblock', `@${handle2}`), (o) => o === true || o === false);
+expectOk('unblocked, read back', relation(A, `@${handle2}`), (o) => o?.blocked === false);
+expectOk('unblocked: the other side', poll(() => relation(B, `@${handle}`), (r) => r.code !== 0 || r.out?.blockedBy === false, 30), (o) => o?.blockedBy === false);
+// The connection ended when the block left it standing (a block may end it), read back.
+if (relation(A, `@${handle2}`).out?.connected) expectOk('connection: ended', cli('connections', 'remove', `@${handle2}`, '--yes'), (o) => o?.accountId === account2.accountId);
+expectOk('connection: no longer connected, read back', poll(() => relation(A, `@${handle2}`), (r) => r.code !== 0 || r.out?.connected === false, 30), (o) => o?.connected === false);
+// The second account deleted (a fresh sign-up: the request is the deletion itself, in its recovery window), signed out.
+const deletion = (o) => typeof o?.requestedAt === 'string' && Date.parse(o.effectiveAt) > Date.now();
+expectOk('second account: deleted', cli(B, 'me', 'delete', handle2, '--yes'), deletion);
+expectOk('second account: its deletion read back', cli(B, 'me', 'delete', 'confirm'), deletion);
+expectOk('second account: logout', cli(B, 'logout'), (o) => o.signedOut);
 // A command the CLI keeps for a service no longer served: refused by the CLI itself, nothing sent (src/errors.ts notServed).
-expectOk('not served there', { ...cli('look', 'personal', 'saved'), code: 0 }, (o) => o?.error?.code === 'NOT_AVAILABLE' && o.error.source === 'cli' && o.error.operation === 'the personal themes saved');
+expectOk('not served there', refusal(cli('look', 'personal', 'saved')), (o) => o?.error?.code === 'NOT_AVAILABLE' && o.error.source === 'cli' && o.error.operation === 'the personal themes saved');
 expectOk('logout', cli('logout'), (o) => o.signedOut && o.revoked);
-expectOk('signed out', { ...cli('whoami'), code: 0 }, (o) => o?.error?.code === 'SIGN_IN_REQUIRED');
+expectOk('signed out', refusal(cli('whoami')), (o) => o?.error?.code === 'SIGN_IN_REQUIRED');
 signIn('sign-in again', address, false);
 expectOk('whoami again', cli('whoami'), (o) => o.account?.id === account.accountId && o.account?.name === 'CLI E2E');
+// The first account deleted on this fresh sign-in, read back, signed out.
+expectOk('deleted', cli('me', 'delete', handle, '--yes'), deletion);
+expectOk('its deletion read back', cli('me', 'delete', 'confirm'), deletion);
 expectOk('logout again', cli('logout'), (o) => o.signedOut);
-rmSync(config, { recursive: true, force: true });
-console.log(`journey done on dev: ${account.accountId} @${handle}`);
+cleanUp();
+console.log(`journey done on dev in ${Math.round((Date.now() - started) / 1000)} s: ${account.accountId} @${handle}, ${account2.accountId} @${handle2}`);
