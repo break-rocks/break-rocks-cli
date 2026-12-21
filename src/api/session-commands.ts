@@ -2,7 +2,7 @@
 // agent login.
 import { paint } from '../colour.js';
 import type { Environment } from '../config.js';
-import { usageError } from '../errors.js';
+import { EXIT, usageError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { bool, int, object, openObject, str } from '../schema.js';
 import { browserSignIn, canOpenBrowser } from './browser.js';
@@ -264,6 +264,8 @@ export const doctor: Command<Record<string, never>, DoctorResult> = {
   },
   text: (r) => [...r.checks.map((c) => `${c.status === 'ok' ? paint.ok('ok  ') : c.status === 'fail' ? paint.error('fail') : paint.dim(c.status.padEnd(4))} ${c.name}: ${c.detail}`), r.ok ? paint.ok('Nothing keeps the CLI from working on the server') : paint.error('Something keeps the CLI from working on the server')].join('\n'),
   quiet: (r) => (r.ok ? 'ok' : 'fail'),
+  // A check that fails: exit 1 (README § MCP, doctor), the report written all the same.
+  exitCode: (r) => (r.ok ? EXIT.OK : EXIT.REFUSED),
 };
 
 export const operatorLogin = agentLogin('operator login');

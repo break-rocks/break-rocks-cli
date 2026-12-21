@@ -15,6 +15,10 @@ scope was decided on 2026-10-23.
   write the cell in their text; the descriptions of `--cell` (`login`, `config add`) and of the `cell` fields say what they
   are for without naming a region; a code not checked at sign-in says to ask a new one.
 
+### Fixed
+
+- **`doctor` exits 1 when a check fails** (as documented), its report written all the same; it exited 0.
+
 ## [0.68.0] - 2026-12-17
 
 The schema the server serves is copied again (`schema/api/server.graphql`), with the specifications pinned on v203.1.0.

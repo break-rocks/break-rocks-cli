@@ -144,6 +144,14 @@ describe('an agent and a human on the new backend', () => {
     expect(last(h)).toMatchObject({ id: 'p.a.eu_bob', appeal: { status: 'OPEN' } });
   });
 
+  it('doctor exits 1 when a check fails, its report written all the same', async () => {
+    const { h } = cell((q) => (q.includes('health') ? { health: { ok: false, cell: 'eu' } } : null));
+    expect(await h.run('doctor', '--json')).toBe(1);
+    const r = last<{ ok: boolean; checks: { name: string; status: string; detail: string }[] }>(h);
+    expect(r.ok).toBe(false);
+    expect(r.checks.find((c) => c.name === 'api')).toMatchObject({ status: 'fail', detail: 'health not ok' });
+  });
+
   it('doctor checks the profile, the network, the session and the API, and counts no operation', async () => {
     const { h } = cell((q) => (q.includes('health') ? { health: { ok: true, cell: 'eu' } } : null));
     expect(await h.run('doctor', '--json')).toBe(0);
