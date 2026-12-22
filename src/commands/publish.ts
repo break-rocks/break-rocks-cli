@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { accountIdOf, apiCommand, refOf } from '../api/command.js';
 import { enumValues, outputSchema, selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
-import { uuidv7 } from '../ids.js';
+import { newId } from '../ids.js';
 import { usageError } from '../errors.js';
 import { MAX_ATTRIBUTION, MAX_POST_IMAGES, MEDIA_LICENSES, checkImage, checkLicense, checkText, checkVideo, plainRefusal, uploadImage, uploadVideo, whileProcessing, type CheckedImage, type CheckedVideo, type LicenseChoice, type MediaTarget } from '../media.js';
 import { MULTIPART_MIN_BYTES, uploadLongVideo } from '../multipart.js';
@@ -107,7 +107,7 @@ export async function plan(ctx: Context, input: ComposeInput, requireText = fals
   if (video && images.length) throw usageError('POST_IMAGES_AND_CLIP', 'A post has images or a clip, not both');
   if (!mayBeEmpty && !text.trim() && !images.length && !video && (requireText || !input.link)) throw usageError('POST_EMPTY', 'A post has a text or media');
   const sources = sourcesOf(input.source);
-  return { text, images, ...(video ? { video } : {}), ...(input.link ? { link: input.link } : {}), ...(sources ? { sources } : {}), requestId: input.requestId ?? uuidv7(ctx.now()) };
+  return { text, images, ...(video ? { video } : {}), ...(input.link ? { link: input.link } : {}), ...(sources ? { sources } : {}), requestId: input.requestId ?? newId(ctx) };
 }
 
 export const dryRunOf = (p: Plan, extra: Record<string, unknown>) => ({
@@ -163,7 +163,7 @@ export const post: Command<ComposeInput & LicenseInput & { in?: string; replyPol
     // The place, once the post exists (setPostPlace): the same on both backends.
     if (input.point !== undefined || input.placeId !== undefined) {
       const place = input.point !== undefined ? { point: pointOf(String(input.point), '--point') } : { placeId: input.placeId };
-      return (await callApi<{ setPostPlace: unknown }>(ctx, `mutation($postId: ID!, $place: PostPlaceInput, $requestId: ID!) { setPostPlace(postId: $postId, place: $place, requestId: $requestId) ${POST} }`, { postId: (created as { id: string }).id, place, requestId: uuidv7(ctx.now()) })).setPostPlace;
+      return (await callApi<{ setPostPlace: unknown }>(ctx, `mutation($postId: ID!, $place: PostPlaceInput, $requestId: ID!) { setPostPlace(postId: $postId, place: $place, requestId: $requestId) ${POST} }`, { postId: (created as { id: string }).id, place, requestId: newId(ctx) })).setPostPlace;
     }
     return created;
   },
@@ -179,7 +179,7 @@ function withLicense(ctx: Context, p: Plan, input: LicenseInput, longVideo = fal
 export const plainly = async <T>(send: () => Promise<T>): Promise<T> => { try { return await send(); } catch (error) { throw plainRefusal(error); } };
 
 /** The plan of a post whose only media is a long video (no text needed). */
-const emptyPlan = (ctx: Context, input: ComposeInput): Plan => ({ text: '', images: [], ...(input.link ? { link: input.link } : {}), ...(sourcesOf(input.source) ? { sources: sourcesOf(input.source) } : {}), requestId: input.requestId ?? uuidv7(ctx.now()) });
+const emptyPlan = (ctx: Context, input: ComposeInput): Plan => ({ text: '', images: [], ...(input.link ? { link: input.link } : {}), ...(sourcesOf(input.source) ? { sources: sourcesOf(input.source) } : {}), requestId: input.requestId ?? newId(ctx) });
 
 /** --meme of a reply: a meme (its id), alone or with a text and a link; never with images nor a clip (MEME_SHAPE). */
 function replyMemeOf(input: ComposeInput & { meme?: string }): string | undefined {
@@ -360,7 +360,7 @@ export const proposalsVote: Command<{ id: string; choice?: 'for' | 'against'; ca
   output: outputSchema('Proposal', 1), args: { positionals: ['id', 'choice'] },
   run: async (ctx, { id, choice, candidate }) => {
     if (!!choice === !!candidate) throw usageError('INVALID_INPUT', 'for, against, or --candidate');
-    const vars = { proposalId: id, yes: choice ? choice === 'for' : null, candidate: candidate ? await accountIdOf(ctx, candidate) : null, requestId: uuidv7(ctx.now()) };
+    const vars = { proposalId: id, yes: choice ? choice === 'for' : null, candidate: candidate ? await accountIdOf(ctx, candidate) : null, requestId: newId(ctx) };
     return (await callApi<{ voteOnProposal: unknown }>(ctx, `mutation($proposalId: ID!, $yes: Boolean, $candidate: ID, $requestId: ID!) { voteOnProposal(proposalId: $proposalId, yes: $yes, candidate: $candidate, requestId: $requestId) ${selection('Proposal', 1)} }`, vars)).voteOnProposal;
   },
   quiet: (r) => (r as { id?: string }).id,
@@ -402,7 +402,7 @@ export const eventsCreate = apiCommand({
 export const eventsAttend: Command<{ id: string; no?: boolean }, unknown> = {
   name: 'events attend', summary: 'Attend an event (--no: no longer)', examples: ['breakrocks events attend <id>', 'breakrocks events attend <id> --no'],
   input: object({ id: str('The event'), no: bool('No longer attend') }, ['id']), output: outputSchema('UniverseEvent', 1), args: { positionals: ['id'] },
-  run: async (ctx, { id, no }) => (await callApi<{ attendUniverseEvent: unknown }>(ctx, `mutation($id: ID!, $a: Boolean!, $r: ID!) { attendUniverseEvent(eventId: $id, attending: $a, requestId: $r) ${selection('UniverseEvent', 1)} }`, { id, a: !no, r: uuidv7(ctx.now()) })).attendUniverseEvent,
+  run: async (ctx, { id, no }) => (await callApi<{ attendUniverseEvent: unknown }>(ctx, `mutation($id: ID!, $a: Boolean!, $r: ID!) { attendUniverseEvent(eventId: $id, attending: $a, requestId: $r) ${selection('UniverseEvent', 1)} }`, { id, a: !no, r: newId(ctx) })).attendUniverseEvent,
   quiet: (r) => (r as { id?: string }).id,
 };
 
@@ -472,7 +472,7 @@ export const report: Command<ReportInput, unknown> = {
       case 'map-presence': target = { kind: 'MAP_PRESENCE', accountId: await accountIdOf(ctx, i.id) }; break;
       case 'meme': target = { kind: 'MEME', memeId: i.id, ...(i.universe ? { universe: i.universe } : {}) }; break;
     }
-    const vars = { t: target, reason: i.reason, article: i.article ?? null, details: i.details ?? null, goodFaith: i.goodFaith ?? null, r: uuidv7(ctx.now()) };
+    const vars = { t: target, reason: i.reason, article: i.article ?? null, details: i.details ?? null, goodFaith: i.goodFaith ?? null, r: newId(ctx) };
     return (await callApi<{ report: unknown }>(ctx, `mutation($t: ReportTargetInput!, $reason: ReportReason!, $article: Int, $details: String, $goodFaith: Boolean, $r: ID!) { report(target: $t, reason: $reason, article: $article, details: $details, goodFaith: $goodFaith, requestId: $r) ${selection('Report', 1)} }`, vars)).report;
   },
   quiet: (r) => (r as { id?: string }).id,

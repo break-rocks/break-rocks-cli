@@ -13,7 +13,7 @@ import type { Context } from '../context.js';
 import { configDir, readJson, writePrivate } from '../config.js';
 import { systemKeychain } from '../keychain.js';
 import { CliError, EXIT, networkError, usageError } from '../errors.js';
-import { uuidv7 } from '../ids.js';
+import { newId, redateIds, serverClockEpoch } from '../ids.js';
 import { currentSessionMeta } from '../former-names.js';
 import { expectAuthOk, isTokenRefused, apiBase, apiGraphql, apiPost } from './http.js';
 
@@ -206,11 +206,18 @@ export function apiActorOf(session: ApiSession): { actor: 'human' | 'delegated-a
  * the data, the refusals under `_errors` (the former API's shape: errorType, errorInfo, path).
  */
 export async function callApi<T>(ctx: Context, query: string, variables: Record<string, unknown> = {}, options: { partial?: boolean; redate?: string } = {}): Promise<T> {
-  if (!options.redate) return callApiOnce<T>(ctx, query, variables, options);
+  const epoch = serverClockEpoch();
   try { return await callApiOnce<T>(ctx, query, variables, options); } catch (error) {
-    if (!(error instanceof CliError) || error.code !== 'MESSAGE_ID_INVALID') throw error;
+    if (!(error instanceof CliError)) throw error;
+    // Refused CLOCK_SKEW with an offset of the server's clock learnt meanwhile (its answer's Date): sent once more, the ids
+    // made now dated again on the server's clock (the ids given are kept). Never a second time.
+    if (error.code === 'CLOCK_SKEW' && serverClockEpoch() !== epoch) {
+      const redated = redateIds(variables, ctx);
+      if (JSON.stringify(redated) !== JSON.stringify(variables)) return callApiOnce<T>(ctx, query, redated, options);
+    }
+    if (!options.redate || error.code !== 'MESSAGE_ID_INVALID') throw error;
     ctx.progress('The identifier of the message is too old for the platform: sending it again with a new one');
-    return callApiOnce<T>(ctx, query, { ...variables, [options.redate]: uuidv7(ctx.now()) }, options);
+    return callApiOnce<T>(ctx, query, { ...variables, [options.redate]: newId(ctx) }, options);
   }
 }
 

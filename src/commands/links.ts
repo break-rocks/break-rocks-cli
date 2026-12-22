@@ -10,7 +10,7 @@
 import type { Context } from '../context.js';
 import { CliError, platformRefusal, usageError } from '../errors.js';
 import { acceptsText, buildLink, CATALOGUE, keysOf, MAX_LINK, openLink, prefilledPath, SHORT_LINK_BEYOND, templateOf, type Built, type Opened } from '../experiences/prefill.js';
-import { uuidv7 } from '../ids.js';
+import { newId } from '../ids.js';
 import type { Command } from '../registry.js';
 import { bool, list, object, openObject, str } from '../schema.js';
 import { webOrigin } from '../endpoints.js';
@@ -46,7 +46,7 @@ function rateLimited(error: unknown): unknown {
 
 async function createShortLink(ctx: Context, url: string): Promise<ShortLink> {
   try {
-    const r = await served('the short links', async () => (await callApi<{ createShortLink: ShortLink | null }>(ctx, 'mutation($u: String!, $r: ID!) { createShortLink(url: $u, requestId: $r) { code url } }', { u: url, r: uuidv7(ctx.now()) })).createShortLink, SINCE);
+    const r = await served('the short links', async () => (await callApi<{ createShortLink: ShortLink | null }>(ctx, 'mutation($u: String!, $r: ID!) { createShortLink(url: $u, requestId: $r) { code url } }', { u: url, r: newId(ctx) })).createShortLink, SINCE);
     if (!r) throw platformRefusal('SHORT_LINK_TARGET_INVALID', `No short link for ${url}`);
     return r;
   } catch (error) { throw rateLimited(error); }

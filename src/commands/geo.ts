@@ -11,7 +11,7 @@ import type { Context } from '../context.js';
 import { cliRefusal, networkError, usageError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
-import { uuidv7 } from '../ids.js';
+import { newId } from '../ids.js';
 import { request } from '../transport.js';
 import { callApi } from '../api/session.js';
 
@@ -138,7 +138,7 @@ export const territorySet: Command<{ universe: string } & TerritoryFlags, Territ
   output: territoryOutput, args: { positionals: ['universe'] },
   run: async (ctx, i) => {
     const territory = await territoryChoice(ctx, i);
-    const u = (await callApi<{ setUniverseTerritory: { name: string; territory: Territory } }>(ctx, `mutation($u: String!, $i: UniverseTerritoryInput!, $r: ID!) { setUniverseTerritory(universe: $u, input: $i, requestId: $r) { name territory ${TERRITORY} } }`, { u: i.universe, i: { territory }, r: uuidv7(ctx.now()) })).setUniverseTerritory;
+    const u = (await callApi<{ setUniverseTerritory: { name: string; territory: Territory } }>(ctx, `mutation($u: String!, $i: UniverseTerritoryInput!, $r: ID!) { setUniverseTerritory(universe: $u, input: $i, requestId: $r) { name territory ${TERRITORY} } }`, { u: i.universe, i: { territory }, r: newId(ctx) })).setUniverseTerritory;
     return { universe: u?.name ?? i.universe, territory: u?.territory ?? null };
   },
   text: territoryText, quiet: (r) => r.territory?.id ?? undefined,
@@ -150,7 +150,7 @@ export const territoryRemove: Command<{ universe: string }, TerritoryAnswer> = {
   examples: ['breakrocks universes territory remove %paris'],
   input: object({ universe: str('The universe (%name)') }, ['universe']), output: territoryOutput, args: { positionals: ['universe'] },
   run: async (ctx, { universe }) => {
-    const u = (await callApi<{ setUniverseTerritory: { name: string; territory: Territory } }>(ctx, `mutation($u: String!, $r: ID!) { setUniverseTerritory(universe: $u, input: { clear: true }, requestId: $r) { name territory ${TERRITORY} } }`, { u: universe, r: uuidv7(ctx.now()) })).setUniverseTerritory;
+    const u = (await callApi<{ setUniverseTerritory: { name: string; territory: Territory } }>(ctx, `mutation($u: String!, $r: ID!) { setUniverseTerritory(universe: $u, input: { clear: true }, requestId: $r) { name territory ${TERRITORY} } }`, { u: universe, r: newId(ctx) })).setUniverseTerritory;
     return { universe: u?.name ?? universe, territory: u?.territory ?? null };
   },
   text: territoryText,

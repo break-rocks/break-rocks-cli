@@ -17,6 +17,15 @@ scope was decided on 2026-10-23.
   `LEGAL_BIRTH_DATE_REQUIRED` are told clearly. The journeys on dev (`scripts/e2e-api-dev.mjs`,
   `scripts/e2e-api-browser-dev.mjs`) sign up with an adult's date of birth (2000-01-01, FR).
 
+### Fixed
+
+- **Request ids are dated on the server's clock.** A write whose `requestId` (or a message's id) is a UUIDv7 more than a
+  minute away from the server's clock is refused (`CLOCK_SKEW`, `MESSAGE_ID_INVALID`): a machine whose clock is late or
+  ahead had every write refused. The `Date` header of every answer of the API and of its auth routes now tells the
+  server's clock: from an offset of 30 s, the ids made now are dated on it (under 30 s, the machine's clock is kept), still
+  in order within a millisecond. A write refused `CLOCK_SKEW` whose answer shows an offset not known yet is sent once more
+  with a new id; a `--request-id` given is never changed. The offset lives in the memory of the process only.
+
 ### Changed
 
 - **No message names a cell or a hosting region.** A refusal of the cell family (a code that names a cell:

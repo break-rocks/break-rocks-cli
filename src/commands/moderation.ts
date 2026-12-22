@@ -7,7 +7,7 @@ import { usageError } from '../errors.js';
 import { discussionIdOf } from './discussions.js';
 import type { Command } from '../registry.js';
 import { bool, list, object, openObject, str } from '../schema.js';
-import { uuidv7 } from '../ids.js';
+import { newId } from '../ids.js';
 import { callApi } from '../api/session.js';
 import { doneText } from './shared.js';
 
@@ -94,7 +94,7 @@ export const governancePin: Command<{ universe: string; channels?: string[]; non
   run: async (ctx, { universe, channels, none }) => {
     if (!!channels?.length === !!none) throw usageError('INVALID_INPUT', 'The channels to pin, or --none');
     const ids = none ? [] : await Promise.all((channels ?? []).map((c) => discussionIdOf(ctx, c)));
-    const r = (await callApi<{ setPinnedUniverseDiscussions: { name: string; private: boolean; pinnedChannels: unknown[] } }>(ctx, `mutation($u: String!, $ids: [ID!]!, $r: ID!) { setPinnedUniverseDiscussions(universe: $u, ids: $ids, requestId: $r) { name private pinnedChannels ${CHANNEL} } }`, { u: universe, ids, r: uuidv7(ctx.now()) })).setPinnedUniverseDiscussions;
+    const r = (await callApi<{ setPinnedUniverseDiscussions: { name: string; private: boolean; pinnedChannels: unknown[] } }>(ctx, `mutation($u: String!, $ids: [ID!]!, $r: ID!) { setPinnedUniverseDiscussions(universe: $u, ids: $ids, requestId: $r) { name private pinnedChannels ${CHANNEL} } }`, { u: universe, ids, r: newId(ctx) })).setPinnedUniverseDiscussions;
     return { universe: r?.name ?? universe, private: r?.private ?? true, pinnedChannels: r?.pinnedChannels ?? [] };
   },
   text: pinnedText,
