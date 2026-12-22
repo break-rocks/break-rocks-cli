@@ -46,7 +46,7 @@ check('the CLI wrote the page address', !!page, stderr);
 const port = page.searchParams.get('port'), state = page.searchParams.get('state'), challenge = page.searchParams.get('challenge');
 check('the address has port, state, challenge', /^\d{4,5}$/.test(port) && state.length === 43 && challenge.length === 43);
 
-// 2. The page: a web session by e-mail code (a new account), then the hand-off.
+// 2. The page: a web session by e-mail code (a new account: an adult's date of birth and country), then the hand-off.
 const address = `cli-e2e-browser-${Date.now()}@inbox.dev.break.rocks`;
 const verifier = b64(randomBytes(32)), webVerifier = b64(randomBytes(32));
 const since = Date.now() - 2000;
@@ -54,7 +54,7 @@ const start = await post('/auth/email/start', { email: address, intent: 'sign-up
 check('web: code sent', start.status === 200 && start.json.flowId, JSON.stringify(start));
 const verified = await post('/auth/email/verify', { email: address, flowId: start.json.flowId, code: mailCode(address, since), verifier });
 check('web: code verified', verified.status === 200 && verified.json.ticket, JSON.stringify(verified));
-const completed = await post('/auth/complete', { ticket: verified.json.ticket, verifier, clientId: 'web', codeChallenge: b64(createHash('sha256').update(webVerifier).digest()), locale: 'en' });
+const completed = await post('/auth/complete', { ticket: verified.json.ticket, verifier, clientId: 'web', codeChallenge: b64(createHash('sha256').update(webVerifier).digest()), locale: 'en', legal: { birthDate: '2000-01-01', country: 'FR' } });
 check('web: authorization code', completed.status === 200 && completed.json.code, JSON.stringify(completed));
 const token = await post('/oauth/token', { grant_type: 'authorization_code', client_id: 'web', code: completed.json.code, code_verifier: webVerifier }, { form: true });
 check('web: access token', token.status === 200 && token.json.access_token, JSON.stringify(token));

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The journey of the CLI on the server in dev, by hand or in a host-side check (README § The new
-// backend): a headless sign-up by e-mail code (the code on stdin, the handle taken), whoami, the profile with its avatar, the map avatar (its parts free),
+// backend): a headless sign-up by e-mail code (an adult's date of birth and country, the code on stdin, the handle taken), whoami, the profile with its avatar, the map avatar (its parts free),
 // the map effects (the catalog, wearing and sending refused while none is held, the collections not on sale, a mute read back), the
 // universe map effects proposal of a universe without leadership, the
 // portrait generator's quota, the universe wardrobe and the outfits, its pin on the map with its portrait and effects,
@@ -86,10 +86,13 @@ function mailCode(step, address, since) {
   // As the e-mail shows it: two groups of four.
   return `${code.slice(0, 4)} ${code.slice(4)}`;
 }
+// The date of birth and the country of every sign-up (specs v214.0.0: 18 years to register), given on both runs: an
+// adult's, the server refusing a registration without them (LEGAL_BIRTH_DATE_REQUIRED). A sign-in sends none.
+const ADULT = ['--birth-date', '2000-01-01', '--country', 'FR'];
 function signIn(step, address, signUp) {
   const since = Date.now() - 2000;
-  expectOk(`${step}: code sent`, cli('login', '--email', address, ...(signUp ? ['--sign-up'] : [])), (o) => o?.codeSent === true);
-  return expectOk(`${step}: code typed`, cli('login', '--email', address, '--code', mailCode(step, address, since)), (o) => o?.session?.kind === 'untrusted');
+  expectOk(`${step}: code sent`, cli('login', '--email', address, ...(signUp ? ['--sign-up', ...ADULT] : [])), (o) => o?.codeSent === true);
+  return expectOk(`${step}: code typed`, cli('login', '--email', address, '--code', mailCode(step, address, since), ...(signUp ? ADULT : [])), (o) => o?.session?.kind === 'untrusted');
 }
 
 /** A PNG of [w]×[h] pixels of one colour (no file in git, no dependency). */
@@ -110,8 +113,8 @@ const red = png(join(config, 'red.png'), 64, 48, [200, 30, 30]);
 const blue = png(join(config, 'blue.png'), 48, 64, [30, 30, 200]);
 // The sign-up: the code given on the standard input, the handle taken.
 const since = Date.now() - 2000;
-expectOk('sign-up: code sent', cli('login', '--email', address, '--sign-up'), (o) => o?.codeSent === true);
-const account = expectOk('sign-up: code typed (stdin), handle taken', cli({ input: mailCode('sign-up', address, since) }, 'login', '--email', address, '--code', '-', '--handle', handle), (o) => o?.session?.kind === 'untrusted' && o.handle === handle);
+expectOk('sign-up: code sent', cli('login', '--email', address, '--sign-up', ...ADULT), (o) => o?.codeSent === true);
+const account = expectOk('sign-up: code typed (stdin), handle taken', cli({ input: mailCode('sign-up', address, since) }, 'login', '--email', address, '--code', '-', ...ADULT, '--handle', handle), (o) => o?.session?.kind === 'untrusted' && o.handle === handle);
 expectOk('whoami', cli('whoami'), (o) => o.account?.id === account.accountId && o.account.handle === handle);
 // The answer is the card (api/identity.graphql, type Card): the display name in name, the avatar a string.
 expectOk('profile set (name, bio, avatar)', cli('me', 'profile', 'set', '--display-name', 'CLI E2E', '--bio', 'The CLI journey', '--avatar-file', red), (o) => o.name === 'CLI E2E' && typeof o.avatar === 'string' && o.avatar.length > 0);
@@ -208,8 +211,8 @@ const address2 = `cli-e2e-${stamp}-b@inbox.dev.break.rocks`;
 const handle2 = `cli_e2e_${String(stamp).slice(-8)}b`;
 as = second;
 const since2 = Date.now() - 2000;
-expectOk('second account: sign-up, code sent', cli('login', '--email', address2, '--sign-up'), (o) => o?.codeSent === true);
-const account2 = expectOk('second account: code typed, handle taken', cli('login', '--email', address2, '--code', mailCode('second account', address2, since2), '--handle', handle2), (o) => o?.session?.kind === 'untrusted' && o.handle === handle2);
+expectOk('second account: sign-up, code sent', cli('login', '--email', address2, '--sign-up', ...ADULT), (o) => o?.codeSent === true);
+const account2 = expectOk('second account: code typed, handle taken', cli('login', '--email', address2, '--code', mailCode('second account', address2, since2), ...ADULT, '--handle', handle2), (o) => o?.session?.kind === 'untrusted' && o.handle === handle2);
 as = first;
 const A = { as: first };
 const B = { as: second };
