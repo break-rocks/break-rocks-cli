@@ -138,8 +138,8 @@ Where the server serves an act otherwise than one operation, the command does it
 ```sh
 export BREAKROCKS_KEYCHAIN=off
 export BREAKROCKS_CLI_DIR=~/personas/alice        # one folder per persona: its profile, its session, its uploads
-breakrocks --env dev login --email alice@inbox.dev.break.rocks --sign-up --json   # {"codeSent":true,...}
-echo "1234 5678" | breakrocks --env dev login --email alice@inbox.dev.break.rocks --code - --handle alice_bot --json
+breakrocks --env dev login --email alice@inbox.dev.break.rocks --sign-up --birth-date 2000-01-01 --country FR --json   # {"codeSent":true,...}
+echo "1234 5678" | breakrocks --env dev login --email alice@inbox.dev.break.rocks --code - --birth-date 2000-01-01 --country FR --handle alice_bot --json
 breakrocks whoami --json
 ```
 

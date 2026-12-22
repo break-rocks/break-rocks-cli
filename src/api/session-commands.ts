@@ -6,6 +6,7 @@ import { EXIT, usageError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { bool, int, object, openObject, str } from '../schema.js';
 import { browserSignIn, canOpenBrowser } from './browser.js';
+import { signupLegal, type SignupLegal } from './signup-legal.js';
 import { codeMissing, deviceSignIn, emailFinish, emailStart, forgetPendingEmail, pendingEmail, revoke } from './auth.js';
 import { ensureApiSession, forgetApiSession, readApiSession, saveApiSession, apiActorOf, callApi, type ApiSession } from './session.js';
 import { agentFromEnv } from '../session.js';
@@ -26,19 +27,21 @@ const sessionSchema = openObject({ kind: str('The session kind: untrusted (e-mai
 
 // ---- login / logout ----
 
-type LoginInput = { email?: string; code?: string; handle?: string; cell?: string; signUp?: boolean; browser?: boolean; device?: boolean; open?: boolean; timeout?: number; passwordStdin?: boolean; label?: string };
+type LoginInput = { email?: string; code?: string; handle?: string; cell?: string; signUp?: boolean; birthDate?: string; country?: string; browser?: boolean; device?: boolean; open?: boolean; timeout?: number; passwordStdin?: boolean; label?: string };
 type LoginResult = { backend: 'api'; env: string; cell: string; accountId?: string; handle?: string; codeSent?: boolean; email?: string; session?: SessionView };
 
 export const login: Command<LoginInput, LoginResult> = {
   name: 'login', summary: 'Sign in on the server: the browser, a device code, or an e-mail code in the terminal',
-  description: 'Without --email, in a terminal with a browser to open (not over SSH, a display on Linux): the browser (--browser): the CLI listens on 127.0.0.1, opens the page /cli/login of the web app, you confirm your e-mail address there with a code, and the browser gives the CLI a code for one use only (PKCE), never a token; the session is renewed on its own and ends after 24 hours unused or 7 days. Without a browser (SSH, no display, no terminal, or --device): a device code (RFC 8628): the CLI writes an address and a code; open the address on a device already signed in, type the code and approve; the session reaches content only and lasts 7 days; a refusal on the other device is DEVICE_CODE_DENIED. --email: a code is sent to the address and typed here (asked in a terminal; else run again with --code: the code lasts 5 minutes). BREAKROCKS_NO_BROWSER=1 chooses the device code, BREAKROCKS_BROWSER=1 the browser. The tokens are kept in the system keychain, else in a file for the user alone (0600), never printed. Not an MCP tool.',
-  examples: ['breakrocks --env dev login', 'breakrocks --env dev login --browser --no-open', 'breakrocks --env dev login --device', 'breakrocks --env dev login --email me@example.com', 'breakrocks --env dev login --email me@example.com --code 123456', 'breakrocks --env dev login --email bot@example.com --sign-up --handle my_bot', 'echo 12345678 | breakrocks --env dev login --email bot@example.com --handle my_bot --code -'],
+  description: 'Without --email, in a terminal with a browser to open (not over SSH, a display on Linux): the browser (--browser): the CLI listens on 127.0.0.1, opens the page /cli/login of the web app, you confirm your e-mail address there with a code, and the browser gives the CLI a code for one use only (PKCE), never a token; the session is renewed on its own and ends after 24 hours unused or 7 days. Without a browser (SSH, no display, no terminal, or --device): a device code (RFC 8628): the CLI writes an address and a code; open the address on a device already signed in, type the code and approve; the session reaches content only and lasts 7 days; a refusal on the other device is DEVICE_CODE_DENIED. --email: a code is sent to the address and typed here (asked in a terminal; else run again with --code: the code lasts 5 minutes). --sign-up creates the account, at 18 years old at least: the date of birth (--birth-date YYYY-MM-DD) and the country (--country, ISO 3166-1 alpha-2) are asked in a terminal, else given on the run that sends the code and again on the one with --code; checked here on the UTC day to fail early, then by the server (MINIMUM_AGE_NOT_MET, LEGAL_BIRTH_DATE_REQUIRED); sent with the completion of the sign-up only, never kept on this computer. BREAKROCKS_NO_BROWSER=1 chooses the device code, BREAKROCKS_BROWSER=1 the browser. The tokens are kept in the system keychain, else in a file for the user alone (0600), never printed. Not an MCP tool.',
+  examples: ['breakrocks --env dev login', 'breakrocks --env dev login --browser --no-open', 'breakrocks --env dev login --device', 'breakrocks --env dev login --email me@example.com', 'breakrocks --env dev login --email me@example.com --code 123456', 'breakrocks --env dev login --email bot@example.com --sign-up --birth-date 1990-04-27 --country FR', 'echo 12345678 | breakrocks --env dev login --email bot@example.com --birth-date 1990-04-27 --country FR --handle my_bot --code -'],
   input: object({
     email: str('Sign in with a code sent to this e-mail address'),
     code: str('The 8-digit code received by e-mail (a second run, without a terminal); spaces allowed; "-": read from the standard input. BREAKROCKS_EMAIL_CODE gives it too, used only when a code was asked by this profile', { pattern: '^(-|[0-9][0-9 -]{6,12}[0-9])$' }),
     handle: str('With --email: the handle to take once signed in (a sign-up gets a handle of its own first; changeHandle)', { pattern: '^@?[A-Za-z0-9_.]{1,40}$' }),
     cell: str('For tests: the entry point of the server to start from (two letters; chosen by the server by default)', { pattern: '^[a-z]{2}$' }),
-    signUp: bool('With --email: create the account (the address has none yet)'),
+    signUp: bool('With --email: create the account (the address has none yet); 18 years old at least, your date of birth and your country asked (--birth-date, --country)'),
+    birthDate: str('With --sign-up: your date of birth, YYYY-MM-DD (18 years old at least on the UTC day); sent once to the server with the sign-up, never kept by the CLI; given again on the run with --code'),
+    country: str('With --sign-up: your country, two letters (ISO 3166-1 alpha-2, e.g. FR or US); given again on the run with --code'),
     label: str('With the device code: the name of this device shown on the approval screen'),
     browser: bool('Sign in through the web app (the default in a terminal with a browser)'),
     device: bool('Sign in with a device code (the default without a browser: SSH, no display)'),
@@ -55,6 +58,8 @@ export const login: Command<LoginInput, LoginResult> = {
     if ([i.email !== undefined, !!i.browser, !!i.device].filter(Boolean).length > 1) throw usageError('LOGIN_MODES_CONFLICT', 'Choose one: --email, --browser or --device');
     // Everything checked before a browser opens, a code is asked or an e-mail sent.
     if (i.handle !== undefined && i.email === undefined) throw usageError('INVALID_INPUT', '--handle goes with --email');
+    const legalGiven = i.birthDate !== undefined || i.country !== undefined;
+    if (legalGiven && i.email === undefined) throw usageError('INVALID_INPUT', '--birth-date and --country go with --email and --sign-up');
     // A person signs in here: never into the profile of an agent, never with an agent's credentials set (they would sign
     // the agent into the person's session file next).
     if (ctx.agentName || profile.kind === 'operator' || profile.kind === 'agent') throw usageError('PROFILE_HOLDS_AGENT_ACCOUNT', `The profile "${ctx.profileName}" holds ${profile.kind === 'operator' ? 'an agent operator' : 'a delegated agent'}: an agent signs in with its key (breakrocks agents login); sign the person in another profile (--profile <name>)`, { profile: ctx.profileName });
@@ -88,8 +93,13 @@ export const login: Command<LoginInput, LoginResult> = {
       let pending = pendingEmail(ctx, email, env);
       // BREAKROCKS_EMAIL_CODE: the code of the flow this profile started (never sent to a flow it did not start).
       if (!given && pending && ctx.env.BREAKROCKS_EMAIL_CODE?.trim()) given = ctx.env.BREAKROCKS_EMAIL_CODE.trim();
+      // The date of birth and the country of a sign-up, checked before a code is sent (fail fast: the server decides) and
+      // again on the run that completes it, in memory only; a sign-in never takes them.
+      let legal: SignupLegal | undefined;
       if (!given || !pending) {
         if (given) throw usageError('NO_CODE_PENDING', 'No code was asked for this address from this profile in the last 15 minutes: run login --email first');
+        if (legalGiven && !i.signUp) throw usageError('INVALID_INPUT', '--birth-date and --country go with --sign-up (a sign-in never sends them)');
+        if (i.signUp) legal = await signupLegal(ctx, { birthDate: i.birthDate, country: i.country });
         pending = await emailStart(ctx, env, email, { cell: i.cell, signUp: i.signUp });
         ctx.progress(`A code was sent to ${email} (if the address has an account${i.signUp ? '' : '; --sign-up creates one'})`);
       }
@@ -99,7 +109,9 @@ export const login: Command<LoginInput, LoginResult> = {
         code = (await ctx.io.ask('Code received by e-mail: ')).trim();
         if (!code) { forgetPendingEmail(ctx); throw codeMissing(); }
       }
-      session = await emailFinish(ctx, pending, code);
+      if (pending.signUp) legal ??= await signupLegal(ctx, { birthDate: i.birthDate, country: i.country });
+      else if (legalGiven) throw usageError('INVALID_INPUT', '--birth-date and --country go with a sign-up: this code was asked for a sign-in (a sign-in never sends them)');
+      session = await emailFinish(ctx, pending, code, legal);
       if (i.handle) session = await takeHandle(ctx, session, i.handle.replace(/^@/, ''));
     }
     // The profile holds a person from now on: another environment asked with it is ENV_MISMATCH (src/context.ts).
