@@ -21,6 +21,7 @@ import { authRefusal, expectAuthOk, DEFAULT_CELL, apiBase, apiGraphql, apiPost }
 import { CLIENT_ID, readApiSession, saveApiSession, sessionFromTokens, type ApiSession } from './session.js';
 import { currentSessionFile } from '../former-names.js';
 import { legalRefusal, type SignupLegal } from './signup-legal.js';
+import { admitRegistration, failureOf, offered, verifyAgain } from './waitlist.js';
 
 export const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
 export const PENDING_EMAIL_MS = 15 * 60_000;
@@ -116,6 +117,36 @@ export function pendingEmail(ctx: Context, email: string, env: Environment): Pen
 }
 export const forgetPendingEmail = (ctx: Context) => rmSync(pendingFile(ctx), { force: true });
 
+type Completed = { code?: string; status?: string; admissionTicket?: string; flowId?: string };
+
+/**
+ * A held sign-up ([held], the answer GRANT_REQUIRED) completed with the grant of the waiting list (within 15 minutes): the
+ * same flow, verifier and host; no proof ticket, no date of birth nor country (kept with the flow by the server). The same
+ * request may be sent again after a failure: a person in a terminal is offered to.
+ */
+async function completeHeld(ctx: Context, pending: PendingEmail, home: string, held: Completed, codeChallenge: string): Promise<Completed> {
+  if (!held.admissionTicket) throw networkError('SIGN_UP_FAILED', 'The server held the sign-up without a way to go on: no account was created, sign up again later', {}, 'platform');
+  const grant = await admitRegistration(ctx, pending.env, held.admissionTicket);
+  for (;;) {
+    let failure: { reason: string; cause?: string };
+    try {
+      const answer = await apiPost(ctx, apiBase(ctx, pending.env, home), '/auth/complete', { flowId: held.flowId ?? pending.flowId, grant, verifier: pending.verifier, clientId: CLIENT_ID, codeChallenge, locale: 'en' });
+      if (answer.status >= 200 && answer.status < 300) return answer.json as Completed;
+      const refusal = authRefusal(answer, 'The sign-up');
+      if (refusal.code === 'GRANT_INVALID' || refusal.code === 'TICKET_INVALID') throw verifyAgain(refusal.code);
+      if (refusal.code === 'SIGN_IN_METHOD_NOT_LINKED') throw platformRefusal(refusal.code, 'This email address got an account meanwhile: sign in with it (breakrocks login --email <address>, without --sign-up)', { status: answer.status });
+      if (answer.status < 500) throw refusal;
+      failure = { reason: refusal.code };
+    } catch (error) {
+      if (error instanceof CliError && error.exit !== EXIT.NETWORK) throw error;
+      failure = failureOf(error);
+    }
+    const unconfirmed = `Nothing confirms that your account was created (${failure.reason}${failure.cause ? `: ${failure.cause}` : ''})`;
+    if (await offered(ctx, `${unconfirmed}. Try again now?`)) continue;
+    throw networkError('SIGN_UP_UNCONFIRMED', `${unconfirmed}: sign in with breakrocks login --email <address>; if no code comes, sign up again (--sign-up)`, { reason: failure.reason });
+  }
+}
+
 /**
  * The code checked, the flow completed for `cli` at the home cell, the tokens, the session saved. A sign-up's completion
  * carries [legal] (its date of birth and country, checked by the server); a sign-in's never does.
@@ -131,9 +162,10 @@ export async function emailFinish(ctx: Context, pending: PendingEmail, typed: st
   const codeVerifier = newVerifier();
   const answer = await apiPost(ctx, apiBase(ctx, pending.env, home), '/auth/complete', { ticket: verified.ticket, verifier: pending.verifier, clientId: CLIENT_ID, codeChallenge: s256(codeVerifier), locale: 'en', ...(pending.signUp && legal ? { legal: { birthDate: legal.birthDate, country: legal.country } } : {}) });
   if (answer.status < 200 || answer.status >= 300) throw legalRefusal(answer) ?? authRefusal(answer, pending.signUp ? 'The sign-up' : 'The sign-in');
-  const completed = answer.json as { code?: string; status?: string };
+  let completed = answer.json as Completed;
   forgetPendingEmail(ctx);
-  if (completed.status === 'GRANT_REQUIRED') throw platformRefusal('GRANT_REQUIRED', 'The sign-up waits on the waiting list: it goes on once admitted (in the app)');
+  // A sign-up held (never a sign-in): the waiting list gives the grant that completes it, or tells the place on the list.
+  if (pending.signUp && completed.status === 'GRANT_REQUIRED') completed = await completeHeld(ctx, pending, home, completed, s256(codeVerifier));
   if (!completed.code) throw networkError('SIGN_IN_FAILED', 'the server gave no authorization code', {}, 'platform');
   const tokens = await apiPost(ctx, apiBase(ctx, pending.env, home), '/oauth/token', { grant_type: 'authorization_code', client_id: CLIENT_ID, code: completed.code, code_verifier: codeVerifier }, { form: true });
   if (tokens.status !== 200) throw authRefusal(tokens, 'The token');

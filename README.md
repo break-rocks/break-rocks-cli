@@ -142,6 +142,7 @@ The text stays the same.
 | `BREAKROCKS_OPERATOR_ID`, `BREAKROCKS_AGENT_ID`, `BREAKROCKS_AGENT_KEY` | a delegated agent without a file: the PEM key itself; take precedence over the profile, never written nor displayed |
 | `BREAKROCKS_WALLET_KEY` | the x402 wallet key with `wallet set --env` |
 | `BREAKROCKS_CELL_URL` | replaces the host of the cell (a sandbox, a cell not on its custom domain yet) |
+| `BREAKROCKS_CELLS_URL` | replaces the address of the environment's client configuration (where a sign-up finds the registration waiting list) |
 | `BREAKROCKS_RPC_URL` | the network RPC for `wallet balance` |
 | `BREAKROCKS_NO_HISTORY` | `1`: no universe nor account kept for completion |
 | `BREAKROCKS_WEB_URL` | replaces the environment's web app (`login --browser`) |
@@ -1020,6 +1021,23 @@ session saved under them is moved to the current names the first time it is read
     sends them as `legal: { birthDate, country }` with the completion of the sign-up only (never on a sign-in, where they are
     refused) and never writes them to a file or an output; the server checks them again and decides. No device key in Node: the session is untrusted, renewed on its own, ended after 24 hours unused
     or 7 days. Passwords: `NO_PASSWORD`.
+    **Registrations full** (specs v218.0.0, `src/api/waitlist.ts`): a sign-up the server holds (`GRANT_REQUIRED`) asks the
+    registration waiting list for a place, at the address `waitlist` of the environment's client configuration
+    (`https://id.<site>/client/cells.json`, `BREAKROCKS_CELLS_URL` replaces it; its other fields are ignored). Admitted, the
+    sign-up goes on, nothing to do. Otherwise no account is created and `error.code` says why:
+
+    | `error.code` | Exit | Meaning |
+    |---|---|---|
+    | `REGISTRATION_WAITING` | 1 | on the waiting list: `errorInfo { position, estimatedDays, paused? }` (`estimatedDays` null when unknown or while registrations are paused); an email comes at your turn, then sign up again with the same address |
+    | `REGISTRATIONS_FULL` | 1 | the environment has no waiting list to join: try again later |
+    | `TOO_MANY_REQUESTS` | 1 | not on the list yet: `errorInfo.retryAfterSeconds` (up to 60 s, waited once by the CLI) |
+    | `EMAIL_VERIFICATION_EXPIRED` | 1 | the address must be verified again: sign up again for a new code (`reason`: the platform's code) |
+    | `SIGN_IN_METHOD_NOT_LINKED` | 1 | the address got an account meanwhile: sign in without `--sign-up` |
+    | `WAITLIST_UNCONFIRMED` | 3 | no usable answer (`reason`): nothing says that you are on the list |
+    | `SIGN_UP_UNCONFIRMED` | 3 | admitted, but nothing confirms the account (`reason`): sign in, else sign up again |
+
+    In a terminal, the CLI offers to try again after the last two and after a longer delay. What admits the sign-up stays in
+    memory, so a script starts again from a new code. The list is left on the web, by the link of its emails.
     `--handle <name>` (with the code) takes that handle once signed in (`changeHandle`: a sign-up gets a handle of its own
     first). For automation the code also comes from the standard input (`--code -`) or `BREAKROCKS_EMAIL_CODE` (used only for
     a flow this profile started); the first run answers `{ "codeSent": true, "email" }`.

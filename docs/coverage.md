@@ -30,7 +30,7 @@ Not swept: `mcp` (serves MCP on stdio until closed (test/mcp.test.ts, the stdio 
 | `config remove` | mcp, profile | yes | yes | yes | - |
 | `config set` | api-auth, proxy | yes | yes | yes | - |
 | `config unset` | proxy | yes | yes | yes | - |
-| `login` | api-auth, api-review | no: signs in on the routes /auth and /oauth, not GraphQL (the unit tests fake them) | yes | yes | e2e-api-browser-dev, e2e-api-dev |
+| `login` | api-auth, api-review, waitlist | no: signs in on the routes /auth and /oauth, not GraphQL (the unit tests fake them) | yes | yes | e2e-api-browser-dev, e2e-api-dev |
 | `logout` | api-auth | yes | no: signs out on this device whatever the server answers to the revocation (exit 0), as designed | yes | e2e-api-browser-dev, e2e-api-dev |
 | `operator keygen` | operator | yes | yes | yes | - |
 | `operator register` | cli, mcp, operator | no: needs the keys of an agent operator on disk (the fake platform of the unit tests verifies them) and pays with x402 | no: needs the keys of an agent operator on disk (the fake platform of the unit tests verifies them) and pays with x402 | yes | - |
