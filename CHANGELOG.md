@@ -8,6 +8,13 @@ scope was decided on 2026-10-23.
 
 ### Added
 
+- **The registration waiting list** (specs v218.0.0): `login --email --sign-up` held because registrations are full asks for
+  a place at the `waitlist` address of the client configuration and, admitted, goes on by itself. Otherwise the
+  outcome has its own code: `REGISTRATION_WAITING` (`errorInfo`: position, estimated days, paused), `REGISTRATIONS_FULL`,
+  `TOO_MANY_REQUESTS`, `EMAIL_VERIFICATION_EXPIRED`, `SIGN_IN_METHOD_NOT_LINKED` (exit 1), `WAITLIST_UNCONFIRMED`,
+  `SIGN_UP_UNCONFIRMED` (exit 3). "On the waiting list" is said only when the platform says so; a terminal offers to try
+  again. `GRANT_REQUIRED` is no longer an error of the CLI. `BREAKROCKS_CELLS_URL` replaces the address of the client
+  configuration.
 - **`login --email <address> --sign-up --birth-date YYYY-MM-DD --country <ISO code>`** (specs v214.0.0, 18 years
   to register in every country): a sign-up carries `legal: { birthDate, country }` on its completion (`/auth/complete`),
   which the server requires (`LEGAL_BIRTH_DATE_REQUIRED` without them). Asked in a terminal, else given on the run that
