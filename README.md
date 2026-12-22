@@ -1013,7 +1013,12 @@ session saved under them is moved to the current names the first time it is read
   - **E-mail code** (`login --email <address>`) in the terminal (`/auth/email/start`, `/auth/email/verify`, `/auth/complete`
     at the home cell with PKCE S256, `/oauth/token`): asked in a terminal, else the first run sends it and
     `login --email <address> --code "1234 5678"` finishes within its 5 minutes (the flow kept 0600 meanwhile); `--sign-up`
-    creates the account. No device key in Node: the session is untrusted, renewed on its own, ended after 24 hours unused
+    creates the account, at 18 years old at least in every country (specs v214.0.0): the date of birth
+    (`--birth-date YYYY-MM-DD`) and the country (`--country`, ISO 3166-1 alpha-2) are asked in a terminal, else given on the
+    run that sends the code and again on the one with `--code`. The CLI checks them on the UTC day only to fail before an
+    e-mail is sent (`MINIMUM_AGE_NOT_MET`, `BIRTH_DATE_INVALID`, `COUNTRY_INVALID`; missing: `LEGAL_BIRTH_DATE_REQUIRED`),
+    sends them as `legal: { birthDate, country }` with the completion of the sign-up only (never on a sign-in, where they are
+    refused) and never writes them to a file or an output; the server checks them again and decides. No device key in Node: the session is untrusted, renewed on its own, ended after 24 hours unused
     or 7 days. Passwords: `NO_PASSWORD`.
     `--handle <name>` (with the code) takes that handle once signed in (`changeHandle`: a sign-up gets a handle of its own
     first). For automation the code also comes from the standard input (`--code -`) or `BREAKROCKS_EMAIL_CODE` (used only for

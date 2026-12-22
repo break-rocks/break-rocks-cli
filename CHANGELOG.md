@@ -6,6 +6,17 @@ scope was decided on 2026-10-23.
 
 ## [Unreleased]
 
+### Added
+
+- **`login --email <address> --sign-up --birth-date YYYY-MM-DD --country <ISO code>`** (specs v214.0.0, 18 years
+  to register in every country): a sign-up carries `legal: { birthDate, country }` on its completion (`/auth/complete`),
+  which the server requires (`LEGAL_BIRTH_DATE_REQUIRED` without them). Asked in a terminal, else given on the run that
+  sends the code and again on the one with `--code`; checked on the UTC day before an e-mail is sent (under 18:
+  `MINIMUM_AGE_NOT_MET`; `BIRTH_DATE_INVALID`, `COUNTRY_INVALID`); never written to a file or an output; never sent on a
+  sign-in (the flags are refused there). The server's `MINIMUM_AGE_NOT_MET` (with its `errorInfo.minimumAge`) and
+  `LEGAL_BIRTH_DATE_REQUIRED` are told clearly. The journeys on dev (`scripts/e2e-api-dev.mjs`,
+  `scripts/e2e-api-browser-dev.mjs`) sign up with an adult's date of birth (2000-01-01, FR).
+
 ### Changed
 
 - **No message names a cell or a hosting region.** A refusal of the cell family (a code that names a cell:
