@@ -20,6 +20,7 @@ import { CliError, EXIT, cliRefusal, networkError, platformRefusal } from '../er
 import { authRefusal, expectAuthOk, DEFAULT_CELL, apiBase, apiGraphql, apiPost } from './http.js';
 import { CLIENT_ID, readApiSession, saveApiSession, sessionFromTokens, type ApiSession } from './session.js';
 import { currentSessionFile } from '../former-names.js';
+import { legalRefusal, type SignupLegal } from './signup-legal.js';
 
 export const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code';
 export const PENDING_EMAIL_MS = 15 * 60_000;
@@ -86,7 +87,9 @@ const safeHostname = () => { try { return hostname().replace(/[^\w.-]/g, '').sli
 
 // ---- E-mail code ----
 
-type PendingEmail = { email: string; cell: string; env: Environment; flowId: string; verifier: string; startedAt: number };
+// `signUp`: the flow was started to create the account (its completion carries the date of birth and the country, given
+// again on that run: they are never written here).
+type PendingEmail = { email: string; cell: string; env: Environment; flowId: string; verifier: string; startedAt: number; signUp?: boolean };
 const pendingFile = (ctx: Context) => currentSessionFile(ctx, join(ctx.store.dir, 'sessions', `${ctx.profileName}.sign-in-pending.json`));
 
 /** `/auth/email/start`, followed to the address's OTP cell when the first cell names another one. */
@@ -100,7 +103,7 @@ export async function emailStart(ctx: Context, env: Environment, email: string, 
     out = expectAuthOk(await apiPost(ctx, apiBase(ctx, env, cell), '/auth/email/start', body), 'Sending the code') as { otpCell?: string; flowId?: string };
   }
   if (!out.flowId) throw networkError('EMAIL_START_FAILED', 'the server did not start the e-mail code', {}, 'platform');
-  const pending: PendingEmail = { email, cell, env, flowId: out.flowId, verifier, startedAt: ctx.now() };
+  const pending: PendingEmail = { email, cell, env, flowId: out.flowId, verifier, startedAt: ctx.now(), ...(options.signUp ? { signUp: true } : {}) };
   writePrivate(pendingFile(ctx), JSON.stringify(pending));
   return pending;
 }
@@ -113,8 +116,12 @@ export function pendingEmail(ctx: Context, email: string, env: Environment): Pen
 }
 export const forgetPendingEmail = (ctx: Context) => rmSync(pendingFile(ctx), { force: true });
 
-/** The code checked, the flow completed for `cli` at the home cell, the tokens, the session saved. */
-export async function emailFinish(ctx: Context, pending: PendingEmail, typed: string): Promise<ApiSession> {
+/**
+ * The code checked, the flow completed for `cli` at the home cell, the tokens, the session saved. A sign-up's completion
+ * carries [legal] (its date of birth and country, checked by the server); a sign-in's never does.
+ */
+export async function emailFinish(ctx: Context, pending: PendingEmail, typed: string, legal?: SignupLegal): Promise<ApiSession> {
+  if (pending.signUp && !legal) throw new CliError('LEGAL_BIRTH_DATE_REQUIRED', 'A sign-up needs your date of birth and your country', EXIT.USAGE);
   // The e-mail shows the code in two groups ("4321 8765"); the server takes its 8 digits.
   const code = typed.replace(/[\s-]/g, '');
   if (!/^[0-9]{8}$/.test(code)) throw new CliError('CODE_INVALID', 'The code has 8 digits', EXIT.USAGE);
@@ -122,7 +129,9 @@ export async function emailFinish(ctx: Context, pending: PendingEmail, typed: st
   if (!verified.ticket) throw networkError('EMAIL_VERIFY_FAILED', 'The code was not checked: run login --email again for a new code', {}, 'platform');
   const home = verified.cell ?? pending.cell;
   const codeVerifier = newVerifier();
-  const completed = expectAuthOk(await apiPost(ctx, apiBase(ctx, pending.env, home), '/auth/complete', { ticket: verified.ticket, verifier: pending.verifier, clientId: CLIENT_ID, codeChallenge: s256(codeVerifier), locale: 'en' }), 'The sign-in') as { code?: string; status?: string };
+  const answer = await apiPost(ctx, apiBase(ctx, pending.env, home), '/auth/complete', { ticket: verified.ticket, verifier: pending.verifier, clientId: CLIENT_ID, codeChallenge: s256(codeVerifier), locale: 'en', ...(pending.signUp && legal ? { legal: { birthDate: legal.birthDate, country: legal.country } } : {}) });
+  if (answer.status < 200 || answer.status >= 300) throw legalRefusal(answer) ?? authRefusal(answer, pending.signUp ? 'The sign-up' : 'The sign-in');
+  const completed = answer.json as { code?: string; status?: string };
   forgetPendingEmail(ctx);
   if (completed.status === 'GRANT_REQUIRED') throw platformRefusal('GRANT_REQUIRED', 'The sign-up waits on the waiting list: it goes on once admitted (in the app)');
   if (!completed.code) throw networkError('SIGN_IN_FAILED', 'the server gave no authorization code', {}, 'platform');

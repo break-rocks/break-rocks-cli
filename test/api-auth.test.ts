@@ -2,7 +2,7 @@
 // code and e-mail code sign-ins against a fake cell, the tokens kept in the keychain or a 0600 file and never printed,
 // the renewal single-flight (in the process and across processes), the commands served there, the others refused.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { fakeKeychain, harness, last } from './helpers.js';
@@ -17,7 +17,7 @@ const jwt = (claims: Record<string, unknown>) => `${Buffer.from('{"alg":"EdDSA"}
 
 type Call = { path: string; body: Record<string, unknown>; headers: Record<string, string> };
 
-function fakeCell(options: { pendingPolls?: number; slowDown?: boolean; denied?: boolean; refreshRefused?: boolean } = {}) {
+function fakeCell(options: { pendingPolls?: number; slowDown?: boolean; denied?: boolean; refreshRefused?: boolean; completeRefusal?: Record<string, unknown> } = {}) {
   const calls: Call[] = [];
   let generation = 0;
   let pending = options.pendingPolls ?? 1;
@@ -52,10 +52,15 @@ function fakeCell(options: { pendingPolls?: number; slowDown?: boolean; denied?:
         return json(400, { error: 'unsupported_grant_type' });
       }
       case '/oauth/revoke': return json(200, {});
-      case '/auth/email/start': state.challenge = String(body.challenge); return json(200, { otpCell: 'eu', flowId: 'flow-1' });
+      case '/auth/email/start': state.challenge = String(body.challenge); state.intent = String(body.intent); return json(200, { otpCell: 'eu', flowId: 'flow-1' });
       case '/auth/email/verify':
         return body.code === '12345678' && createHash('sha256').update(String(body.verifier)).digest('base64url') === state.challenge ? json(200, { ticket: 'pt-1', cell: 'eu' }) : json(400, { errors: [{ message: 'wrong code', extensions: { code: 'REFUSED', reason: 'CODE_INVALID' } }] });
-      case '/auth/complete': state.codeChallenge = String(body.codeChallenge); return body.clientId === 'cli' ? json(200, { code: AUTH_CODE, created: false }) : json(400, {});
+      case '/auth/complete':
+        state.codeChallenge = String(body.codeChallenge);
+        if (options.completeRefusal) return json(400, options.completeRefusal);
+        // As the server: a registration without the date of birth and the country is refused.
+        if (state.intent === 'sign-up' && !(body.legal as { birthDate?: string } | undefined)?.birthDate) return json(400, { error: 'LEGAL_BIRTH_DATE_REQUIRED' });
+        return body.clientId === 'cli' ? json(200, { code: AUTH_CODE, created: state.intent === 'sign-up' }) : json(400, {});
       case '/graphql': {
         const token = headers['x-authorization']?.replace(/^Bearer /, '') ?? '';
         const g = Number(JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString() || '{}').g);
@@ -73,7 +78,7 @@ function fakeCell(options: { pendingPolls?: number; slowDown?: boolean; denied?:
       default: return json(404, {});
     }
   }) as typeof globalThis.fetch;
-  const state = { challenge: '', codeChallenge: '', redirectUri: '' };
+  const state = { challenge: '', codeChallenge: '', redirectUri: '', intent: '' };
   return { fetch, calls, card, state, paths: () => calls.map((c) => c.path), refuseNext: () => { refusedOnce = false; } };
 }
 
@@ -279,6 +284,111 @@ async function signedIn(options: Parameters<typeof setup>[0] = {}) {
   return s;
 }
 
+describe('the date of birth and the country of a sign-up (specs v214.0.0)', () => {
+  // Every file of the configuration folder, read: the date of birth is never written there.
+  const filesOf = (dir: string): string => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => readFileSync(join(e.parentPath, e.name), 'utf8')).join('\n');
+
+  it('--birth-date and --country: checked, sent with the completion of the sign-up only, never written nor printed', async () => {
+    const { h, cell, cli } = setup();
+    expect(await cli('--env', 'dev', 'login', '--email', 'new@example.com', '--sign-up', '--birth-date', '1990-04-27', '--country', 'fr', '--json')).toBe(0);
+    expect(last(h)).toMatchObject({ codeSent: true });
+    expect(cell.calls[0].body).not.toHaveProperty('legal');
+    expect(filesOf(h.dir)).not.toContain('1990-04-27');
+    expect(await cli('login', '--email', 'new@example.com', '--code', '12345678', '--birth-date', '1990-04-27', '--country', 'FR', '--json')).toBe(0);
+    expect(last(h)).toMatchObject({ accountId: ACCOUNT });
+    expect(cell.paths()).toEqual(['/auth/email/start', '/auth/email/verify', '/auth/complete', '/oauth/token', '/graphql']);
+    expect(cell.calls[2].body.legal).toEqual({ birthDate: '1990-04-27', country: 'FR' });
+    expect(cell.calls.filter((c) => c.path !== '/auth/complete').some((c) => JSON.stringify(c.body).includes('1990-04-27'))).toBe(false);
+    expect(filesOf(h.dir)).not.toContain('1990-04-27');
+    expect(h.all()).not.toContain('1990-04-27');
+  });
+
+  it('18 years old on the UTC day: accepted; 18 tomorrow: MINIMUM_AGE_NOT_MET before any e-mail is sent', async () => {
+    // The harness's clock: 2026-10-23T10:00Z.
+    const young = setup();
+    expect(await young.cli('--env', 'dev', 'login', '--email', 'new@example.com', '--sign-up', '--birth-date', '2008-10-24', '--country', 'FR', '--json')).toBe(1);
+    expect(last(young.h)).toMatchObject({ error: { code: 'MINIMUM_AGE_NOT_MET', source: 'cli', minimumAge: 18 } });
+    expect(young.h.all()).toContain('at least 18 years old');
+    expect(young.h.all()).not.toContain('2008-10-24');
+    expect(young.cell.calls).toEqual([]);
+    const adult = setup();
+    expect(await adult.cli('--env', 'dev', 'login', '--email', 'new@example.com', '--sign-up', '--birth-date', '2008-10-23', '--country', 'US', '--json')).toBe(0);
+    expect(await adult.cli('login', '--email', 'new@example.com', '--code', '12345678', '--birth-date', '2008-10-23', '--country', 'US', '--json')).toBe(0);
+    expect(adult.cell.calls.find((c) => c.path === '/auth/complete')?.body.legal).toEqual({ birthDate: '2008-10-23', country: 'US' });
+  });
+
+  it('a sign-in sends no legal, and refuses --birth-date and --country', async () => {
+    const { h, cell, cli } = setup();
+    expect(await cli('--env', 'dev', 'login', '--email', 'ada@example.com', '--birth-date', '1990-04-27', '--country', 'FR', '--json')).toBe(2);
+    expect(last(h)).toMatchObject({ error: { code: 'INVALID_INPUT' } });
+    expect(cell.calls).toEqual([]);
+    expect(await cli('login', '--device', '--country', 'FR', '--json')).toBe(2);
+    expect(last(h)).toMatchObject({ error: { code: 'INVALID_INPUT' } });
+    expect(await cli('login', '--email', 'ada@example.com', '--json')).toBe(0);
+    // The code of a sign-in, completed with the flags of a sign-up: refused before the code is checked.
+    expect(await cli('login', '--email', 'ada@example.com', '--code', '12345678', '--birth-date', '1990-04-27', '--country', 'FR', '--json')).toBe(2);
+    expect(last(h)).toMatchObject({ error: { code: 'INVALID_INPUT' } });
+    expect(cell.paths()).toEqual(['/auth/email/start']);
+    expect(await cli('login', '--email', 'ada@example.com', '--code', '12345678', '--json')).toBe(0);
+    const complete = cell.calls.find((c) => c.path === '/auth/complete')!;
+    expect(complete.body).not.toHaveProperty('legal');
+    expect(complete.body).toMatchObject({ clientId: 'cli', ticket: 'pt-1' });
+  });
+
+  it('without a terminal, missing: LEGAL_BIRTH_DATE_REQUIRED on the run that sends the code and on the one that completes', async () => {
+    const { h, cell, cli } = setup();
+    expect(await cli('--env', 'dev', 'login', '--email', 'new@example.com', '--sign-up', '--json')).toBe(2);
+    expect(last(h)).toMatchObject({ error: { code: 'LEGAL_BIRTH_DATE_REQUIRED' } });
+    expect(String((last(h) as { error: { message: string } }).error.message)).toContain('--birth-date YYYY-MM-DD');
+    expect(cell.calls).toEqual([]);
+    expect(await cli('login', '--email', 'new@example.com', '--sign-up', '--birth-date', '1990-04-27', '--json')).toBe(2);
+    expect(last(h)).toMatchObject({ error: { code: 'LEGAL_BIRTH_DATE_REQUIRED' } });
+    expect(await cli('login', '--email', 'new@example.com', '--sign-up', '--birth-date', '1990-04-27', '--country', 'FR', '--json')).toBe(0);
+    // The completion without them: refused before the code is checked, the flow kept for a run with them.
+    expect(await cli('login', '--email', 'new@example.com', '--code', '12345678', '--json')).toBe(2);
+    expect(last(h)).toMatchObject({ error: { code: 'LEGAL_BIRTH_DATE_REQUIRED' } });
+    expect(cell.paths()).toEqual(['/auth/email/start']);
+    expect(await cli('login', '--email', 'new@example.com', '--code', '12345678', '--birth-date', '1990-04-27', '--country', 'FR', '--json')).toBe(0);
+    expect(last(h)).toMatchObject({ accountId: ACCOUNT });
+  });
+
+  it('asked in a terminal before the code is sent, once for the whole run', async () => {
+    const { h, cell, cli } = setup({ interactive: true, answers: ['1990-04-27', 'fr', '1234 5678'] });
+    expect(await cli('--env', 'dev', 'login', '--email', 'new@example.com', '--sign-up', '--json')).toBe(0);
+    expect(last(h)).toMatchObject({ accountId: ACCOUNT });
+    expect(cell.calls.find((c) => c.path === '/auth/complete')?.body.legal).toEqual({ birthDate: '1990-04-27', country: 'FR' });
+    const empty = setup({ interactive: true, answers: [] });
+    expect(await empty.cli('--env', 'dev', 'login', '--email', 'new@example.com', '--sign-up', '--json')).toBe(2);
+    expect(last(empty.h)).toMatchObject({ error: { code: 'LEGAL_BIRTH_DATE_REQUIRED' } });
+    expect(empty.cell.calls).toEqual([]);
+  });
+
+  it('refuses a date or a country that is not one, without repeating the date', async () => {
+    const { h, cell, cli } = setup();
+    for (const [date, country, code] of [['2001-02-29', 'FR', 'BIRTH_DATE_INVALID'], ['27/04/1990', 'FR', 'BIRTH_DATE_INVALID'], ['2026-10-24', 'FR', 'BIRTH_DATE_INVALID'], ['1890-01-01', 'FR', 'BIRTH_DATE_INVALID'], ['1990-04-27', 'FRA', 'COUNTRY_INVALID'], ['1990-04-27', 'F1', 'COUNTRY_INVALID']]) {
+      expect(await cli('--env', 'dev', 'login', '--email', 'new@example.com', '--sign-up', '--birth-date', date, '--country', country, '--json')).toBe(2);
+      expect(last(h)).toMatchObject({ error: { code } });
+      expect(JSON.stringify(last(h))).not.toContain(date);
+    }
+    expect(cell.calls).toEqual([]);
+  });
+
+  it('tells the server\'s refusals of the completion clearly', async () => {
+    for (const [refusal, code, says] of [
+      [{ error: 'MINIMUM_AGE_NOT_MET', errorInfo: { minimumAge: 18 } }, 'MINIMUM_AGE_NOT_MET', 'at least 18 years old'],
+      [{ error: 'LEGAL_BIRTH_DATE_REQUIRED' }, 'LEGAL_BIRTH_DATE_REQUIRED', 'needs your date of birth and your country'],
+      [{ error: 'COUNTRY_INVALID' }, 'COUNTRY_INVALID', 'two-letter ISO 3166-1 code'],
+    ] as const) {
+      const { h, cli } = setup({ completeRefusal: refusal });
+      expect(await cli('--env', 'dev', 'login', '--email', 'new@example.com', '--sign-up', '--birth-date', '1990-04-27', '--country', 'FR', '--json')).toBe(0);
+      expect(await cli('login', '--email', 'new@example.com', '--code', '12345678', '--birth-date', '1990-04-27', '--country', 'FR', '--json')).toBe(1);
+      expect(last(h)).toMatchObject({ error: { code, source: 'platform' } });
+      expect(String((last(h) as { error: { message: string } }).error.message)).toContain(says);
+      expect(await cli('whoami', '--json')).toBe(3);
+    }
+  });
+});
+
 describe('the commands on the new backend', () => {
   it('profile show and set, publish, the timeline, sign-out', async () => {
     const { h, cell, metaFile, cli } = await signedIn();
@@ -304,10 +414,11 @@ describe('the commands on the new backend', () => {
 
   it('signs up headless: the code from the standard input or BREAKROCKS_EMAIL_CODE, the handle taken', async () => {
     const { h, cell, cli } = setup({ env: { BREAKROCKS_EMAIL_CODE: '1234 5678' } });
-    expect(await cli('--env', 'dev', 'login', '--email', 'bot@example.com', '--sign-up', '--json')).toBe(0);
+    expect(await cli('--env', 'dev', 'login', '--email', 'bot@example.com', '--sign-up', '--birth-date', '2000-01-01', '--country', 'FR', '--json')).toBe(0);
     expect(last(h)).toMatchObject({ codeSent: true, email: 'bot@example.com' });
     expect(cell.calls[0].body).toMatchObject({ intent: 'sign-up' });
-    expect(await cli('login', '--email', 'bot@example.com', '--handle', '@my_bot', '--json')).toBe(0);
+    expect(await cli('login', '--email', 'bot@example.com', '--birth-date', '2000-01-01', '--country', 'fr', '--handle', '@my_bot', '--json')).toBe(0);
+    expect(cell.calls.find((c) => c.path === '/auth/complete')?.body.legal).toEqual({ birthDate: '2000-01-01', country: 'FR' });
     expect(last(h)).toMatchObject({ accountId: ACCOUNT, handle: 'my_bot', session: { method: 'email' } });
     expect(cell.calls.some((c) => String(c.body.query).includes('changeHandle'))).toBe(true);
     const b = setup();
