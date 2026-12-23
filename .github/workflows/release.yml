@@ -7,7 +7,9 @@ name: Release
 # install.sh and install.ps1 (README § Installation). Then the npm package is published with npm
 # trusted publishing, only when the variable NPM_PUBLISH=true exists (README § npm publication and going public). Run
 # by hand (workflow_dispatch), it builds and checks the five targets and keeps them as artifacts,
-# without a release. No signature yet (macOS notarization, Windows Authenticode: later).
+# without a release. The macOS and Windows executables are signed (scripts/sign-sea.mjs) once the repository variable
+# SIGN_BINARIES is "true": then a secret missing or a signature refused stops the release. Until then the release says
+# that they are not signed.
 
 on:
   push:
@@ -53,6 +55,19 @@ jobs:
         shell: bash
         run: test "${GITHUB_REF_NAME#v}" = "$(node -p "require('./package.json').version")"
       - run: npm run build:sea
+      - name: Sign (macOS with the notarisation, Windows), or fail
+        if: startsWith(github.ref, 'refs/tags/v') && vars.SIGN_BINARIES == 'true' && runner.os != 'Linux'
+        shell: bash
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+          WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: node scripts/sign-sea.mjs "$(ls build/sea/breakrocks-* | grep -v '\.sha256$' | head -1)"
       - name: The executable answers
         shell: bash
         env:
@@ -114,11 +129,16 @@ jobs:
       - name: The release of the tag, with the executables and their SHA-256
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ vars.SIGN_BINARIES == 'true' }}
         run: |
           cd dist
+          # The five executables, each with the SHA-256 it was given: signed or not, never another file.
+          test "$(cat breakrocks-*.sha256 | wc -l)" -eq 5
+          cat breakrocks-*.sha256 | sha256sum -c -
           cat breakrocks-*.sha256 > SHA256SUMS
+          if [ "$SIGNED" = true ]; then notes='The macOS executables are signed and notarised, the Windows one is signed.'; else notes='The executables are NOT signed yet: check their SHA-256 (SHA256SUMS); the installers and `breakrocks update` do.'; fi
           sha256sum breakrocks.bash breakrocks.zsh breakrocks.fish breakrocks.ps1 install.sh install.ps1 >> SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "breakrocks $GITHUB_REF_NAME" --generate-notes breakrocks-* breakrocks.bash breakrocks.zsh breakrocks.fish breakrocks.ps1 install.sh install.ps1 SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "breakrocks $GITHUB_REF_NAME" --notes "$notes" --generate-notes breakrocks-* breakrocks.bash breakrocks.zsh breakrocks.fish breakrocks.ps1 install.sh install.ps1 SHA256SUMS
 
   npm:
     # The npm package, after the release, with npm trusted publishing: npm exchanges the OIDC token of

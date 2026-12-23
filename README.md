@@ -26,12 +26,11 @@ Three ways, the same CLI:
 
 - **npm**: `npx breakrocks …` with nothing to install, or `npm i -g breakrocks` (Node 24). The
   package is ready (`private: false`, `files`, `bin`, `engines`, `repository`; `npm pack --dry-run`
-  checked in CI: `bin/`, `dist/`, `completions/`, README, CHANGELOG, about 210 kB); the name
-  `breakrocks` was free on npm on 2026-10-24. Publishing is a gesture of the user (§
-  npm publication); until then, `npx breakrocks` finds nothing.
+  checked in CI: `bin/`, `dist/`, `completions/`, README, CHANGELOG, about 210 kB) and published with each release
+  (§ npm publication and going public).
 - **Standalone executable and one-line installer**, with neither Node nor `sudo`:
 
-  | System | From the GitHub release | From break.rocks (later, served by the static site) |
+  | System | From the GitHub release | From break.rocks (not served yet, see below) |
   |---|---|---|
   | macOS, Linux | `curl -fsSL https://github.com/break-rocks/break-rocks-cli/releases/latest/download/install.sh \| sh` | `curl -fsSL https://break.rocks/cli/install.sh \| sh` |
   | Windows | `irm https://github.com/break-rocks/break-rocks-cli/releases/latest/download/install.ps1 \| iex` | `irm https://break.rocks/cli/install.ps1 \| iex` |
@@ -46,10 +45,12 @@ Three ways, the same CLI:
   Variables: `BREAKROCKS_VERSION` (a release, `0.8.0`), `BREAKROCKS_INSTALL_DIR` (another
   folder), `BREAKROCKS_DOWNLOAD_URL` (a mirror of the releases), `BREAKROCKS_NO_MODIFY_PATH=1`
   (Windows: the PATH left as it is). Both scripts are attached to each release (and to
-  `SHA256SUMS`); `https://break.rocks/cli/…` will serve them once the static site copies them.
-  **While the repository is private**, the GitHub addresses answer 404 without authentication:
-  `gh release download v0.8.0 --repo break-rocks/break-rocks-cli --pattern 'breakrocks-darwin-arm64*'`,
-  then `shasum -a 256 -c breakrocks-darwin-arm64.sha256`.
+  `SHA256SUMS`). Before anything is replaced, the new executable is run beside the former one: one that does not start on
+  the system installs nothing.
+  **`https://break.rocks/cli/install.sh` and `install.ps1`** are to be served by the web site as a redirection (302, never
+  kept long by a cache) to the same file of the latest release,
+  `https://github.com/break-rocks/break-rocks-cli/releases/latest/download/install.sh` (or `install.ps1`): both one-line
+  commands follow it, and nothing has to be copied at each release. Not `/cli/login`, which is the sign-in page.
 - **From the repository**:
 
   ```sh
@@ -65,8 +66,9 @@ break-rocks-cli/releases/latest`), downloads the system's executable and its `.s
 the checksum (nothing is replaced otherwise: `CHECKSUM_MISMATCH`) and replaces the executable in place (a
 file written next to it, then renamed over it; on Windows, the running one is first set aside
 as `.old`). `--check` only says whether something newer exists; `--tag v0.8.0` installs a given release.
-Installed by npm, it says `npm i -g breakrocks@latest`; from the repository, `git pull`. Private repository:
-`GH_TOKEN` (or `GITHUB_TOKEN`) reads the releases, the files then going through the assets API.
+The new executable must answer its version before it takes that place (`UPDATE_DOES_NOT_RUN` otherwise).
+Installed by npm, it says `npm i -g breakrocks@latest`; from the repository, `git pull`. `GH_TOKEN` (or `GITHUB_TOKEN`),
+when set, reads the releases through the API of their files.
 Checked on 2026-10-24: the macOS arm64 0.8.0 executable replaced itself with the one of release
 v0.6.0 (`--tag v0.6.0`, checksum verified, `--version` → 0.6.0).
 
@@ -2134,8 +2136,17 @@ blob is injected, signed again ad hoc on macOS. Output: `build/sea/breakrocks-<s
 and its `.sha256` (about 120 MB). `.github/workflows/release.yml` builds the five targets (macOS
 arm64 and x64, Linux x64 and arm64, Windows x64) on a `v<version>` tag and attaches them to the release with
 `SHA256SUMS`, with the completion scripts and the installers (since 0.8.0); run by hand
-(`workflow_dispatch`), it builds and checks them without a release. Only the tag `v0.6.0` has its release
-(a tag is a gesture of the main thread); no signature (notarisation, Authenticode: later).
+(`workflow_dispatch`), it builds and checks them without a release.
+
+**Signature** (`scripts/sign-sea.mjs`, ready, not turned on): with the repository variable `SIGN_BINARIES` at `true`, a tag
+signs the macOS executables (Developer ID, hardened runtime, notarised by Apple) and the Windows one (Authenticode, with a
+timestamp), checks each signature, runs the signed file and writes its SHA-256 again; a secret missing or a signature
+refused stops the release. Until then the notes of the release say that the executables are not signed. The secrets:
+
+| System | Secrets of the repository (certificates and key in base64) |
+|---|---|
+| macOS | `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGNING_IDENTITY`, `APPLE_NOTARY_KEY_P8`, `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID` |
+| Windows | `WINDOWS_CERTIFICATE_PFX`, `WINDOWS_CERTIFICATE_PASSWORD` |
 
 ### An operator's journey (dev)
 
@@ -2323,18 +2334,18 @@ Before the npm publication, replace `npx -y breakrocks` with the path of the ins
 
 ## npm publication and going public
 
-The repository is public, under the MIT licence; the npm package goes out **when production opens to the general
-public**; until then, nothing goes out on npm.
+The repository is public, under the MIT licence, and the `breakrocks` package is on npm (0.59.0 on 2026-12-23).
+**A tag `v<version>` publishes**: the variable `NPM_PUBLISH` is `true`. To hold npm back for a release, set it to `false`
+before the tag.
 
 1. Without a token: the `breakrocks` package is published by **trusted publishing** (configured on
    npmjs.com for `break-rocks/break-rocks-cli`, workflow `release.yml`). The `npm` job receives an OIDC
    token from GitHub Actions (`id-token: write`), which npm exchanges for a short-lived publishing token; no npm secret
    is set in the repository. It installs an npm that allows this
    (11.5.1 or later, pinned) and publishes with provenance (`--provenance`).
-2. The job publishes only if the repository variable `NPM_PUBLISH` is `true`. It is absent
-   today: a tag publishes nothing on npm (the job says so).
-3. At launch: set `gh variable set NPM_PUBLISH --repo break-rocks/break-rocks-cli --body true`,
-   then the version's tag: `release.yml` builds the executables, creates the release (executables,
+2. The job publishes only if the repository variable `NPM_PUBLISH` is `true` (it is, since 2026-10-30).
+3. For a release: the version in `package.json` and its section in `CHANGELOG.md`, `npm run check`, then the version's
+   tag: `release.yml` builds the executables, creates the release (executables,
    `SHA256SUMS`, completion scripts, `install.sh`, `install.ps1`), checks that the tag is the
    version of `package.json`, then stages the package (`npm stage publish . --access public
    --provenance`; `prepack` builds `dist/` and the scripts): trusted publishing only allows
