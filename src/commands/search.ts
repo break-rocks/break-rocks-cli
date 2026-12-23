@@ -94,8 +94,8 @@ export const interestsSuggestions = apiCommand({
 type Interest = { tag?: string; universe?: string };
 type Choice = { joined: string[]; added: string[]; refused: { what: string; act: 'join' | 'interest'; code: string }[]; profile: Profile | null };
 const interestName = (i: Interest) => i.universe ?? `#${i.tag}`;
-/** Whether [error] refuses this one thing, so that the rest goes on: never a failure to answer, nor a refusal of the caller. */
-const refusesOne = (error: unknown): error is CliError => error instanceof CliError && error.source === 'platform' && error.exit === EXIT.REFUSED && !['TOO_MANY_REQUESTS', 'THROTTLED', 'DELEGATED_AGENT_NOT_ALLOWED', 'INSUFFICIENT_SCOPE', 'CREDENTIAL_ACT_REQUIRES_HUMAN'].includes(error.code);
+/** Whether [error] refuses this one thing (the kind REFUSED), so that the rest goes on: never a failure to answer, a conflict, nor a refusal of the caller. */
+const refusesOne = (error: unknown): error is CliError => error instanceof CliError && error.source === 'platform' && error.exit === EXIT.REFUSED && error.details.kind === 'REFUSED' && !['TOO_MANY_REQUESTS', 'DELEGATED_AGENT_NOT_ALLOWED', 'INSUFFICIENT_SCOPE', 'CREDENTIAL_ACT_REQUIRES_HUMAN'].includes(error.code);
 
 /**
  * The choice of interests at the start of an account (contracts/recommendations.md § The choice of interests at the start

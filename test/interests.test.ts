@@ -8,7 +8,7 @@ import { scripted } from './scripted.js';
 
 const profile = { chosenFields: [], fieldChoiceOffered: false, consents: [], inferred: [] };
 type Sent = { op: string; variables: Record<string, unknown> };
-/** The platform, the choice offered: [refuse] answers the code that refuses an operation, or 'lost'. */
+/** The platform, the choice offered: [refuse] answers the code that refuses an operation, 'lost', or an outage (KIND/REASON). */
 function start(refuse: (s: Sent) => string | undefined = () => undefined, offered = true) {
   const sent: Sent[] = [];
   const h = harness({ env: { BREAKROCKS_CELL_URL: 'https://api.test' }, fetch: (async (_u, init) => {
@@ -18,6 +18,7 @@ function start(refuse: (s: Sent) => string | undefined = () => undefined, offere
     sent.push(s);
     const code = refuse(s);
     if (code === 'lost') throw new TypeError('fetch failed');
+    if (code?.includes('/')) return Response.json({ data: null, errors: [apiError({ kind: code.split('/')[0], errorType: code.split('/')[1] })] }, { status: code.startsWith('UNAVAILABLE') ? 503 : 200 });
     if (code) return Response.json({ data: null, errors: [apiError({ errorType: code })] });
     return Response.json({ data: { [op]: op === 'myInterestProfile' ? { fieldChoiceOffered: offered } : op === 'joinUniverse' ? { generalChannel: null } : profile } });
   }) as typeof fetch });
@@ -54,6 +55,15 @@ describe('interests choose', () => {
     expect(await h.run('interests', 'choose', '--tags', 'velo,football')).toBe(exit);
     expect(ops().filter((o) => o === 'addInterests')).toHaveLength(1);
     expect(ops()).not.toContain('chooseFields');
+  });
+
+  it.each([['UNAVAILABLE/TIMEOUT', 3], ['INTERNAL/', 3], ['THROTTLED/USAGE_LIMIT', 3], ['THROTTLED/RATE', 3], ['CONFLICT/', 1]])('%s is no refusal of a universe nor of a tag: stopped, the offer unanswered', async (outage, exit) => {
+    for (const op of ['joinUniverse', 'addInterests']) {
+      const { h, ops } = start((s) => (s.op === op ? outage : undefined));
+      expect(await h.run('interests', 'choose', '--universes', '%paris,%velo', '--tags', 'football')).toBe(exit);
+      expect(ops().filter((o) => o === op)).toHaveLength(1);
+      expect(ops()).not.toContain('chooseFields');
+    }
   });
 
   it('--skip answers the offer alone; no offer, nothing is done', async () => {

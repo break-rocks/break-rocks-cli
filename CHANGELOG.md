@@ -39,8 +39,24 @@ scope was decided on 2026-10-23.
   `LEGAL_BIRTH_DATE_REQUIRED` are told clearly. The journeys on dev (`scripts/e2e-api-dev.mjs`,
   `scripts/e2e-api-browser-dev.mjs`) sign up with an adult's date of birth (2000-01-01, FR).
 
+### Changed
+
+- **A release needs a commit of `main` whose CI succeeded**: the job `gate` of `release.yml` (`scripts/release-gate.mjs`) stops
+  any other tag before anything is built or published.
+- **An outage of the platform ends with exit 3**, no longer 1: a 5xx with a code, the kinds `UNAVAILABLE`, `INTERNAL` and
+  `THROTTLED`, a 429, an answer empty, cut or not JSON. Exit 1 stays for a refusal.
+
 ### Fixed
 
+- **A gem command run again after an outage never pays twice**: its idempotency key was forgotten when the platform answered
+  with an error at its deadline; it is now forgotten on a refusal only. `gems refund` sends a later group without an answer
+  again, and the next run goes on with it and tells the whole sum. `interests choose` stops on an outage, the offer left
+  unanswered; `look appearance show` no longer takes one for "nothing set".
+- **The ceiling of the day of the wallet** holds between two commands at the same time; a payment met by an outage after
+  its signature stays counted; a payments file whose content is not a list of payments is refused
+  (`CONFIG_FILE_UNREADABLE`), as is an idempotency file that is not one.
+- The profiles of the former folder that cannot be copied are told on stderr. A request still in progress after 2 minutes
+  gives its id for every command.
 - **Failures that were hidden are told.** A file of the configuration folder that cannot be read (the payments of the day,
   the idempotency keys, the profiles, a local agent) stops the command (`CONFIG_FILE_UNREADABLE`) in place of counting as
   empty; `update` and the installers run the new executable before it takes the place of the former one

@@ -39,6 +39,14 @@ describe('a request still being applied', () => {
     expect(ids().size).toBe(1);
   });
 
+  it('a command that takes no request id says to look first, its id told', async () => {
+    const { h, sent } = platform([], inProgress);
+    expect(await h.run('messages', 'groups', 'create', '--name', 'Band', '--yes', '--json')).toBe(3);
+    const { r } = sent.at(-1)!.variables;
+    expect(r).toBeTruthy();
+    expect(last(h)).toMatchObject({ error: { code: 'CONFLICT', requestId: r, message: expect.stringContaining('Check whether it was done') } });
+  });
+
   it('another CONFLICT is a refusal, not waited for', async () => {
     const { h, sent } = platform([], conflict());
     expect(await h.run('gems', 'limit', '5000', '--json')).toBe(1);

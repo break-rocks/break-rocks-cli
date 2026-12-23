@@ -62,7 +62,7 @@ describe('the new refusals, told for people', () => {
     expect(await h.run('accounts', 'follow', '@bob', '--json')).toBe(1);
     expect(last(h)).toMatchObject({ error: { code: 'FOLLOWING_LIMIT', source: 'platform', kind: 'REFUSED', errorInfo: { max: 10000 }, message: expect.stringContaining('unfollow an account') } });
     const posts = cell(() => refused('AUDIENCE_QUOTA', 'THROTTLED'));
-    expect(await posts.h.run('posts', 'create', 'hello', '--in', '%root', '--json')).toBe(1);
+    expect(await posts.h.run('posts', 'create', 'hello', '--in', '%root', '--json')).toBe(3);
     expect(last(posts.h)).toMatchObject({ error: { code: 'AUDIENCE_QUOTA', kind: 'THROTTLED' } });
   });
   it('keeps the code of a cell refusal in --json, never its message nor its errorInfo', async () => {

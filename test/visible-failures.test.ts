@@ -2,9 +2,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { migrateConfig } from '../src/config.js';
 import { Context, NO_FLAGS } from '../src/context.js';
 import { spentToday } from '../src/x402.js';
-import { apiError, apiSession, harness, last, type Harness } from './helpers.js';
+import { apiError, apiSession, harness, last, tempDir, type Harness } from './helpers.js';
 
 const code = (h: Harness) => last<{ error?: { code: string } }>(h).error?.code;
 type Answer = unknown | Response | 'lost';
@@ -32,6 +33,32 @@ describe('a file of the configuration folder that cannot be read', () => {
     const { ctx } = api({});
     broken(ctx.store.paymentsFile(ctx.profileName));
     expect(() => spentToday(ctx)).toThrow(/cannot be read.*nothing was done/);
+  });
+
+  it.each(['null', '{}', '0', '[{"at":"2026-10-23T09:00:00.000Z","atomic":"-900000000"}]', '[{"atomic":"1"}]', '[null]'])('the payments holding %s: refused too', (content) => {
+    const { ctx } = api({});
+    broken(ctx.store.paymentsFile(ctx.profileName));
+    writeFileSync(ctx.store.paymentsFile(ctx.profileName), content);
+    expect(() => spentToday(ctx)).toThrow(/cannot be read.*nothing was done/);
+  });
+
+  it.each(['null', '[]', '1'])('the idempotency keys holding %s: nothing is sent', async (content) => {
+    const { h, sent, ctx } = api({ setGemSpendingLimit: { currency: 'EUR', amount: 0 } });
+    broken(ctx.store.cacheFile('idempotency.json'));
+    writeFileSync(ctx.store.cacheFile('idempotency.json'), content);
+    expect(await h.run('gems', 'limit', '5000', '--json')).toBe(1);
+    expect(code(h)).toBe('CONFIG_FILE_UNREADABLE');
+    expect(sent).toEqual([]);
+  });
+
+  it('the former folder that cannot be copied is told, its profiles never silently gone', () => {
+    const home = tempDir(), dir = join(home, 'file', 'config');
+    mkdirSync(join(home, '.config', 'breakrocks'), { recursive: true });
+    writeFileSync(join(home, '.config', 'breakrocks', 'config.json'), '{}');
+    writeFileSync(join(home, 'file'), 'a file where the folder goes');
+    const told: string[] = [];
+    expect(migrateConfig({ HOME: home }, dir, 'linux', (why) => told.push(why))).toBe(false);
+    expect(told).toEqual([expect.stringContaining('could not be copied')]);
   });
 
   it('the idempotency keys: a payment is not made again under another key', async () => {
@@ -81,6 +108,9 @@ describe('what was not done is told', () => {
     const lost = api({ universeAppearanceHistory: 'lost', proposals: { items: [] }, appliedLayout: null, themeTrial: { ...universe, themeTrial: null }, 'theme(': null, universe });
     expect(await lost.h.run('look', 'appearance', 'show', '%paris', '--json')).toBe(3);
     expect(code(lost.h)).toBe('NETWORK_ERROR');
+    const outage = api({ universeAppearanceHistory: Response.json({ data: null, errors: [apiError({ kind: 'UNAVAILABLE', errorType: 'dynamodb' })] }, { status: 503 }), proposals: { items: [] }, appliedLayout: null, themeTrial: { ...universe, themeTrial: null }, 'theme(': null, universe });
+    expect(await outage.h.run('look', 'appearance', 'show', '%paris', '--json')).toBe(3);
+    expect(code(outage.h)).toBe('dynamodb');
   });
 
   it('the refusal of a read of `me capabilities` is given with its code', async () => {

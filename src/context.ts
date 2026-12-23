@@ -77,7 +77,7 @@ export class Context {
     if (flags.backend !== undefined) checkBackend(this, flags.backend, '--backend');
     if (io.env.BREAKROCKS_BACKEND?.trim()) checkBackend(this, io.env.BREAKROCKS_BACKEND, 'BREAKROCKS_BACKEND');
     const dir = configDir(io.env);
-    migrateConfig(io.env, dir);
+    migrateConfig(io.env, dir, process.platform, (why) => this.notice(why));
     this.store = new ConfigStore(dir);
     this.agentName = flags.agent ?? (flags.profile ? undefined : io.env.BREAKROCKS_AGENT?.trim() || undefined);
     this.profileName = this.agentName ? sessionNameOf(this.agentName) : flags.profile ?? io.env.BREAKROCKS_PROFILE ?? this.store.read().current ?? DEFAULT_PROFILE;

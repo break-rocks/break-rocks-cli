@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Context, NO_FLAGS } from '../src/context.js';
 import { createServer } from '../src/mcp/server.js';
+import { paidRequest, signPayment, spentToday, type PaymentRequired } from '../src/x402.js';
 import { harness, last } from './helpers.js';
 
 /** A profile with a wallet whose cap is 2 US dollars a day; [answers]: what the person types at the terminal. */
@@ -92,5 +93,31 @@ describe('wallet set through MCP', () => {
     const r = await client.callTool({ name: 'breakrocks_batch', arguments: { file: 'raise.jsonl' } });
     expect(JSON.stringify(r.content)).toContain('WALLET_CAP_RAISE_NOT_ALLOWED');
     expect(capOf(h)).toBe(2);
+  });
+});
+
+describe('the cap of the day, two payments at the same time', () => {
+  const required = { x402Version: 2, resource: { url: 'https://agents.test/x', description: 'x', mimeType: 'application/json' }, accepts: [{ scheme: 'exact', network: 'eip155:8453', amount: '900000', asset: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', payTo: '0x00000000000000000000000000000000000000aa', maxTimeoutSeconds: 300, extra: {} }] } as PaymentRequired;
+  /** Two contexts of one folder, as two processes; each signature takes a moment. */
+  async function two(cap: string) {
+    const h = harness({ payer: async () => { await new Promise((r) => setTimeout(r, 30)); return { 'PAYMENT-SIGNATURE': 'signed' }; } });
+    h.io.sleep = (ms) => new Promise((r) => setTimeout(r, Math.min(ms, 5)));
+    writeFileSync(join(h.dir, 'wallet.key'), `0x${'11'.repeat(32)}\n`);
+    expect(await h.run('wallet', 'set', '--key', join(h.dir, 'wallet.key'), '--max-usd-per-day', cap)).toBe(0);
+    return [0, 1].map(() => new Context(h.io, { ...NO_FLAGS, yes: true }));
+  }
+  it('are never both signed beyond it', async () => {
+    const contexts = await two('1');
+    const results = await Promise.allSettled(contexts.map((c) => signPayment(c, required, { what: 'x', confirmed: true })));
+    expect(results.map((r) => (r.status === 'rejected' ? r.reason.code : 'signed')).sort()).toEqual(['PAYMENT_DAILY_CAP_EXCEEDED', 'signed']);
+    expect(spentToday(contexts[0])).toBe(900000n);
+  });
+  it('an outage after the signature leaves the payment counted; a refusal does not', async () => {
+    const [ctx] = await two('2');
+    const pay = (status: number) => paidRequest(ctx, async (headers) => ({ status: headers['PAYMENT-SIGNATURE'] ? status : 402, json: headers['PAYMENT-SIGNATURE'] ? {} : required as unknown as Record<string, unknown>, headers: new Headers() }), { what: 'x', refusal: () => new Error('refused') });
+    await expect(pay(400)).rejects.toThrow('refused');
+    expect(spentToday(ctx)).toBe(0n);
+    await expect(pay(503)).rejects.toThrow('refused');
+    expect(spentToday(ctx)).toBe(900000n);
   });
 });

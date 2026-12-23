@@ -72,9 +72,9 @@ export const MIGRATED_NOTE = 'MIGRATED';
  * Copies the folder of the versions up to 0.13 into [dir] once: only for the default folder, when the
  * former one has no MIGRATED note and [dir] has no config.json. A new folder is made aside then renamed
  * (all or nothing); an existing one (news/ alone) receives the entries it lacks. The former folder is
- * kept, with the note. Answers whether it copied.
+ * kept, with the note. Answers whether it copied; a copy that did not work is told to [failed], and tried again by the next run.
  */
-export function migrateConfig(env: NodeJS.ProcessEnv, dir: string, platform: NodeJS.Platform = process.platform): boolean {
+export function migrateConfig(env: NodeJS.ProcessEnv, dir: string, platform: NodeJS.Platform = process.platform, failed: (why: string) => void = () => undefined): boolean {
   if (platform === 'win32' || env.BREAKROCKS_CONFIG_DIR || env.BREAKROCKS_CLI_DIR || env.BREAKROCKS_HOME || env.XDG_CONFIG_HOME) return false;
   const legacy = legacyConfigDir(env);
   if (resolve(legacy) === resolve(dir) || !existsSync(legacy) || existsSync(join(legacy, MIGRATED_NOTE)) || existsSync(join(dir, 'config.json'))) return false;
@@ -90,7 +90,10 @@ export function migrateConfig(env: NodeJS.ProcessEnv, dir: string, platform: Nod
     if (POSIX) chmodSync(dir, 0o700);
     writeFileSync(join(legacy, MIGRATED_NOTE), `Copied to ${dir} on ${new Date().toISOString()} by breakrocks. This folder is no longer read; delete it when you wish.\n`);
     return true;
-  } catch { return false; }
+  } catch (error) {
+    failed(`The profiles of the former folder ${legacy} could not be copied to ${dir} (${(error as Error).message}): they are not read; the former folder is kept as it is`);
+    return false;
+  }
 }
 
 const POSIX = process.platform !== 'win32';
@@ -107,23 +110,29 @@ export function writePrivate(path: string, data: string | Uint8Array): void {
 /** Whether a private file is readable by others than the user (POSIX only; always false on Windows, where the ACL decide). */
 export function exposedFile(path: string): boolean {
   if (!POSIX) return false;
+  // best-effort: a file that is gone exposes nothing; what reads it next tells it.
   try { return (statSync(path).mode & 0o077) !== 0; } catch { return false; }
 }
 
 /**
  * A JSON file of the folder that is never taken for an empty one when it cannot be read: the profiles, the local agents,
  * the payments (their cap a day), the idempotency keys. Taken for empty, it would be written over, or a payment made twice.
+ * [valid]: whether its content is what the file holds (an object by default).
  */
-export function readKept<T>(path: string): T | undefined {
+export function readKept<T>(path: string, valid: (value: unknown) => boolean = isRecord): T | undefined {
   if (!existsSync(path)) return undefined;
-  try { return JSON.parse(readFileSync(path, 'utf8')) as T; } catch (error) {
-    throw cliRefusal('CONFIG_FILE_UNREADABLE', `${path} cannot be read (${(error as Error).message}): nothing was done. Put it right, or move it away to start again without it`, { path });
-  }
+  const unreadable = (why: string) => cliRefusal('CONFIG_FILE_UNREADABLE', `${path} cannot be read (${why}): nothing was done. Put it right, or move it away to start again without it`, { path });
+  let value: unknown;
+  try { value = JSON.parse(readFileSync(path, 'utf8')); } catch (error) { throw unreadable((error as Error).message); }
+  if (!valid(value)) throw unreadable('not what this file holds');
+  return value as T;
 }
+export const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
 /** A JSON file that is only a copy or a convenience (a cache, a pending sign-in): one that cannot be read is made again. */
 export function readJson<T>(path: string): T | undefined {
   if (!existsSync(path)) return undefined;
+  // best-effort: a copy that cannot be read is made again (readKept for what must not be).
   try { return JSON.parse(readFileSync(path, 'utf8')) as T; } catch { return undefined; }
 }
 

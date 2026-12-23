@@ -2168,7 +2168,8 @@ on Base Sepolia in dev and staging, on Base in production. Safeguards: `--max-us
 ($1 by default), `wallet set --max-usd-per-day` per profile and per UTC day ($5 by default; raised only by a person
 at an interactive terminal who confirms it, never with `--yes` alone: `WALLET_CAP_RAISE_NOT_ALLOWED`), the
 confirmation (`--yes`), the log `payments/<profile>.json` (a payment counts from its signature,
-unless the platform refuses). An unknown asset or network is never signed
+unless the platform refuses it; an outage is no refusal). One payment is signed at a time per profile, so that two commands
+together never exceed the ceiling of the day. An unknown asset or network is never signed
 (`PAYMENT_ASSET_UNKNOWN`).
 
 ### Idempotent gem payments
@@ -2176,13 +2177,19 @@ unless the platform refuses). An unknown asset or network is never signed
 `gems send`, `gems topup`, `gems limit` and `gems refund` send an idempotency key: the platform does the act once per key.
 `--idempotency-key <uuid>` gives it; by default the CLI derives one from the intention (the command, its arguments, the
 profile and the account) and keeps it in `cache/idempotency.json` of the configuration folder while the payment has no
-answer, 24 hours at most: the same command run again after a network failure (exit 3) sends the same key, so it never
-pays twice. Once the platform answered (done or refused), the key is forgotten and the same command is a new payment.
+answer, 24 hours at most: the same command run again after exit 3 (a network failure, or an outage of the platform: a 5xx,
+`UNAVAILABLE`, `INTERNAL`, `THROTTLED`, an answer that cannot be read) sends the same key, so it never pays twice. Once the
+platform answered (done or refused), the key is forgotten and the same command is a new payment.
 The key is told on stderr.
 
 A request the platform is still applying (`CONFLICT` with `errorInfo.requestInProgress`) is sent again by itself, with the
 same id, after 2, 4, 8, 16, then 30 seconds, for 2 minutes; beyond, the command ends with exit 3 and gives the `requestId`
-to send again (`--request-id`, or the same command for the gems).
+to send again (`--request-id`, or the same command for the gems); a command without `--request-id` says to look first
+whether the act was done.
+
+`gems refund` may take several requests (a group of gem top-ups each). One without an answer is sent again, the same, after
+2, 4 and 8 seconds; beyond, the command says what is refunded and that the last request is not confirmed (exit 3), and the
+next `gems refund` within 24 hours goes on with it, then tells the whole sum.
 
 ### Sessions
 
@@ -2335,8 +2342,9 @@ Before the npm publication, replace `npx -y breakrocks` with the path of the ins
 ## npm publication and going public
 
 The repository is public, under the MIT licence, and the `breakrocks` package is on npm (0.59.0 on 2026-12-23).
-**A tag `v<version>` publishes**: the variable `NPM_PUBLISH` is `true`. To hold npm back for a release, set it to `false`
-before the tag.
+**A tag `v<version>` publishes**, when its commit is on `main` and the check `check` of its CI succeeded (the first job of
+`release.yml`, `scripts/release-gate.mjs`; otherwise nothing is built nor published): the variable `NPM_PUBLISH` is
+`true`. To hold npm back for a release, set it to `false` before the tag.
 
 1. Without a token: the `breakrocks` package is published by **trusted publishing** (configured on
    npmjs.com for `break-rocks/break-rocks-cli`, workflow `release.yml`). The `npm` job receives an OIDC
@@ -2344,8 +2352,8 @@ before the tag.
    is set in the repository. It installs an npm that allows this
    (11.5.1 or later, pinned) and publishes with provenance (`--provenance`).
 2. The job publishes only if the repository variable `NPM_PUBLISH` is `true` (it is, since 2026-10-30).
-3. For a release: the version in `package.json` and its section in `CHANGELOG.md`, `npm run check`, then the version's
-   tag: `release.yml` builds the executables, creates the release (executables,
+3. For a release: the version in `package.json` and its section in `CHANGELOG.md`, merged into `main`; once its CI is
+   green, the version's tag on that commit of `main`: `release.yml` builds the executables, creates the release (executables,
    `SHA256SUMS`, completion scripts, `install.sh`, `install.ps1`), checks that the tag is the
    version of `package.json`, then stages the package (`npm stage publish . --access public
    --provenance`; `prepack` builds `dist/` and the scripts): trusted publishing only allows
