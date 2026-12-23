@@ -13,6 +13,7 @@ import { MAX_WORDS, commandsUnder, deprecationNotice, execute, findCommand, with
 import { renderText, selectFields } from './render.js';
 import { parseCommandLine } from './schema.js';
 import { VERSION } from './version.js';
+import { visible, visibleData, visibleLine } from './visible.js';
 import { applyNetwork, redactText } from './network.js';
 import { colourEnabled, highlight, paintErr, setColour, truecolorEnabled } from './colour.js';
 
@@ -81,7 +82,7 @@ export function takeAgentFlag(command: AnyCommand, flags: GlobalFlags, rest: str
 function askSecret(question: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const input = process.stdin;
-    process.stderr.write(question);
+    process.stderr.write(visibleLine(question));
     input.setRawMode(true);
     input.resume();
     input.setEncoding('utf8');
@@ -112,7 +113,7 @@ export function defaultIo(out: Output = terminal): Io {
     interactive: !!process.stdin.isTTY && !!process.stderr.isTTY,
     ask: async (question) => {
       const rl = createInterface({ input: process.stdin, output: process.stderr });
-      try { return await rl.question(question); } finally { rl.close(); }
+      try { return await rl.question(visibleLine(question)); } finally { rl.close(); }
     },
     secret: askSecret,
     now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -132,7 +133,8 @@ export function writeAnswer(ctx: Context, command: AnyCommand, result: unknown, 
     if (id !== undefined && !flags.json) out.line(id);
     else if (flags.json) out.json(id === undefined ? selectFields(result, flags.fields) : { id });
   } else if (flags.json) out.json(selectFields(result, flags.fields));
-  else out.line(highlight(flags.fields ? renderText(selectFields(result, flags.fields)) : command.text ? command.text(result, input) : renderText(result)));
+  // The help is the text of the CLI itself, already in its colours; every other answer holds texts of strangers.
+  else out.line(highlight(flags.fields ? renderText(selectFields(result, flags.fields)) : command.text ? command.text(command.name === 'help' ? result : visibleData(result), input) : renderText(result)));
   return command.exitCode?.(result) ?? EXIT.OK;
 }
 
@@ -140,8 +142,9 @@ export function writeAnswer(ctx: Context, command: AnyCommand, result: unknown, 
 export function writeError(out: Output, json: boolean, error: CliError): number {
   // A proxy URL, its credentials, never written (README § Proxy).
   const message = redactText(error.message);
+  const shown = visible(message);
   if (json) out.json({ error: { ...error.toJSON().error, message } });
-  else out.error(`${paintErr.error('Error')} ${paintErr.code(error.code)}${paintErr.error(':')} ${message}`);
+  else out.error(`${paintErr.error('Error')} ${paintErr.code(visible(error.code))}${paintErr.error(':')} ${shown}`);
   return error.exit;
 }
 

@@ -3,6 +3,7 @@
 // the fields named (dotted paths) of an object, or of each item of a list.
 
 import { paint } from './colour.js';
+import { visible } from './visible.js';
 
 // An identifier (id, accountId, sessionId): secondary data, dim in a terminal.
 const ID_KEY = /^id$|Id$/;
@@ -12,18 +13,21 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 function scalar(value: unknown): string {
   if (value === null || value === undefined) return '-';
   if (Array.isArray(value)) return value.length ? value.map(scalar).join(', ') : '-';
-  if (isObject(value)) return JSON.stringify(value);
-  return String(value);
+  if (isObject(value)) return visible(JSON.stringify(value));
+  return visible(String(value));
 }
+
+// The value of a field on several lines: the next ones indented, or a text could imitate another field.
+const field = (value: unknown) => scalar(value).replace(/\n/g, '\n  ');
 
 function lines(value: Record<string, unknown>, prefix = ''): string[] {
   const out: string[] = [];
   for (const [key, v] of Object.entries(value)) {
     if (v === undefined) continue;
-    const name = prefix ? `${prefix}.${key}` : key;
+    const name = prefix ? `${prefix}.${visible(key)}` : visible(key);
     if (isObject(v) && Object.keys(v).length) out.push(...lines(v, name));
-    else if (Array.isArray(v) && v.some(isObject)) v.forEach((item, i) => out.push(...(isObject(item) ? lines(item, `${name}[${i}]`) : [`${name}[${i}]: ${scalar(item)}`])));
-    else out.push(`${name}: ${ID_KEY.test(key) && typeof v === 'string' ? paint.dim(v) : scalar(v)}`);
+    else if (Array.isArray(v) && v.some(isObject)) v.forEach((item, i) => out.push(...(isObject(item) ? lines(item, `${name}[${i}]`) : [`${name}[${i}]: ${field(item)}`])));
+    else out.push(`${name}: ${ID_KEY.test(key) && typeof v === 'string' ? paint.dim(field(v)) : field(v)}`);
   }
   return out;
 }

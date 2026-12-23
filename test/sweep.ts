@@ -48,11 +48,11 @@ export function argvOf(c: AnyCommand, input: Record<string, unknown>): string[] 
   return argv;
 }
 
-export type Outcome = { exit: number; requests: number; error?: { code?: string; source?: string }; answer?: unknown };
+export type Outcome = { exit: number; requests: number; error?: { code?: string; source?: string }; answer?: unknown; lines: string[] };
 type Answer = (url: string, body: string | undefined) => Promise<Response>;
 
-/** Runs [argv] (with --env dev --json --yes) for [c] signed in as its actor, each request answered by [answer]. */
-export async function sweep(c: AnyCommand, argv: string[], answer?: Answer): Promise<Outcome> {
+/** Runs [argv] (with --env dev --json --yes) for [c] signed in as its actor, each request answered by [answer]; [text]: in a terminal with colours instead of --json. */
+export async function sweep(c: AnyCommand, argv: string[], answer?: Answer, text = false): Promise<Outcome> {
   let requests = 0;
   const h = harness({
     env: { BREAKROCKS_CELL_URL: 'https://api.test' },
@@ -67,16 +67,28 @@ export async function sweep(c: AnyCommand, argv: string[], answer?: Answer): Pro
     ctx.saveProfile(kind === 'operator' ? { env: 'dev', kind: 'operator', operatorId: 'eu-op' } : { env: 'dev', kind: 'human', accountId: 'eu-human' });
     apiSession(h.io, kind, { env: 'dev', ...(kind === 'human' ? { accountId: 'eu-human' } : {}) });
   }
-  const exit = await h.run('--env', 'dev', ...argv, '--json', '--yes');
+  if (text) h.io.tty = { out: true, err: true };
+  const exit = await h.run('--env', 'dev', ...argv, ...(text ? [] : ['--json']), '--yes');
   const last = h.values[h.values.length - 1] as { error?: { code?: string; source?: string } } | undefined;
-  return { exit, requests, ...(last && typeof last === 'object' && last.error ? { error: last.error } : {}), answer: last };
+  return { exit, requests, ...(last && typeof last === 'object' && last.error ? { error: last.error } : {}), answer: last, lines: h.lines };
 }
 
 /** The fake API that answers every GraphQL document with data of its shape; any other route: 404. */
-export const answering: Answer = async (url, body) => {
+export const answering: Answer = (url, body) => answerWith(fieldResolver, url, body);
+
+/** What a stranger writes to act on a terminal: a colour of the CLI itself, the screen erased, a C1 sequence, the direction reversed, the line overwritten. */
+export const HOSTILE = 'x\u001b[31m\u001b[2J\u009b1A\u202e\r';
+/** The fake API of `answering`, every free text of its answers written by a stranger (the ids, dates and enumerations stay). */
+export const hostile: Answer = (url, body) => answerWith((source, args, ctx, info) => {
+  const v = fieldResolver(source, args, ctx, info) as unknown;
+  const poisoned = (x: unknown): unknown => (x === 'x' ? HOSTILE : Array.isArray(x) ? x.map(poisoned) : x);
+  return poisoned(v);
+}, url, body);
+
+const answerWith = async (resolver: typeof fieldResolver, url: string, body: string | undefined): Promise<Response> => {
   if (!url.endsWith('/graphql') || !body) return new Response('{}', { status: 404 });
   const { query, variables } = JSON.parse(body) as { query: string; variables?: Record<string, unknown> };
-  const result = await runGraphql({ schema: server, document: parse(query), variableValues: variables, fieldResolver, typeResolver: typeResolver as never });
+  const result = await runGraphql({ schema: server, document: parse(query), variableValues: variables, fieldResolver: resolver, typeResolver: typeResolver as never });
   return Response.json(result);
 };
 

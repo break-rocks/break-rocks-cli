@@ -92,6 +92,8 @@ of a plan).
   `--quiet` writes only the id created or read; `--fields a,b.c` keeps those fields (of each
   item of a list). Colour only in a terminal (§ Colour below), never an animation: the text is the same
   in a terminal, a pipe or an agent. Progress and questions go to stderr.
+- What a terminal would obey in a text of someone else (terminal sequences, control characters, characters that reverse
+  the direction) is printed as `\u001b`, never sent to the terminal (`src/visible.ts`).
 - Codes: **0** done; **1** refusal, by the platform (the contract's code, `errors.md` or
   `agent-sign-in.md`, `source: "platform"`) or by a CLI guard (payment ceiling, an agent that
   wants to manage agents; `source: "cli"`); **2** usage (command, option or value outside the schema,
