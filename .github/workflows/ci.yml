@@ -32,11 +32,11 @@ jobs:
       # The submodule design-lib (break-rocks-design-lib, public: the shared library of the themes and the
       # layouts, bundled in dist/), without a token. specs/common (break-rocks-specs, private) is not checked
       # out: only npm run update:schema reads it, by hand (README § The API contract).
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: The submodule design-lib
         shell: bash
         run: git submodule update --init design-lib
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm

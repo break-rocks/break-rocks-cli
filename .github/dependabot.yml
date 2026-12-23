@@ -10,8 +10,8 @@
 # limit PR noise; major bumps stay in separate PRs.
 #
 # Merging: .github/workflows/dependabot-auto-merge.yml turns on GitHub's auto-merge for minor and
-# patch bumps and for GitHub Actions bumps, merged once the CI required on main is green; other
-# major bumps stay open for an evaluation (README § Dependabot).
+# patch bumps, merged once the CI required on main is green; major bumps, of GitHub Actions too,
+# stay open for an evaluation (README § Dependabot).
 version: 2
 updates:
   - package-ecosystem: "npm"
