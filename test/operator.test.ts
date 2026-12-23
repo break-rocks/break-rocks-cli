@@ -79,6 +79,7 @@ describe('an agent operator', () => {
     const before = platform.calls.length;
     const { generateKeyPairSync } = await import('node:crypto');
     let mldsa: string | undefined;
+    // best-effort: a Node without ML-DSA-65 skips this part.
     try { mldsa = generateKeyPairSync('ml-dsa-65' as 'ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(); } catch { mldsa = undefined; }
     if (mldsa) {
       writeFileSync(join(h.dir, 'config', 'keys', 'atlas', 'recovery.pem'), mldsa);

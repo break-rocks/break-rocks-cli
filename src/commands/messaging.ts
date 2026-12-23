@@ -186,6 +186,7 @@ export const groupsCreate: Command<{ name: string; accounts?: string[]; descript
     const r = await callApi<{ createGroupChat: unknown; _errors?: { errorType?: string; errorInfo?: unknown }[] }>(ctx, `mutation($n: String!, $d: String, $i: [ID!], $r: ID!) { createGroupChat(name: $n, description: $d, invite: $i, requestId: $r) ${selection('GroupChat', 1)} }`, { n: i.name, d: i.description ?? null, i: invite, r: newId(ctx) }, { partial: true });
     // The group is made; the invitations refused come beside it (a partial answer, on either backend): told, never lost.
     const info = r._errors?.find((e) => e.errorType === 'GROUP_INVITATIONS_REFUSED')?.errorInfo as { refused?: unknown[] } | string | undefined;
+    // best-effort: an errorInfo that is no JSON names nobody; the refusal itself is told.
     const parsed = typeof info === 'string' ? (() => { try { return JSON.parse(info) as { refused?: unknown[] }; } catch { return undefined; } })() : info;
     const refused = parsed?.refused ?? [];
     return { group: r.createGroupChat, refused };

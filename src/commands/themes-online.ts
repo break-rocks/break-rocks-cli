@@ -97,6 +97,7 @@ type PublishResult = { theme: unknown; uploads: { ref: string; file: string; id:
 export function correctedValues(theme: unknown): Corrected[] {
   if (!isObject(theme) || !Array.isArray(theme.corrected)) return [];
   let doc: unknown = theme.document;
+  // best-effort: the values kept are left out; the paths corrected are told all the same.
   if (typeof doc === 'string') { try { doc = JSON.parse(doc); } catch { doc = undefined; } }
   const variants = isObject(doc) && isObject(doc.variants) ? doc.variants : {};
   return (theme.corrected as string[]).map((path) => {

@@ -15,6 +15,7 @@ import { tempDir } from './helpers.js';
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL('..', import.meta.url));
+// best-effort: the question is whether the command is there.
 const has = async (command: string, args: string[]) => { try { await exec(command, args); return true; } catch { return false; } };
 
 // A fake executable: a script that answers its version (what the installer runs once installed).

@@ -30,6 +30,7 @@ function view(ctx: Context, name: string, profile: Profile): ProfileView {
   const session = signedIn ? { expiresAt: signedIn.accessExpiresAt, kind: (({ actor }) => (actor === 'delegated-agent' ? 'agent' : actor))(apiActorOf(signedIn)) } : undefined;
   const flags = name === ctx.profileName ? ctx.flags : {};
   let network: ReturnType<typeof describeNetwork> | undefined;
+  // best-effort: the network settings refused here are told by the first request.
   try { network = describeNetwork(networkSettings(flags, { ...profile, proxy: profileProxy(ctx.store, name, profile) }, ctx.env, ctx.io.cwd)); } catch { network = undefined; }
   return {
     name, current, ...rest, ...(rest.proxy ? { proxy: redactUrl(profileProxy(ctx.store, name, profile)!) } : {}),

@@ -33,6 +33,7 @@ export const s256 = (verifier: string) => b64url(createHash('sha256').update(ver
 
 /** The claims of a JWT, unverified (the CLI only reads its own token's account and cell; the API verifies it). */
 export function claimsOf(token: string): Record<string, unknown> {
+  // best-effort: a token without readable claims; the API judges the token.
   try { return JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as Record<string, unknown>; } catch { return {}; }
 }
 

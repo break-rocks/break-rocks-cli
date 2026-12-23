@@ -6,6 +6,7 @@ import { createHash, createPublicKey, generateKeyPairSync, randomUUID, verify } 
 
 const json = (status: number, body: unknown, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 const b64url = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
+// best-effort: a token without claims is nobody for this fake.
 const claimsOf = (token: string): Record<string, unknown> => { try { return JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')); } catch { return {}; } };
 
 export const USDC_SEPOLIA = '0x036CbD53842c5426634e7929541eC2318f3dCF7e';

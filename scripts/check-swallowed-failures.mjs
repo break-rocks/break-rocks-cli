@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fails on code that drops a failure in silence: an empty `catch`, a `.catch` that answers nothing, a shell
+// Fails on code that drops a failure in silence: an empty `catch`, one that only gives an empty value, a `.catch` that answers nothing, a shell
 // command whose exit code is thrown away, a CI step that may fail…
 // A failure that may be dropped says so on its line or on the line above: `best-effort: <why, and where it is still seen>`.
 // Run by `npm run lint`. Usage: node scripts/check-swallowed-failures.mjs
@@ -12,9 +12,12 @@ const ROOTS = ['src', 'bin', 'scripts', 'test', '.github'];
 const EXCEPT = 'swallowed-failures.test.ts';
 
 const COMMENTS = String.raw`(?:\s|//[^\n]*|/\*[\s\S]*?\*/)*`;
+/** A value that tells nothing: a catch whose only statement returns or assigns one hides what failed. */
+const NOTHING = String.raw`(?:undefined|null|false|0|''|""|\[\s*\]|\{\s*\}|\(\s*\{\s*\}\s*\))`;
 const SCRIPT = [
   new RegExp(String.raw`\bcatch\s*(?:\([^)]*\))?\s*\{${COMMENTS}\}`, 'g'),
-  new RegExp(String.raw`\.catch\(\s*(?:async\s*)?\(?\w*\)?\s*=>\s*(?:\{${COMMENTS}\}|undefined\b|null\b|\[\s*\]|\(\s*\{\s*\}\s*\))\s*,?\s*\)`, 'g'),
+  new RegExp(String.raw`\.catch\(\s*(?:async\s*)?\(?\w*\)?\s*=>\s*(?:\{${COMMENTS}\}|undefined\b|null\b|\[\s*\]|\(\s*\{\s*\}\s*\)|false\b|''|""|0\b)\s*,?\s*\)`, 'g'),
+  new RegExp(String.raw`\bcatch\s*(?:\([^)]*\))?\s*\{${COMMENTS}(?:return(?:\s+${NOTHING})?|[\w.]+\s*=\s*${NOTHING})\s*;?${COMMENTS}\}`, 'g'),
 ];
 const SHELL = [/\|\|\s*(?:true|:|echo|exit 0)(?=$|[\s;)"'`])/gm, /\bset \+e\b/g];
 const PATTERNS = {

@@ -28,6 +28,7 @@ export function realPathOf(path: string): string {
   for (;;) {
     try { return join(realpathSync(current), ...[...rest].reverse()); } catch {
       let link = false;
+      // best-effort: nothing at this path; the missing file is told by what opens it.
       try { link = lstatSync(current).isSymbolicLink(); } catch { link = false; }
       if (link) throw cliRefusal('LOCAL_FILE_NOT_ALLOWED', `${path}: a link that leads nowhere`, { path });
       const parent = dirname(current);

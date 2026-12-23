@@ -103,6 +103,7 @@ export function dynamicValues(env: NodeJS.ProcessEnv): DynamicValues {
         case 'layout': return published(store, profileOf(words, env, store), 'layouts');
         default: return [];
       }
+    // best-effort: a completion never writes into the line being typed; the command itself tells what fails.
     } catch { return []; }
   };
 }

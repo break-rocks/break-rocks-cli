@@ -9,6 +9,8 @@ describe('the check of the failures dropped in silence', () => {
   it.each([
     ['ts', 'try { a(); } catch {}'], ['ts', 'try { a(); } catch (e) { /* nothing */ }'], ['mjs', 'try {\n  a();\n} catch {\n  // nothing\n}'],
     ['ts', 'a().catch(() => undefined);'], ['ts', 'a().catch((_) => ({}));'], ['ts', 'a().catch(() => {});'], ['js', 'a().catch(() => null)'], ['ts', 'a().catch(() => [])'],
+    ['ts', 'try { a(); } catch { return undefined; }'], ['ts', 'try { a(); } catch { return null; }'], ['ts', 'try { a(); } catch (e) { return []; }'], ['ts', 'try { a(); } catch {\n  return false;\n}'], ['ts', 'try { a(); } catch { return; }'],
+    ['ts', "try { a(); } catch { out.x = null; }"], ['ts', "try { a(); } catch { x = ''; }"], ['ts', 'a().catch(() => false)'],
     ['sh', 'install || true'], ['sh', 'install || echo "no"'], ['sh', 'x="$(a || true)"'], ['sh', 'set +e'],
     ['yml', 'run: npm test || exit 0'], ['yml', 'continue-on-error: true'], ['yml', 'continue-on-error: ${{ matrix.may }}'],
     ['ps1', 'try { a } catch { }'], ['ps1', 'Remove-Item x -ErrorAction SilentlyContinue'],
@@ -16,7 +18,7 @@ describe('the check of the failures dropped in silence', () => {
 
   it.each([
     ['ts', 'try { a(); } catch { /* best-effort: a cache, told by doctor */ }'], ['ts', '// best-effort: a cache, told by doctor\na().catch(() => undefined);'],
-    ['ts', 'try { a(); } catch (e) { report(e); }'], ['ts', 'a().catch((e) => e)'], ['ts', 'a().catch((e) => fail(e))'],
+    ['ts', 'try { a(); } catch (e) { report(e); }'], ['ts', 'a().catch((e) => e)'], ['ts', 'try { a(); } catch { x = null; told(); }'], ['ts', 'try { a(); } catch { continue; }'], ['ts', 'a().catch((e) => fail(e))'],
     ['sh', '# best-effort: the file may be gone\nrm x || true'], ['sh', 'install || fail "no"'], ['yml', 'continue-on-error: false'], ['yml', 'a || exit 1'],
   ])('leaves %s: %s', (extension, text) => expect(swallowedIn(text, extension)).toEqual([]));
 

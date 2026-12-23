@@ -155,6 +155,7 @@ export function withoutIgnoredImages(doc: Record<string, unknown>): { doc: Recor
 /** The image files beside the document, when none are given: the images of its folder. */
 export function imagesBeside(file: string): string[] {
   const dir = dirname(file);
+  // best-effort: a folder that cannot be listed gives no image; the images missing are told by the check.
   try { return readdirSync(dir).filter((n) => /\.(jpe?g|png|webp|gif|heic|avif)$/i.test(n) && !isSystemFile(n)).map((n) => join(dir, n)).filter((p) => statSync(p).isFile()); } catch { return []; }
 }
 

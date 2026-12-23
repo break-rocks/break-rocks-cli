@@ -487,7 +487,7 @@ Not swept: `mcp` (serves MCP on stdio until closed (test/mcp.test.ts, the stdio 
 | `messages direct read` | - | yes | yes | yes | e2e-api-dev |
 | `messages direct delete` | - | yes | yes | yes | e2e-api-dev |
 | `messages direct ephemeral` | publish | yes | yes | yes | - |
-| `messages groups create` | api-review, publish | yes | yes | yes | e2e-api-dev |
+| `messages groups create` | api-review, publish, request-in-progress | yes | yes | yes | e2e-api-dev |
 | `messages groups` | - | yes | yes | yes | - |
 | `messages groups show` | - | yes | yes | yes | - |
 | `messages groups send` | api-resync-3, memes, publish | yes | yes | yes | e2e-api-dev |

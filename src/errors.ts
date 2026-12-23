@@ -135,6 +135,7 @@ export const refusalText = (code: string, message: string | undefined, errorInfo
 /** An errorInfo as an object: the former API's AWSJSON may come as a JSON string. */
 function parsedInfo(info: unknown): unknown {
   if (typeof info !== 'string') return info;
+  // best-effort: an errorInfo that is no JSON tells no fact; the message of the platform is shown.
   try { return JSON.parse(info); } catch { return undefined; }
 }
 
