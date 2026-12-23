@@ -2431,6 +2431,6 @@ SEA binaries.
 
 ## Dependabot
 
-Minor and patch updates and GitHub actions are merged automatically once the required `check`
+Minor and patch updates, GitHub Actions included, are merged automatically once the required `check`
 control on `main` is green; major ones stay open for evaluation. Each version must be at
 least 7 days old (`cooldown`), by hand: `npm install --before=<today − 7 days>`.

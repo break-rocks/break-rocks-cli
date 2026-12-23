@@ -1,11 +1,12 @@
 name: Dependabot auto-merge
 
 # What happens to a pull request of Dependabot (README § Dependabot):
-# - a minor or patch update, in any ecosystem, and any update of a GitHub Action: GitHub's
+# - a minor or patch update, in any ecosystem, GitHub Actions included: GitHub's
 #   auto-merge (squash) is turned on, and GitHub merges once the checks that main requires are
 #   green, never before;
 # - a major update, or a minor one under 0.x (0.34 -> 0.35 may break, as npm's ^ reads it): left
-#   open with a comment, to be evaluated separately.
+#   open with a comment, to be evaluated separately. A major update of a GitHub Action too: it runs
+#   in the jobs that hold a deployment role, which no check of a pull request exercises.
 # Releases younger than 7 days are kept out by the cooldown of .github/dependabot.yml, not here.
 #
 # Nothing is merged while main requires no status check (a ruleset with "Require status checks to
@@ -85,10 +86,10 @@ jobs:
             *) echo "::error::No Dependabot metadata for this pull request: nothing done."; exit 1 ;;
           esac
 
-          if [ "$ECOSYSTEM" != github_actions ] && [ "$rank" = 3 ]; then
+          if [ "$rank" = 3 ]; then
             comment_once major "**Major update: left open for evaluation.**
 
-          Minor and patch updates, and the updates of GitHub Actions, are merged automatically once the CI is green (README § Dependabot). A major update, or a minor one under 0.x, may break the API, the runtime or the tooling: it is evaluated separately.
+          Minor and patch updates are merged automatically once the CI is green (README § Dependabot). A major update, or a minor one under 0.x, may break the API, the runtime or the tooling: it is evaluated separately.
 
           - To take it: read the release notes, adapt the code if needed, wait for the CI, then merge.
           - If the upgrade is planned separately (a runtime, a compiler, a migration): comment \`@dependabot ignore this major version\`."
