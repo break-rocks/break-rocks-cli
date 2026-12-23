@@ -118,7 +118,7 @@ Not swept: `mcp` (serves MCP on stdio until closed (test/mcp.test.ts, the stdio 
 | `gift-codes redeem` | - | yes | yes | yes | - |
 | `gift-codes refund` | - | yes | yes | yes | - |
 | `posts list` | api-resync-5, completion, mcp, media-licenses +1 | yes | yes | yes | e2e-api-dev |
-| `posts show` | long-videos, media-licenses | yes | yes | yes | e2e-api-dev |
+| `posts show` | long-videos, media-licenses, visible | yes | yes | yes | e2e-api-dev |
 | `posts edit` | journeys, post-sources | yes | yes | yes | - |
 | `posts delete` | journeys, publish | yes | yes | yes | e2e-api-dev |
 | `posts pin` | colour, tree | yes | yes | yes | - |
