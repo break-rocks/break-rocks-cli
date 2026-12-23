@@ -59,6 +59,7 @@ const REFUSAL_TELLERS: Record<string, (info: Record<string, unknown>) => string 
   FOLLOWING_LIMIT: (i) => (typeof i.max === 'number' ? `You follow the most accounts allowed (${i.max}): unfollow an account to follow another` : undefined),
   AUDIENCE_QUOTA: () => 'You have posted as much as your audience allows for this hour: try again later',
   PROVIDER_NOT_AVAILABLE: () => 'Not available yet: payments are closed on this platform until its payment provider is set up',
+  INVALID_REQUEST_ID: () => 'This request id is not a UUIDv7, or is the one of another act: nothing was done; give a new one, or none (the CLI makes it)',
   MESSAGE_ID_INVALID: () => 'The identifier of the message is too far from the platform clock (a message is dated within the last minute): check the date and time of this machine, then send it again',
   CURSOR_INVALID: () => 'This cursor is no longer valid (it belongs to another list, or the list changed): start again from the first page, without --after',
   // Memes (errors.md § Memes).
@@ -97,6 +98,7 @@ const REFUSAL_TELLERS: Record<string, (info: Record<string, unknown>) => string 
   GEM_CONFIRMATION_REQUIRED: () => 'A large gem is confirmed: send it again with --yes',
   GEM_BALANCE_TOO_LOW: (i) => `Your gem balance does not cover this gem${typeof i.missing === 'number' ? ` (${i.missing} missing, minor unit)` : ''}: ${typeof i.topUp === 'number' ? `top up and send it: breakrocks gems topup ${i.topUp} --post-id <post> --kind <gem>` : 'a large gem may be paid in one payment (gems send --one-payment)'}`,
   GEM_SPENDING_LIMIT: (i) => `Your gem spending limit is reached${typeof i.limit === 'number' ? ` (${typeof i.spent === 'number' ? `${i.spent} of ` : ''}${i.limit}, minor unit)` : ''}${typeof i.resetsAt === 'string' ? `, until ${i.resetsAt}` : ''}: change it with breakrocks gems limit`,
+  GEM_NOTHING_TO_REFUND: () => 'Nothing to refund: no part of the gem balance was topped up on the web, or it is refunded already',
   GEM_TOP_UP_INVALID: () => 'A gem top-up is one of the gem offer (breakrocks gems offer)',
 };
 

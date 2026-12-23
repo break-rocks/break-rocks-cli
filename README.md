@@ -347,7 +347,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `universes private hide` | Hide the exposed parts again | `breakrocks universes private hide %club./news` |
 | `universes private reactivate` | Reactivate an archived universe | `breakrocks universes private reactivate %club.` |
 | `universes private reputation` | The reputation of a private universe | `breakrocks universes private reputation %club.` |
-| `universes private reputation set` | Turn the reputation on or off | `breakrocks universes private reputation set %club. --turned-on --folding-coefficient 1.5` |
+| `universes private reputation set` | Turn the reputation on or off | `breakrocks universes private reputation set %club. --turned-on` |
 | `universes search-words` | Set the search words of a universe | `breakrocks universes search-words %paris velo bike cycling` |
 | `universes identity` | Set the banner, logo and watermark | `breakrocks universes identity %club. --banner-file ./banner.jpg` |
 | `universes profile set` | Set the first focus, strip and layouts of a universe | `breakrocks universes profile set %paris --first-focus MAP` |
@@ -889,7 +889,8 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `search` | Search posts, accounts, universes and more | `breakrocks search "velo paris"` |
 | `interests show` | Your interest profile | `breakrocks interests show` |
 | `interests add` | Add interests to your profile | `breakrocks interests add --tags football,velo --universes %paris` |
-| `interests fields` | Choose your fields | `breakrocks interests fields SPORT PLACES` |
+| `interests suggestions` | The interests suggested at the start | `breakrocks interests suggestions` |
+| `interests choose` | Choose interests at the start of an account | `breakrocks interests choose --universes %paris,%velo --tags football` |
 | `interests forget` | Forget interests (confirmation: `--yes`) | `breakrocks interests forget --tags football --yes` |
 | `interests tags` | The tags you engaged with | `breakrocks interests tags` |
 | `interests not-interested` | What you said you are not interested in | `breakrocks interests not-interested` |
@@ -938,6 +939,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `gems sent` | The gems I sent, the newest first | `breakrocks gems sent` |
 | `gems statement` | My gem statement of a month | `breakrocks gems statement 2026-11` |
 | `gems limit` | Read or set my monthly gem spending limit | `breakrocks gems limit 5000` |
+| `gems refund` | Refund my unused gem balance topped up on the web (confirmation: `--yes`) | `breakrocks gems refund --yes` |
 | `ads campaigns` | Your ad campaigns | `breakrocks ads campaigns` |
 | `ads show` | Show an ad campaign | `breakrocks ads show <campaign id>` |
 | `ads create` | Create an ad campaign | `breakrocks ads create --name "Autumn" --creatives '[{"format":"IMAGE","headline":"Repairs","text":"Same day","mediaId":"<upload id>","callToAction":"LEARN_MORE","destinationUrl":"https://example.org"}]' --universes %paris --territories FR --languages fr --max-cpm 4 --currency EUR --starts-at 2026-11-15T00:00:00Z` |
@@ -1102,7 +1104,7 @@ session saved under them is moved to the current names the first time it is read
   `--place-name`) or an arrival (`--arrival`) alone, `discussions send` a place alone or a stance; the message reads answer
   the new `Message` fields (place, arrival, stance, spans, language, via, my vote, quick poll, cards), the one-line form
   prints them; `proposals file` refuses before sending the kinds and changes the new backend does not file (`THEME`,
-  `LAYOUT`, `APPEARANCE`, `PAGE`, `PLAYLIST`, `CHANNEL`, `TERRITORY`, `ADVERTISING`, `FOLDING_COEFFICIENT`,
+  `LAYOUT`, `APPEARANCE`, `PAGE`, `PLAYLIST`, `CHANNEL`, `TERRITORY`, `ADVERTISING`,
   `SECOND_ROUND`; `watermark`, `appearance`, `channelAction`…). [docs/api.md](docs/api.md) § Messages, § Proposals.
 - **The schema resynced at server cc3f09f9 and 0c747737** (0.48.0): `universes profile set` (first focus, universe strip,
   default and governance layouts), `look layouts publish|copy|delete` back, the catalog read without documents, the new
@@ -1669,7 +1671,7 @@ exactly one of `--with` (a conversation), `--group` (a group chat) or `--channel
   set|portal|seller-verify`, `gift-codes offer|list|buy|redeem|refund`. A payment is made in a browser: the CLI
   gives the address of the page.
 - **Search and reading**: `search`, `clips feed|platform|popular`, `interests
-  show|add|fields|forget|tags|not-interested`, `posts thread|reposts|link-preview|reply-policy`, `accounts
+  show|add|suggestions|choose|forget|tags|not-interested`, `posts thread|reposts|link-preview|reply-policy`, `accounts
   replies|is-following`, `map avatar`; `look personal saved`. The delegated agents had nothing left.
 
 Not offered (17): what the platform defers (`NOT_IMPLEMENTED`: `avatarParts`, `setMapAvatar`, `playlistTimeline`,
@@ -2160,12 +2162,16 @@ unless the platform refuses). An unknown asset or network is never signed
 
 ### Idempotent gem payments
 
-`gems send`, `gems topup` and `gems limit` send an idempotency key with the payment: the platform makes it once per key.
+`gems send`, `gems topup`, `gems limit` and `gems refund` send an idempotency key: the platform does the act once per key.
 `--idempotency-key <uuid>` gives it; by default the CLI derives one from the intention (the command, its arguments, the
 profile and the account) and keeps it in `cache/idempotency.json` of the configuration folder while the payment has no
 answer, 24 hours at most: the same command run again after a network failure (exit 3) sends the same key, so it never
 pays twice. Once the platform answered (done or refused), the key is forgotten and the same command is a new payment.
 The key is told on stderr.
+
+A request the platform is still applying (`CONFLICT` with `errorInfo.requestInProgress`) is sent again by itself, with the
+same id, after 2, 4, 8, 16, then 30 seconds, for 2 minutes; beyond, the command ends with exit 3 and gives the `requestId`
+to send again (`--request-id`, or the same command for the gems).
 
 ### Sessions
 

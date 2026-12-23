@@ -8,6 +8,14 @@ scope was decided on 2026-10-23.
 
 ### Added
 
+- **`interests suggestions` and `interests choose`** (specs v220.0.0): the choice of interests at the start of an account,
+  universes, joined, and tags; what is refused is left out and told with its code; `--skip` declines the choice. In place of
+  `interests fields` (see Removed).
+- **`gems refund`**: the unused gem balance topped up on the web back to the cards that paid it, confirmed, with an
+  idempotency key. Once the server tells what is left (`leftToRefund`), group after group until nothing topped up before
+  the request is left; until then one request, and what is left to ask again is told.
+- **A request still being applied** (`CONFLICT` with `errorInfo.requestInProgress`) is sent again with the same id after 2, 4,
+  8, 16, then 30 s, for 2 minutes; then exit 3 with the `requestId`, not confirmed yet. `INVALID_REQUEST_ID` is told clearly.
 - **Virtual cells** (specs v219.0.0): the code of an id has 2 or 4 characters and no longer names a host. The host comes from
   the environment's cell map (kept in `cache/cells-<env>.json`), corrected by the platform (`WRONG_CELL`); a write
   met by a move (`CELL_MOVING`) is sent again with the same ids for 60 seconds at most, then `NETWORK_ERROR` (exit 3). Nothing
@@ -31,12 +39,21 @@ scope was decided on 2026-10-23.
 
 ### Fixed
 
+- **`look themes prompt`** tells the page opacity of a reader who never chose one as it is: 40 %, no longer 64 %.
 - **Request ids are dated on the server's clock.** A write whose `requestId` (or a message's id) is a UUIDv7 more than a
   minute away from the server's clock is refused (`CLOCK_SKEW`, `MESSAGE_ID_INVALID`): a machine whose clock is late or
   ahead had every write refused. The `Date` header of every answer of the API and of its auth routes now tells the
   server's clock: from an offset of 30 s, the ids made now are dated on it (under 30 s, the machine's clock is kept), still
   in order within a millisecond. A write refused `CLOCK_SKEW` whose answer shows an offset not known yet is sent once more
   with a new id; a `--request-id` given is never changed. The offset lives in the memory of the process only.
+
+### Removed
+
+- **The choice of 1 to 3 fields** (`interests fields`): withdrawn by the platform. The fields chosen before stay in
+  `interests show` and are removed by `interests forget`; a field is still an interest one can add.
+- **The folding of posts by a number of reports**: `folded` and the folding of a governance are no longer read,
+  `FOLDING_COEFFICIENT` no longer offered by `proposals file`, `--folding-coefficient` no longer an option of `universes
+  private reputation set`. A proposal filed before still reads.
 
 ### Changed
 

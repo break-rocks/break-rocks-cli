@@ -214,17 +214,42 @@ export function apiActorOf(session: ApiSession): { actor: 'human' | 'delegated-a
  */
 export async function callApi<T>(ctx: Context, query: string, variables: Record<string, unknown> = {}, options: { partial?: boolean; redate?: string } = {}): Promise<T> {
   const epoch = serverClockEpoch();
-  try { return await callApiOnce<T>(ctx, query, variables, options); } catch (error) {
+  const send = (values: Record<string, unknown>) => untilDone(ctx, values, () => callApiOnce<T>(ctx, query, values, options));
+  try { return await send(variables); } catch (error) {
     if (!(error instanceof CliError)) throw error;
     // Refused CLOCK_SKEW with an offset of the server's clock learnt meanwhile (its answer's Date): sent once more, the ids
     // made now dated again on the server's clock (the ids given are kept). Never a second time.
     if (error.code === 'CLOCK_SKEW' && serverClockEpoch() !== epoch) {
       const redated = redateIds(variables, ctx);
-      if (JSON.stringify(redated) !== JSON.stringify(variables)) return callApiOnce<T>(ctx, query, redated, options);
+      if (JSON.stringify(redated) !== JSON.stringify(variables)) return send(redated);
     }
     if (!options.redate || error.code !== 'MESSAGE_ID_INVALID') throw error;
     ctx.progress('The identifier of the message is too old for the platform: sending it again with a new one');
-    return callApiOnce<T>(ctx, query, { ...variables, [options.redate]: newId(ctx) }, options);
+    return send({ ...variables, [options.redate]: newId(ctx) });
+  }
+}
+
+/** The waits before a request still being applied is sent again (contracts/api/README.md § Request ids): 2 minutes in all. */
+export const IN_PROGRESS_WAITS_S = [2, 4, 8, 16, 30, 30, 30];
+
+/**
+ * Sends a request again, the same ids in it, while the platform answers that another one is applying it (CONFLICT with
+ * `requestInProgress`): nothing is lost nor done twice. Beyond 2 minutes the act is not confirmed yet (exit 3, as no answer:
+ * a key kept is sent again by the next run), its id told, so that the next try is never another act.
+ */
+async function untilDone<T>(ctx: Context, variables: Record<string, unknown>, send: () => Promise<T>): Promise<T> {
+  const waits = [...IN_PROGRESS_WAITS_S];
+  for (;;) {
+    try { return await send(); } catch (error) {
+      if (!(error instanceof CliError) || error.code !== 'CONFLICT' || (error.details.errorInfo as { requestInProgress?: unknown } | undefined)?.requestInProgress !== true) throw error;
+      const wait = waits.shift();
+      if (wait === undefined) {
+        const requestId = typeof variables.requestId === 'string' ? variables.requestId : undefined;
+        throw networkError('CONFLICT', `Not confirmed yet: the platform is still working on this request. Nothing is lost: send it again later${requestId ? ` with the same request id (${requestId})` : ''}`, { errorInfo: { requestInProgress: true }, ...(requestId ? { requestId } : {}) }, 'platform');
+      }
+      ctx.progress(`The platform is still working on this request: asking again in ${wait} s`);
+      await ctx.io.sleep(wait * 1000);
+    }
   }
 }
 
