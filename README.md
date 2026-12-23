@@ -26,12 +26,11 @@ Three ways, the same CLI:
 
 - **npm**: `npx breakrocks …` with nothing to install, or `npm i -g breakrocks` (Node 24). The
   package is ready (`private: false`, `files`, `bin`, `engines`, `repository`; `npm pack --dry-run`
-  checked in CI: `bin/`, `dist/`, `completions/`, README, CHANGELOG, about 210 kB); the name
-  `breakrocks` was free on npm on 2026-10-24. Publishing is a gesture of the user (§
-  npm publication); until then, `npx breakrocks` finds nothing.
+  checked in CI: `bin/`, `dist/`, `completions/`, README, CHANGELOG, about 210 kB) and published with each release
+  (§ npm publication and going public).
 - **Standalone executable and one-line installer**, with neither Node nor `sudo`:
 
-  | System | From the GitHub release | From break.rocks (later, served by the static site) |
+  | System | From the GitHub release | From break.rocks (not served yet, see below) |
   |---|---|---|
   | macOS, Linux | `curl -fsSL https://github.com/break-rocks/break-rocks-cli/releases/latest/download/install.sh \| sh` | `curl -fsSL https://break.rocks/cli/install.sh \| sh` |
   | Windows | `irm https://github.com/break-rocks/break-rocks-cli/releases/latest/download/install.ps1 \| iex` | `irm https://break.rocks/cli/install.ps1 \| iex` |
@@ -46,10 +45,12 @@ Three ways, the same CLI:
   Variables: `BREAKROCKS_VERSION` (a release, `0.8.0`), `BREAKROCKS_INSTALL_DIR` (another
   folder), `BREAKROCKS_DOWNLOAD_URL` (a mirror of the releases), `BREAKROCKS_NO_MODIFY_PATH=1`
   (Windows: the PATH left as it is). Both scripts are attached to each release (and to
-  `SHA256SUMS`); `https://break.rocks/cli/…` will serve them once the static site copies them.
-  **While the repository is private**, the GitHub addresses answer 404 without authentication:
-  `gh release download v0.8.0 --repo break-rocks/break-rocks-cli --pattern 'breakrocks-darwin-arm64*'`,
-  then `shasum -a 256 -c breakrocks-darwin-arm64.sha256`.
+  `SHA256SUMS`). Before anything is replaced, the new executable is run beside the former one: one that does not start on
+  the system installs nothing.
+  **`https://break.rocks/cli/install.sh` and `install.ps1`** are to be served by the web site as a redirection (302, never
+  kept long by a cache) to the same file of the latest release,
+  `https://github.com/break-rocks/break-rocks-cli/releases/latest/download/install.sh` (or `install.ps1`): both one-line
+  commands follow it, and nothing has to be copied at each release. Not `/cli/login`, which is the sign-in page.
 - **From the repository**:
 
   ```sh
@@ -65,8 +66,9 @@ break-rocks-cli/releases/latest`), downloads the system's executable and its `.s
 the checksum (nothing is replaced otherwise: `CHECKSUM_MISMATCH`) and replaces the executable in place (a
 file written next to it, then renamed over it; on Windows, the running one is first set aside
 as `.old`). `--check` only says whether something newer exists; `--tag v0.8.0` installs a given release.
-Installed by npm, it says `npm i -g breakrocks@latest`; from the repository, `git pull`. Private repository:
-`GH_TOKEN` (or `GITHUB_TOKEN`) reads the releases, the files then going through the assets API.
+The new executable must answer its version before it takes that place (`UPDATE_DOES_NOT_RUN` otherwise).
+Installed by npm, it says `npm i -g breakrocks@latest`; from the repository, `git pull`. `GH_TOKEN` (or `GITHUB_TOKEN`),
+when set, reads the releases through the API of their files.
 Checked on 2026-10-24: the macOS arm64 0.8.0 executable replaced itself with the one of release
 v0.6.0 (`--tag v0.6.0`, checksum verified, `--version` → 0.6.0).
 
@@ -347,7 +349,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `universes private hide` | Hide the exposed parts again | `breakrocks universes private hide %club./news` |
 | `universes private reactivate` | Reactivate an archived universe | `breakrocks universes private reactivate %club.` |
 | `universes private reputation` | The reputation of a private universe | `breakrocks universes private reputation %club.` |
-| `universes private reputation set` | Turn the reputation on or off | `breakrocks universes private reputation set %club. --turned-on --folding-coefficient 1.5` |
+| `universes private reputation set` | Turn the reputation on or off | `breakrocks universes private reputation set %club. --turned-on` |
 | `universes search-words` | Set the search words of a universe | `breakrocks universes search-words %paris velo bike cycling` |
 | `universes identity` | Set the banner, logo and watermark | `breakrocks universes identity %club. --banner-file ./banner.jpg` |
 | `universes profile set` | Set the first focus, strip and layouts of a universe | `breakrocks universes profile set %paris --first-focus MAP` |
@@ -889,7 +891,8 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `search` | Search posts, accounts, universes and more | `breakrocks search "velo paris"` |
 | `interests show` | Your interest profile | `breakrocks interests show` |
 | `interests add` | Add interests to your profile | `breakrocks interests add --tags football,velo --universes %paris` |
-| `interests fields` | Choose your fields | `breakrocks interests fields SPORT PLACES` |
+| `interests suggestions` | The interests suggested at the start | `breakrocks interests suggestions` |
+| `interests choose` | Choose interests at the start of an account | `breakrocks interests choose --universes %paris,%velo --tags football` |
 | `interests forget` | Forget interests (confirmation: `--yes`) | `breakrocks interests forget --tags football --yes` |
 | `interests tags` | The tags you engaged with | `breakrocks interests tags` |
 | `interests not-interested` | What you said you are not interested in | `breakrocks interests not-interested` |
@@ -938,6 +941,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `gems sent` | The gems I sent, the newest first | `breakrocks gems sent` |
 | `gems statement` | My gem statement of a month | `breakrocks gems statement 2026-11` |
 | `gems limit` | Read or set my monthly gem spending limit | `breakrocks gems limit 5000` |
+| `gems refund` | Refund my unused gem balance topped up on the web (confirmation: `--yes`) | `breakrocks gems refund --yes` |
 | `ads campaigns` | Your ad campaigns | `breakrocks ads campaigns` |
 | `ads show` | Show an ad campaign | `breakrocks ads show <campaign id>` |
 | `ads create` | Create an ad campaign | `breakrocks ads create --name "Autumn" --creatives '[{"format":"IMAGE","headline":"Repairs","text":"Same day","mediaId":"<upload id>","callToAction":"LEARN_MORE","destinationUrl":"https://example.org"}]' --universes %paris --territories FR --languages fr --max-cpm 4 --currency EUR --starts-at 2026-11-15T00:00:00Z` |
@@ -1102,7 +1106,7 @@ session saved under them is moved to the current names the first time it is read
   `--place-name`) or an arrival (`--arrival`) alone, `discussions send` a place alone or a stance; the message reads answer
   the new `Message` fields (place, arrival, stance, spans, language, via, my vote, quick poll, cards), the one-line form
   prints them; `proposals file` refuses before sending the kinds and changes the new backend does not file (`THEME`,
-  `LAYOUT`, `APPEARANCE`, `PAGE`, `PLAYLIST`, `CHANNEL`, `TERRITORY`, `ADVERTISING`, `FOLDING_COEFFICIENT`,
+  `LAYOUT`, `APPEARANCE`, `PAGE`, `PLAYLIST`, `CHANNEL`, `TERRITORY`, `ADVERTISING`,
   `SECOND_ROUND`; `watermark`, `appearance`, `channelAction`…). [docs/api.md](docs/api.md) § Messages, § Proposals.
 - **The schema resynced at server cc3f09f9 and 0c747737** (0.48.0): `universes profile set` (first focus, universe strip,
   default and governance layouts), `look layouts publish|copy|delete` back, the catalog read without documents, the new
@@ -1669,7 +1673,7 @@ exactly one of `--with` (a conversation), `--group` (a group chat) or `--channel
   set|portal|seller-verify`, `gift-codes offer|list|buy|redeem|refund`. A payment is made in a browser: the CLI
   gives the address of the page.
 - **Search and reading**: `search`, `clips feed|platform|popular`, `interests
-  show|add|fields|forget|tags|not-interested`, `posts thread|reposts|link-preview|reply-policy`, `accounts
+  show|add|suggestions|choose|forget|tags|not-interested`, `posts thread|reposts|link-preview|reply-policy`, `accounts
   replies|is-following`, `map avatar`; `look personal saved`. The delegated agents had nothing left.
 
 Not offered (17): what the platform defers (`NOT_IMPLEMENTED`: `avatarParts`, `setMapAvatar`, `playlistTimeline`,
@@ -1706,7 +1710,7 @@ codes.
 
 The shared library of the design system comes from **break-rocks-design-lib**
 (`https://github.com/break-rocks/break-rocks-design-lib`, public, MIT), the submodule `design-lib` pinned on
-**v4.2.0**, in place of the private submodule `design` (break-rocks-design v4.1.0). That repository is generated
+**v4.3.0**, in place of the private submodule `design` (break-rocks-design v4.1.0). That repository is generated
 from break-rocks-design at each of its versions and holds only what the CLI and the other public clients read:
 `lib/theme`, `lib/layout`, `schemas/`, `registry/widgets.json`, `layouts/platform/`, `examples/themes`,
 `examples/layouts`, `dist/web/tokens.ts` and `tokens.css`. A clone of this repository builds and tests
@@ -2132,8 +2136,17 @@ blob is injected, signed again ad hoc on macOS. Output: `build/sea/breakrocks-<s
 and its `.sha256` (about 120 MB). `.github/workflows/release.yml` builds the five targets (macOS
 arm64 and x64, Linux x64 and arm64, Windows x64) on a `v<version>` tag and attaches them to the release with
 `SHA256SUMS`, with the completion scripts and the installers (since 0.8.0); run by hand
-(`workflow_dispatch`), it builds and checks them without a release. Only the tag `v0.6.0` has its release
-(a tag is a gesture of the main thread); no signature (notarisation, Authenticode: later).
+(`workflow_dispatch`), it builds and checks them without a release.
+
+**Signature** (`scripts/sign-sea.mjs`, ready, not turned on): with the repository variable `SIGN_BINARIES` at `true`, a tag
+signs the macOS executables (Developer ID, hardened runtime, notarised by Apple) and the Windows one (Authenticode, with a
+timestamp), checks each signature, runs the signed file and writes its SHA-256 again; a secret missing or a signature
+refused stops the release. Until then the notes of the release say that the executables are not signed. The secrets:
+
+| System | Secrets of the repository (certificates and key in base64) |
+|---|---|
+| macOS | `MACOS_CERTIFICATE_P12`, `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGNING_IDENTITY`, `APPLE_NOTARY_KEY_P8`, `APPLE_NOTARY_KEY_ID`, `APPLE_NOTARY_ISSUER_ID` |
+| Windows | `WINDOWS_CERTIFICATE_PFX`, `WINDOWS_CERTIFICATE_PASSWORD` |
 
 ### An operator's journey (dev)
 
@@ -2155,17 +2168,28 @@ on Base Sepolia in dev and staging, on Base in production. Safeguards: `--max-us
 ($1 by default), `wallet set --max-usd-per-day` per profile and per UTC day ($5 by default; raised only by a person
 at an interactive terminal who confirms it, never with `--yes` alone: `WALLET_CAP_RAISE_NOT_ALLOWED`), the
 confirmation (`--yes`), the log `payments/<profile>.json` (a payment counts from its signature,
-unless the platform refuses). An unknown asset or network is never signed
+unless the platform refuses it; an outage is no refusal). One payment is signed at a time per profile, so that two commands
+together never exceed the ceiling of the day. An unknown asset or network is never signed
 (`PAYMENT_ASSET_UNKNOWN`).
 
 ### Idempotent gem payments
 
-`gems send`, `gems topup` and `gems limit` send an idempotency key with the payment: the platform makes it once per key.
+`gems send`, `gems topup`, `gems limit` and `gems refund` send an idempotency key: the platform does the act once per key.
 `--idempotency-key <uuid>` gives it; by default the CLI derives one from the intention (the command, its arguments, the
 profile and the account) and keeps it in `cache/idempotency.json` of the configuration folder while the payment has no
-answer, 24 hours at most: the same command run again after a network failure (exit 3) sends the same key, so it never
-pays twice. Once the platform answered (done or refused), the key is forgotten and the same command is a new payment.
+answer, 24 hours at most: the same command run again after exit 3 (a network failure, or an outage of the platform: a 5xx,
+`UNAVAILABLE`, `INTERNAL`, `THROTTLED`, an answer that cannot be read) sends the same key, so it never pays twice. Once the
+platform answered (done or refused), the key is forgotten and the same command is a new payment.
 The key is told on stderr.
+
+A request the platform is still applying (`CONFLICT` with `errorInfo.requestInProgress`) is sent again by itself, with the
+same id, after 2, 4, 8, 16, then 30 seconds, for 2 minutes; beyond, the command ends with exit 3 and gives the `requestId`
+to send again (`--request-id`, or the same command for the gems); a command without `--request-id` says to look first
+whether the act was done.
+
+`gems refund` may take several requests (a group of gem top-ups each). One without an answer is sent again, the same, after
+2, 4 and 8 seconds; beyond, the command says what is refunded and that the last request is not confirmed (exit 3), and the
+next `gems refund` within 24 hours goes on with it, then tells the whole sum.
 
 ### Sessions
 
@@ -2317,18 +2341,19 @@ Before the npm publication, replace `npx -y breakrocks` with the path of the ins
 
 ## npm publication and going public
 
-The repository is public, under the MIT licence; the npm package goes out **when production opens to the general
-public**; until then, nothing goes out on npm.
+The repository is public, under the MIT licence, and the `breakrocks` package is on npm (0.59.0 on 2026-12-23).
+**A tag `v<version>` publishes**, when its commit is on `main` and the check `check` of its CI succeeded (the first job of
+`release.yml`, `scripts/release-gate.mjs`; otherwise nothing is built nor published): the variable `NPM_PUBLISH` is
+`true`. To hold npm back for a release, set it to `false` before the tag.
 
 1. Without a token: the `breakrocks` package is published by **trusted publishing** (configured on
    npmjs.com for `break-rocks/break-rocks-cli`, workflow `release.yml`). The `npm` job receives an OIDC
    token from GitHub Actions (`id-token: write`), which npm exchanges for a short-lived publishing token; no npm secret
    is set in the repository. It installs an npm that allows this
    (11.5.1 or later, pinned) and publishes with provenance (`--provenance`).
-2. The job publishes only if the repository variable `NPM_PUBLISH` is `true`. It is absent
-   today: a tag publishes nothing on npm (the job says so).
-3. At launch: set `gh variable set NPM_PUBLISH --repo break-rocks/break-rocks-cli --body true`,
-   then the version's tag: `release.yml` builds the executables, creates the release (executables,
+2. The job publishes only if the repository variable `NPM_PUBLISH` is `true` (it is, since 2026-10-30).
+3. For a release: the version in `package.json` and its section in `CHANGELOG.md`, merged into `main`; once its CI is
+   green, the version's tag on that commit of `main`: `release.yml` builds the executables, creates the release (executables,
    `SHA256SUMS`, completion scripts, `install.sh`, `install.ps1`), checks that the tag is the
    version of `package.json`, then stages the package (`npm stage publish . --access public
    --provenance`; `prepack` builds `dist/` and the scripts): trusted publishing only allows

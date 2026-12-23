@@ -24,6 +24,7 @@ export function documentOf(t: { document?: unknown }): Record<string, unknown> {
   try {
     const doc = typeof t.document === 'string' ? JSON.parse(t.document) as unknown : t.document;
     return isObject(doc) ? doc : {};
+  // best-effort: a document that is no JSON gives no palette nor image; the theme is listed all the same.
   } catch { return {}; }
 }
 

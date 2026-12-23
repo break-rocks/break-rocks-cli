@@ -52,6 +52,6 @@ export const completion: Command<{ shell?: string; install?: boolean }, Completi
 export function runComplete(words: readonly string[], io: Io): number {
   try {
     for (const line of completionLines(complete(completionModel(), words.length ? words : [''], dynamicValues(io.env)))) io.out.line(line);
-  } catch { /* nothing to propose */ }
+  } catch { /* best-effort: a completion proposes nothing rather than write an error in the prompt; the command itself tells it */ }
   return 0;
 }

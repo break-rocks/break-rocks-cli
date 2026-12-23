@@ -1,6 +1,6 @@
 {
   "$comment": "Written by scripts/update-schema.mjs from contracts/experiences of the specs: do not edit. The version of the specs, and per engine the first definition of its test vectors (the example of experiences prompt).",
-  "version": "v192.15.0",
+  "version": "v220.1.0",
   "examples": {
     "presence/3": {
       "file": "vectors/presence-3.json",
@@ -40,7 +40,7 @@
           "en": "Follow the canal from the lock to the basin."
         },
         "route": {
-          "routeId": "eu-0199f3c2-8a00-7c3a-9d2f-0a1b2c3d4e60"
+          "routeId": "eu_0199f3c28a007c3a9d2f0a1b2c3d4e60"
         }
       }
     },

@@ -9,7 +9,8 @@ import { createPrivateKey } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import type { Context } from './context.js';
 import type { Environment, Profile } from './config.js';
-import { readJson, writePrivate } from './config.js';
+import { isRecord, readKept, writePrivate } from './config.js';
+import { LOCK_STALE_MS, lockFile } from './lock.js';
 import { cliRefusal, platformRefusal, usageError } from './errors.js';
 import type { Hex, Payer, PaymentRequired } from './payment-types.js';
 import type { HttpAnswer } from './transport.js';
@@ -46,7 +47,7 @@ export function walletKeyFrom(text: string, label: string): Hex {
     try {
       const jwk = createPrivateKey(trimmed).export({ format: 'jwk' }) as { crv?: string; d?: string };
       if (jwk.crv === 'secp256k1' && jwk.d) return `0x${Buffer.from(jwk.d, 'base64url').toString('hex').padStart(64, '0')}`;
-    } catch { /* below */ }
+    } catch { /* best-effort: not a key, refused just below (WALLET_KEY_INVALID) */ }
   }
   throw usageError('WALLET_KEY_INVALID', `${label} is not an EVM private key (64 hexadecimal digits, or a secp256k1 key in PEM)`);
 }
@@ -90,8 +91,16 @@ export const usdToAtomic = (usd: number) => BigInt(Math.round(usd * 10 ** USDC_D
 
 export type PaymentRecord = { at: string; usd: string; atomic: string; network: string; payTo: string; what: string; status: 'signed' | 'settled' | 'refused'; transaction?: string };
 
-export const readLedger = (ctx: Context): PaymentRecord[] => readJson<PaymentRecord[]>(ctx.store.paymentsFile(ctx.profileName)) ?? [];
+/** Whether [value] is a ledger: a record without its date or its amount would lower what was spent today. */
+const isLedger = (value: unknown) => Array.isArray(value) && value.every((r) => isRecord(r) && typeof r.at === 'string' && typeof r.atomic === 'string' && /^\d+$/.test(r.atomic));
+export const readLedger = (ctx: Context): PaymentRecord[] => readKept<PaymentRecord[]>(ctx.store.paymentsFile(ctx.profileName), isLedger) ?? [];
 const writeLedger = (ctx: Context, records: PaymentRecord[]) => writePrivate(ctx.store.paymentsFile(ctx.profileName), `${JSON.stringify(records.slice(-1000), null, 2)}\n`);
+
+/** Runs [act] alone among the breakrocks processes on the payments of the profile: the cap of the day holds, no record is lost. */
+async function withPayments<T>(ctx: Context, act: () => Promise<T> | T): Promise<T> {
+  const { release } = await lockFile(ctx, `${ctx.store.paymentsFile(ctx.profileName)}.lock`, LOCK_STALE_MS + 15_000, 'PAYMENTS_BUSY', 'Another breakrocks process is paying with this profile: try again in a moment');
+  try { return await act(); } finally { release(); }
+}
 
 /** What the profile signed today (UTC), in atomic units: every payment signed, those the platform refused apart. */
 export function spentToday(ctx: Context): bigint {
@@ -118,6 +127,7 @@ export const x402Payer: Payer = async ({ key, required, accept, maxAtomic }) => 
 function headerJson(headers: Headers, name: string): Record<string, unknown> | undefined {
   const value = headers.get(name);
   if (!value) return undefined;
+  // best-effort: a header that is no JSON; without requirements PAYMENT_REQUIREMENTS_INVALID follows.
   try { return JSON.parse(Buffer.from(value, 'base64').toString('utf8')); } catch { return undefined; }
 }
 
@@ -151,26 +161,40 @@ export async function signPayment(ctx: Context, required: PaymentRequired, optio
   const maxAtomic = usdToAtomic(maxUsd);
   if (atomic > maxAtomic) throw cliRefusal('PAYMENT_CAP_EXCEEDED', `${usd} USDC is due, beyond the cap of the command (${maxUsd} US dollars): pass --max-usd`, { due: usd, maxUsd });
   const perDay = profile.wallet?.maxUsdPerDay ?? DEFAULT_MAX_USD_PER_DAY;
-  const spent = spentToday(ctx);
-  if (spent + atomic > usdToAtomic(perDay)) {
+  const checkDay = () => {
+    const spent = spentToday(ctx);
+    if (spent + atomic <= usdToAtomic(perDay)) return;
     throw cliRefusal('PAYMENT_DAILY_CAP_EXCEEDED', `${usd} USDC is due; ${formatUsdc(spent)} already signed today, the cap of the profile is ${perDay} US dollars a day (wallet set --max-usd-per-day)`, { due: usd, spentToday: formatUsdc(spent), maxUsdPerDay: perDay });
-  }
+  };
+  checkDay();
   const key = walletKey(ctx, profile);
   if (!options.confirmed) await ctx.confirm(`Pay ${usd} USDC on ${network.name} to ${accept.payTo} for ${options.what}?`, { due: usd, network: network.id });
-  const headers = await (ctx.io.payer ?? x402Payer)({ key, required, accept, maxAtomic });
-  const record: PaymentRecord = { at: new Date(ctx.now()).toISOString(), usd, atomic: atomic.toString(), network: network.id, payTo: accept.payTo, what: options.what, status: 'signed' };
-  writeLedger(ctx, [...readLedger(ctx), record]);
-  return { headers, record, usd, network, accept };
+  // The cap checked again, the payment signed and written under the lock: another process may have paid meanwhile.
+  return withPayments(ctx, async () => {
+    checkDay();
+    const headers = await (ctx.io.payer ?? x402Payer)({ key, required, accept, maxAtomic });
+    const record: PaymentRecord = { at: new Date(ctx.now()).toISOString(), usd, atomic: atomic.toString(), network: network.id, payTo: accept.payTo, what: options.what, status: 'signed' };
+    writeLedger(ctx, [...readLedger(ctx), record]);
+    return { headers, record, usd, network, accept };
+  });
 }
 
-/** The ledger told how a signed payment ended, and the payment made (from PAYMENT-RESPONSE). */
-function settled(ctx: Context, signed: Signed, ok: boolean, settlement: Record<string, unknown> | undefined): Payment {
+/**
+ * The ledger told how a signed payment ended ([ok] undefined: the platform could not answer, it may be made and stays
+ * counted as signed), and the payment made (from PAYMENT-RESPONSE).
+ */
+async function settled(ctx: Context, signed: Signed, ok: boolean | undefined, settlement: Record<string, unknown> | undefined): Promise<Payment> {
   const s = settlement as { success?: boolean; transaction?: string; payer?: string } | undefined;
-  const ledger = readLedger(ctx);
-  const mine = ledger.findLast((r) => r.at === signed.record.at && r.what === signed.record.what);
-  if (mine) { mine.status = ok ? 'settled' : 'refused'; if (s?.transaction) mine.transaction = s.transaction; writeLedger(ctx, ledger); }
+  await withPayments(ctx, () => {
+    const ledger = readLedger(ctx);
+    const mine = ledger.findLast((r) => r.at === signed.record.at && r.what === signed.record.what);
+    if (!mine) return;
+    if (ok !== undefined) mine.status = ok ? 'settled' : 'refused';
+    if (s?.transaction) mine.transaction = s.transaction;
+    writeLedger(ctx, ledger);
+  });
   return {
-    usd: signed.usd, network: signed.network.id, networkName: signed.network.name, payTo: signed.accept.payTo, success: s?.success ?? ok,
+    usd: signed.usd, network: signed.network.id, networkName: signed.network.name, payTo: signed.accept.payTo, success: s?.success ?? ok === true,
     ...(s?.transaction ? { transaction: s.transaction, explorer: `${signed.network.explorer}${s.transaction}` } : {}),
     ...(s?.payer ? { payer: s.payer } : {}),
   };
@@ -189,7 +213,7 @@ export async function paidRequest(ctx: Context, send: (headers: Record<string, s
   ctx.progress(`Paying ${signed.usd} USDC on ${signed.network.name}…`);
   const answer = await send(signed.headers);
   const ok = answer.status >= 200 && answer.status < 300;
-  const payment = settled(ctx, signed, ok, headerJson(answer.headers, 'payment-response'));
+  const payment = await settled(ctx, signed, answer.status >= 500 ? undefined : ok, headerJson(answer.headers, 'payment-response'));
   if (!ok) throw options.refusal(answer);
   return { answer, payment };
 }

@@ -37,12 +37,21 @@
     }
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $target = Join-Path $dir 'breakrocks.exe'
+    # Run beside its place before it takes it: an executable that does not start here never replaces one that works.
+    $fresh = Join-Path $dir "breakrocks.new-$PID.exe"
+    Move-Item -Force -Path $file -Destination $fresh
+    $installed = $null
+    $why = 'it does not answer its version'
+    try { $installed = & $fresh --version } catch { $why = $_.Exception.Message }
+    if (-not $installed) {
+      Remove-Item -Force $fresh
+      throw "breakrocks install: $asset does not run on this system ($why): nothing was installed"
+    }
     # A running executable cannot be overwritten, but it can be renamed.
     if (Test-Path $target) { Move-Item -Force -Path $target -Destination "$target.old" }
-    Move-Item -Force -Path $file -Destination $target
+    Move-Item -Force -Path $fresh -Destination $target
+    # best-effort: the former executable may still be running; the next install removes it.
     Remove-Item -Force -ErrorAction SilentlyContinue "$target.old"
-    $installed = $version
-    try { $answer = & $target --version 2>$null; if ($answer) { $installed = $answer } } catch { }
     Write-Host "Installed breakrocks $installed in $target"
 
     $userPath = [System.Environment]::GetEnvironmentVariable('Path', 'User')
@@ -61,6 +70,7 @@
     Write-Host 'Completion of PowerShell: breakrocks completion --install'
     Write-Host 'Then: breakrocks login (a human), breakrocks help'
   } finally {
+    # best-effort: a temporary folder the system also cleans.
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $tmp
   }
 }

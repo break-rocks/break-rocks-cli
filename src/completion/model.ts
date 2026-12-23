@@ -103,6 +103,7 @@ export function dynamicValues(env: NodeJS.ProcessEnv): DynamicValues {
         case 'layout': return published(store, profileOf(words, env, store), 'layouts');
         default: return [];
       }
+    // best-effort: a completion never writes into the line being typed; the command itself tells what fails.
     } catch { return []; }
   };
 }
@@ -139,5 +140,5 @@ export function rememberUse(ctx: Context, command: AnyCommand, input: Record<str
     if (publishing && ref) updatePublished(ctx.store, ctx.profileName, publishing, { add: ref });
     const deleting = DELETING[command.name];
     if (deleting && typeof input[deleting[1]] === 'string') updatePublished(ctx.store, ctx.profileName, deleting[0], { remove: input[deleting[1]] as string });
-  } catch { /* the completion is a convenience: a history that cannot be written is left alone */ }
+  } catch { /* best-effort: the history is a convenience of the completion; the next command writes it again */ }
 }

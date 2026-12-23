@@ -58,6 +58,7 @@ export type LoopbackServer = { port: number; redirectUri: string; result: Promis
 export async function loopbackServer(options: { state: string; timeoutMs: number; port?: number }): Promise<LoopbackServer> {
   let resolveCode!: (c: Callback) => void, rejectCode!: (e: Error) => void;
   const result = new Promise<Callback>((resolve, reject) => { resolveCode = resolve; rejectCode = reject; });
+  // best-effort: seen by whoever awaits [result]; here only so that a refusal before that is not an unhandled one.
   result.catch(() => undefined);
   let done = false;
   const answer = (res: ServerResponse, status: number, title: string, text: string) => {

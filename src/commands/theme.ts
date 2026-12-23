@@ -163,7 +163,7 @@ export const themeUnpack: Command<{ archive: string; out?: string; force?: boole
       written.push({ path: target, bytes: data.length });
     }
     let document: string | undefined;
-    try { document = plan.find((p) => p.entry.path === documentOf(entries.map((e) => e.path)))?.target; } catch { /* no theme document: told by its absence */ }
+    try { document = plan.find((p) => p.entry.path === documentOf(entries.map((e) => e.path)))?.target; } catch { /* best-effort: no theme document, told by its absence (document) */ }
     return { out: folder, entries: written, ...(document ? { document } : {}) };
   },
   text: (r) => [r.out, ...r.entries.map((e) => `  ${e.path}  ${e.bytes} bytes`), ...(r.document ? [`theme document: ${r.document}`] : ['no theme document (theme.json)'])].join('\n'),

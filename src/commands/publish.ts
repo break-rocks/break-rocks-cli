@@ -52,6 +52,7 @@ export function parseSource(raw: string): PostSourceInput {
   const url = (at < 0 ? value : value.slice(0, at)).trim();
   const title = at < 0 ? '' : value.slice(at + 1).trim();
   let ok = false;
+  // best-effort: not an address, refused just below (POST_SOURCE_INVALID).
   try { ok = new URL(url).protocol === 'https:'; } catch { ok = false; }
   if (!ok) throw usageError('POST_SOURCE_INVALID', `A post source is an https link: ${url || raw}`);
   if ([...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(title)].length > MAX_SOURCE_TITLE) throw usageError('POST_SOURCE_TITLE_TOO_LONG', `The title of a post source has at most ${MAX_SOURCE_TITLE} characters`);

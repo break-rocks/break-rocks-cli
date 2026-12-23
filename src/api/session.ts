@@ -6,7 +6,7 @@
 // The refresh token rotates at each renewal and a token presented twice ends the session (server: refresh reuse): so the
 // renewal is single-flight, within the process (one promise per profile) and across processes (a lock file created
 // exclusively; whoever waited reads the renewed tokens instead of renewing again).
-import { closeSync, existsSync, mkdirSync, openSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import type { Context } from '../context.js';
@@ -14,6 +14,7 @@ import { configDir, readJson, writePrivate, type Environment } from '../config.j
 import { systemKeychain } from '../keychain.js';
 import { CELL_REFUSAL_SENTENCE, CliError, EXIT, networkError, platformRefusal, usageError } from '../errors.js';
 import { newId, redateIds, serverClockEpoch } from '../ids.js';
+import { lockFile } from '../lock.js';
 import { currentSessionMeta } from '../former-names.js';
 import { MOVING_MS, callCell, knownHost, physicalCell, targetsOf, virtualCellOf, type CellRoute, type PhysicalCell } from './cells.js';
 import { expectAuthOk, graphqlData, isTokenRefused, apiPost } from './http.js';
@@ -21,11 +22,8 @@ import { expectAuthOk, graphqlData, isTokenRefused, apiPost } from './http.js';
 export const CLIENT_ID = 'cli';
 /** An access token is renewed when it ends within this. */
 export const RENEW_BEFORE_MS = 60_000;
-/** A lock older than this was left by a process that died. */
-export const LOCK_STALE_MS = 30_000;
 /** Longer than a renewal sent again while its account changes host (src/api/cells.ts). */
 const LOCK_WAIT_MS = MOVING_MS + 15_000;
-const LOCK_STEP_MS = 100;
 
 export type SessionKind = 'untrusted' | 'device' | 'cli' | 'trusted' | string;
 
@@ -56,7 +54,6 @@ export type ApiSession = Omit<ApiMeta, 'secrets'> & ApiSecrets;
 
 /** The session file of [profile], one saved under the former names moved to it first (src/former-names.ts). */
 const metaFile = (ctx: Context, profile = ctx.profileName) => currentSessionMeta(ctx, join(ctx.store.dir, 'sessions', `${profile}.session.json`), keychainAccount(ctx, profile), () => keychainOf(ctx));
-const lockFile = (ctx: Context) => join(ctx.store.dir, 'sessions', `${ctx.profileName}.session.lock`);
 /**
  * The keychain entry of the profile's tokens: `session:<profile>` for the default configuration folder, followed by a hash
  * of the folder for any other (BREAKROCKS_CONFIG_DIR, BREAKROCKS_CLI_DIR: personas side by side never share an entry).
@@ -74,6 +71,7 @@ export function readApiSession(ctx: Context): ApiSession | undefined {
   let secrets: ApiSecrets | undefined = meta.secrets;
   if (meta.storage === 'keychain') {
     const raw = keychainOf(ctx).get(keychainAccount(ctx));
+    // best-effort: secrets that cannot be read are no session; SIGN_IN_REQUIRED follows.
     try { secrets = raw ? JSON.parse(raw) as ApiSecrets : undefined; } catch { secrets = undefined; }
   }
   if (!secrets?.access) return undefined;
@@ -124,24 +122,8 @@ export const servedBy = (ctx: Context, session: ApiSession): PhysicalCell => { c
 /** The renewals in flight in this process, by profile (single-flight). */
 const RENEWING = new Map<string, Promise<ApiSession>>();
 
-/** Takes the cross-process lock of the profile's renewal; answers its release and what keeps it from looking stale. Waits for another holder (≤ LOCK_WAIT_MS). */
-async function lock(ctx: Context): Promise<{ release: () => void; touch: () => void }> {
-  const file = lockFile(ctx);
-  mkdirSync(join(ctx.store.dir, 'sessions'), { recursive: true, mode: 0o700 });
-  for (let waited = 0; ; waited += LOCK_STEP_MS) {
-    try {
-      closeSync(openSync(file, 'wx', 0o600));
-      return { release: () => rmSync(file, { force: true }), touch: () => { const t = new Date(); utimesSync(file, t, t); } };
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-      let age = 0;
-      try { age = Date.now() - statSync(file).mtimeMs; } catch { continue; }
-      if (age > LOCK_STALE_MS) { rmSync(file, { force: true }); continue; }
-      if (waited >= LOCK_WAIT_MS) throw networkError('SESSION_BUSY', 'Another breakrocks process is renewing the session: try again in a moment');
-      await ctx.io.sleep(LOCK_STEP_MS);
-    }
-  }
-}
+/** Takes the cross-process lock of the profile's renewal (src/lock.ts). */
+const lock = (ctx: Context) => lockFile(ctx, join(ctx.store.dir, 'sessions', `${ctx.profileName}.session.lock`), LOCK_WAIT_MS, 'SESSION_BUSY', 'Another breakrocks process is renewing the session: try again in a moment');
 
 /** Renews [current] once for every caller of this process and every process of this profile. */
 export function renewApiSession(ctx: Context, current: ApiSession): Promise<ApiSession> {
@@ -203,6 +185,7 @@ export async function ensureApiSession(ctx: Context, options: { renew?: boolean 
 export function apiActorOf(session: ApiSession): { actor: 'human' | 'delegated-agent' | 'operator'; agentId?: string } {
   if (session.method !== 'agent') return { actor: 'human' };
   let act: string | undefined;
+  // best-effort: a token without readable claims; the API judges who acts.
   try { act = (JSON.parse(Buffer.from(session.access.split('.')[1] ?? '', 'base64url').toString('utf8')) as { act?: { sub?: string } }).act?.sub; } catch { act = undefined; }
   return act ? { actor: 'delegated-agent', agentId: act } : { actor: 'operator' };
 }
@@ -214,17 +197,45 @@ export function apiActorOf(session: ApiSession): { actor: 'human' | 'delegated-a
  */
 export async function callApi<T>(ctx: Context, query: string, variables: Record<string, unknown> = {}, options: { partial?: boolean; redate?: string } = {}): Promise<T> {
   const epoch = serverClockEpoch();
-  try { return await callApiOnce<T>(ctx, query, variables, options); } catch (error) {
+  const send = (values: Record<string, unknown>) => untilDone(ctx, query, values, () => callApiOnce<T>(ctx, query, values, options));
+  try { return await send(variables); } catch (error) {
     if (!(error instanceof CliError)) throw error;
     // Refused CLOCK_SKEW with an offset of the server's clock learnt meanwhile (its answer's Date): sent once more, the ids
     // made now dated again on the server's clock (the ids given are kept). Never a second time.
     if (error.code === 'CLOCK_SKEW' && serverClockEpoch() !== epoch) {
       const redated = redateIds(variables, ctx);
-      if (JSON.stringify(redated) !== JSON.stringify(variables)) return callApiOnce<T>(ctx, query, redated, options);
+      if (JSON.stringify(redated) !== JSON.stringify(variables)) return send(redated);
     }
     if (!options.redate || error.code !== 'MESSAGE_ID_INVALID') throw error;
     ctx.progress('The identifier of the message is too old for the platform: sending it again with a new one');
-    return callApiOnce<T>(ctx, query, { ...variables, [options.redate]: newId(ctx) }, options);
+    return send({ ...variables, [options.redate]: newId(ctx) });
+  }
+}
+
+/** The waits before a request still being applied is sent again (contracts/api/README.md § Request ids): 2 minutes in all. */
+export const IN_PROGRESS_WAITS_S = [2, 4, 8, 16, 30, 30, 30];
+
+/**
+ * Sends a request again, the same ids in it, while the platform answers that another one is applying it (CONFLICT with
+ * `requestInProgress`): nothing is lost nor done twice. Beyond 2 minutes the act is not confirmed yet (exit 3, as no answer:
+ * a key kept is sent again by the next run), its id told. A command that takes no request id (its document names the
+ * variable otherwise) cannot send it again: the person is told to look first, since another run is another act.
+ */
+async function untilDone<T>(ctx: Context, query: string, variables: Record<string, unknown>, send: () => Promise<T>): Promise<T> {
+  const waits = [...IN_PROGRESS_WAITS_S];
+  for (;;) {
+    try { return await send(); } catch (error) {
+      if (!(error instanceof CliError) || error.code !== 'CONFLICT' || (error.details.errorInfo as { requestInProgress?: unknown } | undefined)?.requestInProgress !== true) throw error;
+      const wait = waits.shift();
+      if (wait === undefined) {
+        const name = /\brequestId:\s*\$(\w+)/.exec(query)?.[1] ?? 'requestId';
+        const requestId = typeof variables[name] === 'string' ? variables[name] : undefined;
+        const next = !requestId ? 'Nothing is lost: send it again later' : name === 'requestId' ? `Nothing is lost: send it again later with the same request id (${requestId})` : `Check whether it was done before running the command again, which would be another act (request id ${requestId})`;
+        throw networkError('CONFLICT', `Not confirmed yet: the platform is still working on this request. ${next}`, { errorInfo: { requestInProgress: true }, ...(requestId ? { requestId } : {}) }, 'platform');
+      }
+      ctx.progress(`The platform is still working on this request: asking again in ${wait} s`);
+      await ctx.io.sleep(wait * 1000);
+    }
   }
 }
 

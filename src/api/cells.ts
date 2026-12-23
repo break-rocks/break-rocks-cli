@@ -196,6 +196,7 @@ function cellRefusalOf(answer: CellAnswer): CellRefusal | undefined {
   const nested = j.error && typeof j.error === 'object' ? j.error as Fields : undefined;
   const names = [e?.reason, e?.code, nested?.reason, nested?.code, j.error, j.error_description, j.reason, j.code];
   let info = e?.errorInfo ?? nested?.errorInfo ?? j.errorInfo;
+  // best-effort: an errorInfo that is no JSON names no cell; the refusal itself is told.
   if (typeof info === 'string') { try { info = JSON.parse(info); } catch { info = undefined; } }
   const facts = (info && typeof info === 'object' ? info : {}) as Record<string, unknown>;
   const named = physicalCell(facts.cell);

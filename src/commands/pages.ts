@@ -125,7 +125,7 @@ export const pagePublish: Command<FileInput, Page> = {
         return used.page;
       } finally {
         // The draft has done its work (published, or refused): never left behind in the studio.
-        await callApi(ctx, 'mutation($id: ID!) { deleteStudioDraft(draftId: $id) }', { id: draft.id }).catch(() => undefined);
+        await callApi(ctx, 'mutation($id: ID!) { deleteStudioDraft(draftId: $id) }', { id: draft.id }).catch((e: unknown) => ctx.notice(`NOT DELETED: the studio draft ${draft.id} used for this page (${(e as { code?: string }).code ?? 'error'}): breakrocks drafts delete ${draft.id}`));
       }
     } catch (error) { throw explainPageRefusal(error); }
   },

@@ -4,13 +4,14 @@
 // balance, a gem sent on a live video (its price read from the current gem ladder, never typed: the platform refuses a price
 // it did not show, GEM_PRICE_INVALID), a large gem paid in one payment, a gem top-up (a payment page of the provider, never
 // paid from the CLI), the gem statement of a month, the gems sent, and the gem spending limit. Receiving gems (earnings,
-// payouts, the recipient agreement) comes with the receiving lot. Every amount is an integer in the minor unit of its
+// payouts, the recipient agreement) comes with the receiving lot. The unused gem balance topped up on the web is refunded
+// to its cards (contracts/payments.md § Gems), group after group. Every amount is an integer in the minor unit of its
 // currency (1000 EUR = 10.00 EUR). Written against the schema the server serves (`served`, SERVED), sent as they are.
 import { apiCommand } from '../api/command.js';
-import { SERVED } from '../api/graphql.js';
+import { SERVED, type Contract } from '../api/graphql.js';
 import type { Context } from '../context.js';
-import { usageError } from '../errors.js';
-import { IDEMPOTENCY_KEY_HELP, IDEMPOTENCY_KEY_PATTERN, withIdempotencyKey } from '../idempotency.js';
+import { CliError, EXIT, usageError } from '../errors.js';
+import { IDEMPOTENCY_KEY_HELP, IDEMPOTENCY_KEY_PATTERN, unfinishedOf, withIdempotencyKey } from '../idempotency.js';
 import type { Command } from '../registry.js';
 import { bool, int, object, str } from '../schema.js';
 import { callApi } from '../api/session.js';
@@ -127,7 +128,7 @@ const sendProperties = {
 
 export const gemsSend: Command<SendInput, unknown> = {
   name: 'gems send', summary: 'Send a gem on a live video, from my gem balance',
-  description: 'sendGem: the price of the gem read from the gem offer of the account (gemOffer), in the currency of its gem balance, then the gem sent from the gem balance once confirmed (every gem is a payment: --yes). A large gem (above confirmAbove, 50 in euros) may be paid in one payment instead (--one-payment: startGemPayment, a payment page opened in a browser). Refusals: GEMS_NOT_OPEN, GEMS_HUMANS_ONLY, GEM_TO_SELF, GEMS_NOT_ACCEPTED, GEMS_UNAVAILABLE, GEMS_PAUSED, GEM_PRICE_INVALID, GEM_MESSAGE_INVALID, GEM_SPENDING_LIMIT, GEM_BALANCE_TOO_LOW (top up and send: gems topup), LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT, GEMS_CAPACITY. A run again after no answer (a network failure) pays once: the same command within 24 hours sends the same idempotency key (told on stderr; --idempotency-key gives one).',
+  description: 'sendGem: the price of the gem read from the gem offer of the account (gemOffer), in the currency of its gem balance, then the gem sent from the gem balance once confirmed (every gem is a payment: --yes). A large gem (above confirmAbove, 50 in euros) may be paid in one payment instead (--one-payment: startGemPayment, a payment page opened in a browser). Refusals: GEMS_NOT_OPEN, GEMS_HUMANS_ONLY, GEM_TO_SELF, GEMS_NOT_ACCEPTED, GEMS_UNAVAILABLE, GEMS_PAUSED, GEM_PRICE_INVALID, GEM_MESSAGE_INVALID, GEM_SPENDING_LIMIT, GEM_BALANCE_TOO_LOW (top up and send: gems topup), LIVE_NOT_FOUND, LIVE_ENDED, LIVE_CUT, GEMS_CAPACITY. A run again after no answer (a network failure, an outage of the platform) pays once: the same command within 24 hours sends the same idempotency key (told on stderr; --idempotency-key gives one).',
   api: 'sendGem', interactive: true,
   examples: ['breakrocks gems send 01a166cb-bfff-7237-81a6-fb564222fe97 amber --message "Great show" --yes', 'breakrocks gems send 01a166cb-bfff-7237-81a6-fb564222fe97 diamond --one-payment --yes', 'breakrocks gems send 01a166cb-bfff-7237-81a6-fb564222fe97 pebble --dry-run'],
   input: object({
@@ -169,7 +170,7 @@ type TopUpInput = { credit: number; postId?: string; kind?: string; message?: st
 
 export const gemsTopup: Command<TopUpInput, unknown> = {
   name: 'gems topup', summary: 'Top up my gem balance on the web, and send a gem once paid',
-  description: 'startGemPayment: a gem top-up of the currency of the gem balance (5, 10, 20, 50 or 100 in euros: breakrocks gems offer), in the minor unit (1000 = 10.00); the address of the payment page, paid in a browser, never from the CLI; the gem balance grows once the payment provider confirms. With --post-id and --kind, the gem is sent once it is paid (top up and send). The stores\' top-ups are the apps\'. Refusals: GEMS_NOT_OPEN, PROVIDER_NOT_AVAILABLE, GEM_TOP_UP_INVALID, and those of gems send for a gem. A run again after no answer (a network failure) pays once: the same command within 24 hours sends the same idempotency key (told on stderr; --idempotency-key gives one).',
+  description: 'startGemPayment: a gem top-up of the currency of the gem balance (5, 10, 20, 50 or 100 in euros: breakrocks gems offer), in the minor unit (1000 = 10.00); the address of the payment page, paid in a browser, never from the CLI; the gem balance grows once the payment provider confirms. With --post-id and --kind, the gem is sent once it is paid (top up and send). The stores\' top-ups are the apps\'. Refusals: GEMS_NOT_OPEN, PROVIDER_NOT_AVAILABLE, GEM_TOP_UP_INVALID, and those of gems send for a gem. A run again after no answer (a network failure, an outage of the platform) pays once: the same command within 24 hours sends the same idempotency key (told on stderr; --idempotency-key gives one).',
   api: 'startGemPayment', interactive: true,
   examples: ['breakrocks gems topup 1000 --yes', 'breakrocks gems topup 2000 --post-id 01a166cb-bfff-7237-81a6-fb564222fe97 --kind amber --yes'],
   input: object({
@@ -240,7 +241,7 @@ export const gemsStatement = apiCommand({
 type LimitInput = { amount?: string; dryRun?: boolean; idempotencyKey?: string };
 export const gemsLimit: Command<LimitInput, unknown> = {
   name: 'gems limit', summary: 'Read or set my monthly gem spending limit',
-  description: 'Without an amount: the gem spending limit (myGemBalance). With one (in the minor unit of the currency of the gem balance, 5000 = 50.00) or "none": setGemSpendingLimit; a lower limit applies at once, a higher one or none 24 hours later (spendingLimitNext). GEM_SPENDING_LIMIT_INVALID: 0 or less, or above the most of the currency. A run again after no answer (a network failure) pays once: the same command within 24 hours sends the same idempotency key (told on stderr; --idempotency-key gives one).',
+  description: 'Without an amount: the gem spending limit (myGemBalance). With one (in the minor unit of the currency of the gem balance, 5000 = 50.00) or "none": setGemSpendingLimit; a lower limit applies at once, a higher one or none 24 hours later (spendingLimitNext). GEM_SPENDING_LIMIT_INVALID: 0 or less, or above the most of the currency. A run again after no answer (a network failure, an outage of the platform) pays once: the same command within 24 hours sends the same idempotency key (told on stderr; --idempotency-key gives one).',
   api: 'setGemSpendingLimit',
   examples: ['breakrocks gems limit', 'breakrocks gems limit 5000', 'breakrocks gems limit none'],
   input: object({ amount: str('The limit a month, in the minor unit of the currency (5000 = 50.00), or "none"'), dryRun: bool('Tell what would be sent, without sending anything'), idempotencyKey: str(IDEMPOTENCY_KEY_HELP, { pattern: IDEMPOTENCY_KEY_PATTERN }) }),
@@ -258,4 +259,107 @@ export const gemsLimit: Command<LimitInput, unknown> = {
   text: (r) => { const x = r as Record<string, unknown> | null; return x?.dryRun ? [`${String(x.operation)} (dry run: nothing sent)`, JSON.stringify(x.variables)].join('\n') : balanceText(x); },
 };
 
-export const gemsCommands = [gemsOffer, gemsBalance, gemsSend, gemsTopup, gemsSent, gemsStatement, gemsLimit];
+type Refund = { refunded: number; pending: number; leftInStores?: number; balance?: Balance | null; asOf?: string | null; leftToRefund?: number | null };
+type RefundTotal = Refund & { calls: number };
+
+/** The document of refundGemBalance on [contract]: `asOf` and `leftToRefund` are named only once the schema served has them (a request naming an unknown field is refused whole). */
+export function refundDocument(contract: Contract): { byGroups: boolean; document: string } {
+  const byGroups = 'asOf' in contract.operation('mutation', 'refundGemBalance').args && 'leftToRefund' in contract.fieldsOf('GemRefund');
+  const fields = `refunded pending leftInStores balance ${BALANCE}`;
+  return { byGroups, document: byGroups
+    ? `mutation($asOf: AWSDateTime, $requestId: ID!) { refundGemBalance(asOf: $asOf, requestId: $requestId) { ${fields} asOf leftToRefund } }`
+    : `mutation($requestId: ID!) { refundGemBalance(requestId: $requestId) { ${fields} } }` };
+}
+
+/**
+ * The refund, group after group: [first] asks without a date, the platform fixes it and answers it (`asOf`); while something
+ * is left of what was topped up until then, [next] asks again with that same date, so nothing topped up since is taken. Ends
+ * when nothing is left or it no longer goes down. [before]: what an unfinished run refunded, [first] being then the request it
+ * had no answer to. A failure half way tells what is refunded already, and whether the last request is confirmed.
+ */
+export async function refundByGroups(first: () => Promise<Refund>, next: (asOf: string, so: RefundTotal) => Promise<Refund>, before?: RefundTotal): Promise<RefundTotal> {
+  let total = before;
+  let ask = first;
+  for (;;) {
+    const leftBefore = total?.leftToRefund;
+    let answer: Refund;
+    try { answer = await ask(); } catch (error) {
+      if (!total || !(error instanceof CliError)) throw error;
+      // Nothing left up to that date (another device of the person asked too): the end, not a refusal.
+      if (error.code === 'GEM_NOTHING_TO_REFUND') return { ...total, leftToRefund: 0 };
+      const rest = error.exit === EXIT.NETWORK
+        ? 'the last request is NOT CONFIRMED and may have refunded more: run gems refund again within 24 hours, it goes on with that same request'
+        : 'what is left stays in the gem balance: run gems refund again';
+      throw new CliError(error.code, `${error.message}. Already refunded: ${gemMoney(total.refunded, total.balance?.currency)}; ${rest}`, error.exit, { ...error.details, refunded: total.refunded, pending: total.pending }, error.source);
+    }
+    total = total ? { ...total, ...answer, refunded: total.refunded + answer.refunded, pending: total.pending + answer.pending, calls: total.calls + 1 } : { ...answer, calls: 1 };
+    const { asOf, leftToRefund } = answer;
+    if (!asOf || !leftToRefund || (typeof leftBefore === 'number' && leftToRefund >= leftBefore)) return total;
+    const so = total;
+    ask = () => next(asOf, so);
+  }
+}
+
+/** The waits before a later group without an answer is sent again, the same request. */
+const GROUP_WAITS_S = [2, 4, 8];
+const REFUND_GROUP = 'gems refund, next group';
+type Unfinished = Pick<RefundTotal, 'refunded' | 'pending' | 'calls' | 'leftToRefund'> & { asOf: string };
+
+/**
+ * A later group of the refund asked at [asOf]: sent again, the same request, after 2, 4 and 8 seconds without an answer.
+ * Its key, its date and what is refunded [so] far are kept until it is answered, so that the next run goes on with it.
+ */
+function refundGroup(ctx: Context, ask: (variables: Record<string, unknown>) => Promise<Refund>, asOf: string, so: Omit<Unfinished, 'asOf'>): Promise<Refund> {
+  const kept: Unfinished = { asOf, refunded: so.refunded, pending: so.pending, calls: so.calls, leftToRefund: so.leftToRefund };
+  return withIdempotencyKey(ctx, REFUND_GROUP, { asOf }, undefined, async (requestId) => {
+    for (const wait of [...GROUP_WAITS_S, undefined]) {
+      try { return await ask({ asOf, requestId }); } catch (error) {
+        // A request still being applied was waited for already (src/api/session.ts), a session is opened by the person.
+        if (wait === undefined || !(error instanceof CliError) || error.exit !== EXIT.NETWORK || ['CONFLICT', 'SESSION_EXPIRED', 'SIGN_IN_REQUIRED'].includes(error.code)) throw error;
+        ctx.progress(`No answer (${error.code}): asking for the same refund again in ${wait} s`);
+        await ctx.io.sleep(wait * 1000);
+      }
+    }
+    throw new Error('unreachable');
+  }, kept);
+}
+
+function refundText(r: RefundTotal): string {
+  const c = r.balance?.currency;
+  const left = r.leftToRefund ?? r.balance?.refundableOnWeb ?? 0;
+  return [
+    `Refunded ${gemMoney(r.refunded, c)} to the cards of the gem top-ups`,
+    ...(r.pending ? [`  ${gemMoney(r.pending, c)} not taken by a card yet: the platform tries again by itself`] : []),
+    ...(r.leftInStores ? [`  ${gemMoney(r.leftInStores, c)} topped up in the stores stays in the gem balance`] : []),
+    ...(left > 0 ? [`  ${gemMoney(left, c)} still to refund: run breakrocks gems refund again`] : []),
+    balanceText(r.balance ?? null),
+  ].join('\n');
+}
+
+/** `gems refund` on [contract]: group after group once it has `asOf` (refundDocument). */
+export const refundCommand = (contract: Contract): Command<{ dryRun?: boolean; idempotencyKey?: string }, unknown> => ({
+  name: 'gems refund', summary: 'Refund my unused gem balance topped up on the web',
+  description: 'refundGemBalance: the part topped up on the web goes back to the cards that paid it, the oldest gem top-ups first; the part topped up in the stores stays. It covers the gem top-ups made until now, never one made since. GEM_NOTHING_TO_REFUND, GEMS_HUMANS_ONLY, PROVIDER_NOT_AVAILABLE. A run again after no answer (a network failure, an outage of the platform) refunds once: the same command within 24 hours sends the same idempotency key (told on stderr; --idempotency-key gives one).',
+  api: 'refundGemBalance', interactive: true,
+  examples: ['breakrocks gems refund --yes', 'breakrocks gems refund --dry-run'],
+  input: object({ dryRun: bool('Tell what would be refunded, without refunding anything'), idempotencyKey: str(IDEMPOTENCY_KEY_HELP, { pattern: IDEMPOTENCY_KEY_PATTERN }) }),
+  output: { description: 'What was refunded (refunded, pending: not taken by a card yet, leftInStores), the gem balance, the number of requests made' },
+  run: async (ctx, i) => {
+    const { myGemBalance: balance } = await callApi<{ myGemBalance: Balance | null }>(ctx, `{ myGemBalance ${BALANCE} }`);
+    if (i.dryRun) return { dryRun: true, operation: 'refundGemBalance', refundableOnWeb: balance?.refundableOnWeb ?? 0, currency: balance?.currency ?? null };
+    const { document, byGroups } = refundDocument(contract);
+    const ask = async (variables: Record<string, unknown>) => (await callApi<{ refundGemBalance: Refund }>(ctx, document, variables)).refundGemBalance;
+    const next = (asOf: string, so: RefundTotal) => refundGroup(ctx, ask, asOf, so);
+    const unfinished = byGroups && !i.idempotencyKey ? unfinishedOf(ctx, REFUND_GROUP) as Unfinished | undefined : undefined;
+    if (unfinished) {
+      await ctx.confirm(`Go on with the refund of your gem balance asked on ${unfinished.asOf} (${gemMoney(unfinished.refunded, balance?.currency)} refunded, its last request not confirmed)? Nothing topped up since is refunded.`, { ...unfinished, currency: balance?.currency ?? null });
+      return refundByGroups(() => refundGroup(ctx, ask, unfinished.asOf, unfinished), next, { ...unfinished, balance });
+    }
+    await ctx.confirm(`Refund ${gemMoney(balance?.refundableOnWeb ?? 0, balance?.currency)} of your gem balance to the cards that paid it?`, { refundableOnWeb: balance?.refundableOnWeb ?? 0, currency: balance?.currency ?? null });
+    return refundByGroups(() => withIdempotencyKey(ctx, 'gems refund', {}, i.idempotencyKey, (requestId) => ask({ requestId })), next);
+  },
+  text: (r) => { const x = r as RefundTotal & { dryRun?: boolean; refundableOnWeb?: number; currency?: string | null }; return x.dryRun ? `refundGemBalance (dry run: nothing sent)\nrefundable: ${gemMoney(x.refundableOnWeb, x.currency)}` : refundText(x); },
+});
+export const gemsRefund = refundCommand(SERVED);
+
+export const gemsCommands = [gemsOffer, gemsBalance, gemsSend, gemsTopup, gemsSent, gemsStatement, gemsLimit, gemsRefund];

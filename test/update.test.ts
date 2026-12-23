@@ -2,12 +2,15 @@
 // downloaded and checked, the executable replaced in place; installed by npm, the way to update
 // told; --check only tells; a private repository read with GH_TOKEN.
 import { createHash } from 'node:crypto';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { assetName, compareVersions } from '../src/commands/update.js';
 import { VERSION } from '../src/version.js';
-import { harness, last } from './helpers.js';
+import { harness as anyHarness, last } from './helpers.js';
+
+/** Windows runs no script as an executable: its version is told by a fake there, by the file itself elsewhere. */
+const harness: typeof anyHarness = (options) => { const h = anyHarness(options); if (process.platform === 'win32') h.io.versionOf = async () => NEXT; return h; };
 
 const NAME = assetName(process.platform, process.arch)!;
 const NEXT = '99.0.0';
@@ -75,6 +78,17 @@ describe('update', () => {
     expect(await h.run('update', '--json')).toBe(1);
     expect(last(h)).toMatchObject({ error: { code: 'CHECKSUM_MISMATCH', asset: NAME } });
     expect(readFileSync(exe, 'utf8')).toBe('old');
+  });
+  it.each([['does not start', async () => { throw new Error('bad CPU type in executable'); }], ['answers another version', async () => '98.0.0']])('replaces nothing when the executable %s', async (_what, versionOf) => {
+    const h = harness({ fetch: releases().fetch });
+    const exe = join(h.dir, 'breakrocks');
+    writeFileSync(exe, 'old');
+    h.io.executable = { path: exe, kind: 'binary' };
+    h.io.versionOf = versionOf;
+    expect(await h.run('update', '--json')).toBe(1);
+    expect(last(h)).toMatchObject({ error: { code: 'UPDATE_DOES_NOT_RUN', message: expect.stringContaining('nothing was replaced') } });
+    expect(readFileSync(exe, 'utf8')).toBe('old');
+    expect(readdirSync(h.dir).filter((f) => f.includes('.new-'))).toEqual([]);
   });
   it('installed by npm, says how to update instead', async () => {
     const h = harness({ fetch: releases().fetch });

@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ConfigStore, Environment, Profile } from './config.js';
-import { PROFILE_NAME, readJson, writePrivate } from './config.js';
+import { PROFILE_NAME, readKept, writePrivate } from './config.js';
 import type { Context } from './context.js';
 import { cliRefusal, usageError } from './errors.js';
 import { privateKeyFrom } from './keys.js';
@@ -30,7 +30,7 @@ export function checkLocalName(name: string): string {
 const fileOf = (store: ConfigStore, name: string) => join(store.agentDir(name), 'agent.json');
 
 export function readLocalAgent(store: ConfigStore, name: string): LocalAgent | undefined {
-  const agent = readJson<LocalAgent>(fileOf(store, name));
+  const agent = readKept<LocalAgent>(fileOf(store, name));
   return agent && agent.agentId ? { ...agent, name } : undefined;
 }
 

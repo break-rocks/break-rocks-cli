@@ -11,7 +11,7 @@ import { CELL_REFUSAL_SENTENCE, CliError, EXIT, isCellRefusal, networkError, pla
 import { apiRequest, type HttpAnswer } from '../transport.js';
 import { keyIdOf, IAT_BACKDATE_SECONDS } from './agent.js';
 import { callCell, type CellRoute, type PhysicalCell } from './cells.js';
-import { sha256Hex, API_SITES } from './http.js';
+import { sha256Hex, API_SITES, textOf } from './http.js';
 import { envValue } from '../former-names.js';
 
 /** The life of a proof (the server takes 5 minutes at most). */
@@ -53,12 +53,12 @@ async function post(ctx: Context, url: string, body: Record<string, unknown>, he
     headers: { 'content-type': 'application/json', accept: 'application/json', 'x-amz-content-sha256': sha256Hex(text), ...headers },
   });
   let json: Record<string, unknown> = {};
-  const raw = await res.text();
+  const raw = await textOf(res);
   if (raw) { try { const v = JSON.parse(raw) as unknown; json = v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : { value: v }; } catch { json = { raw: raw.slice(0, 300) }; } }
   return { status: res.status, json, headers: res.headers };
 }
 
-/** The refusal of an operator route: its code and message, the status kept; a 5xx without a code is the network's. */
+/** The refusal of an operator route: its code and message, the status kept; a 5xx is no answer (exit 3), with its code or not. */
 export function operatorsRefusal(answer: HttpAnswer, what: string): CliError {
   const e = answer.json.error as { code?: string; message?: string } | undefined;
   if (!e?.code) {
@@ -70,7 +70,7 @@ export function operatorsRefusal(answer: HttpAnswer, what: string): CliError {
   if (e.code === 'PAYMENT_PENDING') return new CliError(e.code, `${what}: ${e.message ?? e.code}`, EXIT.NETWORK, { status: answer.status }, 'platform');
   if (isCellRefusal(e.code)) return platformRefusal(e.code, CELL_REFUSAL_SENTENCE, { status: answer.status });
   const extra = Object.fromEntries(Object.entries(answer.json).filter(([k]) => k !== 'error'));
-  return platformRefusal(e.code, `${what}: ${e.message && e.message !== e.code ? e.message : e.code}`, { status: answer.status, ...extra });
+  return (answer.status >= 500 ? networkError : platformRefusal)(e.code, `${what}: ${e.message && e.message !== e.code ? e.message : e.code}`, { status: answer.status, ...extra });
 }
 
 /** The answer of a route that must succeed ([ok] statuses), its body. */

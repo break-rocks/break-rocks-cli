@@ -23,6 +23,8 @@ export type Io = {
   openUrl?: (url: string) => Promise<boolean>;
   /** The executable that runs (update: tests give a file; by default the single executable, or the npm package). */
   executable?: { path: string; kind: 'binary' | 'npm' | 'source' };
+  /** The version an executable answers (update: tests give a fake; by default it is run). */
+  versionOf?: (path: string) => Promise<string>;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
   /** The text piped on stdin ("-" as a text or a file); absent in the MCP server, whose stdin is the protocol. */
@@ -75,7 +77,7 @@ export class Context {
     if (flags.backend !== undefined) checkBackend(this, flags.backend, '--backend');
     if (io.env.BREAKROCKS_BACKEND?.trim()) checkBackend(this, io.env.BREAKROCKS_BACKEND, 'BREAKROCKS_BACKEND');
     const dir = configDir(io.env);
-    migrateConfig(io.env, dir);
+    migrateConfig(io.env, dir, process.platform, (why) => this.notice(why));
     this.store = new ConfigStore(dir);
     this.agentName = flags.agent ?? (flags.profile ? undefined : io.env.BREAKROCKS_AGENT?.trim() || undefined);
     this.profileName = this.agentName ? sessionNameOf(this.agentName) : flags.profile ?? io.env.BREAKROCKS_PROFILE ?? this.store.read().current ?? DEFAULT_PROFILE;

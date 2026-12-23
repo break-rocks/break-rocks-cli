@@ -125,6 +125,7 @@ export function defaultColors(universe: string) {
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 function parse(document: unknown): Record<string, unknown> {
+  // best-effort: a document that is no JSON sets no value; theme check tells it.
   try { const d = typeof document === 'string' ? JSON.parse(document) as unknown : document; return isObject(d) ? d : {}; } catch { return {}; }
 }
 const HEX = /^#[0-9a-f]{6}$/i;

@@ -291,6 +291,12 @@ describe('theme prompt', () => {
     expect(nav).toContain('the mark of Experiences');
     expect(nav).toContain('#161B22');
   });
+  it('tells the page opacity of a reader who never chose one: 40 % (specs v177.0.0)', () => {
+    const asked = { field: 'GAMES', mood: 'neon', name: 'faille', universe: '%gaming' };
+    expect(themePrompt(asked).prompt).toContain('(40 % by default, from 40 to 100 %, their setting)');
+    expect(themePrompt({ ...asked, language: 'fr' }).prompt).toContain('(40 % par défaut, de 40 à 100 %, son réglage)');
+    expect(readFileSync(new URL('../docs/theme-prompt-example.fr.md', import.meta.url), 'utf8')).toContain('(40 % par défaut');
+  });
   it('refuses a field, a name, a universe or a typeface that is none', async () => {
     expect(() => fieldOf('cooking')).toThrow(/not a field/);
     const h = harness();

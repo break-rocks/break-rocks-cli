@@ -104,6 +104,7 @@ export type Opened =
 /** The path and query of a pre-filled link (a full URL of break.rocks, or its path), or null when it is not one. */
 export function prefilledPath(given: string): string | null {
   let s = given.trim();
+  // best-effort: not an address, so not a pre-filled link: what the caller tells.
   try { if (/^https?:\/\//i.test(s)) { const u = new URL(s); s = `${u.pathname}${u.search}`; } } catch { return null; }
   return /^\/new\/[^/?#]+/.test(s) ? s : null;
 }

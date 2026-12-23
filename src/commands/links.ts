@@ -27,7 +27,7 @@ export function pathOfUrl(given: string): string {
   try {
     const u = new URL(s);
     if (/(^|\.)break\.rocks$/i.test(u.hostname)) return `${u.pathname}${u.search}${u.hash}`;
-  } catch { /* not a URL */ }
+  } catch { /* best-effort: not a URL, sent as given and told by the refusal of the platform */ }
   return s;
 }
 /** The code of a short link: its 10 letters and digits, or a URL or path ending in /go/<code>. */

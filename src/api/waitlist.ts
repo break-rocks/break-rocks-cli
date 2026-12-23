@@ -35,7 +35,7 @@ type Outcome = { grant: string } | { waiting: Refusal } | { throttledSeconds: nu
 function outcomeOf(answer: ApiAnswer): Outcome {
   const body = answer.json as { data?: { admitRegistration?: { grant?: unknown } | null } | null; errors?: { extensions?: Refusal }[] };
   const e = body.errors?.[0]?.extensions;
-  const reason = e?.reason ?? e?.code;
+  const reason = e?.reason || e?.code;
   if (reason === 'REGISTRATION_WAITING') return { waiting: e! };
   if (reason === 'ADMISSION_TICKET_INVALID') return { ticketInvalid: true };
   if (reason === 'TOO_MANY_REQUESTS' || answer.status === 429) {

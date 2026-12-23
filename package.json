@@ -41,7 +41,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "lint": "eslint . && node scripts/check-public-text.mjs",
+    "lint": "eslint . && node scripts/check-public-text.mjs && node scripts/check-swallowed-failures.mjs",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",

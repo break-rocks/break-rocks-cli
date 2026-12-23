@@ -42,7 +42,8 @@ describe('the commands of the operations of before v83.1.0', () => {
       if (command.mcp !== false) expect(titles.has(`breakrocks ${pathOf(command)}`)).toBe(true);
       for (const example of command.examples.filter((e) => !APART.has(e))) {
         for (const json of [false, true]) {
-          const { h, calls } = scripted();
+          // The choice of interests is made only while it is offered.
+          const { h, calls } = scripted({ myInterestProfile: { chosenFields: [], fieldChoiceOffered: true, consents: [], inferred: [] } });
           const code = await h.run('--yes', ...(json ? ['--json'] : []), ...words(example));
           if (op) {
             expect(code, `${example}${json ? ' --json' : ''}: ${h.all()}`).toBe(0);

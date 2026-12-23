@@ -21,6 +21,7 @@ const REFUSED: string[] = [];
 function checkDocument(url: unknown, init: RequestInit | undefined): void {
   if (!String(url).endsWith('/graphql') || typeof init?.body !== 'string') return;
   let query: unknown;
+  // best-effort: a body that is no JSON holds no document to check.
   try { query = (JSON.parse(init.body) as { query?: unknown }).query; } catch { return; }
   if (typeof query !== 'string') return;
   let errors: string[];
@@ -84,5 +85,5 @@ export function apiSession(io: Io, kind: 'agent' | 'operator' | 'human' = 'agent
   });
 }
 
-/** A refusal written as the former API wrote it (errorType, errorInfo), as the server writes it (extensions.reason). */
-export const apiError = (e: { errorType?: string; message?: string; errorInfo?: unknown; partial?: boolean }) => ({ message: e.message ?? e.errorType ?? '', extensions: { code: 'REFUSED', ...(e.errorType ? { reason: e.errorType } : {}), ...(e.errorInfo !== undefined ? { errorInfo: e.errorInfo } : {}), ...(e.partial ? { partial: true } : {}) } });
+/** A refusal written as the former API wrote it (errorType, errorInfo), as the server writes it (extensions.reason); [kind]: another kind than REFUSED (an outage). */
+export const apiError = (e: { kind?: string; errorType?: string; message?: string; errorInfo?: unknown; partial?: boolean }) => ({ message: e.message ?? e.errorType ?? '', extensions: { code: e.kind ?? 'REFUSED', ...(e.errorType ? { reason: e.errorType } : {}), ...(e.errorInfo !== undefined ? { errorInfo: e.errorInfo } : {}), ...(e.partial ? { partial: true } : {}) } });

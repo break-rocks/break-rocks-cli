@@ -194,7 +194,7 @@ surface, l'opacité des blocs ; le thème ne donne que des couleurs et des image
 
 - \`none\` : aucune image derrière la page (l'emplacement \`page\` n'est pas dessiné) ;
 - \`subtle\` (par défaut) : l'image derrière la page **à toutes les tailles, téléphone compris**, la page
-  posée dessus à l'**opacité de page du lecteur** (64 % par défaut, de 40 à 100 %, son réglage) ;
+  posée dessus à l'**opacité de page du lecteur** (40 % par défaut, de 40 à 100 %, son réglage) ;
 - \`through\` : l'image derrière la page à toutes les tailles, les blocs à l'opacité de bloc de la plateforme.
 
 Avec \`subtle\` comme avec \`through\`, chaque post, chaque texte et chaque contrôle posés sur l'image ont sous
@@ -353,7 +353,7 @@ opacity of the blocks; the theme gives colors and images only.
 
 - \`none\`: no image behind the page (the slot \`page\` is not drawn);
 - \`subtle\` (the default): the image behind the page **at every size, the phone included**, the page over it
-  at the **page opacity of the reader** (64 % by default, from 40 to 100 %, their setting);
+  at the **page opacity of the reader** (40 % by default, from 40 to 100 %, their setting);
 - \`through\`: the image behind the page at every size, the blocks at the block opacity of the platform.
 
 With \`subtle\` as with \`through\`, every post, text and control over the image lies on the **readability

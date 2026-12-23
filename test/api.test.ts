@@ -59,7 +59,7 @@ describe('every command', () => {
     for (const c of commands().filter((x) => operatorOnly(x.name))) {
       current = c.name;
       const input = sampleInput(c);
-      try { await execute(ctx, c, { ...input, ...(c.name === 'operator plan start' ? { open: false } : {}) }); } catch { /* local checks may stop a command */ }
+      try { await execute(ctx, c, { ...input, ...(c.name === 'operator plan start' ? { open: false } : {}) }); } catch { /* best-effort: a local check may stop a command; what is sent is checked below */ }
       ran++;
     }
     // A human: its own whoami, capabilities and logout --everywhere (endAllSessions).

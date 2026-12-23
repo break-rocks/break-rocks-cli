@@ -280,7 +280,8 @@ clips platform | posts clips platform | The platform clips, best first
 clips popular | posts clips popular | The popular clips of the week
 interests show | = | Your interest profile
 interests add | = | Add interests to your profile
-interests fields | = | Choose your fields
+interests suggestions | = | The interests suggested at the start
+interests choose | = | Choose interests at the start of an account
 interests forget | = | Forget interests
 interests tags | = | The tags you engaged with
 interests not-interested | = | What you said you are not interested in

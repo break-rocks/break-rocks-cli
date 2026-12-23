@@ -6,7 +6,7 @@
 import { apiCommand } from '../api/command.js';
 import { selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
-import { usageError } from '../errors.js';
+import { CliError, EXIT, usageError } from '../errors.js';
 import { checkImage, uploadImage, whileProcessing } from '../media.js';
 import type { Command } from '../registry.js';
 import { bool, object, openObject, str } from '../schema.js';
@@ -88,8 +88,8 @@ export const appearanceApply = apiCommand({
 
 const SERVED_THEME = '{ universe name version createdAt updatedAt official collection creator { id handle kind } contrastLevel typography { title } document imageSlots { page { url urlNight widths widthsNight removed } pageHeader { url urlNight widths widthsNight removed } } }';
 const THEME_QUERY = `query($u: String!, $n: String!, $in: String) { theme(universe: $u, name: $n, appliedIn: $in) ${SERVED_THEME} }`;
-/** A read that may be refused or not served (a field of a later contract, a reader without the right): null then. */
-const maybe = async <T>(read: Promise<T>): Promise<T | null> => { try { return await read; } catch { return null; } };
+/** A read that may be refused (a reader without the right): null then. No answer is a failure, never "nothing set". */
+const maybe = async <T>(read: Promise<T>): Promise<T | null> => { try { return await read; } catch (error) { if (error instanceof CliError && error.exit === EXIT.REFUSED) return null; throw error; } };
 
 export const appearanceShow: Command<{ universe: string; signedLinks?: boolean }, ResolvedAppearance> = {
   name: 'appearance show', summary: 'The appearance applied to a universe, as the apps draw it, each value with its origin (set, theme, trial, country, default)',

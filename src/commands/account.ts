@@ -135,9 +135,9 @@ async function inUniverse(ctx: Context, universe: string): Promise<Capabilities[
   try {
     out.residence = (await callApi<{ myStandingIn: { residence: unknown } | null }>(ctx, `query($u: String!) { myStandingIn(universe: $u) { residence ${selection('Residence', 1)} } }`, { u: universe })).myStandingIn?.residence ?? null;
   } catch (error) { out.residence = { error: error instanceof CliError ? error.code : String(error) }; }
-  // Who sees the reader by name among the present residents of the universe discussions (specs v122.0.0): null where the API does not serve it yet.
+  // Who sees the reader by name among the present residents of the universe discussions (specs v122.0.0).
   try {
     out.presenceVisibility = (await callApi<{ myStandingIn: { presenceVisibility: string } | null }>(ctx, 'query($u: String!) { myStandingIn(universe: $u) { presenceVisibility } }', { u: universe })).myStandingIn?.presenceVisibility ?? null;
-  } catch { out.presenceVisibility = null; }
+  } catch (error) { out.presenceVisibility = { error: error instanceof CliError ? error.code : String(error) }; }
   return out;
 }
