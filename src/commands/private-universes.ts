@@ -136,9 +136,9 @@ export const reputation = notServedCommand({
   input: object({ universe: str(u.universe) }, ['universe']), examples: ['breakrocks universes private reputation %club.'],
 });
 export const reputationSet = notServedCommand({
-  name: 'universes reputation set', summary: 'Turn the reputation of a private universe on or off, and set its folding coefficient', what: 'the reputation of a private universe', positionals: ['universe'],
-  input: object({ universe: str(u.universe), turnedOn: bool('On (--turned-on) or off (--no-turned-on)'), foldingCoefficient: { type: 'number', description: 'The coefficient of the folding threshold' } }, ['universe']),
-  examples: ['breakrocks universes private reputation set %club. --turned-on --folding-coefficient 1.5'],
+  name: 'universes reputation set', summary: 'Turn the reputation of a private universe on or off', what: 'the reputation of a private universe', positionals: ['universe'],
+  input: object({ universe: str(u.universe), turnedOn: bool('On (--turned-on) or off (--no-turned-on)') }, ['universe']),
+  examples: ['breakrocks universes private reputation set %club. --turned-on'],
 });
 export const searchWords = apiCommand({
   name: 'universes search-words', summary: 'Set the universe search words of a universe: the whole list, 10 at most ([] or none: cleared) (setUniverseSearchWords)', kind: 'mutation', op: 'setUniverseSearchWords', positionals: ['universe', 'words'],

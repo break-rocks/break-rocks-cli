@@ -1,11 +1,14 @@
 // Search, clips and what the recommendations know (the operations of before specs v83.1.0 still without a
-// command): the search, the clip feed and its tabs, the interest profile (shown, added to, fields chosen, forgotten),
+// command): the search, the clip feed and its tabs, the interest profile (shown, added to, forgotten) and the choice of interests at the start of an account,
 // the tags engaged with, what one is not interested in; and the reading left: a thread, the reposts of a post, the
 // replies of an account, a link preview, whether one follows an address, who may reply to a post, one's map avatar.
 import { accountIdOf, apiCommand } from '../api/command.js';
 import { SERVED, selection } from '../api/graphql.js';
-import { usageError } from '../errors.js';
-import type { JsonSchema } from '../schema.js';
+import { callApi } from '../api/session.js';
+import { CliError, EXIT, cliRefusal, usageError } from '../errors.js';
+import { newId } from '../ids.js';
+import type { Command } from '../registry.js';
+import { object, type JsonSchema } from '../schema.js';
 import { listText, pageText } from './shared.js';
 
 type PostLine = { id: string; createdAt?: string; author?: { handle?: string } | null; text?: string | null; universe?: string | null; meme?: { id: string; removed?: boolean } | null };
@@ -55,7 +58,7 @@ type Profile = { chosenFields?: string[]; fieldChoiceOffered?: boolean; consents
 const profileText = (r: unknown) => {
   const p = r as Profile | null;
   if (!p) return '(none)';
-  return [`chosen fields: ${(p.chosenFields ?? []).join(', ') || '-'}${p.fieldChoiceOffered ? '  (the choice is offered: interests fields)' : ''}`, ...(p.inferred ?? []).map((i) => `inferred ${i.kind ?? ''}: ${i.tag ? `#${i.tag.replace(/^#/, '')}` : i.universe ?? i.field ?? '-'}`)].join('\n');
+  return [`chosen fields: ${(p.chosenFields ?? []).join(', ') || '-'}${p.fieldChoiceOffered ? '  (the choice of interests is offered: interests choose)' : ''}`, ...(p.inferred ?? []).map((i) => `inferred ${i.kind ?? ''}: ${i.tag ? `#${i.tag.replace(/^#/, '')}` : i.universe ?? i.field ?? '-'}`)].join('\n');
 };
 const interestFlags = {
   tags: { type: 'array', items: { type: 'string' }, description: 'Tags (without #)' }, universes: { type: 'array', items: { type: 'string' }, description: 'Universes (%name)' },
@@ -76,11 +79,66 @@ export const interestsAdd = apiCommand({
   prepare: (i) => { const { rest, interests } = interestsOf(i); if (!interests?.length) throw usageError('INVALID_INPUT', 'Interests: --tags, --universes, --universe-fields or --interests'); return { ...rest, interests }; },
   text: profileText, examples: ['breakrocks interests add --tags football,velo --universes %paris', 'breakrocks interests add --universe-fields POLITICS --consent'],
 });
-export const interestsFields = apiCommand({
-  name: 'interests fields', summary: 'Choose 1 to 3 fields, once, while the choice is offered (--choices []: skip it) (chooseFields)', kind: 'mutation', op: 'chooseFields', positionals: ['fields'], rename: { fields: 'choices' },
-  descriptions: { choices: 'The fields (UniverseField), 1 to 3; [] skips the choice', consented: 'The fields of a special category whose consent is given' }, text: profileText,
-  examples: ['breakrocks interests fields SPORT PLACES', 'breakrocks interests fields --choices []'],
+type Suggestions = { universes?: { universe: string; reason?: string; preselected?: boolean; description?: string | null }[]; tags?: { tag: string }[] };
+export const interestsSuggestions = apiCommand({
+  name: 'interests suggestions', summary: 'The universes and the tags suggested at the start of an account (onboardingSuggestions): 12 universes and 10 tags at most',
+  description: 'To choose among them: breakrocks interests choose. --country: the country the account registered with (its own by default); --language: the language of the app.',
+  kind: 'query', op: 'onboardingSuggestions', descriptions: { language: 'The language of the app (BCP 47)', country: 'The country of the account (ISO 3166-1 alpha-2)' },
+  text: (r) => {
+    const s = r as Suggestions | null;
+    return [...(s?.universes ?? []).map((u) => `${u.universe}${u.preselected ? '  (suggested first)' : ''}${u.description ? `  ${u.description.replace(/\s+/g, ' ').slice(0, 80)}` : ''}`), ...(s?.tags ?? []).map((t) => `#${t.tag.replace(/^#/, '')}`)].join('\n') || '(none)';
+  },
+  examples: ['breakrocks interests suggestions', 'breakrocks interests suggestions --language fr --country FR --json'],
 });
+
+type Interest = { tag?: string; universe?: string };
+type Choice = { joined: string[]; added: string[]; refused: { what: string; act: 'join' | 'interest'; code: string }[]; profile: Profile | null };
+const interestName = (i: Interest) => i.universe ?? `#${i.tag}`;
+/** Whether [error] refuses this one thing, so that the rest goes on: never a failure to answer, nor a refusal of the caller. */
+const refusesOne = (error: unknown): error is CliError => error instanceof CliError && error.source === 'platform' && error.exit === EXIT.REFUSED && !['TOO_MANY_REQUESTS', 'THROTTLED', 'DELEGATED_AGENT_NOT_ALLOWED', 'INSUFFICIENT_SCOPE', 'CREDENTIAL_ACT_REQUIRES_HUMAN'].includes(error.code);
+
+/**
+ * The choice of interests at the start of an account (contracts/recommendations.md § The choice of interests at the start
+ * of an account): the universes joined, those joined and the tags added to the interest profile, then the offer answered by
+ * an empty list of fields. Stopped half way, the offer stands and what is done is not done twice.
+ */
+export const interestsChoose: Command<{ universes?: string[]; tags?: string[]; skip?: boolean }, Choice> = {
+  name: 'interests choose', summary: 'Choose interests at the start of an account, while the choice is offered: universes, joined, and tags; or --skip',
+  description: 'joinUniverse for each universe (one refused leaves the others joined), addInterests for the universes joined and the tags (what is refused is left out and told), then chooseFields with an empty list, which answers the offer. Offered once at the start, and again when the recommendations are turned back on or reset (breakrocks interests show); later: universes join, interests add. A subject of a special category is added with interests add --consent.',
+  api: 'chooseFields', examples: ['breakrocks interests choose --universes %paris,%velo --tags football', 'breakrocks interests choose --skip'],
+  input: object({ universes: { ...interestFlags.universes, description: 'Universes to join (%name)' }, tags: interestFlags.tags, skip: { type: 'boolean', description: 'Choose nothing: the choice is not offered again' } }),
+  output: { description: 'The universes joined, the interests added, what was refused with its code, the interest profile' },
+  run: async (ctx, i) => {
+    const universes = [...new Set(i.universes ?? [])], tags = [...new Set((i.tags ?? []).map((t) => t.replace(/^#/, '')))];
+    if (!i.skip === !(universes.length + tags.length)) throw usageError('INVALID_INPUT', 'Interests (--universes, --tags), or --skip');
+    const { myInterestProfile: before } = await callApi<{ myInterestProfile: Profile | null }>(ctx, '{ myInterestProfile { fieldChoiceOffered } }');
+    if (!before?.fieldChoiceOffered) throw cliRefusal('INTERESTS_CHOICE_NOT_OFFERED', 'The choice of interests is not offered now: breakrocks universes join, breakrocks interests add');
+    const joined: string[] = [], added: string[] = [], refused: Choice['refused'] = [];
+    for (const universe of universes) {
+      try { await callApi(ctx, 'mutation($universe: String!, $requestId: ID!) { joinUniverse(universe: $universe, requestId: $requestId) { generalChannel } }', { universe, requestId: newId(ctx) }); joined.push(universe); } catch (error) {
+        if (!refusesOne(error)) throw error;
+        refused.push({ what: universe, act: 'join', code: error.code });
+      }
+    }
+    const add = async (interests: Interest[]) => { await callApi(ctx, 'mutation($interests: [InterestInput!]!, $requestId: ID) { addInterests(interests: $interests, requestId: $requestId) { fieldChoiceOffered } }', { interests, requestId: newId(ctx) }); added.push(...interests.map(interestName)); };
+    const interests: Interest[] = [...joined.map((universe) => ({ universe })), ...tags.map((tag) => ({ tag }))];
+    if (interests.length) {
+      try { await add(interests); } catch (error) {
+        // The whole list is refused for one of them: sent again one by one, those refused left out.
+        if (!refusesOne(error)) throw error;
+        for (const interest of interests) {
+          try { await add([interest]); } catch (one) {
+            if (!refusesOne(one)) throw one;
+            refused.push({ what: interestName(interest), act: 'interest', code: one.code });
+          }
+        }
+      }
+    }
+    const { chooseFields: profile } = await callApi<{ chooseFields: Profile | null }>(ctx, `mutation($requestId: ID) { chooseFields(fields: [], requestId: $requestId) ${selection('InterestProfile')} }`, { requestId: newId(ctx) });
+    return { joined, added, refused, profile };
+  },
+  text: (r) => [`joined: ${r.joined.join(', ') || '-'}`, `interests added: ${r.added.join(', ') || '-'}`, ...r.refused.map((x) => `NOT ${x.act === 'join' ? 'JOINED' : 'ADDED'}: ${x.what} (${x.code})`)].join('\n'),
+};
 export const interestsForget = apiCommand({
   name: 'interests forget', summary: 'Forget interests (not inferred again for 90 days), or --all: the whole profile and its consents (forgetInterests)', kind: 'mutation', op: 'forgetInterests', hide: ['interests'],
   extra: { ...interestFlags, interests: INTERESTS, all: { type: 'boolean', description: 'The whole profile' } },
@@ -142,5 +200,5 @@ export const mapAvatar = apiCommand({
   examples: ['breakrocks map avatar', 'breakrocks map avatar --json'],
 });
 
-export const searchCommands = [search, clipsFeed, clipsPlatform, clipsPopular, interestsShow, interestsAdd, interestsFields, interestsForget, interestsTags, interestsNotInterested];
+export const searchCommands = [search, clipsFeed, clipsPlatform, clipsPopular, interestsShow, interestsAdd, interestsSuggestions, interestsChoose, interestsForget, interestsTags, interestsNotInterested];
 export const readingCommands = [postsThread, postsReposts, postsLinkPreview, postsReplyPolicy, accountsReplies, accountsIsFollowing, mapAvatar];

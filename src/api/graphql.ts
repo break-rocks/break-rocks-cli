@@ -28,6 +28,13 @@ const SCALAR_SCHEMAS: Record<string, JsonSchema> = {
   AWSJSON: { description: 'JSON (an object, or its text)' },
 };
 
+/**
+ * What the contract withdrew while the server still serves it for the apps built before ("Type.field", "Enum.VALUE"): never
+ * read by default nor offered. The answers keep an old value as it is (a proposal filed before still reads). Since specs
+ * v220.0.0, no number of reports folds a post.
+ */
+const WITHDRAWN = ['Post.folded', 'UniverseGovernance.folding', 'ProposalChangeInput.foldingCoefficient', 'ProposalKind.FOLDING_COEFFICIENT'];
+
 /** A field with arguments: a navigable field (Universe.posts), read on purpose, never in a default selection. */
 const requiresArgs = (field: SdlField) => Object.keys(field[1] ?? {}).length > 0;
 
@@ -65,8 +72,8 @@ export function contractOf(SCHEMA: Sdl): Contract {
     return !t.list && f.items && f.next ? typeRef(f.items[0]).name : undefined;
   }
 
-  /** The fields marked @deprecated in the schema ("Type.field"): never in a default selection, so that it may remove them. */
-  const DEPRECATED = new Set(SCHEMA.deprecated ?? []);
+  /** The fields marked @deprecated in the schema ("Type.field") and those withdrawn: never in a default selection, so that it may remove them. */
+  const DEPRECATED = new Set([...(SCHEMA.deprecated ?? []), ...WITHDRAWN]);
   const isDeprecated = (typeName: string, field: string) => DEPRECATED.has(`${typeName}.${field}`);
 
   /**
@@ -104,11 +111,11 @@ export function contractOf(SCHEMA: Sdl): Contract {
   function inputSchema(raw: string, depth = 4): JsonSchema {
     const t = typeRef(raw);
     const item = (): JsonSchema => {
-      const values = enumValues(t.name);
+      const values = enumValues(t.name)?.filter((v) => !isDeprecated(t.name, v));
       if (values) return { type: 'string', enum: values };
       const type = SCHEMA.types[t.name];
       if (type?.k === 'i' && depth > 0) {
-        const props = Object.fromEntries(Object.entries(type.f ?? {}).map(([n, f]) => [n, inputSchema(f[0], depth - 1)]));
+        const props = Object.fromEntries(Object.entries(type.f ?? {}).filter(([n]) => !isDeprecated(t.name, n)).map(([n, f]) => [n, inputSchema(f[0], depth - 1)]));
         const required = Object.entries(type.f ?? {}).filter(([, f]) => f[0].endsWith('!')).map(([n]) => n);
         return { type: 'object', properties: props, ...(required.length ? { required } : {}), additionalProperties: false };
       }

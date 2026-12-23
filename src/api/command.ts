@@ -102,7 +102,7 @@ const contractOfDef = (def: Pick<ApiDef, 'schema'>): Contract => def.schema ?? S
 
 /** The arguments of an operation (and the fields of its flattened inputs) as the properties of a command. */
 export function argViews(def: Pick<ApiDef, 'kind' | 'op' | 'rename' | 'descriptions' | 'fixed' | 'defaults' | 'hide' | 'flatten' | 'schema'>): ArgView[] {
-  const { operation, isInputType, fieldsOf, inputSchema } = contractOfDef(def);
+  const { operation, isInputType, fieldsOf, inputSchema, isDeprecated } = contractOfDef(def);
   const op = operation(def.kind, def.op);
   const flatten = new Set(def.flatten ?? ['input']);
   const views: ArgView[] = [];
@@ -111,7 +111,7 @@ export function argViews(def: Pick<ApiDef, 'kind' | 'op' | 'rename' | 'descripti
     if ((def.fixed && key in def.fixed) || def.hide?.includes(key)) return;
     const named = typeRef(type).name;
     if (flatten.has(key) && isInputType(named) && !typeRef(type).list) {
-      for (const [field, f] of Object.entries(fieldsOf(named))) visit([...path, field], f[0], ancestorsRequired && type.endsWith('!'));
+      for (const [field, f] of Object.entries(fieldsOf(named))) if (!isDeprecated(named, field)) visit([...path, field], f[0], ancestorsRequired && type.endsWith('!'));
       return;
     }
     const leaf = path[path.length - 1];
