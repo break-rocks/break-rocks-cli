@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { apiError, apiSession, harness, last } from './helpers.js';
 
 type Sent = { query: string; variables: Record<string, unknown> };
-const inProgress = { data: null, errors: [apiError({ errorType: 'CONFLICT', errorInfo: { requestInProgress: true } })] };
+// As the server sends it: the kind alone, its reason empty.
+const conflict = (extensions: Record<string, unknown> = {}) => ({ data: null, errors: [{ message: 'this request is being served', extensions: { code: 'CONFLICT', reason: '', ...extensions } }] });
+const inProgress = conflict({ errorInfo: { requestInProgress: true } });
 /** The platform answers [first] in turn, then [then] (the last one again and again). */
 function platform(first: unknown[], then: unknown) {
   const sent: Sent[] = [];
@@ -38,7 +40,7 @@ describe('a request still being applied', () => {
   });
 
   it('another CONFLICT is a refusal, not waited for', async () => {
-    const { h, sent } = platform([], { data: null, errors: [apiError({ errorType: 'CONFLICT' })] });
+    const { h, sent } = platform([], conflict());
     expect(await h.run('gems', 'limit', '5000', '--json')).toBe(1);
     expect(h.slept).toEqual([]);
     expect(sent).toHaveLength(1);

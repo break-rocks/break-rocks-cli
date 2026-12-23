@@ -60,7 +60,7 @@ export function authRefusal(answer: ApiAnswer, what: string): CliError {
   const j = answer.json as { error?: unknown; error_description?: string; errors?: { message?: string; extensions?: { code?: string; reason?: string } }[]; code?: string; reason?: string; message?: string };
   if (answer.status === 429) return platformRefusal('TOO_MANY_REQUESTS', `${what}: too many requests, try again later`, { status: 429 });
   const e = j.errors?.[0];
-  const code = e?.extensions?.reason ?? e?.extensions?.code ?? j.reason ?? (typeof j.error === 'string' ? (j.error_description && /^[A-Z_]+$/.test(j.error_description) ? j.error_description : j.error) : undefined) ?? j.code;
+  const code = (e?.extensions?.reason || e?.extensions?.code) ?? j.reason ?? (typeof j.error === 'string' ? (j.error_description && /^[A-Z_]+$/.test(j.error_description) ? j.error_description : j.error) : undefined) ?? j.code;
   if (answer.status >= 500 && !code) return networkError('SERVER_ERROR', `${what}: the server answered ${answer.status}`, { status: answer.status }, 'platform');
   if (answer.status === 403 && !code) return networkError('FORBIDDEN', `${what}: the server refused the request (403; its edge or its origin access)`, { status: 403 }, 'platform');
   if (code && isCellRefusal(code)) return platformRefusal(code, CELL_REFUSAL_SENTENCE, { status: answer.status });
@@ -73,7 +73,7 @@ export function expectAuthOk(answer: ApiAnswer, what: string): Record<string, un
   return answer.json;
 }
 
-/** A GraphQL error of the server. */
+/** A GraphQL error of the server: its reason is the code of the contract, empty when the kind says it all (CONFLICT, UNAVAILABLE). */
 type GqlError = { message?: string; path?: unknown; extensions?: { code?: string; reason?: string; errorInfo?: unknown; partial?: boolean } };
 
 /** A token refused by the API: the caller renews it once and tries again. */
@@ -98,14 +98,14 @@ export function graphqlData<T>(answer: ApiAnswer, options: { partial?: boolean }
   if (options.partial && first && body.data && body.errors!.every((e) => e.extensions?.partial === true)) {
     // A refusal of the cell family keeps its code only: its message and its errorInfo name the cell (src/errors.ts).
     const errors = body.errors!.map((e) => {
-      const errorType = e.extensions?.reason ?? e.extensions?.code;
+      const errorType = e.extensions?.reason || e.extensions?.code;
       if (errorType && isCellRefusal(errorType)) return { errorType, message: CELL_REFUSAL_SENTENCE, ...(e.path ? { path: e.path } : {}) };
       return { errorType, message: e.message, ...(e.extensions?.errorInfo !== undefined ? { errorInfo: e.extensions.errorInfo } : {}), ...(e.path ? { path: e.path } : {}) };
     });
     return { ...(body.data as object), _errors: errors } as T;
   }
   if (first) {
-    const code = first.extensions?.reason ?? first.extensions?.code ?? 'GRAPHQL_ERROR';
+    const code = (first.extensions?.reason || first.extensions?.code) ?? 'GRAPHQL_ERROR';
     if (code === 'CREDENTIAL_ACT_REQUIRES_HUMAN') throw platformRefusal(code, 'This session may not do that (a device-code session reaches content only): sign in with the email code (login --email) for account changes');
     // The facts of the refusal (`extensions.errorInfo`: a bound, a date…) kept for --json, and told when they say more.
     const errorInfo = isCellRefusal(code) ? undefined : first.extensions?.errorInfo;
