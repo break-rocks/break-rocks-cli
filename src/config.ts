@@ -19,7 +19,7 @@ export type ProfileKind = 'operator' | 'agent' | 'human';
 /** A profile: an environment, and at most one account: a human (signed in on the server by an e-mail code, the browser or a device code), an agent operator or one of its delegated agents (signed in with their keys). */
 export type Profile = {
   env: Environment;
-  /** The home cell of the account, once known. */
+  /** The physical cell to start from: a hint, the host of an account being read from its id and the cell map (src/api/cells.ts). */
   cell?: string;
   kind?: ProfileKind;
   /** The account id of a human. */

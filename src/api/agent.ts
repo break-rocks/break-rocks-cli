@@ -10,7 +10,8 @@ import type { Context } from '../context.js';
 import type { Environment, Profile } from '../config.js';
 import { usageError } from '../errors.js';
 import { agentFromEnv, credentialsOf } from '../session.js';
-import { authRefusal, API_SITES, apiBase, apiGraphql, apiPost } from './http.js';
+import { callCell, physicalCell, virtualCellOf } from './cells.js';
+import { authRefusal, graphqlData, API_SITES, apiPost } from './http.js';
 import { readApiSession, sessionFromTokens, saveApiSession, type ApiSession } from './session.js';
 import { envValue } from '../former-names.js';
 
@@ -36,9 +37,6 @@ export function assertionOf(agentId: string, key: KeyObject, audience: string, n
   const signature = sign(null, Buffer.from(`${header}.${payload}`), key);
   return `${header}.${payload}.${b64url(signature)}`;
 }
-
-/** The cell of an account id (`eu_…`). */
-const cellOfId = (id: string) => (/^[a-z]{2}_/.test(id) ? id.slice(0, 2) : undefined);
 
 /** Whether this run may act as an agent (the BREAKROCKS_* variables, a local agent, a profile of an operator or a delegated agent), its key not read yet. */
 export function mayActAsAgent(ctx: Context, profile: Profile = ctx.profile()): boolean {
@@ -66,14 +64,14 @@ export async function agentSignIn(ctx: Context, creds: { agentId: string; operat
   const profile = ctx.profile();
   refuseAgentIntoHuman(ctx, profile);
   const env = profile.env as Environment;
-  const cell = cellOfId(creds.agentId) ?? 'eu';
-  const base = apiBase(ctx, env, cell);
-  // The audience is the cell's token endpoint on its domain (the signInUrl of the credentials), whatever host is reached.
-  const audience = envValue(ctx, 'BREAKROCKS_TOKEN_ENDPOINT') || `https://${cell}.api.${API_SITES[env]}/oauth/token`;
-  const answer = await apiPost(ctx, base, '/oauth/token', { grant_type: JWT_BEARER, assertion: assertionOf(creds.agentId, creds.key, audience, ctx.now()) }, { form: true });
+  const route = { env, virtual: virtualCellOf(creds.agentId), first: physicalCell(profile.cell) };
+  // The audience is the token endpoint of the cell called, on its domain, whatever host is reached: an assertion per try.
+  const audience = (cell: string) => envValue(ctx, 'BREAKROCKS_TOKEN_ENDPOINT') || `https://${cell}.api.${API_SITES[env]}/oauth/token`;
+  const answer = await callCell(ctx, route, (base, cell) => apiPost(ctx, base, '/oauth/token', { grant_type: JWT_BEARER, assertion: assertionOf(creds.agentId, creds.key, audience(cell), ctx.now()) }, { form: true }));
   if (answer.status !== 200) throw authRefusal(answer, 'The agent sign-in');
   const access = String(answer.json.access_token ?? '');
-  const me = (await apiGraphql<{ me: { id: string; card: { handle: string } } }>(ctx, base, access, '{ me { id card { handle } } }')).me;
-  const session = sessionFromTokens(ctx, answer.json, { backend: 'api', env, cell, accountId: me.id, handle: me.card.handle, method: 'agent', agentId: creds.agentId, signedInAt: new Date(ctx.now()).toISOString(), kind: 'agent' });
+  const read = await callCell(ctx, { ...route, first: answer.cell }, (base) => apiPost(ctx, base, '/graphql', { query: '{ me { id card { handle } } }', variables: {} }, { token: access }));
+  const me = graphqlData<{ me: { id: string; card: { handle: string } } }>(read).me;
+  const session = sessionFromTokens(ctx, answer.json, { backend: 'api', env, cell: read.cell, accountId: me.id, handle: me.card.handle, method: 'agent', agentId: creds.agentId, signedInAt: new Date(ctx.now()).toISOString(), kind: 'agent' });
   return saveApiSession(ctx, session);
 }

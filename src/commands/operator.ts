@@ -4,7 +4,7 @@
 // configuration folder (0600); only public keys, signatures and payments leave the device.
 import { existsSync, readFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Algorithm, Environment, Profile } from '../config.js';
+import type { Algorithm, Profile } from '../config.js';
 import type { Context } from '../context.js';
 import { writePrivate } from '../config.js';
 import { CliError, cliRefusal, usageError } from '../errors.js';
@@ -16,7 +16,9 @@ import { paidRequest, type Payment } from '../x402.js';
 import { requireOperator } from '../session.js';
 import { agentSignIn } from '../api/agent.js';
 import { forgetApiSession } from '../api/session.js';
-import { audienceBase, cellOfId, expectOperatorsOk, fingerprintOfKey, operatorsPost, operatorsRefusal, proofOf, publicPem } from '../api/operators.js';
+import { DEFAULT_CELL } from '../api/http.js';
+import { physicalCell, virtualCellOf, type CellRoute } from '../api/cells.js';
+import { expectOperatorsOk, fingerprintOfKey, operatorsPost, operatorsRefusal, proofOf, publicPem } from '../api/operators.js';
 import { localPath } from '../local-files.js';
 
 const algorithmSchema = (description: string) => str(description, { enum: ALGORITHMS });
@@ -40,12 +42,15 @@ function operatorKeys(ctx: Context, profile: Profile) {
   return { operator, recovery };
 }
 
-/** The agent operator of the profile: its id, environment and cell (NOT_AN_OPERATOR_PROFILE otherwise). */
-function operatorOf(ctx: Context): { profile: Profile; operatorId: string; env: Environment; cell: string } {
+/** Where the requests about the operator or registration [id] of [profile] go. */
+const routeOf = (profile: Profile, id?: string): CellRoute => ({ env: profile.env, virtual: virtualCellOf(id), first: physicalCell(profile.cell) ?? DEFAULT_CELL });
+
+/** The agent operator of the profile: its id and where its requests go (NOT_AN_OPERATOR_PROFILE otherwise). */
+function operatorOf(ctx: Context): { profile: Profile; operatorId: string; route: CellRoute } {
   requireOperator(ctx);
   const profile = ctx.profile();
   if (profile.kind !== 'operator' || !profile.operatorId) throw usageError('NOT_AN_OPERATOR_PROFILE', `The profile "${ctx.profileName}" holds no agent operator: operator register first`, { profile: ctx.profileName });
-  return { profile, operatorId: profile.operatorId, env: profile.env, cell: profile.cell ?? cellOfId(profile.operatorId) ?? 'eu' };
+  return { profile, operatorId: profile.operatorId, route: routeOf(profile, profile.operatorId) };
 }
 
 function backup(path: string, now: number) {
@@ -115,17 +120,18 @@ export const operatorRegister: Command<RegisterInput, RegisterResult> = {
     const rec = ed25519(readPrivateKey(files.recovery, 'The recovery key'), 'The recovery key', fix);
     const env = profile.env;
     let registration = profile.registration && Date.parse(profile.registration.expiresAt) > ctx.now() ? profile.registration : undefined;
-    let cell = cellOfId(registration?.id) ?? profile.cell ?? 'eu';
+    let cell: string = profile.cell ?? DEFAULT_CELL;
     let minimum: unknown;
     if (!registration) {
       const path = '/v1/operators/registrations';
-      const answer = expectOperatorsOk(await operatorsPost(ctx, env, cell, path, {
+      const posted = await operatorsPost(ctx, routeOf(profile), path, (audience) => ({
         publicKey: publicPem(main), algorithm: 'Ed25519', recoveryKey: publicPem(rec), recoveryAlgorithm: 'Ed25519', country: country.toUpperCase(), fullAge: fullAge === true,
-        proof: proofOf(ctx, main, 'registration', `${audienceBase(ctx, env, cell)}${path}`, { rk: fingerprintOfKey(rec) }),
-      }), 'The registration') as { registration: { id: string; expiresAt: string }; minimum?: unknown };
+        proof: proofOf(ctx, main, 'registration', audience, { rk: fingerprintOfKey(rec) }),
+      }));
+      const answer = expectOperatorsOk(posted, 'The registration') as { registration: { id: string; expiresAt: string }; minimum?: unknown };
       registration = { id: answer.registration.id, expiresAt: answer.registration.expiresAt, country: country.toUpperCase() };
       minimum = answer.minimum;
-      cell = cellOfId(registration.id) ?? cell;
+      cell = posted.cell;
       profile = { ...profile, cell, registration };
       ctx.saveProfile(profile);
     }
@@ -143,7 +149,7 @@ export const operatorRegister: Command<RegisterInput, RegisterResult> = {
     const what = `the registration of an agent operator (${agents} delegated agent${agents > 1 ? 's' : ''}, ${months} month${months > 1 ? 's' : ''})`;
     let paid;
     try {
-      paid = await paidRequest(ctx, (headers) => operatorsPost(ctx, env, cell, `/v1/operators/registrations/${pending.id}/payment`, { months, delegatedAgents: agents }, headers), { maxUsd, what, refusal: (a) => operatorsRefusal(a, 'The payment of the registration') });
+      paid = await paidRequest(ctx, (headers) => operatorsPost(ctx, routeOf(profile, pending.id), `/v1/operators/registrations/${pending.id}/payment`, () => ({ months, delegatedAgents: agents }), headers), { maxUsd, what, refusal: (a) => operatorsRefusal(a, 'The payment of the registration') });
       if (paid.answer.status !== 201 && paid.answer.status !== 200) throw operatorsRefusal(paid.answer, 'The payment of the registration');
     } catch (error) {
       if (error instanceof CliError && error.code === 'REGISTRATION_ALREADY_PAID') {
@@ -181,10 +187,10 @@ export const operatorRenew: Command<{ months?: number; maxUsd?: number }, { oper
   output: openObject({ operatorId: str('The account id'), paidUntil: str('End of the paid period'), payment: paymentSchema }),
   interactive: true,
   run: async (ctx, { months = 1, maxUsd }) => {
-    const { profile, operatorId, env, cell } = operatorOf(ctx);
+    const { profile, operatorId, route } = operatorOf(ctx);
     const main = ed25519(readPrivateKey(operatorKeys(ctx, profile).operator, 'The operator key'), 'The operator key', 'operator recover --algorithm Ed25519');
     const path = '/v1/operators/renewal';
-    const { answer, payment } = await paidRequest(ctx, (headers) => operatorsPost(ctx, env, cell, path, { operatorId, months, proof: proofOf(ctx, main, operatorId, `${audienceBase(ctx, env, cell)}${path}`) }, headers),
+    const { answer, payment } = await paidRequest(ctx, (headers) => operatorsPost(ctx, route, path, (audience) => ({ operatorId, months, proof: proofOf(ctx, main, operatorId, audience) }), headers),
       { maxUsd, what: `the renewal of the agent operator (${months} month${months > 1 ? 's' : ''})`, refusal: (a) => operatorsRefusal(a, 'The renewal') });
     const body = expectOperatorsOk(answer, 'The renewal') as { operatorId: string; paidUntil: string };
     return { operatorId: body.operatorId ?? operatorId, paidUntil: body.paidUntil, ...(payment ? { payment } : {}) };
@@ -200,7 +206,7 @@ export const operatorRecover: Command<{ newKey?: string; algorithm?: Algorithm }
   output: openObject({ operatorId: str('The account id'), fingerprint: str('Fingerprint of the new public key'), file: str('The new private key file'), recoveryKeyRequired: bool('A new recovery key is due'), next: str('What to do next') }),
   interactive: true,
   run: async (ctx, { newKey, algorithm = 'Ed25519' }) => {
-    const { profile, operatorId, env, cell } = operatorOf(ctx);
+    const { profile, operatorId, route } = operatorOf(ctx);
     const recoveryFile = profile.keys?.recovery;
     if (!recoveryFile || !existsSync(recoveryFile)) throw usageError('KEY_MISSING', 'The recovery key file of the profile is missing', { profile: ctx.profileName });
     const recovery = ed25519(readPrivateKey(recoveryFile, 'The recovery key'), 'The recovery key', 'an Ed25519 recovery key is needed');
@@ -212,7 +218,7 @@ export const operatorRecover: Command<{ newKey?: string; algorithm?: Algorithm }
     const staged = `${target}.new`;
     writePrivate(staged, pair.privateKey);
     const path = '/v1/operators/recovery';
-    expectOperatorsOk(await operatorsPost(ctx, env, cell, path, { operatorId, publicKey: pem, algorithm: 'Ed25519', proof: proofOf(ctx, recovery, operatorId, `${audienceBase(ctx, env, cell)}${path}`, { npk: fingerprintOfKey(key) }) }), 'The recovery');
+    expectOperatorsOk(await operatorsPost(ctx, route, path, (audience) => ({ operatorId, publicKey: pem, algorithm: 'Ed25519', proof: proofOf(ctx, recovery, operatorId, audience, { npk: fingerprintOfKey(key) }) })), 'The recovery');
     backup(target, ctx.now());
     renameSync(staged, target);
     ctx.saveProfile({ ...ctx.profile(), keys: { ...profile.keys, operator: target }, algorithm: 'Ed25519' });
@@ -229,7 +235,7 @@ export const operatorRecoveryKeySet: Command<{ key?: string; algorithm?: Algorit
   input: object({ key: str('A private key file (PEM) to declare as the recovery key (default: a new one)'), algorithm: algorithmSchema('The algorithm of a new recovery key'), out: str('Where to write the new recovery key') }),
   output: openObject({ operatorId: str('The account id'), recoveryFingerprint: str('Fingerprint of the recovery key'), recoveryAlgorithm: str('Its algorithm'), file: str('Its file'), recoveryKeyReplaced: bool('Declared') }),
   run: async (ctx, { key, algorithm, out }) => {
-    const { profile, operatorId, env, cell } = operatorOf(ctx);
+    const { profile, operatorId, route } = operatorOf(ctx);
     const former = ed25519(readPrivateKey(operatorKeys(ctx, profile).recovery, 'The recovery key'), 'The former recovery key', 'an Ed25519 recovery key is needed');
     const pair = key ? (() => { const text = readFileSync(localPath(ctx, key), 'utf8'); const k = privateKeyFrom(text, key); return { privateKey: text, key: k.key, algorithm: k.algorithm }; })() : (() => { const a = algorithm ?? defaultRecoveryAlgorithm(); const g = generateKeys(a); return { privateKey: g.privateKey, key: privateKeyFrom(g.privateKey, 'the new recovery key').key, algorithm: a }; })();
     const next = ed25519({ key: pair.key, algorithm: pair.algorithm }, 'The new recovery key', 'an Ed25519 key');
@@ -238,7 +244,7 @@ export const operatorRecoveryKeySet: Command<{ key?: string; algorithm?: Algorit
     const staged = `${target}.new`;
     writePrivate(staged, pair.privateKey);
     const path = '/v1/operators/recovery-key';
-    const body = expectOperatorsOk(await operatorsPost(ctx, env, cell, path, { operatorId, recoveryKey: pem, algorithm: 'Ed25519', proof: proofOf(ctx, former, operatorId, `${audienceBase(ctx, env, cell)}${path}`, { nrk: fingerprintOfKey(next) }) }), 'The new recovery key') as { recoveryKeyReplaced?: boolean };
+    const body = expectOperatorsOk(await operatorsPost(ctx, route, path, (audience) => ({ operatorId, recoveryKey: pem, algorithm: 'Ed25519', proof: proofOf(ctx, former, operatorId, audience, { nrk: fingerprintOfKey(next) }) })), 'The new recovery key') as { recoveryKeyReplaced?: boolean };
     backup(target, ctx.now());
     renameSync(staged, target);
     ctx.saveProfile({ ...ctx.profile(), keys: { ...profile.keys, recovery: target }, recoveryAlgorithm: 'Ed25519' });
@@ -255,11 +261,11 @@ export const operatorDelete: Command<Record<string, never>, { operatorId: string
   input: object({}), output: openObject({ operatorId: str('The account id'), deleted: bool('Deleted'), deletedAt: str('When'), disappearsAt: str('When its data are gone') }),
   interactive: true,
   run: async (ctx) => {
-    const { profile, operatorId, env, cell } = operatorOf(ctx);
+    const { profile, operatorId, route } = operatorOf(ctx);
     const main = ed25519(readPrivateKey(operatorKeys(ctx, profile).operator, 'The operator key'), 'The operator key', 'operator recover --algorithm Ed25519');
     await ctx.confirm(`Delete the agent operator ${operatorId}${profile.handle ? ` (@${profile.handle})` : ''}, its delegated agents and their interactions? This cannot be undone.`, { operatorId });
     const path = '/v1/operators/deletion';
-    const body = expectOperatorsOk(await operatorsPost(ctx, env, cell, path, { operatorId, proof: proofOf(ctx, main, operatorId, `${audienceBase(ctx, env, cell)}${path}`) }), 'The deletion') as { deleted: boolean; deletedAt?: string };
+    const body = expectOperatorsOk(await operatorsPost(ctx, route, path, (audience) => ({ operatorId, proof: proofOf(ctx, main, operatorId, audience) })), 'The deletion') as { deleted: boolean; deletedAt?: string };
     const { kind: _k, operatorId: _o, handle: _h, ...rest } = ctx.profile();
     void _k; void _o; void _h;
     ctx.saveProfile(rest);

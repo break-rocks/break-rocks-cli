@@ -17,8 +17,9 @@ import type { Context } from '../context.js';
 import type { Environment } from '../config.js';
 import { readJson, writePrivate } from '../config.js';
 import { CliError, EXIT, cliRefusal, networkError, platformRefusal } from '../errors.js';
-import { authRefusal, expectAuthOk, DEFAULT_CELL, apiBase, apiGraphql, apiPost } from './http.js';
-import { CLIENT_ID, readApiSession, saveApiSession, sessionFromTokens, type ApiSession } from './session.js';
+import { callCell, physicalCell, virtualCell, type CellRoute, type PhysicalCell } from './cells.js';
+import { authRefusal, expectAuthOk, graphqlData, DEFAULT_CELL, apiPost } from './http.js';
+import { CLIENT_ID, readApiSession, routeOf, saveApiSession, sessionFromTokens, type ApiSession } from './session.js';
 import { currentSessionFile } from '../former-names.js';
 import { legalRefusal, type SignupLegal } from './signup-legal.js';
 import { admitRegistration, failureOf, offered, verifyAgain } from './waitlist.js';
@@ -35,24 +36,29 @@ export function claimsOf(token: string): Record<string, unknown> {
   try { return JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')) as Record<string, unknown>; } catch { return {}; }
 }
 
+/** A POST of a sign-in, to [first] or to the cell that answers in its place. */
+export const signInPost = (ctx: Context, env: Environment, first: PhysicalCell, path: string, payload: Record<string, unknown>, form = false) => callCell(ctx, { env, first }, (base) => apiPost(ctx, base, path, payload, { form }));
+
 export type SignedIn = { session: ApiSession; created?: boolean };
 
 /** The account behind fresh tokens (me), the session saved. */
-export async function finish(ctx: Context, env: Environment, cell: string, tokens: Record<string, unknown>, method: 'email' | 'device' | 'browser'): Promise<ApiSession> {
+export async function finish(ctx: Context, env: Environment, cell: PhysicalCell, tokens: Record<string, unknown>, method: 'email' | 'device' | 'browser'): Promise<ApiSession> {
   const claims = claimsOf(String(tokens.access_token ?? ''));
-  const home = typeof claims.cel === 'string' && /^[a-z]{2}$/.test(claims.cel) ? claims.cel : cell;
-  const me = (await apiGraphql<{ me: { id: string; card: { handle: string } } }>(ctx, apiBase(ctx, env, home), String(tokens.access_token), '{ me { id card { handle } } }')).me;
+  // `cel` is the virtual cell of the account; [cell], the host that gave its tokens.
+  const route: CellRoute = { env, virtual: virtualCell(claims.cel), first: cell };
+  const read = await callCell(ctx, route, (base) => apiPost(ctx, base, '/graphql', { query: '{ me { id card { handle } } }', variables: {} }, { token: String(tokens.access_token) }));
+  const me = graphqlData<{ me: { id: string; card: { handle: string } } }>(read).me;
   const before = readApiSession(ctx);
   // A session of this profile signed in before: ended first (its refresh token revoked), never two on one profile.
   if (before?.refresh) await revoke(ctx, before).catch(() => undefined);
-  const session = sessionFromTokens(ctx, tokens, { backend: 'api', env, cell: home, accountId: me.id, handle: me.card.handle, method, signedInAt: new Date(ctx.now()).toISOString() });
+  const session = sessionFromTokens(ctx, tokens, { backend: 'api', env, cell: read.cell, accountId: me.id, handle: me.card.handle, method, signedInAt: new Date(ctx.now()).toISOString() });
   return saveApiSession(ctx, session);
 }
 
 /** Ends [session] on the platform (`/oauth/revoke`: 200 even for a token it does not know). */
 export async function revoke(ctx: Context, session: ApiSession): Promise<void> {
   if (!session.refresh) return;
-  const answer = await apiPost(ctx, apiBase(ctx, session.env as Environment, session.cell), '/oauth/revoke', { token: session.refresh, client_id: CLIENT_ID }, { form: true });
+  const answer = await callCell(ctx, routeOf(session), (base) => apiPost(ctx, base, '/oauth/revoke', { token: session.refresh, client_id: CLIENT_ID }, { form: true }));
   expectAuthOk(answer, 'Sign-out');
 }
 
@@ -62,10 +68,11 @@ export type DeviceStart = { device_code: string; user_code: string; verification
 
 /** RFC 8628: the code asked, the address and the code written (stderr), the poll until approved, denied or expired. */
 export async function deviceSignIn(ctx: Context, env: Environment, options: { cell?: string; label?: string; onCode?: (start: Omit<DeviceStart, 'device_code'>) => void } = {}): Promise<ApiSession> {
-  const cell = options.cell ?? DEFAULT_CELL;
-  const base = apiBase(ctx, env, cell);
+  const first = physicalCell(options.cell) ?? DEFAULT_CELL;
   const label = (options.label ?? `breakrocks on ${safeHostname()}`).slice(0, 64);
-  const start = expectAuthOk(await apiPost(ctx, base, '/oauth/device_authorization', { client_id: CLIENT_ID, device_name: label }, { form: true }), 'The device code') as unknown as DeviceStart;
+  const opened = await signInPost(ctx, env, first, '/oauth/device_authorization', { client_id: CLIENT_ID, device_name: label }, true);
+  const start = expectAuthOk(opened, 'The device code') as unknown as DeviceStart;
+  const { cell } = opened;
   const { device_code: deviceCode, ...shown } = start;
   options.onCode?.(shown);
   let interval = Math.max(1, Number(start.interval) || 5);
@@ -73,8 +80,8 @@ export async function deviceSignIn(ctx: Context, env: Environment, options: { ce
   for (;;) {
     await ctx.io.sleep(interval * 1000);
     if (ctx.now() > deadline) throw cliRefusal('DEVICE_CODE_EXPIRED', 'The code expired before it was approved: run login again');
-    const answer = await apiPost(ctx, base, '/oauth/token', { grant_type: DEVICE_GRANT, device_code: deviceCode, client_id: CLIENT_ID }, { form: true });
-    if (answer.status === 200) return finish(ctx, env, cell, answer.json, 'device');
+    const answer = await signInPost(ctx, env, cell, '/oauth/token', { grant_type: DEVICE_GRANT, device_code: deviceCode, client_id: CLIENT_ID }, true);
+    if (answer.status === 200) return finish(ctx, env, answer.cell, answer.json, 'device');
     const error = String((answer.json as { error?: unknown }).error ?? '');
     if (error === 'authorization_pending') continue;
     if (error === 'slow_down' || answer.status === 429) { interval += 5; continue; }
@@ -90,19 +97,18 @@ const safeHostname = () => { try { return hostname().replace(/[^\w.-]/g, '').sli
 
 // `signUp`: the flow was started to create the account (its completion carries the date of birth and the country, given
 // again on that run: they are never written here).
-type PendingEmail = { email: string; cell: string; env: Environment; flowId: string; verifier: string; startedAt: number; signUp?: boolean };
+type PendingEmail = { email: string; cell: PhysicalCell; env: Environment; flowId: string; verifier: string; startedAt: number; signUp?: boolean };
 const pendingFile = (ctx: Context) => currentSessionFile(ctx, join(ctx.store.dir, 'sessions', `${ctx.profileName}.sign-in-pending.json`));
 
 /** `/auth/email/start`, followed to the address's OTP cell when the first cell names another one. */
 export async function emailStart(ctx: Context, env: Environment, email: string, options: { cell?: string; signUp?: boolean } = {}): Promise<PendingEmail> {
   const verifier = newVerifier();
-  let cell = options.cell ?? DEFAULT_CELL;
+  let cell = physicalCell(options.cell) ?? DEFAULT_CELL;
   const body = { email, intent: options.signUp ? 'sign-up' : 'sign-in', challenge: s256(verifier) };
-  let out = expectAuthOk(await apiPost(ctx, apiBase(ctx, env, cell), '/auth/email/start', body), 'Sending the code') as { otpCell?: string; flowId?: string };
-  if (!out.flowId && out.otpCell && out.otpCell !== cell) {
-    cell = out.otpCell;
-    out = expectAuthOk(await apiPost(ctx, apiBase(ctx, env, cell), '/auth/email/start', body), 'Sending the code') as { otpCell?: string; flowId?: string };
-  }
+  const start = async () => { const answer = await signInPost(ctx, env, cell, '/auth/email/start', body); cell = answer.cell; return expectAuthOk(answer, 'Sending the code') as { otpCell?: string; flowId?: string }; };
+  let out = await start();
+  const otpCell = physicalCell(out.otpCell);
+  if (!out.flowId && otpCell && otpCell !== cell) { cell = otpCell; out = await start(); }
   if (!out.flowId) throw networkError('EMAIL_START_FAILED', 'the server did not start the e-mail code', {}, 'platform');
   const pending: PendingEmail = { email, cell, env, flowId: out.flowId, verifier, startedAt: ctx.now(), ...(options.signUp ? { signUp: true } : {}) };
   writePrivate(pendingFile(ctx), JSON.stringify(pending));
@@ -124,13 +130,13 @@ type Completed = { code?: string; status?: string; admissionTicket?: string; flo
  * same flow, verifier and host; no proof ticket, no date of birth nor country (kept with the flow by the server). The same
  * request may be sent again after a failure: a person in a terminal is offered to.
  */
-async function completeHeld(ctx: Context, pending: PendingEmail, home: string, held: Completed, codeChallenge: string): Promise<Completed> {
+async function completeHeld(ctx: Context, pending: PendingEmail, home: PhysicalCell, held: Completed, codeChallenge: string): Promise<Completed> {
   if (!held.admissionTicket) throw networkError('SIGN_UP_FAILED', 'The server held the sign-up without a way to go on: no account was created, sign up again later', {}, 'platform');
   const grant = await admitRegistration(ctx, pending.env, held.admissionTicket);
   for (;;) {
     let failure: { reason: string; cause?: string };
     try {
-      const answer = await apiPost(ctx, apiBase(ctx, pending.env, home), '/auth/complete', { flowId: held.flowId ?? pending.flowId, grant, verifier: pending.verifier, clientId: CLIENT_ID, codeChallenge, locale: 'en' });
+      const answer = await signInPost(ctx, pending.env, home, '/auth/complete', { flowId: held.flowId ?? pending.flowId, grant, verifier: pending.verifier, clientId: CLIENT_ID, codeChallenge, locale: 'en' });
       if (answer.status >= 200 && answer.status < 300) return answer.json as Completed;
       const refusal = authRefusal(answer, 'The sign-up');
       if (refusal.code === 'GRANT_INVALID' || refusal.code === 'TICKET_INVALID') throw verifyAgain(refusal.code);
@@ -156,20 +162,20 @@ export async function emailFinish(ctx: Context, pending: PendingEmail, typed: st
   // The e-mail shows the code in two groups ("4321 8765"); the server takes its 8 digits.
   const code = typed.replace(/[\s-]/g, '');
   if (!/^[0-9]{8}$/.test(code)) throw new CliError('CODE_INVALID', 'The code has 8 digits', EXIT.USAGE);
-  const verified = expectAuthOk(await apiPost(ctx, apiBase(ctx, pending.env, pending.cell), '/auth/email/verify', { email: pending.email, flowId: pending.flowId, code, verifier: pending.verifier }), 'The code') as { ticket?: string; cell?: string; otpCell?: string };
+  const verified = expectAuthOk(await signInPost(ctx, pending.env, pending.cell, '/auth/email/verify', { email: pending.email, flowId: pending.flowId, code, verifier: pending.verifier }), 'The code') as { ticket?: string; cell?: string; otpCell?: string };
   if (!verified.ticket) throw networkError('EMAIL_VERIFY_FAILED', 'The code was not checked: run login --email again for a new code', {}, 'platform');
-  const home = verified.cell ?? pending.cell;
+  const home = physicalCell(verified.cell) ?? pending.cell;
   const codeVerifier = newVerifier();
-  const answer = await apiPost(ctx, apiBase(ctx, pending.env, home), '/auth/complete', { ticket: verified.ticket, verifier: pending.verifier, clientId: CLIENT_ID, codeChallenge: s256(codeVerifier), locale: 'en', ...(pending.signUp && legal ? { legal: { birthDate: legal.birthDate, country: legal.country } } : {}) });
+  const answer = await signInPost(ctx, pending.env, home, '/auth/complete', { ticket: verified.ticket, verifier: pending.verifier, clientId: CLIENT_ID, codeChallenge: s256(codeVerifier), locale: 'en', ...(pending.signUp && legal ? { legal: { birthDate: legal.birthDate, country: legal.country } } : {}) });
   if (answer.status < 200 || answer.status >= 300) throw legalRefusal(answer) ?? authRefusal(answer, pending.signUp ? 'The sign-up' : 'The sign-in');
   let completed = answer.json as Completed;
   forgetPendingEmail(ctx);
   // A sign-up held (never a sign-in): the waiting list gives the grant that completes it, or tells the place on the list.
-  if (pending.signUp && completed.status === 'GRANT_REQUIRED') completed = await completeHeld(ctx, pending, home, completed, s256(codeVerifier));
+  if (pending.signUp && completed.status === 'GRANT_REQUIRED') completed = await completeHeld(ctx, pending, answer.cell, completed, s256(codeVerifier));
   if (!completed.code) throw networkError('SIGN_IN_FAILED', 'the server gave no authorization code', {}, 'platform');
-  const tokens = await apiPost(ctx, apiBase(ctx, pending.env, home), '/oauth/token', { grant_type: 'authorization_code', client_id: CLIENT_ID, code: completed.code, code_verifier: codeVerifier }, { form: true });
+  const tokens = await signInPost(ctx, pending.env, answer.cell, '/oauth/token', { grant_type: 'authorization_code', client_id: CLIENT_ID, code: completed.code, code_verifier: codeVerifier }, true);
   if (tokens.status !== 200) throw authRefusal(tokens, 'The token');
-  return finish(ctx, pending.env, home, tokens.json, 'email');
+  return finish(ctx, pending.env, tokens.cell, tokens.json, 'email');
 }
 
 export const codeMissing = () => new CliError('CODE_REQUIRED', 'The code was sent by e-mail: run the same command with --code <code> within 5 minutes', EXIT.USAGE);

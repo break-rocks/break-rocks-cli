@@ -9,8 +9,9 @@ import type { Context } from '../context.js';
 import type { Environment } from '../config.js';
 import { CliError, EXIT, cliRefusal, platformRefusal } from '../errors.js';
 import { openInBrowser } from '../open-browser.js';
-import { authRefusal, DEFAULT_CELL, API_SITES, apiBase, apiPost } from './http.js';
-import { finish } from './auth.js';
+import { physicalCell } from './cells.js';
+import { authRefusal, DEFAULT_CELL, API_SITES } from './http.js';
+import { finish, signInPost } from './auth.js';
 import { CLIENT_ID, type ApiSession } from './session.js';
 
 export const CALLBACK_PATH = '/cb';
@@ -105,7 +106,7 @@ export function browserSecrets(random: (n: number) => Buffer = randomBytes) {
 
 /** The browser sign-in: the page opened (or its address written), the code received, exchanged, the session saved. */
 export async function browserSignIn(ctx: Context, env: Environment, options: { cell?: string; open?: boolean; timeoutSeconds?: number; port?: number } = {}): Promise<ApiSession> {
-  const cell = options.cell ?? DEFAULT_CELL;
+  const cell = physicalCell(options.cell) ?? DEFAULT_CELL;
   const { state, verifier, challenge } = browserSecrets();
   const server = await loopbackServer({ state, port: options.port, timeoutMs: (options.timeoutSeconds ?? BROWSER_SECONDS) * 1000 });
   let code: string;
@@ -116,7 +117,7 @@ export async function browserSignIn(ctx: Context, env: Environment, options: { c
     ctx.progress('Waiting for the confirmation in the browser (Ctrl-C to cancel)');
     code = (await server.result).code;
   } finally { server.close(); }
-  const tokens = await apiPost(ctx, apiBase(ctx, env, cell), '/oauth/token', { grant_type: 'authorization_code', client_id: CLIENT_ID, code, code_verifier: verifier, redirect_uri: server.redirectUri }, { form: true });
+  const tokens = await signInPost(ctx, env, cell, '/oauth/token', { grant_type: 'authorization_code', client_id: CLIENT_ID, code, code_verifier: verifier, redirect_uri: server.redirectUri }, true);
   if (tokens.status !== 200) throw authRefusal(tokens, 'The browser sign-in');
-  return finish(ctx, env, cell, tokens.json, 'browser');
+  return finish(ctx, env, tokens.cell, tokens.json, 'browser');
 }

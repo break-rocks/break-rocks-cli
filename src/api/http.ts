@@ -7,17 +7,18 @@
 import { createHash } from 'node:crypto';
 import type { Context } from '../context.js';
 import type { Environment } from '../config.js';
+import type { PhysicalCell } from './cells.js';
 import { CELL_REFUSAL_SENTENCE, CliError, EXIT, isCellRefusal, networkError, platformRefusal, refusalText } from '../errors.js';
 import { apiRequest } from '../transport.js';
 import { envValue } from '../former-names.js';
 
 /** The web site of an environment: the cells' API hosts live under it (`{cell}.api.{site}`, server config/cells.json). */
 export const API_SITES: Record<Environment, string> = { dev: 'dev.break.rocks', staging: 'staging.break.rocks', prod: 'break.rocks' };
-/** The cell a sign-in starts from when nothing names one (the one cell at the opening). */
-export const DEFAULT_CELL = 'eu';
+/** The physical cell called when nothing names one: it names the right one (src/api/cells.ts). */
+export const DEFAULT_CELL = 'eu' as PhysicalCell;
 
-/** The base address of [cell] in [env] (no trailing slash). */
-export function apiBase(ctx: Context, env: Environment, cell: string = DEFAULT_CELL): string {
+/** The base address of the physical cell [cell] in [env] (no trailing slash): never the code of an id (src/api/cells.ts knownHost). */
+export function apiBase(ctx: Context, env: Environment, cell: PhysicalCell = DEFAULT_CELL): string {
   const override = envValue(ctx, 'BREAKROCKS_CELL_URL');
   if (override) return override.replace(/\/+$/, '');
   return `https://${cell}.api.${API_SITES[env]}`;
@@ -25,7 +26,7 @@ export function apiBase(ctx: Context, env: Environment, cell: string = DEFAULT_C
 
 export const sha256Hex = (body: string) => createHash('sha256').update(body, 'utf8').digest('hex');
 
-export type ApiAnswer = { status: number; json: Record<string, unknown> };
+export type ApiAnswer = { status: number; json: Record<string, unknown>; headers?: Headers };
 
 async function bodyOf(res: Response): Promise<Record<string, unknown>> {
   const text = await res.text();
@@ -51,7 +52,7 @@ export async function apiPost(ctx: Context, base: string, path: string, payload:
     },
     body,
   });
-  return { status: res.status, json: await bodyOf(res) };
+  return { status: res.status, json: await bodyOf(res), headers: res.headers };
 }
 
 /** The refusal of an auth answer (`/auth/*`: GraphQL-like errors or `{error}`; `/oauth/*`: RFC 6749 errors). */
@@ -84,7 +85,11 @@ export const isTokenRefused = (e: unknown) => e instanceof CliError && e.code ==
  * says what the session may not do.
  */
 export async function apiGraphql<T>(ctx: Context, base: string, token: string, query: string, variables: Record<string, unknown> = {}, options: { partial?: boolean } = {}): Promise<T> {
-  const answer = await apiPost(ctx, base, '/graphql', { query, variables }, { token });
+  return graphqlData<T>(await apiPost(ctx, base, '/graphql', { query, variables }, { token }), options);
+}
+
+/** The data of a GraphQL [answer], or its refusal (apiGraphql). */
+export function graphqlData<T>(answer: ApiAnswer, options: { partial?: boolean } = {}): T {
   const body = answer.json as { data?: T; errors?: GqlError[] };
   const first = body.errors?.[0];
   if (answer.status === 401) throw new CliError('TOKEN_REFUSED', first?.message ?? 'The access token is refused', EXIT.NETWORK, {}, 'platform');

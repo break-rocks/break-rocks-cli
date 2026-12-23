@@ -8,6 +8,11 @@ scope was decided on 2026-10-23.
 
 ### Added
 
+- **Virtual cells** (specs v219.0.0): the code of an id has 2 or 4 characters and no longer names a host. The host comes from
+  the environment's cell map (kept in `cache/cells-<env>.json`), corrected by the platform (`WRONG_CELL`); a write
+  met by a move (`CELL_MOVING`) is sent again with the same ids for 60 seconds at most, then `NETWORK_ERROR` (exit 3). Nothing
+  changes in an environment without a cell map.
+
 - **The registration waiting list** (specs v218.0.0): `login --email --sign-up` held because registrations are full asks for
   a place at the `waitlist` address of the client configuration and, admitted, goes on by itself. Otherwise the
   outcome has its own code: `REGISTRATION_WAITING` (`errorInfo`: position, estimated days, paused), `REGISTRATIONS_FULL`,

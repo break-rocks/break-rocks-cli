@@ -23,7 +23,7 @@ Not swept: `mcp` (serves MCP on stdio until closed (test/mcp.test.ts, the stdio 
 | `schema` | cli, explore-search, lives, mcp +2 | yes | yes | yes | - |
 | `completion` | completion | yes | yes | yes | - |
 | `update` | update | - | - | - | - |
-| `config add` | cli, colour, completion, mcp +4 | yes | yes | yes | - |
+| `config add` | cli, colour, completion, mcp +5 | yes | yes | yes | - |
 | `config use` | completion, profile | yes | yes | yes | - |
 | `config list` | cli, mcp, profile | yes | yes | yes | - |
 | `config show` | cli, operator, profile, proxy +1 | yes | yes | yes | - |
@@ -32,8 +32,8 @@ Not swept: `mcp` (serves MCP on stdio until closed (test/mcp.test.ts, the stdio 
 | `config unset` | proxy | yes | yes | yes | - |
 | `login` | api-auth, api-review, waitlist | no: signs in on the routes /auth and /oauth, not GraphQL (the unit tests fake them) | yes | yes | e2e-api-browser-dev, e2e-api-dev |
 | `logout` | api-auth | yes | no: signs out on this device whatever the server answers to the revocation (exit 0), as designed | yes | e2e-api-browser-dev, e2e-api-dev |
-| `operator keygen` | operator | yes | yes | yes | - |
-| `operator register` | cli, mcp, operator | no: needs the keys of an agent operator on disk (the fake platform of the unit tests verifies them) and pays with x402 | no: needs the keys of an agent operator on disk (the fake platform of the unit tests verifies them) and pays with x402 | yes | - |
+| `operator keygen` | operator, virtual-cells | yes | yes | yes | - |
+| `operator register` | cli, mcp, operator, virtual-cells | no: needs the keys of an agent operator on disk (the fake platform of the unit tests verifies them) and pays with x402 | no: needs the keys of an agent operator on disk (the fake platform of the unit tests verifies them) and pays with x402 | yes | - |
 | `operator login` | - | no: needs the keys of an agent operator on disk (the fake platform of the unit tests verifies them) | no: needs the keys of an agent operator on disk (the fake platform of the unit tests verifies them) | yes | - |
 | `operator renew` | operator | no: needs the keys of an agent operator on disk (the fake platform of the unit tests verifies them) | no: needs the keys of an agent operator on disk (the fake platform of the unit tests verifies them) | yes | - |
 | `operator recover` | operator | no: needs the keys of an agent operator on disk (the fake platform of the unit tests verifies them) | no: needs the keys of an agent operator on disk (the fake platform of the unit tests verifies them) | yes | - |
@@ -65,11 +65,11 @@ Not swept: `mcp` (serves MCP on stdio until closed (test/mcp.test.ts, the stdio 
 | `wallet show` | - | no: needs a wallet set for the profile | yes | yes | - |
 | `wallet balance` | - | no: needs a wallet set for the profile | no: needs a wallet set for the profile | yes | - |
 | `wallet faucet` | profile | yes | yes | yes | - |
-| `whoami` | api-auth, api-review, api-seam, former-names +3 | yes | yes | yes | e2e-api-browser-dev, e2e-api-dev |
-| `me session` | local-agents | yes | no: reads the local session only, sending nothing | yes | - |
+| `whoami` | api-auth, api-review, api-seam, former-names +4 | yes | yes | yes | e2e-api-browser-dev, e2e-api-dev |
+| `me session` | local-agents, virtual-cells | yes | no: reads the local session only, sending nothing | yes | - |
 | `usage` | api-review | yes | yes | yes | - |
 | `me capabilities` | api-review, events-relays, mcp | yes | yes | yes | - |
-| `doctor` | api-review | yes | no: tells the refusal in its report (the check api fails: ok false, exit 1) | yes | - |
+| `doctor` | api-review, virtual-cells | yes | no: tells the refusal in its report (the check api fails: ok false, exit 1) | yes | - |
 | `me measures` | measures, memes-lot2 | yes | yes | yes | - |
 | `me measures appeal` | measures | yes | yes | yes | - |
 | `me measures counter-notice` | memes-lot2 | yes | yes | yes | - |
