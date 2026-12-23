@@ -83,7 +83,7 @@ const versionOf = async (path: string) => (await promisify(execFile)(path, ['--v
 
 /** Puts [data] in the place of the executable [target]: a file next to it renamed over it (on Windows, the running one set aside as .old). */
 async function replaceExecutable(ctx: Context, target: string, data: Buffer, version: string): Promise<void> {
-  const fresh = `${target}.new-${process.pid}`;
+  const fresh = `${target}.new-${process.pid}${process.platform === 'win32' ? '.exe' : ''}`;
   try {
     writeFileSync(fresh, data, { mode: 0o755 });
     if (process.platform !== 'win32') chmodSync(fresh, 0o755);

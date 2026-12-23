@@ -1710,7 +1710,7 @@ codes.
 
 The shared library of the design system comes from **break-rocks-design-lib**
 (`https://github.com/break-rocks/break-rocks-design-lib`, public, MIT), the submodule `design-lib` pinned on
-**v4.2.0**, in place of the private submodule `design` (break-rocks-design v4.1.0). That repository is generated
+**v4.3.0**, in place of the private submodule `design` (break-rocks-design v4.1.0). That repository is generated
 from break-rocks-design at each of its versions and holds only what the CLI and the other public clients read:
 `lib/theme`, `lib/layout`, `schemas/`, `registry/widgets.json`, `layouts/platform/`, `examples/themes`,
 `examples/layouts`, `dist/web/tokens.ts` and `tokens.css`. A clone of this repository builds and tests
