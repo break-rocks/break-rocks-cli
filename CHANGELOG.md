@@ -49,6 +49,10 @@ scope was decided on 2026-10-23.
 
 ### Fixed
 
+- **The texts of strangers no longer act on the terminal**: the control characters (terminal sequences included) and the
+  characters that reverse the direction are printed in a visible form (`\u001b`) in every answer, refusal, notice and
+  question; the next lines of a value are indented, so that a text cannot imitate another field. `--json` gives the same
+  values, these characters escaped.
 - **A gem command run again after an outage never pays twice**: its idempotency key was forgotten when the platform answered
   with an error at its deadline; it is now forgotten on a refusal only. `gems refund` sends a later group without an answer
   again, and the next run goes on with it and tells the whole sum. `interests choose` stops on an outage, the offer left

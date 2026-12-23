@@ -15,6 +15,7 @@ import { commands, execute, findCommand, toolInputSchema, type AnyCommand } from
 import { LANGUAGES, themePrompt, type Language } from '../theme/prompt.js';
 import { VERSION } from '../version.js';
 import { redactText } from '../network.js';
+import { visibleJson } from '../visible.js';
 
 export const RESOURCES = [
   { uri: 'breakrocks://whoami', name: 'whoami', title: 'The account signed in', description: 'The answer of breakrocks whoami --json', command: 'whoami' },
@@ -62,7 +63,7 @@ export async function callCommand(io: Io, base: ServerFlags, command: AnyCommand
   try {
     const result = await execute(ctx, command, input);
     const exit = command.exitCode?.(result) ?? 0;
-    return { content: [{ type: 'text' as const, text: JSON.stringify(result ?? null, null, 2) }], ...(isObject(result) ? { structuredContent: result } : {}), ...(exit ? { isError: true } : {}) };
+    return { content: [{ type: 'text' as const, text: visibleJson(JSON.stringify(result ?? null, null, 2)) }], ...(isObject(result) ? { structuredContent: result } : {}), ...(exit ? { isError: true } : {}) };
   } catch (error) {
     return failure(error);
   }
@@ -71,7 +72,7 @@ export async function callCommand(io: Io, base: ServerFlags, command: AnyCommand
 function failure(error: unknown) {
   const json = asCliError(error).toJSON();
   const refusal = { error: { ...json.error, message: redactText(json.error.message) } };
-  return { content: [{ type: 'text' as const, text: JSON.stringify(refusal, null, 2) }], structuredContent: refusal, isError: true };
+  return { content: [{ type: 'text' as const, text: visibleJson(JSON.stringify(refusal, null, 2)) }], structuredContent: refusal, isError: true };
 }
 
 const answerOf = async (io: Io, base: ServerFlags, command: string) => (await callCommand(io, base, findCommand(command.split(' '))!.command, {})).content[0].text;
