@@ -181,7 +181,7 @@ async function upToDate(ctx: Context, env: Environment, code: VirtualCell | unde
 
 /** An answer of the platform, whatever its route. */
 export type CellAnswer = { status: number; json: Record<string, unknown>; headers?: Headers };
-type CellRefusal = { wrong: { cell: PhysicalCell; mapVersion: number } } | { movingSeconds: number };
+type CellRefusal = { wrong: { cell: PhysicalCell; mapVersion: number; /** The one it speaks of (absent before specs v219.1.0). */ virtual?: VirtualCell } } | { movingSeconds: number };
 
 /**
  * What an answer says of the cells, for this file to act on: GraphQL errors, `{ error, errorInfo }` of `/auth/*` and
@@ -199,7 +199,7 @@ function cellRefusalOf(answer: CellAnswer): CellRefusal | undefined {
   if (typeof info === 'string') { try { info = JSON.parse(info); } catch { info = undefined; } }
   const facts = (info && typeof info === 'object' ? info : {}) as Record<string, unknown>;
   const named = physicalCell(facts.cell);
-  if (names.includes('WRONG_CELL')) return named && isVersion(facts.mapVersion) ? { wrong: { cell: named, mapVersion: facts.mapVersion } } : undefined;
+  if (names.includes('WRONG_CELL')) return named && isVersion(facts.mapVersion) ? { wrong: { cell: named, mapVersion: facts.mapVersion, virtual: virtualCell(facts.virtualCell) } } : undefined;
   if (names.includes('CELL_MOVING')) {
     const seconds = Number(facts.retryAfterSeconds ?? answer.headers?.get('retry-after') ?? 1);
     return { movingSeconds: Number.isFinite(seconds) ? Math.max(1, seconds) : 1 };
@@ -250,13 +250,13 @@ export async function callCell<A extends CellAnswer>(ctx: Context, route: CellRo
       await ctx.io.sleep(wait);
     } else {
       if (++wrong >= MAX_WRONG_CELLS) throw lost();
-      const { cell: named, mapVersion } = refusal.wrong;
+      const { cell: named, mapVersion, virtual: stated } = refusal.wrong;
       const k = known(ctx, env);
-      // The answer does not say of which virtual cell it speaks: the one this device believed there, when there is only one.
-      const codes = [...new Set([...(virtual ? [virtual] : []), ...(route.targets?.cells ?? [])])];
+      // The virtual cell the answer names; without one, the one this device believed there, when there is only one.
+      const codes = stated ? [stated] : [...new Set([...(virtual ? [virtual] : []), ...(route.targets?.cells ?? [])])];
       const believed = codes.filter((c) => hostIn(k, c, first) === cell);
       const elsewhere = codes.some((c) => hostIn(k, c, first) === named);
-      const subject = !elsewhere && !route.targets?.named && believed.length === 1 ? believed[0] : undefined;
+      const subject = stated ?? (!elsewhere && !route.targets?.named && believed.length === 1 ? believed[0] : undefined);
       const ours = Math.max(k.map?.version ?? 0, ...codes.map((c) => correctionOf(k, c)?.mapVersion ?? 0));
       if (mapVersion < ours) {
         await ctx.io.sleep(LATE_CELL_MS);

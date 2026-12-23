@@ -14,7 +14,7 @@ const CONFIG = 'https://id.dev.break.rocks/client/cells.json';
 const MAPS = 'https://id.dev.break.rocks/client/cell-map';
 type Sent = { url: string; host: string; path: string; body: Record<string, any>; token?: string };
 const refusal = (code: string, errorInfo?: unknown) => Response.json({ data: null, errors: [{ message: code, extensions: { code: 'REFUSED', reason: code, errorInfo } }] });
-const wrong = (cell: string, mapVersion?: number) => refusal('WRONG_CELL', { cell, ...(mapVersion ? { mapVersion } : {}) });
+const wrong = (cell: string, mapVersion?: number, code?: string) => refusal('WRONG_CELL', { cell, ...(mapVersion ? { mapVersion } : {}), ...(code ? { virtualCell: code } : {}) });
 const moving = (retryAfterSeconds = 2) => refusal('CELL_MOVING', { retryAfterSeconds });
 const mapFile = (version: number, hosts: Record<string, string[]>) => ({ schema: 1, environment: 'dev', version, publishedAt: '2027-03-02T09:00:00.000Z', hosts });
 
@@ -143,6 +143,27 @@ describe('WRONG_CELL', () => {
     await callApi(w.ctx, FOLLOW, { id: '%paris' });
     expect(w.hosts()).toEqual(['eu', 'us', 'eu', 'us']);
     expect(w.known().corrections ?? {}).not.toHaveProperty('eu');
+  });
+
+  it('names its virtual cell: the correction is that one\'s, where nothing else could tell', async () => {
+    // Both the account and the target are believed on eu: without the name, nothing would be kept.
+    const target = world({ api: (cell) => (cell === 'eu' ? wrong('us', 5, 'bk7d') : undefined) });
+    save(target.ctx, 'cache/cells-dev.json', { map: { version: 3, base: MAPS, hosts: { eu: ['eu', 'bk7d'], us: ['us'] } } });
+    await callApi(target.ctx, KEEP, { id: `${HEX}_bk7d`, r: 'r1' });
+    expect(target.hosts()).toEqual(['eu', 'us']);
+    expect(target.known().corrections).toEqual({ bk7d: { cell: 'us', mapVersion: 5 } });
+    // A target named by its address: its virtual cell is known from the answer only.
+    const address = world({ api: (cell) => (cell === 'eu' ? wrong('us', 5, 'eu') : undefined) });
+    await callApi(address.ctx, FOLLOW, { id: '%paris' });
+    expect(address.known().corrections).toEqual({ eu: { cell: 'us', mapVersion: 5 } });
+    await callApi(address.ctx, ME);
+    expect(address.hosts()).toEqual(['eu', 'us', 'us']);
+  });
+
+  it('a name that is not a virtual cell is as absent: deduced', async () => {
+    const w = world({ api: (cell) => (cell === 'eu' ? wrong('us', 5, 'nope!') : undefined) });
+    await callApi(w.ctx, ME);
+    expect(w.known().corrections).toEqual({ eu: { cell: 'us', mapVersion: 5 } });
   });
 
   it('a target whose cell takes no token of this account: refused, never signed out', async () => {
