@@ -35,7 +35,7 @@ surface, l'opacité des blocs ; le thème ne donne que des couleurs et des image
 
 - `none` : aucune image derrière la page (l'emplacement `page` n'est pas dessiné) ;
 - `subtle` (par défaut) : l'image derrière la page **à toutes les tailles, téléphone compris**, la page
-  posée dessus à l'**opacité de page du lecteur** (64 % par défaut, de 40 à 100 %, son réglage) ;
+  posée dessus à l'**opacité de page du lecteur** (40 % par défaut, de 40 à 100 %, son réglage) ;
 - `through` : l'image derrière la page à toutes les tailles, les blocs à l'opacité de bloc de la plateforme.
 
 Avec `subtle` comme avec `through`, chaque post, chaque texte et chaque contrôle posés sur l'image ont sous
