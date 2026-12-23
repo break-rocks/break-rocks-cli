@@ -15,7 +15,7 @@ scope was decided on 2026-10-23.
   idempotency key. Once the server tells what is left (`leftToRefund`), group after group until nothing topped up before
   the request is left; until then one request, and what is left to ask again is told.
 - **The signature of the executables** (`scripts/sign-sea.mjs`: Developer ID and notarisation on macOS, Authenticode on
-  Windows), done by a release once the variable `SIGN_BINARIES` is `true`; until then its notes say that they are not signed.
+  Windows), done by every release; without the variable `SIGN_BINARIES` at `true` there is no release (see Changed).
 - **A request still being applied** (`CONFLICT` with `errorInfo.requestInProgress`) is sent again with the same id after 2, 4,
   8, 16, then 30 s, for 2 minutes; then exit 3 with the `requestId`, not confirmed yet. `INVALID_REQUEST_ID` is told clearly.
 - **Virtual cells** (specs v219.0.0): the code of an id has 2 or 4 characters and no longer names a host. The host comes from
@@ -41,8 +41,9 @@ scope was decided on 2026-10-23.
 
 ### Changed
 
-- **A release needs a commit of `main` whose CI succeeded**: the job `gate` of `release.yml` (`scripts/release-gate.mjs`) stops
-  any other tag before anything is built or published.
+- **A release needs signed executables, and a commit of `main` whose CI succeeded**: the job `gate` of `release.yml`
+  (`scripts/release-gate.mjs`) stops any other tag before anything is built or published, on GitHub or on npm. The
+  executables are signed once the variable `SIGN_BINARIES` is `true`; until the certificates are there, no tag publishes.
 - **An outage of the platform ends with exit 3**, no longer 1: a 5xx with a code, the kinds `UNAVAILABLE`, `INTERNAL` and
   `THROTTLED`, a 429, an answer empty, cut or not JSON. Exit 1 stays for a refusal.
 

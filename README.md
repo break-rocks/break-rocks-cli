@@ -2134,14 +2134,15 @@ is still taken and says so once).
 into one CommonJS script (a SEA executable loads nothing from `node_modules`), a copy of `node` into which the
 blob is injected, signed again ad hoc on macOS. Output: `build/sea/breakrocks-<system>-<arch>`
 and its `.sha256` (about 120 MB). `.github/workflows/release.yml` builds the five targets (macOS
-arm64 and x64, Linux x64 and arm64, Windows x64) on a `v<version>` tag and attaches them to the release with
-`SHA256SUMS`, with the completion scripts and the installers (since 0.8.0); run by hand
+arm64 and x64, Linux x64 and arm64, Windows x64) on a `v<version>` tag, signs them (below) and attaches them to the
+release with `SHA256SUMS`, with the completion scripts and the installers (since 0.8.0); run by hand
 (`workflow_dispatch`), it builds and checks them without a release.
 
-**Signature** (`scripts/sign-sea.mjs`, ready, not turned on): with the repository variable `SIGN_BINARIES` at `true`, a tag
-signs the macOS executables (Developer ID, hardened runtime, notarised by Apple) and the Windows one (Authenticode, with a
-timestamp), checks each signature, runs the signed file and writes its SHA-256 again; a secret missing or a signature
-refused stops the release. Until then the notes of the release say that the executables are not signed. The secrets:
+**Signature** (`scripts/sign-sea.mjs`): no release without it. While the repository variable `SIGN_BINARIES` is not `true`
+(it is not: the certificates are not there yet), the job `gate` stops a tag before anything is built, and nothing goes to
+GitHub nor to npm. Once it is, a tag signs the macOS executables (Developer ID, hardened runtime, notarised by Apple) and
+the Windows one (Authenticode, with a timestamp), checks each signature, runs the signed file and writes its SHA-256 again;
+a secret missing or a signature refused stops the release. Linux has no signature of its own: its SHA-256. The secrets:
 
 | System | Secrets of the repository (certificates and key in base64) |
 |---|---|
@@ -2342,8 +2343,9 @@ Before the npm publication, replace `npx -y breakrocks` with the path of the ins
 ## npm publication and going public
 
 The repository is public, under the MIT licence, and the `breakrocks` package is on npm (0.59.0 on 2026-12-23).
-**A tag `v<version>` publishes**, when its commit is on `main` and the check `check` of its CI succeeded (the first job of
-`release.yml`, `scripts/release-gate.mjs`; otherwise nothing is built nor published): the variable `NPM_PUBLISH` is
+**A tag `v<version>` publishes**, when the executables are signed (`SIGN_BINARIES` at `true`, § Binaries: not yet), its
+commit is on `main` and the check `check` of its CI succeeded (the first job of `release.yml`,
+`scripts/release-gate.mjs`; otherwise nothing is built nor published, on GitHub nor on npm): the variable `NPM_PUBLISH` is
 `true`. To hold npm back for a release, set it to `false` before the tag.
 
 1. Without a token: the `breakrocks` package is published by **trusted publishing** (configured on
