@@ -1,7 +1,7 @@
 name: Release
 
 # The single executables of the CLI (README § Binaries): on a tag v<version> (the version of
-# package.json), each target builds its executable with Node SEA (npm run build:sea), checks that it
+# package.json) of a commit of main whose CI succeeded (the job "gate"), each target builds its executable with Node SEA (npm run build:sea), checks that it
 # answers --version, and the release of the tag gets every executable and its SHA-256, with the
 # completion scripts of bash, zsh, fish and PowerShell (README § Completion) and the installers
 # install.sh and install.ps1 (README § Installation). Then the npm package is published with npm
@@ -24,8 +24,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Before anything is built: a tag publishes a commit of main whose CI succeeded, no other (scripts/release-gate.mjs).
+  # Run by hand, nothing is published and the job checks nothing.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: The commit is on main and its CI succeeded
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-gate.mjs
+
   build:
     name: build (${{ matrix.target }})
+    needs: gate
     strategy:
       fail-fast: false
       matrix:
