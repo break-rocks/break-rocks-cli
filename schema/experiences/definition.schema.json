@@ -9,7 +9,7 @@
   "properties": {
     "format": { "const": "breakrocks.experience/4" },
     "id": {
-      "description": "Set by the platform at creation (<cell>-<UUIDv7>), kept across versions; given in createExperience, refused.",
+      "description": "Set by the platform at creation (<code>_<32 hex>), kept across versions; given in createExperience, refused.",
       "$ref": "#/$defs/id"
     },
     "version": {
@@ -272,7 +272,8 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9]{2,8}-[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+      "description": "As built (contracts/cells.md § Identifiers): <code>_<32 hex>; the hyphenated form is the former backend's.",
+      "pattern": "^((eu|us|[bcdfghjkmnpqrstvwxz][bcdfghjkmnpqrstvwxz2-9]{3})_[0-9a-f]{12}7[0-9a-f]{3}[89ab][0-9a-f]{15}|[a-z0-9]{2,8}-[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$"
     },
     "language": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$" },
     "text30": {
