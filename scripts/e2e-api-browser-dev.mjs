@@ -24,7 +24,7 @@ const sha = (s) => createHash('sha256').update(s).digest('hex');
 async function post(path, body, { form = false, token } = {}) {
   const raw = form ? new URLSearchParams(body).toString() : JSON.stringify(body);
   const res = await fetch(`${api}${path}`, { method: 'POST', headers: { 'content-type': form ? 'application/x-www-form-urlencoded' : 'application/json', 'x-amz-content-sha256': sha(raw), ...(token ? { 'x-authorization': `Bearer ${token}` } : {}) }, body: raw });
-  return { status: res.status, json: await res.json().catch(() => ({})) };
+  return { status: res.status, json: await res.json().catch(() => ({ error: 'the answer is not JSON' })) };
 }
 function mailCode(address, since) {
   const r = spawnSync('npx', ['tsx', 'tools/e2e-mailbox/cli.ts', 'code', address, '--since', String(since), '--timeout', '90'], { cwd: serverDir, env: { ...process.env, AWS_PROFILE: process.env.AWS_PROFILE ?? 'breakrocks-dev' }, encoding: 'utf8' });

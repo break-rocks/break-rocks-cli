@@ -5,7 +5,7 @@
 // once; once the platform answered (done or refused), the key is forgotten and the next identical command is a new
 // payment.
 import { createHash } from 'node:crypto';
-import { writePrivate, readJson } from './config.js';
+import { writePrivate, readKept } from './config.js';
 import type { Context } from './context.js';
 import { CliError, EXIT } from './errors.js';
 import { newId } from './ids.js';
@@ -42,7 +42,7 @@ export function intentionOf(ctx: Context, command: string, args: Record<string, 
 
 function read(ctx: Context): Store {
   const now = ctx.now();
-  const store = readJson<Store>(fileOf(ctx));
+  const store = readKept<Store>(fileOf(ctx));
   const kept: Store = {};
   if (store && typeof store === 'object') for (const [k, e] of Object.entries(store)) if (e && typeof e.key === 'string' && typeof e.at === 'number' && now - e.at < IDEMPOTENCY_WINDOW_MS && e.at <= now) kept[k] = e;
   return kept;

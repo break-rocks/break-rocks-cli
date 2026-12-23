@@ -33,7 +33,7 @@ export const mcpCommand: Command<{ workDir?: string }, undefined> = {
     });
     await server.connect(new StdioServerTransport());
     await closed;
-    await server.close().catch(() => undefined);
+    await server.close().catch((e: unknown) => ctx.io.out.error(`The MCP server did not close cleanly: ${(e as Error).message}`));
     return undefined;
   },
 };

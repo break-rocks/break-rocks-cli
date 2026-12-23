@@ -31,6 +31,7 @@ case "$(uname -m)" in
   *) fail "no executable for the processor $(uname -m): npm i -g breakrocks (Node 24)" ;;
 esac
 # A shell under Rosetta says x86_64 on an Apple processor: the native executable then.
+# best-effort: the key exists on an Apple processor only; without it, x64, as uname said.
 if [ "$os" = darwin ] && [ "$arch" = x64 ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ]; then arch=arm64; fi
 asset="breakrocks-$os-$arch"
 
@@ -68,10 +69,15 @@ if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
 fi
 
 mkdir -p "$dir" || fail "cannot create $dir"
-chmod 755 "$tmp/$asset"
-mv -f "$tmp/$asset" "$dir/breakrocks" || fail "cannot write $dir/breakrocks"
-installed="$("$dir/breakrocks" --version </dev/null 2>/dev/null || true)"
-say "Installed breakrocks ${installed:-$version} in $dir/breakrocks"
+# Run beside its place before it takes it: an executable that does not start here never replaces one that works.
+fresh="$dir/.breakrocks.new.$$"
+trap 'rm -rf "$tmp" "$fresh"' EXIT
+mv -f "$tmp/$asset" "$fresh" || fail "cannot write in $dir"
+chmod 755 "$fresh"
+installed="$("$fresh" --version </dev/null)" || fail "$asset does not run on this system: nothing was installed (npm i -g breakrocks, with Node 24)"
+[ -n "$installed" ] || fail "$asset does not answer its version: nothing was installed"
+mv -f "$fresh" "$dir/breakrocks" || fail "cannot write $dir/breakrocks"
+say "Installed breakrocks $installed in $dir/breakrocks"
 
 case ":${PATH:-}:" in
   *":$dir:"*) ;;

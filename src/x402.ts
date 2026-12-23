@@ -9,7 +9,7 @@ import { createPrivateKey } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import type { Context } from './context.js';
 import type { Environment, Profile } from './config.js';
-import { readJson, writePrivate } from './config.js';
+import { readKept, writePrivate } from './config.js';
 import { cliRefusal, platformRefusal, usageError } from './errors.js';
 import type { Hex, Payer, PaymentRequired } from './payment-types.js';
 import type { HttpAnswer } from './transport.js';
@@ -46,7 +46,7 @@ export function walletKeyFrom(text: string, label: string): Hex {
     try {
       const jwk = createPrivateKey(trimmed).export({ format: 'jwk' }) as { crv?: string; d?: string };
       if (jwk.crv === 'secp256k1' && jwk.d) return `0x${Buffer.from(jwk.d, 'base64url').toString('hex').padStart(64, '0')}`;
-    } catch { /* below */ }
+    } catch { /* best-effort: not a key, refused just below (WALLET_KEY_INVALID) */ }
   }
   throw usageError('WALLET_KEY_INVALID', `${label} is not an EVM private key (64 hexadecimal digits, or a secp256k1 key in PEM)`);
 }
@@ -90,7 +90,7 @@ export const usdToAtomic = (usd: number) => BigInt(Math.round(usd * 10 ** USDC_D
 
 export type PaymentRecord = { at: string; usd: string; atomic: string; network: string; payTo: string; what: string; status: 'signed' | 'settled' | 'refused'; transaction?: string };
 
-export const readLedger = (ctx: Context): PaymentRecord[] => readJson<PaymentRecord[]>(ctx.store.paymentsFile(ctx.profileName)) ?? [];
+export const readLedger = (ctx: Context): PaymentRecord[] => readKept<PaymentRecord[]>(ctx.store.paymentsFile(ctx.profileName)) ?? [];
 const writeLedger = (ctx: Context, records: PaymentRecord[]) => writePrivate(ctx.store.paymentsFile(ctx.profileName), `${JSON.stringify(records.slice(-1000), null, 2)}\n`);
 
 /** What the profile signed today (UTC), in atomic units: every payment signed, those the platform refused apart. */

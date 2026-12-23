@@ -4,10 +4,12 @@
 // the CLI says how to update instead (npm i -g breakrocks@latest). --check only tells.
 // BREAKROCKS_RELEASES_URL replaces the API of the releases (a mirror, a test); GH_TOKEN or
 // GITHUB_TOKEN reads them while the repository is private.
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import type { Context } from '../context.js';
 import { CliError, cliRefusal, networkError } from '../errors.js';
 import type { Command } from '../registry.js';
@@ -44,7 +46,7 @@ export async function installation(ctx: Context): Promise<{ path: string; kind: 
   try {
     const sea = await import('node:sea');
     if (sea.isSea()) return { path: process.execPath, kind: 'binary' };
-  } catch { /* not a single executable */ }
+  } catch { /* best-effort: node:sea exists only in a single executable; the npm package or the sources then */ }
   const here = fileURLToPath(import.meta.url);
   return { path: here, kind: here.includes(`${sep}node_modules${sep}`) ? 'npm' : 'source' };
 }
@@ -76,18 +78,27 @@ async function download(ctx: Context, asset: Asset): Promise<Buffer> {
   return Buffer.from(await res.arrayBuffer());
 }
 
+/** The version the executable at [path] answers. */
+const versionOf = async (path: string) => (await promisify(execFile)(path, ['--version'], { timeout: 30_000 })).stdout.trim();
+
 /** Puts [data] in the place of the executable [target]: a file next to it renamed over it (on Windows, the running one set aside as .old). */
-function replaceExecutable(target: string, data: Buffer): void {
+async function replaceExecutable(ctx: Context, target: string, data: Buffer, version: string): Promise<void> {
   const fresh = `${target}.new-${process.pid}`;
   try {
     writeFileSync(fresh, data, { mode: 0o755 });
-    if (process.platform !== 'win32') { chmodSync(fresh, 0o755); renameSync(fresh, target); return; }
+    if (process.platform !== 'win32') chmodSync(fresh, 0o755);
+    // Run before it takes the place of the one that works: a file that does not start on this system replaces nothing.
+    let answered: string;
+    try { answered = await (ctx.io.versionOf ?? versionOf)(fresh); } catch (error) { throw cliRefusal('UPDATE_DOES_NOT_RUN', `The executable of the release does not run on this system (${(error as Error).message.split('\n')[0]}): nothing was replaced`, { path: target }); }
+    if (answered !== version) throw cliRefusal('UPDATE_DOES_NOT_RUN', `The executable of the release answers the version "${answered}", not ${version}: nothing was replaced`, { path: target });
+    if (process.platform !== 'win32') { renameSync(fresh, target); return; }
     const old = `${target}.old`;
     rmSync(old, { force: true });
     renameSync(target, old);
     renameSync(fresh, target);
   } catch (error) {
     rmSync(fresh, { force: true });
+    if (error instanceof CliError) throw error;
     const code = (error as NodeJS.ErrnoException).code ?? '';
     throw cliRefusal('UPDATE_NOT_WRITABLE', `Cannot replace ${target} (${code || (error as Error).message}): install again with the installer, into a folder of yours (README § Installation)`, { path: target, folder: dirname(target) });
   }
@@ -128,7 +139,7 @@ export const update: Command<{ check?: boolean; tag?: string }, UpdateResult> = 
     const expected = sumText.toString('utf8').trim().split(/\s+/)[0]?.toLowerCase() ?? '';
     const actual = createHash('sha256').update(data).digest('hex');
     if (!/^[0-9a-f]{64}$/.test(expected) || expected !== actual) throw new CliError('CHECKSUM_MISMATCH', `${name}: its SHA-256 is not the one of the release; nothing was replaced`, 1, { asset: name, expected, actual });
-    replaceExecutable(install.path, data);
+    await replaceExecutable(ctx, install.path, data, latest);
     return { ...base, updated: true, path: install.path, asset: name, sha256: actual };
   },
   text: (r) => (r.updated ? `Updated ${r.current} → ${r.latest} (${r.path}, sha256 ${r.sha256})`

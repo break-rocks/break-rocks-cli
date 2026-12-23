@@ -19,7 +19,7 @@ if (!existsSync(given)) { console.error(`${given}: no such folder (git submodule
 const path = resolve(given);
 // The version of the specifications (their tag), written in schema/experiences/index.json.
 let version = process.argv[3];
-if (!version) { try { version = execFileSync('git', ['-C', path, 'describe', '--tags', '--exact-match'], { encoding: 'utf8' }).trim(); } catch { /* not a tagged checkout */ } }
+if (!version) { try { version = execFileSync('git', ['-C', path, 'describe', '--tags', '--exact-match'], { encoding: 'utf8' }).trim(); } catch { /* best-effort: not a tagged checkout, version null in index.json */ } }
 const experiences = join(path, 'contracts', 'experiences');
 if (existsSync(join(experiences, 'engines.json')) && existsSync(join(experiences, 'definition.schema.json'))) {
   const out = join(root, 'schema', 'experiences');

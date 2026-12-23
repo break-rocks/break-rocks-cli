@@ -7,7 +7,7 @@
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { usageError } from './errors.js';
+import { cliRefusal, usageError } from './errors.js';
 
 export const ENVIRONMENTS = ['dev', 'staging', 'prod'] as const;
 export type Environment = (typeof ENVIRONMENTS)[number];
@@ -110,6 +110,18 @@ export function exposedFile(path: string): boolean {
   try { return (statSync(path).mode & 0o077) !== 0; } catch { return false; }
 }
 
+/**
+ * A JSON file of the folder that is never taken for an empty one when it cannot be read: the profiles, the local agents,
+ * the payments (their cap a day), the idempotency keys. Taken for empty, it would be written over, or a payment made twice.
+ */
+export function readKept<T>(path: string): T | undefined {
+  if (!existsSync(path)) return undefined;
+  try { return JSON.parse(readFileSync(path, 'utf8')) as T; } catch (error) {
+    throw cliRefusal('CONFIG_FILE_UNREADABLE', `${path} cannot be read (${(error as Error).message}): nothing was done. Put it right, or move it away to start again without it`, { path });
+  }
+}
+
+/** A JSON file that is only a copy or a convenience (a cache, a pending sign-in): one that cannot be read is made again. */
 export function readJson<T>(path: string): T | undefined {
   if (!existsSync(path)) return undefined;
   try { return JSON.parse(readFileSync(path, 'utf8')) as T; } catch { return undefined; }
@@ -122,7 +134,7 @@ export class ConfigStore {
 
   get file() { return join(this.dir, 'config.json'); }
   read(): ConfigFile {
-    const file = readJson<ConfigFile>(this.file);
+    const file = readKept<ConfigFile>(this.file);
     return file && typeof file === 'object' && file.profiles ? file : { version: 1, profiles: {} };
   }
   write(config: ConfigFile): void { writePrivate(this.file, `${JSON.stringify(config, null, 2)}\n`); }

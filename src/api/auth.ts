@@ -50,7 +50,7 @@ export async function finish(ctx: Context, env: Environment, cell: PhysicalCell,
   const me = graphqlData<{ me: { id: string; card: { handle: string } } }>(read).me;
   const before = readApiSession(ctx);
   // A session of this profile signed in before: ended first (its refresh token revoked), never two on one profile.
-  if (before?.refresh) await revoke(ctx, before).catch(() => undefined);
+  if (before?.refresh) await revoke(ctx, before).catch((e: unknown) => ctx.notice(`NOT ENDED: the former session of the profile "${ctx.profileName}" (${(e as { code?: string }).code ?? 'error'}): it ends by itself, or with breakrocks logout --everywhere`));
   const session = sessionFromTokens(ctx, tokens, { backend: 'api', env, cell: read.cell, accountId: me.id, handle: me.card.handle, method, signedInAt: new Date(ctx.now()).toISOString() });
   return saveApiSession(ctx, session);
 }

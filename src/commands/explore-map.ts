@@ -90,7 +90,12 @@ async function boundaryArea(ctx: Context, id: string): Promise<Area | undefined>
   try {
     const cells = (await boundaryShape(ctx, id)).feature.properties.cells ?? [];
     return cells.length ? areaOfCells(oneResolution(cells.map((c) => c.toLowerCase()))) : undefined;
-  } catch { return undefined; }
+  } catch (error) {
+    // No shape (a level left out): its point, as the apps. One that could not be read is told: the area is then another one.
+    if (!(error instanceof CliError)) throw error;
+    if (!error.code.startsWith('BOUNDARY_')) ctx.notice(`The shape of ${id} could not be read (${error.code}): its point is used, a smaller area`);
+    return undefined;
+  }
 }
 
 type PlaceMatch = { id?: string | null; name: string; kind?: string | null; point: Point };

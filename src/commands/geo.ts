@@ -8,7 +8,7 @@ import { apiCommand } from '../api/command.js';
 import { outputSchema, selection } from '../api/graphql.js';
 import { readJson, writePrivate, type Environment } from '../config.js';
 import type { Context } from '../context.js';
-import { cliRefusal, networkError, usageError } from '../errors.js';
+import { CliError, cliRefusal, networkError, usageError } from '../errors.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
 import { newId } from '../ids.js';
@@ -91,7 +91,11 @@ export async function territoryChoice(ctx: Context, i: TerritoryFlags): Promise<
   if (!!i.boundary === !!i.circle) throw usageError('INVALID_INPUT', 'A universe territory is a boundary (--boundary <id>) or a circle (--circle <lat>,<lon> --radius <m> --name <place>), one of them');
   if (i.boundary) {
     let name = i.name, kind: string | undefined;
-    try { const { feature } = await boundaryShape(ctx, i.boundary); name ??= feature.properties.name; kind = feature.properties.kind; } catch { /* no shape: the id alone, the backend finds it again */ }
+    try { const { feature } = await boundaryShape(ctx, i.boundary); name ??= feature.properties.name; kind = feature.properties.kind; } catch (error) {
+      // No shape: the id alone, the backend finds it again.
+      if (!(error instanceof CliError)) throw error;
+      ctx.notice(`The shape of ${i.boundary} was not read (${error.code}): the platform finds it again from its id`);
+    }
     return { boundaryId: i.boundary, ...(name ? { name } : {}), ...(kind ? { kind } : {}) };
   }
   if (!i.radius) throw usageError('INVALID_INPUT', '--circle needs --radius (150 m to 25 km)');

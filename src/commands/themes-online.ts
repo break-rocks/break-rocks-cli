@@ -8,7 +8,8 @@ import { basename, join } from 'node:path';
 import { accountIdOf, apiCommand, pages, refOf } from '../api/command.js';
 import { outputSchema, selection } from '../api/graphql.js';
 import type { Context } from '../context.js';
-import { cliRefusal, platformRefusal, usageError } from '../errors.js';
+import { cliRefusal, networkError, platformRefusal, usageError } from '../errors.js';
+import { request } from '../transport.js';
 import { checkImage, uploadImage, whileProcessing } from '../media.js';
 import type { Command } from '../registry.js';
 import { bool, int, list, object, openObject, str } from '../schema.js';
@@ -153,7 +154,7 @@ async function publishThemeFile(ctx: Context, path: string, { images, in: univer
       for (const key of ['scrims', 'textScrims', 'screenshots']) if (key in parsed) { delete parsed[key]; removed.push(key); }
       if (removed.length) { text = JSON.stringify(parsed); ctx.notice(`Removed ${removed.join(', ')}: computed by the platform at publication`); }
     }
-  } catch { /* theme check tells it */ }
+  } catch { /* best-effort: not JSON, told by theme check just below */ }
   const report = checkTheme(path, text, given);
   const missing = report.problems.filter((p) => p.code === 'IMAGE_FILE_MISSING');
   if (missing.length) throw cliRefusal('IMAGE_FILE_MISSING', missing.map((m) => m.message).join('; '), { missing: missing.map((m) => m.path) });
@@ -224,13 +225,12 @@ export const themeDelete = apiCommand({ name: 'theme delete', summary: 'Delete a
   confirm: (i) => `Delete the theme ${i.theme}?`, text: doneText,
   examples: ['breakrocks look themes delete %paris/stade-nuit --yes'] });
 
+/** The file at [url]; undefined when there is none (403 or 404, after [tries]). Any other failure is one, never "missing". */
 async function download(ctx: Context, url: string, tries = 1): Promise<Uint8Array | undefined> {
   for (let i = 0; i < tries; i++) {
-    try {
-      const res = await ctx.io.fetch(url);
-      if (res.ok) return new Uint8Array(await res.arrayBuffer());
-      if (res.status !== 403 && res.status !== 404) return undefined;
-    } catch { return undefined; }
+    const res = await request(ctx, url, { method: 'GET' });
+    if (res.ok) return new Uint8Array(await res.arrayBuffer());
+    if (res.status !== 403 && res.status !== 404) throw networkError('DOWNLOAD_FAILED', `${new URL(url).host} answered ${res.status} for an image: nothing more was written, run it again`, { status: res.status });
     if (i + 1 < tries) await ctx.io.sleep(3000);
   }
   return undefined;

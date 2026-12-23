@@ -39,6 +39,13 @@ scope was decided on 2026-10-23.
 
 ### Fixed
 
+- **Failures that were hidden are told.** A file of the configuration folder that cannot be read (the payments of the day,
+  the idempotency keys, the profiles, a local agent) stops the command (`CONFIG_FILE_UNREADABLE`) in place of counting as
+  empty; `update` and the installers run the new executable before it takes the place of the former one
+  (`UPDATE_DOES_NOT_RUN`); a conflict the server names by its kind alone has its code (`CONFLICT`, it was empty); an
+  image that could not be downloaded is no longer "missing" (`DOWNLOAD_FAILED`, `look themes export|shots`); `look
+  appearance show` fails without an answer in place of telling "nothing set"; a former session not ended at a new sign-in,
+  a studio draft not deleted and a boundary shape not read are told on stderr.
 - **`look themes prompt`** tells the page opacity of a reader who never chose one as it is: 40 %, no longer 64 %.
 - **Request ids are dated on the server's clock.** A write whose `requestId` (or a message's id) is a UUIDv7 more than a
   minute away from the server's clock is refused (`CLOCK_SKEW`, `MESSAGE_ID_INVALID`): a machine whose clock is late or

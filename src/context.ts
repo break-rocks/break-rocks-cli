@@ -23,6 +23,8 @@ export type Io = {
   openUrl?: (url: string) => Promise<boolean>;
   /** The executable that runs (update: tests give a file; by default the single executable, or the npm package). */
   executable?: { path: string; kind: 'binary' | 'npm' | 'source' };
+  /** The version an executable answers (update: tests give a fake; by default it is run). */
+  versionOf?: (path: string) => Promise<string>;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
   /** The text piped on stdin ("-" as a text or a file); absent in the MCP server, whose stdin is the protocol. */
