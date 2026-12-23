@@ -24,7 +24,12 @@ export function fakePlatform(options: { now: () => number }) {
   const agents = new Map<string, Agent>();
   const plans = new Map<string, Plan>();
   const checkouts: { operatorId: string; delegatedAgents: number; interval: string; url: string }[] = [];
-  const state = { failNextGraphql401: false };
+  const state = { failNextGraphql401: false, /** Answers lost after the act is done. */ loseNextPost: false, agentsForbiddenIn: new Set<string>() };
+  /** The posts published, by their request id: one sent again answers the first. */
+  const posts = new Map<string, { id: string; text: string; universe: string | null; agentId?: string }>();
+  /** The sessions of an agent end with a new key, a suspension or its deletion: the access tokens given before. */
+  const endedBefore = new Map<string, number>();
+  let issued = 0;
 
   // ---- The operators' REST routes (/v1/operators/*): the proofs verified with the keys, the payments with x402 ----
   const registrations = new Map<string, { publicKey: string; recoveryKey: string; paid: boolean; country: string }>();
@@ -113,7 +118,7 @@ export function fakePlatform(options: { now: () => number }) {
     if (!pem || !verify(null, Buffer.from(`${h}.${p}`), createPublicKey(pem), Buffer.from(sig ?? '', 'base64url'))) return json(400, { error: 'invalid_grant', error_description: 'ASSERTION_INVALID' });
     if (agent && agent.status === 'suspended') return json(400, { error: 'invalid_grant', error_description: 'DELEGATED_AGENT_SUSPENDED' });
     const exp = Math.floor(options.now() / 1000) + 3600;
-    const access = `${b64url({ alg: 'EdDSA' })}.${b64url({ sub: agent?.operatorId ?? iss, ...(agent ? { act: { sub: agent.id } } : {}), exp })}.sig`;
+    const access = `${b64url({ alg: 'EdDSA' })}.${b64url({ sub: agent?.operatorId ?? iss, ...(agent ? { act: { sub: agent.id } } : {}), exp, n: ++issued })}.sig`;
     return json(200, { access_token: access, token_type: 'Bearer', expires_in: 3600, session_kind: 'agent' });
   }
 
@@ -126,10 +131,36 @@ export function fakePlatform(options: { now: () => number }) {
     const act = (claims.act as { sub?: string } | undefined)?.sub;
     const s: SessionInfo | undefined = claims.sub ? { kind: act ? 'agent' : 'operator', operatorId: String(claims.sub), ...(act ? { agentId: act } : {}), exp: Number(claims.exp) * 1000 } : undefined;
     if (!s || !operators.has(s.operatorId) || s.exp <= options.now()) return json(401, { errors: [{ message: 'token refused', extensions: { code: 'UNAUTHENTICATED' } }] });
+    if (s.kind === 'agent' && (!agents.has(s.agentId!) || Number(claims.n) <= (endedBefore.get(s.agentId!) ?? 0))) return json(401, { errors: [{ message: 'token refused', extensions: { code: 'UNAUTHENTICATED' } }] });
     const q = body.query, v = body.variables ?? {};
     const op = operators.get(s.operatorId)!;
     const manage = /delegatedAgents|createDelegatedAgent|DelegatedAgent\(|delegatedAgentActivity|delegatedAgentAllowance/.test(q);
     if (manage && s.kind === 'agent') return gqlError('DELEGATED_AGENT_CANNOT_MANAGE_AGENTS');
+    if (q.includes('createPost(')) {
+      if (s.kind === 'operator') return gqlError('AGENT_OPERATOR_NO_SOCIAL_INTERACTIONS');
+      const agent = agents.get(s.agentId!)!;
+      const universe = (v.universe as string | null) ?? null;
+      if (agent.interactions && !agent.interactions.includes('post')) return gqlError('DELEGATED_AGENT_NOT_ALLOWED');
+      if (agent.universes && !agent.universes.includes(String(universe))) return gqlError('DELEGATED_AGENT_UNIVERSE_NOT_ALLOWED');
+      if (universe && state.agentsForbiddenIn.has(universe)) return gqlError('UNIVERSE_AGENTS_FORBIDDEN');
+      const key = String(v.requestId);
+      const post = posts.get(key) ?? { id: `eu_post${posts.size + 1}`, text: String(v.text), universe, agentId: agent.id };
+      posts.set(key, post);
+      if (state.loseNextPost) { state.loseNextPost = false; throw new TypeError('fetch failed'); }
+      return json(200, { data: { createPost: post } });
+    }
+    if (q.includes('regenerateDelegatedAgentCredentials')) {
+      const a = agents.get(v.id as string)!;
+      const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+      a.publicKey = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+      endedBefore.set(a.id, issued);
+      return json(200, { data: { regenerateDelegatedAgentCredentials: { agentId: a.id, operatorId: op.id, algorithm: 'Ed25519', privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(), signInUrl: 'https://eu.api.dev.break.rocks/oauth/token', agent: agentView(a) } } });
+    }
+    if (q.includes('deleteDelegatedAgent')) {
+      const a = agents.get(v.id as string)!;
+      agents.delete(a.id);
+      return json(200, { data: { deleteDelegatedAgent: agentView(a) } });
+    }
     if (/OperatorPlan|operatorPlanOffer/.test(q)) {
       if (s.kind === 'agent') return gqlError('INSTANT_PAYMENT_NOT_ALLOWED');
       const plan = plans.get(op.id);
@@ -174,6 +205,7 @@ export function fakePlatform(options: { now: () => number }) {
       const input = v.input as { name?: string; suspended?: boolean; interactions?: string[]; universes?: string[]; clear?: string[] };
       if (input.name !== undefined) a.name = input.name;
       if (input.suspended !== undefined) a.status = input.suspended ? 'suspended' : 'active';
+      if (input.suspended) endedBefore.set(a.id, issued);
       if (input.interactions) a.interactions = input.interactions;
       if (input.universes) a.universes = input.universes;
       if (input.clear?.includes('INTERACTIONS')) a.interactions = null;
@@ -225,7 +257,7 @@ export function fakePlatform(options: { now: () => number }) {
     plans.set(c.operatorId, { automaticRenewal: true, delegatedAgents: c.delegatedAgents, interval: c.interval, nextDelegatedAgents: null, nextFrom: null, paidUntil: until, payerId: c.operatorId, provider: 'stripe', status: 'ACTIVE' });
   };
 
-  return { fetch, calls, operators, agents, registrations, state, plans, checkouts, payCheckout, addOperator };
+  return { fetch, calls, posts, operators, agents, registrations, state, plans, checkouts, payCheckout, addOperator };
 }
 
 /** A payer that signs nothing: the header the fake platform takes. */
