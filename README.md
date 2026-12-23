@@ -129,7 +129,7 @@ The text stays the same.
   agents), `news/` (the news kit), `config.json` (profiles, key paths,
   never a secret), `sessions/<profile>.session.json`, `keys/<profile>/` (private keys, wallet
   key), `payments/<profile>.json` (log of signed payments), `cache/` (themes and layouts published by
-  the profile), `history.json` (universes and accounts
+  the profile, the cell map), `history.json` (universes and accounts
   recently used, for completion): all in 0600.
 - The backend is **the server** (the former one was retired on 2026-11-28): one host per cell,
   `https://<cell>.api.<site>` (`eu.api.dev.break.rocks`, `eu.api.staging.break.rocks`, `eu.api.break.rocks`), serving
@@ -997,6 +997,12 @@ session saved under them is moved to the current names the first time it is read
   `eu.api.break.rocks`) serving `/graphql`, `/auth/*` and `/oauth/*`; `BREAKROCKS_CELL_URL` replaces it (a cell not on its
   custom domain yet: its CloudFront address). Every POST carries `x-amz-content-sha256` (the SHA-256 of the exact bytes:
   CloudFront's origin access control) and the token goes in `x-authorization: Bearer …`.
+- **Which host**: the code of an account id (`eu_…`, `bk7d_…`) is opaque: the environment's cell map tells the host that
+  serves it now (`cellMap` of `https://id.<site>/client/cells.json`; without one, `eu` and `us` are their own hosts). The copy
+  of this device is `cache/cells-<env>.json` (it may be deleted); a newer one is read once, at a random moment within 6 hours.
+  An old copy is corrected by the platform and the request sent again with the same ids; while an account changes host, a
+  write is sent again for 60 seconds at most. Beyond, `NETWORK_ERROR` (exit 3): a script tries again as after a lost
+  connection, and a payment run again keeps its idempotency key.
 - **Sign-in** as the client `cli`, no password. `login` alone is the **browser** when one can be opened (a terminal, not over
   SSH, a display on Linux; `BREAKROCKS_BROWSER=1` / `BREAKROCKS_NO_BROWSER=1` force the choice), else the **device code**
   (SSH, no display, no terminal, CI). `--browser`, `--device` and `--email` choose one (naming two: `LOGIN_MODES_CONFLICT`, exit 2).

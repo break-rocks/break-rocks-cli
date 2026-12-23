@@ -8,10 +8,11 @@ import { bool, int, object, openObject, str } from '../schema.js';
 import { browserSignIn, canOpenBrowser } from './browser.js';
 import { signupLegal, type SignupLegal } from './signup-legal.js';
 import { codeMissing, deviceSignIn, emailFinish, emailStart, forgetPendingEmail, pendingEmail, revoke } from './auth.js';
-import { ensureApiSession, forgetApiSession, readApiSession, saveApiSession, apiActorOf, callApi, type ApiSession } from './session.js';
+import { ensureApiSession, forgetApiSession, readApiSession, saveApiSession, apiActorOf, callApi, servedBy, type ApiSession } from './session.js';
 import { agentFromEnv } from '../session.js';
 import type { Context } from '../context.js';
 import { VERSION } from '../version.js';
+import { mapFailure } from './cells.js';
 import { apiBase } from './http.js';
 import { describeNetwork, proxyFor, redactUrl, type NetworkSettings } from '../network.js';
 import { apiRequest } from '../transport.js';
@@ -170,7 +171,7 @@ export const whoami: Command<Record<string, never>, WhoamiResult> = {
     const s = await ensureApiSession(ctx);
     // An agent's token acts for its owner (`act.sub`: the agent); an agent operator's is its own (no `act`).
     const { actor, agentId } = apiActorOf(s);
-    return { backend: 'api', actor, ...(agentId ? { agentId } : {}), profile: ctx.profileName, env: s.env, cell: s.cell, account: { id: me.id, handle: me.card.handle, name: me.card.name, tier: me.tier }, session: sessionView(s) };
+    return { backend: 'api', actor, ...(agentId ? { agentId } : {}), profile: ctx.profileName, env: s.env, cell: servedBy(ctx, s), account: { id: me.id, handle: me.card.handle, name: me.card.name, tier: me.tier }, session: sessionView(s) };
   },
   text: (r) => [`${paint.address(`@${r.account.handle}`)} ${paint.dim(`(${r.account.id})`)}${r.account.name ? ` ${r.account.name}` : ''}`, paint.dim(`${r.env}, profile ${r.profile}`), `tier ${r.account.tier}`, `session ${r.session.kind}: ${r.session.note}`].join('\n'),
   quiet: (r) => r.account.id,
@@ -189,7 +190,7 @@ export const sessionCommand: Command<{ renew?: boolean }, SessionResult> = {
     const s = renew ? await ensureApiSession(ctx, { renew: true }) : readApiSession(ctx);
     if (!s) return { profile: ctx.profileName, signedIn: false };
     const { actor, agentId } = apiActorOf(s);
-    return { profile: ctx.profileName, signedIn: true, actor, accountId: s.accountId, ...(agentId ? { agentId } : {}), cell: s.cell, session: sessionView(s) };
+    return { profile: ctx.profileName, signedIn: true, actor, accountId: s.accountId, ...(agentId ? { agentId } : {}), cell: servedBy(ctx, s), session: sessionView(s) };
   },
   text: (r) => (r.signedIn ? `${r.actor} ${r.accountId}${r.agentId ? ` (agent ${r.agentId})` : ''}
 token until ${r.session?.accessExpiresAt} (${r.session?.storage}): ${r.session?.note}` : `Not signed in (profile ${r.profile})`),
@@ -272,6 +273,8 @@ export const doctor: Command<Record<string, never>, DoctorResult> = {
         checks.push({ name: 'api', status: 'fail', code: (e as { code?: string }).code, detail: (e as Error).message });
       }
     } else checks.push({ name: 'api', status: 'skip', detail: 'no session' });
+    const failure = mapFailure(ctx, env);
+    if (failure) checks.push({ name: 'client configuration', status: 'warn', code: failure.code, detail: `could not be read at ${failure.at} (${failure.code}): tried again later, the commands work without it` });
     return { ok: !checks.some((c) => c.status === 'fail'), version: VERSION, backend: 'api', ...(SERVER.version ? { serverSchema: SERVER.version } : {}), profile: ctx.profileName, env, checks };
   },
   text: (r) => [...r.checks.map((c) => `${c.status === 'ok' ? paint.ok('ok  ') : c.status === 'fail' ? paint.error('fail') : paint.dim(c.status.padEnd(4))} ${c.name}: ${c.detail}`), r.ok ? paint.ok('Nothing keeps the CLI from working on the server') : paint.error('Something keeps the CLI from working on the server')].join('\n'),

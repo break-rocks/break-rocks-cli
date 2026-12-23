@@ -9,26 +9,19 @@ import type { Context } from '../context.js';
 import type { Environment } from '../config.js';
 import { CliError, asCliError, networkError, platformRefusal } from '../errors.js';
 import { redactText } from '../network.js';
-import { MAX_RETRY_SECONDS, apiRequest } from '../transport.js';
-import { API_SITES, apiPost, type ApiAnswer } from './http.js';
+import { MAX_RETRY_SECONDS } from '../transport.js';
+import { clientConfig } from './cells.js';
+import { apiPost, type ApiAnswer } from './http.js';
 
 export const ADMISSION_TICKET_MS = 10 * 60_000;
 /** The wait after a throttled answer that gives no delay. */
 const DEFAULT_WAIT_SECONDS = 60;
-const CONFIG_SCHEMA = 1;
 const ADMIT = 'mutation($t:String!,$p:String){admitRegistration(admissionTicket:$t,priorityInvitation:$p){grant kind}}';
 const SIGN_UP_AGAIN = 'breakrocks login --email <address> --sign-up';
 
-/** The address of the client configuration of [env] (BREAKROCKS_CELLS_URL replaces it). */
-export const clientMapUrl = (ctx: Context, env: Environment) => ctx.env.BREAKROCKS_CELLS_URL?.trim() || `https://id.${API_SITES[env]}/client/cells.json`;
-
 /** The public entry of the waiting list of [env], undefined when it has none. Every other field of the file is ignored. */
 export async function waitlistUrl(ctx: Context, env: Environment): Promise<string | undefined> {
-  const res = await apiRequest(ctx, clientMapUrl(ctx, env), { method: 'GET', headers: { accept: 'application/json' } });
-  if (!res.ok) throw networkError('CLIENT_CONFIG_UNAVAILABLE', `The client configuration answered ${res.status}`, {}, 'platform');
-  const map = await res.json().catch(() => { throw networkError('CLIENT_CONFIG_INVALID', 'The client configuration is not JSON', {}, 'platform'); }) as { schema?: unknown; waitlist?: unknown } | null;
-  if (typeof map?.schema === 'number' && map.schema > CONFIG_SCHEMA) throw networkError('CLIENT_CONFIG_UNSUPPORTED', 'This version of the CLI does not read this client configuration: update it (breakrocks update)');
-  if (map?.schema !== CONFIG_SCHEMA) throw networkError('CLIENT_CONFIG_INVALID', 'The client configuration has no known schema', {}, 'platform');
+  const map = await clientConfig(ctx, env);
   if (map.waitlist === undefined) return undefined;
   // The ticket travels in the body: never to an address that is not https.
   if (typeof map.waitlist !== 'string' || !URL.canParse(map.waitlist) || new URL(map.waitlist).protocol !== 'https:') throw networkError('CLIENT_CONFIG_INVALID', 'The waiting list address of the client configuration is not valid', {}, 'platform');

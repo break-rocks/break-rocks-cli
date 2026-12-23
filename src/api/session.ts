@@ -6,23 +6,25 @@
 // The refresh token rotates at each renewal and a token presented twice ends the session (server: refresh reuse): so the
 // renewal is single-flight, within the process (one promise per profile) and across processes (a lock file created
 // exclusively; whoever waited reads the renewed tokens instead of renewing again).
-import { closeSync, existsSync, mkdirSync, openSync, rmSync, statSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import type { Context } from '../context.js';
-import { configDir, readJson, writePrivate } from '../config.js';
+import { configDir, readJson, writePrivate, type Environment } from '../config.js';
 import { systemKeychain } from '../keychain.js';
-import { CliError, EXIT, networkError, usageError } from '../errors.js';
+import { CELL_REFUSAL_SENTENCE, CliError, EXIT, networkError, platformRefusal, usageError } from '../errors.js';
 import { newId, redateIds, serverClockEpoch } from '../ids.js';
 import { currentSessionMeta } from '../former-names.js';
-import { expectAuthOk, isTokenRefused, apiBase, apiGraphql, apiPost } from './http.js';
+import { MOVING_MS, callCell, knownHost, physicalCell, targetsOf, virtualCellOf, type CellRoute, type PhysicalCell } from './cells.js';
+import { expectAuthOk, graphqlData, isTokenRefused, apiPost } from './http.js';
 
 export const CLIENT_ID = 'cli';
 /** An access token is renewed when it ends within this. */
 export const RENEW_BEFORE_MS = 60_000;
 /** A lock older than this was left by a process that died. */
 export const LOCK_STALE_MS = 30_000;
-const LOCK_WAIT_MS = 15_000;
+/** Longer than a renewal sent again while its account changes host (src/api/cells.ts). */
+const LOCK_WAIT_MS = MOVING_MS + 15_000;
 const LOCK_STEP_MS = 100;
 
 export type SessionKind = 'untrusted' | 'device' | 'cli' | 'trusted' | string;
@@ -31,6 +33,7 @@ export type SessionKind = 'untrusted' | 'device' | 'cli' | 'trusted' | string;
 export type ApiMeta = {
   backend: 'api';
   env: string;
+  /** The physical cell that served it last: a hint, the host being the one of the account's virtual cell now ([routeOf]). */
   cell: string;
   accountId: string;
   handle?: string;
@@ -113,17 +116,22 @@ const sessionEnded = (ctx: Context, why: string) => {
   return new CliError('SESSION_EXPIRED', `The session on the server ended (${why}): sign in again (breakrocks login)`, EXIT.NETWORK, {}, 'platform');
 };
 
+/** Where the requests of [session] go: to the host of its account's virtual cell. */
+export const routeOf = (session: { env: string; cell: string; accountId: string }): CellRoute => ({ env: session.env as Environment, virtual: virtualCellOf(session.accountId), first: physicalCell(session.cell) });
+/** The physical cell that serves [session], as far as this device knows. */
+export const servedBy = (ctx: Context, session: ApiSession): PhysicalCell => { const r = routeOf(session); return knownHost(ctx, r.env, r.virtual, r.first); };
+
 /** The renewals in flight in this process, by profile (single-flight). */
 const RENEWING = new Map<string, Promise<ApiSession>>();
 
-/** Takes the cross-process lock of the profile's renewal; answers its release. Waits for another holder (≤ 15 s). */
-async function lock(ctx: Context): Promise<() => void> {
+/** Takes the cross-process lock of the profile's renewal; answers its release and what keeps it from looking stale. Waits for another holder (≤ LOCK_WAIT_MS). */
+async function lock(ctx: Context): Promise<{ release: () => void; touch: () => void }> {
   const file = lockFile(ctx);
   mkdirSync(join(ctx.store.dir, 'sessions'), { recursive: true, mode: 0o700 });
   for (let waited = 0; ; waited += LOCK_STEP_MS) {
     try {
       closeSync(openSync(file, 'wx', 0o600));
-      return () => rmSync(file, { force: true });
+      return { release: () => rmSync(file, { force: true }), touch: () => { const t = new Date(); utimesSync(file, t, t); } };
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
       let age = 0;
@@ -141,19 +149,18 @@ export function renewApiSession(ctx: Context, current: ApiSession): Promise<ApiS
   const running = RENEWING.get(key);
   if (running) return running;
   const p = (async () => {
-    const release = await lock(ctx);
+    const { release, touch } = await lock(ctx);
     try {
       // Another process may have renewed it while this one waited: its tokens are the ones to use.
       const now = readApiSession(ctx);
       if (!now) throw sessionEnded(ctx, 'signed out meanwhile');
       if (now.access !== current.access && Date.parse(now.accessExpiresAt) - ctx.now() > RENEW_BEFORE_MS) return now;
       if (!now.refresh) throw sessionEnded(ctx, 'a device-code session is not renewed: 7 days, or its access token, at most');
-      const base = apiBase(ctx, now.env as never, now.cell);
-      const answer = await apiPost(ctx, base, '/oauth/token', { grant_type: 'refresh_token', client_id: CLIENT_ID, refresh_token: now.refresh }, { form: true });
+      const answer = await callCell(ctx, { ...routeOf(now), onRetry: touch }, (base) => apiPost(ctx, base, '/oauth/token', { grant_type: 'refresh_token', client_id: CLIENT_ID, refresh_token: now.refresh }, { form: true }));
       if (answer.status === 400 || answer.status === 401) throw sessionEnded(ctx, String((answer.json as { error_description?: string; error?: string }).error_description ?? (answer.json as { error?: string }).error ?? 'refused'));
       if (answer.status !== 200) throw networkError('SESSION_RENEWAL_FAILED', `The token endpoint answered ${answer.status}: try again`, { status: answer.status }, 'platform');
       const { access: _a, refresh: _r, accessExpiresAt: _e, storage: _st, ...keep } = now;
-      return saveApiSession(ctx, sessionFromTokens(ctx, answer.json, keep, now));
+      return saveApiSession(ctx, sessionFromTokens(ctx, answer.json, { ...keep, cell: answer.cell }, now));
     } finally { release(); }
   })();
   RENEWING.set(key, p);
@@ -231,28 +238,36 @@ export const MESSAGE_SENDS: ReadonlySet<string> = new Set(['sendMessage', 'reque
 
 async function callApiOnce<T>(ctx: Context, query: string, variables: Record<string, unknown>, options: { partial?: boolean }): Promise<T> {
   const session = await ensureApiSession(ctx);
-  const base = apiBase(ctx, session.env as never, session.cell);
+  const route = { ...routeOf(session), targets: targetsOf(query, variables) };
+  let cell: PhysicalCell | undefined;
+  const send = async (token: string) => {
+    const answer = await callCell(ctx, route, (base) => apiPost(ctx, base, '/graphql', { query, variables }, { token }));
+    cell = answer.cell;
+    return graphqlData<T>(answer, options);
+  };
   try {
-    return await apiGraphql<T>(ctx, base, session.access, query, variables, options);
+    return await send(session.access);
   } catch (e) {
     if (!isTokenRefused(e)) throw e;
     const renewed = await ensureApiSession(ctx, { renew: true });
-    try { return await apiGraphql<T>(ctx, base, renewed.access, query, variables, options); } catch (again) {
-      if (isTokenRefused(again)) throw sessionEnded(ctx, 'the token was refused again');
-      throw again;
+    try { return await send(renewed.access); } catch (again) {
+      if (!isTokenRefused(again)) throw again;
+      // Sent to the cell of what it aims at, which takes no token of this account: the session, renewed just now, goes on.
+      if (cell !== servedBy(ctx, renewed)) throw platformRefusal('WRONG_CELL', CELL_REFUSAL_SENTENCE);
+      throw sessionEnded(ctx, 'the token was refused again');
     }
   }
 }
 
 /**
- * A POST to an auth route of the profile's cell with its session (`/auth/email/change/*`): its body, or the refusal it
+ * A POST to an auth route of the account's cell with its session (`/auth/email/change/*`): its body, or the refusal it
  * answered; a token refused (401) renews the session once and tries again. [what] names the act in a refusal.
  */
 export async function apiAuthPost(ctx: Context, path: string, body: Record<string, unknown>, what: string): Promise<Record<string, unknown>> {
   const session = await ensureApiSession(ctx);
-  const base = apiBase(ctx, session.env as never, session.cell);
-  let answer = await apiPost(ctx, base, path, body, { token: session.access });
-  if (answer.status === 401) answer = await apiPost(ctx, base, path, body, { token: (await ensureApiSession(ctx, { renew: true })).access });
+  const send = (token: string) => callCell(ctx, routeOf(session), (base) => apiPost(ctx, base, path, body, { token }));
+  let answer = await send(session.access);
+  if (answer.status === 401) answer = await send((await ensureApiSession(ctx, { renew: true })).access);
   if (answer.status === 401) throw sessionEnded(ctx, 'the token was refused again');
   return expectAuthOk(answer, what);
 }

@@ -93,7 +93,7 @@ function memeOf(i: ComposeInput & PlaceSend & MemeSend): { meme: string } | unde
   return { meme: i.meme.trim() };
 }
 
-/** Sends a message with its media in [to] (sendMessage); its requestId (a UUIDv7) makes it once, and its id is <cell>-<requestId>. */
+/** Sends a message with its media in [to] (sendMessage); its requestId (a UUIDv7) makes it once, and its id is made from it. */
 async function sendTo(ctx: Context, to: Discussion, i: ComposeInput & PlaceSend & MemeSend & { respondsTo?: string; unblock?: boolean; stance?: string }, operation: string, shown: Record<string, unknown>) {
   const meme = memeOf(i);
   const alone = placeOf(i);
