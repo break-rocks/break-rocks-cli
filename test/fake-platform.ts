@@ -12,7 +12,7 @@ const claimsOf = (token: string): Record<string, unknown> => { try { return JSON
 export const USDC_SEPOLIA = '0x036CbD53842c5426634e7929541eC2318f3dCF7e';
 
 type Operator = { id: string; publicKey: string; recoveryKey?: string; paidUntil: string; handle: string; recoveryKeyRequired?: boolean; deleted?: boolean };
-type Agent = { id: string; operatorId: string; name: string; publicKey: string; status: string; interactions: string[] | null; universes: string[] | null; createdAt: string };
+type Agent = { id: string; operatorId: string; name: string; publicKey: string; status: string; interactions: string[]; universes: string[] | null; createdAt: string };
 type Plan = { automaticRenewal: boolean; delegatedAgents: number; interval: string; nextDelegatedAgents: number | null; nextFrom: string | null; paidUntil: string; payerId: string; provider: string; status: string };
 /** The prices of the plans (the minor unit: 4000 USD = 40.00 USD), as the catalog of dev holds them. */
 export const PLAN_PRICES = [[10, 4000, 40000], [100, 35000, 350000], [1000, 300000, 3000000]].flatMap(([delegatedAgents, month, year]) => [{ amount: month, currency: 'USD', delegatedAgents, interval: 'MONTH' }, { amount: year, currency: 'USD', delegatedAgents, interval: 'YEAR' }]);
@@ -141,7 +141,7 @@ export function fakePlatform(options: { now: () => number }) {
       if (s.kind === 'operator') return gqlError('AGENT_OPERATOR_NO_SOCIAL_INTERACTIONS');
       const agent = agents.get(s.agentId!)!;
       const universe = (v.universe as string | null) ?? null;
-      if (agent.interactions && !agent.interactions.includes('post')) return gqlError('DELEGATED_AGENT_NOT_ALLOWED');
+      if (!agent.interactions.includes('post')) return gqlError('DELEGATED_AGENT_NOT_ALLOWED');
       if (agent.universes && !agent.universes.includes(String(universe))) return gqlError('DELEGATED_AGENT_UNIVERSE_NOT_ALLOWED');
       if (universe && state.agentsForbiddenIn.has(universe)) return gqlError('UNIVERSE_AGENTS_FORBIDDEN');
       const key = String(v.requestId);
@@ -195,12 +195,12 @@ export function fakePlatform(options: { now: () => number }) {
     if (q.includes('createDelegatedAgent')) {
       const { publicKey, privateKey } = generateKeyPairSync('ed25519');
       const id = `eu_${randomUUID().slice(0, 8)}`;
-      const agent: Agent = { id, operatorId: op.id, name: v.name as string, publicKey: publicKey.export({ type: 'spki', format: 'pem' }).toString(), status: 'active', interactions: (v.interactions as string[]) ?? null, universes: (v.universes as string[]) ?? null, createdAt: new Date(options.now()).toISOString() };
+      const agent: Agent = { id, operatorId: op.id, name: v.name as string, publicKey: publicKey.export({ type: 'spki', format: 'pem' }).toString(), status: 'active', interactions: (v.interactions as string[]) ?? [], universes: (v.universes as string[]) ?? null, createdAt: new Date(options.now()).toISOString() };
       if ([...agents.values()].some((a) => a.operatorId === op.id && a.name === agent.name)) return gqlError('DELEGATED_AGENT_NAME_TAKEN');
       agents.set(id, agent);
       return json(200, { data: { createDelegatedAgent: { agentId: id, operatorId: op.id, algorithm: 'Ed25519', privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(), signInUrl: 'https://eu.api.dev.break.rocks/oauth/token', agent: agentView(agent) } } });
     }
-    // changeDelegatedAgent (API v2): a name, suspended, restrictions, and the restrictions lifted (clear).
+    // changeDelegatedAgent: a name, suspended, the agent rights (the whole list), the universes, and what is cleared (every right back, every universe).
     if (q.includes('changeDelegatedAgent')) {
       const a = agents.get(v.id as string)!;
       const input = v.input as { name?: string; suspended?: boolean; interactions?: string[]; universes?: string[]; clear?: string[] };
@@ -209,7 +209,7 @@ export function fakePlatform(options: { now: () => number }) {
       if (input.suspended) endedBefore.set(a.id, issued);
       if (input.interactions) a.interactions = input.interactions;
       if (input.universes) a.universes = input.universes;
-      if (input.clear?.includes('INTERACTIONS')) a.interactions = null;
+      if (input.clear?.includes('INTERACTIONS')) a.interactions = [];
       if (input.clear?.includes('UNIVERSES')) a.universes = null;
       return json(200, { data: { changeDelegatedAgent: agentView(a) } });
     }
