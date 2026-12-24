@@ -91,6 +91,7 @@ scope was decided on 2026-10-23.
 
 ### Changed
 
+- **`me data erase HEALTH_MEASURES`** says what goes and what stays before it is confirmed.
 - **No message names a cell or a hosting region.** A refusal of the cell family (a code that names a cell:
   `ACCOUNT_IN_OTHER_CELL`, `UNIVERSE_IN_OTHER_CELL`, `CROSS_CELL_NOT_SUPPORTED`, `WRONG_CELL`, `TARGET_IN_OTHER_CELL`…, on
   GraphQL, the sign-in routes and the operators' routes) says "This isn't available yet."; its code stays in `--json`, its

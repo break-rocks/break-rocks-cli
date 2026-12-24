@@ -69,6 +69,16 @@ describe('the account', () => {
     expect(await h.run('--yes', 'me', 'delete', '@alice')).toBe(0);
     expect(calls[0].variables).toMatchObject({ handle: 'alice' });
   });
+  it('names what the erasure of the health measures takes and what stays, before it is confirmed', async () => {
+    const { h, calls } = scripted();
+    expect(await h.run('me', 'data', 'erase', 'HEALTH_MEASURES')).toBe(2);
+    expect(calls).toEqual([]);
+    const asked = h.all();
+    expect(asked).toMatch(/results measured by your steps are hidden at once, with their Feats, cancellable for 24 hours/);
+    expect(asked).toMatch(/What stays: the experiences you created, their anonymous totals, your consent/);
+    expect(await h.run('--yes', 'me', 'data', 'erase', 'HEALTH_MEASURES')).toBe(0);
+    expect(calls[0]).toMatchObject({ field: 'requestBulkErasure', variables: { scope: 'HEALTH_MEASURES' } });
+  });
 });
 
 describe('connections and private messages', () => {
