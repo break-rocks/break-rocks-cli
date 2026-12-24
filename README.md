@@ -168,7 +168,7 @@ Domains (breakrocks <domain>, or breakrocks help <domain>):
   talk        messages (direct, groups), discussions (channels, debates), memes
   map         map (presence, live-share, nearby, locatable, effects), routes
   events      events, experiences
-  governance  governance, proposals, jury, moderation
+  governance  governance, proposals, moderation
   look        look (themes, personal, appearance, layouts, studio)
   explore     explore, search, accounts, connections, interests
   money       subscription, ads, gift-codes, gems
@@ -259,7 +259,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `me privacy share-activity set` | Share your activity with your close ones, or stop | `breakrocks me privacy share-activity set on` |
 | `me notifications` | Your notifications | `breakrocks me notifications --unread` |
 | `me sanctions` | Your sanctions in universes | `breakrocks me sanctions` |
-| `me sanctions appeal` | Appeal a sanction to a jury (confirmation: `--yes`) | `breakrocks me sanctions appeal <id> --no-publish-name --yes` |
+| `me sanctions appeal` | Appeal a sanction (confirmation: `--yes`) | `breakrocks me sanctions appeal <id> --no-publish-name --yes` |
 | `me sanctions publish-name` | Publish your name with your appeal | `breakrocks me sanctions publish-name <id> off` |
 
 #### Agents
@@ -759,11 +759,6 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `proposals project-done` | Declare a project done | `breakrocks proposals project-done <id>` |
 | `proposals refusal-review` | Ask a review of a refused proposal (confirmation: `--yes`) | `breakrocks proposals refusal-review <id> --yes` |
 | `proposals change` | Amend a proposal (always refused) | `breakrocks proposals change <id> --text "A new text"` |
-| `jury accept` | Accept your draw as a juror | `breakrocks jury accept <sanction id>` |
-| `jury decline` | Decline your draw as a juror | `breakrocks jury decline <sanction id>` |
-| `jury reviews` | Ask the AI reviews of a sanction | `breakrocks jury reviews <sanction id>` |
-| `jury vote` | Vote as a juror (confirmation: `--yes`) | `breakrocks jury vote <sanction id> --outcome REDUCED --reduced-to-days 2 --reasons "A first time" --yes` |
-| `jury withdraw` | Withdraw from a jury (confirmation: `--yes`) | `breakrocks jury withdraw <sanction id> --yes` |
 | `moderation awaiting` | The posts awaiting approval | `breakrocks moderation awaiting %paris` |
 | `moderation approve` | Approve a post awaiting approval | `breakrocks moderation approve <id>` |
 | `moderation remove` | Remove a post as a moderator (confirmation: `--yes`) | `breakrocks moderation remove <id> --article 3 --yes` |
@@ -780,7 +775,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `moderation moderators` | The moderators of a universe | `breakrocks moderation moderators %paris` |
 | `moderation appoint` | Appoint a moderator | `breakrocks moderation appoint @alice --in %paris` |
 | `moderation appeals` | The appeals of a universe | `breakrocks moderation appeals %paris` |
-| `moderation decide-appeal` | Decide an appeal (confirmation: `--yes`) | `breakrocks moderation decide-appeal <sanction id> --in %paris --outcome DECLINED --reasons "…" --yes` |
+| `moderation decide-appeal` | Decide an appeal (confirmation: `--yes`) | `breakrocks moderation decide-appeal <sanction id> --in %paris --outcome CONFIRMED --reasons "…" --yes` |
 | `governance show` | Who governs a universe | `breakrocks governance show %paris` |
 | `governance history` | The governance history, as posts | `breakrocks governance history %paris --all` |
 | `governance ask` | Ask the leadership a question | `breakrocks governance ask %paris "When is the next meeting?"` |
@@ -798,7 +793,6 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `governance withdraw-votes` | Take back the votes you lent | `breakrocks governance withdraw-votes %paris` |
 | `governance proposals` | The proposals by status and kind | `breakrocks governance proposals %paris --status WAITING_SUPPORT` |
 | `governance record` | The governance record | `breakrocks governance record %paris` |
-| `governance duties` | Your jury duties | `breakrocks governance duties` |
 | `governance layout` | The layout of the governance page | `breakrocks governance layout %paris --json` |
 | `governance pinned` | The pinned channels of a private universe | `breakrocks governance pinned %team-fra.` |
 | `governance pin` | Pin the channels of a private universe | `breakrocks governance pin %team-fra. %team-fra.&general %team-fra./tech&dev` |
@@ -1666,7 +1660,9 @@ exactly one of `--with` (a conversation), `--group` (a group chat) or `--channel
 - **Governance**: `proposals votes|mine|projects|project-status|project-done|refusal-review|change`, `polls
   support`, `events support|change|delete|attendees`, `governance
   residents|welcome-wall|welcome|news|pulse|manifesto-versions|sub-governance|move-pinned|unpin-announcement|backup-delegate|votes-accept|votes-refuse|vote-holders|feed-reviews|feed-review-vote|like-question|unlike-question`,
-  `moderation remove-agent-text`; `sanctions list|appeal|publish-name`, `jury accept|decline|reviews|vote|withdraw`.
+  `moderation remove-agent-text`; `sanctions list|appeal|publish-name`. No jury decides an appeal: the leadership
+  does (`moderation appeals`, `moderation decide-appeal`), else the platform team; the operations of the former juries,
+  kept by the server for the clients of before, have no command.
 - **Moderation of the universe discussions** (`discussions`): `mine`, `limits`, `moderators [add|remove]`,
   `writing-bans`, `active`, `extend`, `summary approve|decline`, `cap`, `creation members|managers`,
   `archive|unarchive`, `move`, `slow-mode`, `ban|unban`, `remove-message`, `delete`, `agents forbid|allow`,
@@ -2024,10 +2020,9 @@ specs v96 and v99 (above).
   pages are the back office's); exit 1 when a refusal is returned. Since 0.16.0 the shared design library
   is mounted (the submodule `design-lib` since 0.17.1): `look layouts check` runs `design-lib/lib/layout` offline (`--online`: the API).
 - **Governance page** (`living-universes.md` § The governance page): `governance proposals
-  [--status] [--kind]`, `governance record` (`governanceRecords`, `--all`), `governance duties
-  [--universe]` (`myJuryDuties`), `governance pinned` and `governance pin <u> <channel…>|--none`
-  (`pinnedChannels`, `setPinnedChannels`: private universes), `governance layout` (`appliedLayout(page:
-  GOVERNANCE)`); `universes show` says the territory, the pages and `proposalsWaitingSupport`.
+  [--status] [--kind]`, `governance record` (`governanceRecords`, `--all`), `governance pinned` and `governance pin
+  <u> <channel…>|--none` (`pinnedChannels`, `setPinnedChannels`: private universes), `governance layout`
+  (`appliedLayout(page: GOVERNANCE)`); `universes show` says the territory, the pages and `proposalsWaitingSupport`.
 - **MCP**: every command is a tool (`breakrocks_universes_territory_set`,
   `breakrocks_universes_page_publish`, `breakrocks_explore_area`, `breakrocks_map_boundary`,
   `breakrocks_governance_pin`…), its description says when to read the territory, how to propose and the

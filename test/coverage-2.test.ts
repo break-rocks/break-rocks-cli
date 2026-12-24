@@ -127,11 +127,30 @@ describe('governance', () => {
     expect(await h.run('events', 'change', 'e1', '--title', 'Night ride', '--clear', 'ROUTE', '--point', '{"lat":48.85,"lon":2.35}')).toBe(0);
     expect(calls[0].variables).toMatchObject({ input: { eventId: 'e1', title: 'Night ride', clear: ['ROUTE'], point: { lat: 48.85, lon: 2.35 } } });
   });
-  it('votes as a juror, after a confirmation', async () => {
+  it('has no command for a jury of an appeal: the leadership decides, else the platform team', async () => {
     const { h, calls } = scripted();
-    expect(await h.run('jury', 'vote', 's1', '--outcome', 'REDUCED', '--reduced-to-days', '2', '--reasons', 'A first time')).toBe(2);
-    expect(await h.run('--yes', 'jury', 'vote', 's1', '--outcome', 'REDUCED', '--reduced-to-days', '2', '--reasons', 'A first time')).toBe(0);
-    expect(calls[0].variables).toMatchObject({ sanctionId: 's1', outcome: 'REDUCED', reducedToDays: 2, reasons: 'A first time' });
+    for (const command of [['jury', 'accept', 's1'], ['jury', 'vote', 's1'], ['governance', 'duties']]) expect(await h.run('--yes', ...command), command.join(' ')).toBe(2);
+    expect(calls).toEqual([]);
+    await h.run('help', 'governance');
+    expect(h.lines.at(-1)).not.toMatch(/\bjur(y|ies|or)/i);
+    expect(tools().filter((t) => /jury/.test(t.name))).toEqual([]);
+  });
+  it('decides an appeal as the leadership, after a confirmation', async () => {
+    const { h, calls } = scripted();
+    const decide = ['moderation', 'decide-appeal', 's1', '--in', '%paris', '--outcome', 'REDUCED', '--reduced-to-days', '2', '--reasons', 'A first time'];
+    expect(await h.run(...decide)).toBe(2);
+    expect(calls).toEqual([]);
+    expect(await h.run('--yes', ...decide)).toBe(0);
+    expect(calls[0]).toMatchObject({ field: 'decideUniverseAppeal', variables: { universe: '%paris', sanctionId: 's1', outcome: 'REDUCED', reducedToDays: 2, reasons: 'A first time' } });
+  });
+  it('never requests the juries of an appeal, nor the reviews written for them', async () => {
+    const { h, calls } = scripted({ universeAppeals: { items: [], next: null }, moderationLog: { items: [], next: null } });
+    expect(await h.run('moderation', 'appeals', '%paris')).toBe(0);
+    expect(await h.run('moderation', 'log', '%paris')).toBe(0);
+    expect(calls.map((c) => c.field)).toEqual(['universeAppeals', 'moderationLog']);
+    expect(calls[0].query).toMatch(/\bdecider\b/);
+    expect(calls[1].query).toMatch(/\bappealOutcome\b/);
+    for (const c of calls) expect(c.query).not.toMatch(/\bjuries\b|\bappealReviews\b/);
   });
 });
 

@@ -81,6 +81,10 @@ scope was decided on 2026-10-23.
 
 - **The choice of 1 to 3 fields** (`interests fields`): withdrawn by the platform. The fields chosen before stay in
   `interests show` and are removed by `interests forget`; a field is still an interest one can add.
+- **The jury of an appeal** (`jury accept|decline|reviews|vote|withdraw`, `governance duties`): the leadership of the
+  universe decides the appeals at every governance level from the village (`moderation appeals`, `moderation
+  decide-appeal`), the platform team below it and without leadership. `moderation appeals` no longer gives `juries`, nor
+  `moderation log` `appealReviews`.
 - **The folding of posts by a number of reports**: `folded` and the folding of a governance are no longer read,
   `FOLDING_COEFFICIENT` no longer offered by `proposals file`, `--folding-coefficient` no longer an option of `universes
   private reputation set`. A proposal filed before still reads.
