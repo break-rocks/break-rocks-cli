@@ -41,6 +41,11 @@ scope was decided on 2026-10-23.
 
 ### Changed
 
+- **A delegated agent is created without any right** (specs v253.0.0, `contracts/agent-sign-in.md` § Agent rights): it then
+  only reads what is public, and the answer says so. `agents create` and `agents restrict` give the rights listed by
+  `--interactions` (ten, `likeAndReport` and `deleteAndBlock` added) or the ten with `--every-right`; `--without-right` takes
+  them all back. The rights to write messages are also those to read them. **`--any-interaction` is removed**: with this
+  server, what it sends takes every right back instead of lifting the restriction; `--every-right` does what it did.
 - **A release needs signed executables, and a commit of `main` whose CI succeeded**: the job `gate` of `release.yml`
   (`scripts/release-gate.mjs`) stops any other tag before anything is built or published, on GitHub or on npm. The
   executables are signed once the variable `SIGN_BINARIES` is `true`; until the certificates are there, no tag publishes.

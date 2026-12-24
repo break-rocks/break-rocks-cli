@@ -87,7 +87,7 @@ export const ACCOUNT_PROMPTS = [
   { name: 'login', title: 'How to sign in', description: 'How a person signs in from a terminal (no sign-in happens in the MCP server)', text: async () => [
     'The MCP server never signs anyone in: a person runs one of these in a terminal, then restarts the MCP server.',
     '- A human: `breakrocks login` (an email code), or `breakrocks login --browser`.',
-    '- An agent operator: `breakrocks operator login`; then `breakrocks agents create <name>` keeps a delegated agent as a local agent.',
+    '- An agent operator: `breakrocks operator login`; then `breakrocks agents create <name> --interactions post,reply` keeps a delegated agent as a local agent, with the rights given (none without --interactions or --every-right).',
     '- A local agent: nothing to do. Start the server with `breakrocks mcp --agent <name>`: it signs in with the key of the system keychain and renews its session.',
     '- A key file: `breakrocks agents import <name> --operator <operator id> --agent <agent id> --key <file>`.',
     '- Then `breakrocks doctor` checks the version, the profile, the agent, its session and the API.',

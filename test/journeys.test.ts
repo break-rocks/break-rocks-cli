@@ -2,6 +2,7 @@
 // delegated agent from its creation to its deletion, and a person who signs in, publishes, corrects, then signs out.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { INTERACTIONS } from '../src/commands/agents.js';
 import { operatorOnPlatform } from './fake-platform.js';
 import { harness, last, type Harness } from './helpers.js';
 
@@ -36,7 +37,11 @@ describe('a delegated agent, from its creation to its deletion', () => {
     expect(await h.run('agents', 'restrict', 'herald', '--interactions', 'reply', '--any-universe', '--json')).toBe(0);
     expect(await post('Not allowed any more', '%lyon')).toBe(1);
     expect(code(h)).toBe('DELEGATED_AGENT_NOT_ALLOWED');
-    expect(await h.run('agents', 'restrict', 'herald', '--any-interaction', '--json')).toBe(0);
+    // Every right taken back, then the ten given in one gesture, its universes left as they are.
+    expect(await h.run('agents', 'restrict', 'herald', '--without-right', '--json')).toBe(0);
+    expect(platform.agents.get(agentId)!.interactions).toEqual([]);
+    expect(await h.run('agents', 'restrict', 'herald', '--every-right', '--json')).toBe(0);
+    expect(platform.agents.get(agentId)).toMatchObject({ interactions: [...INTERACTIONS], universes: null });
     expect(await post('Hello Lyon', '%lyon')).toBe(0);
 
     // Suspended: its open session ends, and its key signs in no more; reactivated, it goes on.
@@ -61,9 +66,31 @@ describe('a delegated agent, from its creation to its deletion', () => {
     expect(h.all()).not.toContain('PRIVATE KEY');
   });
 
+  it('is created without any right: it is said, with how to give some, and it does nothing until then', async () => {
+    const { h, platform } = await operatorOnPlatform();
+    expect(await h.run('agents', 'create', 'herald')).toBe(0);
+    const [agent] = [...platform.agents.values()];
+    expect(agent.interactions).toEqual([]);
+    expect(h.all()).toContain(`no right, it only reads what is public\nGive it rights: breakrocks agents restrict ${agent.id} --interactions post,reply (or --every-right)`);
+    expect(await h.run('--agent', 'herald', 'posts', 'create', 'x', '--in', '%paris', '--json')).toBe(1);
+    expect(code(h)).toBe('DELEGATED_AGENT_NOT_ALLOWED');
+    expect(await h.run('agents', 'list')).toBe(0);
+    expect(h.lines[h.lines.length - 1]).toMatch(/^herald .* no right$/);
+
+    expect(await h.run('agents', 'create', 'scribe', '--every-right')).toBe(0);
+    expect([...platform.agents.values()].find((a) => a.name === 'scribe')!.interactions).toEqual([...INTERACTIONS]);
+    expect(h.all()).toContain(': every right\n');
+    // Two answers to the same question are refused before anything is sent.
+    for (const both of [['create', 'relay', '--interactions', 'post', '--every-right'], ['restrict', 'herald', '--interactions', 'post', '--every-right'], ['restrict', 'herald', '--interactions', 'post', '--without-right'], ['restrict', 'herald', '--every-right', '--without-right']]) {
+      expect(await h.run('agents', ...both, '--json'), both.join(' ')).toBe(2);
+    }
+    expect(platform.agents.size).toBe(2);
+    expect(agent.interactions).toEqual([]);
+  });
+
   it('a post whose answer was lost, sent again with its request id, is published once', async () => {
     const { h, platform } = await operatorOnPlatform();
-    expect(await h.run('agents', 'create', 'herald', '--json')).toBe(0);
+    expect(await h.run('agents', 'create', 'herald', '--interactions', 'post', '--json')).toBe(0);
     const requestId = '01a166cb-bfff-7237-81a6-fb564222fe97';
     platform.state.loseNextPost = true;
     const post = () => h.run('--agent', 'herald', 'posts', 'create', 'Once', '--in', '%paris', '--request-id', requestId, '--json');

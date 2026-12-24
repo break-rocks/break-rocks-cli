@@ -16,19 +16,24 @@ import { forgetApiSession, callApi } from '../api/session.js';
 import type { Payment } from '../x402.js';
 import { localPath } from '../local-files.js';
 
-export const INTERACTIONS = ['channels', 'directMessages', 'follow', 'groupChats', 'joinPrivateUniverses', 'post', 'reply', 'repost'] as const;
+/**
+ * The ten agent rights (DelegatedAgentInteraction; contracts/agent-sign-in.md § Agent rights, specs v253.0.0): publishing,
+ * writing messages (each also reads them), the rest. An agent is created with none; the server decides at each request.
+ */
+export const INTERACTIONS = ['post', 'reply', 'repost', 'likeAndReport', 'directMessages', 'groupChats', 'channels', 'follow', 'joinPrivateUniverses', 'deleteAndBlock'] as const;
 const AGENT_FIELDS = 'id name status interactions universes createdAt credentialsUpdatedAt suspendedAt deactivatedAt';
 
 export type DelegatedAgent = { id: string; name: string; status: string; interactions: string[] | null; universes: string[] | null; createdAt: string; credentialsUpdatedAt: string; suspendedAt: string | null; deactivatedAt: string | null };
 export const agentSchema = openObject({
   id: str('The id of the delegated agent'), name: str('Its name'), status: str('active, suspended or deactivated', { enum: ['active', 'suspended', 'deactivated'] }),
-  interactions: { type: ['array', 'null'], items: { type: 'string' }, description: 'The kinds of interaction allowed (null: all)' },
+  interactions: { type: ['array', 'null'], items: { type: 'string' }, description: 'The agent rights it holds (an empty list: none; null: a server before the agent rights, all)' },
   universes: { type: ['array', 'null'], items: { type: 'string' }, description: 'The universes allowed, with their sub-universes (null: all)' },
   createdAt: str('Created'), credentialsUpdatedAt: str('Credentials last made'), suspendedAt: { type: ['string', 'null'], description: 'Suspended' }, deactivatedAt: { type: ['string', 'null'], description: 'Deactivated (allowance)' },
 });
 const credentialsSchema = openObject({ agentId: str('The id of the delegated agent'), operatorId: str('The account id of the operator'), algorithm: str('Ed25519'), signInUrl: str('The base address of its sign-in'), localAgent: str('The local agent kept on this device (--agent <name>)'), keyStorage: str('keychain or file'), keyFile: str('Its private key file (0600), when not in the keychain'), profile: str('The profile made for it'), agent: agentSchema });
 
-const interactionsSchema = list('The kinds of interaction allowed', { type: 'string', enum: INTERACTIONS });
+const interactionsSchema = list('The agent rights it holds, the whole list (directMessages, groupChats and channels also read the messages)', { type: 'string', enum: INTERACTIONS });
+const everyRightSchema = bool('Give it the ten agent rights: it then does and reads all you can, your messages and your settings too, save what an agent never does');
 const universesSchema = list('The universes allowed (at most 20, each with its sub-universes)', { type: 'string', pattern: '^%\\S+$' }, { maxItems: 20 });
 const agentRef = str('The delegated agent: its id or its name');
 
@@ -63,22 +68,32 @@ function keep(ctx: Context, credentials: Credentials, local: string, out: string
   return { ...rest, localAgent: local, keyStorage: stored.keyStorage, ...(stored.keyFile ? { keyFile: stored.keyFile } : {}), ...(saveProfile ? { profile: saveProfile } : {}) };
 }
 
-const keptText = (r: CreatedResult) => `Delegated agent ${r.agent.name} (${r.agentId}) of ${r.operatorId}\nLocal agent "${r.localAgent}": key in ${r.keyStorage === 'keychain' ? 'the system keychain' : r.keyFile}\nUse it: breakrocks --agent ${r.localAgent} whoami`;
+/** The agent rights of [a] in a few words: none, every one, or their names (null, from a server before them: every one). */
+const rightsText = (a: Pick<DelegatedAgent, 'interactions'>) => (!a.interactions || INTERACTIONS.every((i) => a.interactions!.includes(i)) ? 'every right' : a.interactions.join(',') || 'no right');
+/** The agent rights asked by --interactions or --every-right; undefined: neither. */
+function rightsAsked(interactions: string[] | undefined, everyRight: boolean | undefined): string[] | undefined {
+  if (interactions && everyRight) throw usageError('INVALID_INPUT', '--interactions and --every-right are exclusive');
+  return everyRight ? [...INTERACTIONS] : interactions;
+}
 
-export const agentsCreate: Command<{ name: string; interactions?: string[]; universes?: string[]; out?: string; saveProfile?: string; localName?: string }, CreatedResult> = {
+const keptText = (r: CreatedResult) => `Delegated agent ${r.agent.name} (${r.agentId}) of ${r.operatorId}: ${rightsText(r.agent)}${r.agent.interactions?.length === 0 ? `, it only reads what is public\nGive it rights: breakrocks agents restrict ${r.agentId} --interactions post,reply (or --every-right)` : ''}\nLocal agent "${r.localAgent}": key in ${r.keyStorage === 'keychain' ? 'the system keychain' : r.keyFile}\nUse it: breakrocks --agent ${r.localAgent} whoami`;
+
+export const agentsCreate: Command<{ name: string; interactions?: string[]; everyRight?: boolean; universes?: string[]; out?: string; saveProfile?: string; localName?: string }, CreatedResult> = {
   name: 'agents create', summary: 'Create a delegated agent and keep it as a local agent; its private key goes to the system keychain, never printed',
-  description: 'createDelegatedAgent: its credentials are answered once; the private key goes to the system keychain (macOS keychain, Secret Service, Windows Credential Manager), else to agents/<name>/key.pem (0600) of the configuration folder, or to --out. The local agent then acts with --agent <name> (or BREAKROCKS_AGENT). --save-profile also makes a profile of the delegated agent.',
-  examples: ['breakrocks agents create herald', 'breakrocks --agent herald post "Hello" --in %news', 'breakrocks agents create scribe --interactions post,reply --universes %paris,%lyon', 'breakrocks agents create herald --out herald.pem'],
-  input: object({ name: str('Its name (2 to 32 visible characters)'), interactions: interactionsSchema, universes: universesSchema, out: str('Keep its private key in this file instead of the keychain'), saveProfile: str('Make a profile of this name for the delegated agent'), localName: str('The name of the local agent, when its name is not one (letters, digits, ".", "_", "-")') }, ['name']),
+  description: 'createDelegatedAgent: created without any agent right unless --interactions or --every-right gives some: it then only reads what is public. Its credentials are answered once; the private key goes to the system keychain (macOS keychain, Secret Service, Windows Credential Manager), else to agents/<name>/key.pem (0600) of the configuration folder, or to --out. The local agent then acts with --agent <name> (or BREAKROCKS_AGENT). --save-profile also makes a profile of the delegated agent.',
+  examples: ['breakrocks agents create herald --interactions post,reply', 'breakrocks --agent herald post "Hello" --in %news', 'breakrocks agents create scribe --interactions post,reply --universes %paris,%lyon', 'breakrocks agents create herald --every-right', 'breakrocks agents create herald --out herald.pem'],
+  input: object({ name: str('Its name (2 to 32 visible characters)'), interactions: interactionsSchema, everyRight: everyRightSchema, universes: universesSchema, out: str('Keep its private key in this file instead of the keychain'), saveProfile: str('Make a profile of this name for the delegated agent'), localName: str('The name of the local agent, when its name is not one (letters, digits, ".", "_", "-")') }, ['name']),
   output: credentialsSchema, args: { positionals: ['name'] },
-  run: async (ctx, { name, interactions, universes, out, saveProfile, localName }) => {
+  run: async (ctx, { name, interactions, everyRight, universes, out, saveProfile, localName }) => {
     requireOperator(ctx);
+    const rights = rightsAsked(interactions, everyRight);
     const local = checkLocalName(localName ?? name);
     if (readLocalAgent(ctx.store, local)) throw usageError('LOCAL_AGENT_EXISTS', `A local agent "${local}" is on this device: breakrocks agents forget ${local}, or --local-name`, { agent: local });
     if (saveProfile) { checkProfileName(saveProfile); if (ctx.store.profile(saveProfile)) throw usageError('PROFILE_EXISTS', `The profile "${saveProfile}" exists`, { profile: saveProfile }); }
     if (out && existsSync(localPath(ctx, out))) throw usageError('FILE_EXISTS', `${out} exists`, { path: out });
     // The answer holds a private key: never kept by the platform, a replay creates again (DELEGATED_AGENT_NAME_TAKEN).
-    const vars: Record<string, unknown> = { name, ...(interactions ? { interactions } : {}), ...(universes ? { universes } : {}), requestId: newId(ctx) };
+    // Its rights are always sent, none as an empty list: a server before them, where none given meant all, then lets it publish nothing.
+    const vars: Record<string, unknown> = { name, interactions: rights ?? [], ...(universes ? { universes } : {}), requestId: newId(ctx) };
     const data = await callApi<{ createDelegatedAgent: Credentials }>(ctx, `mutation($name: String!, $interactions: [DelegatedAgentInteraction!], $universes: [String!], $requestId: ID!) { createDelegatedAgent(name: $name, interactions: $interactions, universes: $universes, requestId: $requestId) { agentId operatorId algorithm privateKey signInUrl agent { ${AGENT_FIELDS} } } }`, vars);
     return keep(ctx, data.createDelegatedAgent, local, out, saveProfile, data.createDelegatedAgent.agent.createdAt);
   },
@@ -89,7 +104,7 @@ export const agentsList: Command<Record<string, never>, DelegatedAgent[]> = {
   name: 'agents list', summary: 'List the delegated agents of the operator', examples: ['breakrocks agents list', 'breakrocks agents list --json --fields id,name,status'],
   input: object({}), output: { type: 'array', items: agentSchema },
   run: async (ctx) => { requireOperator(ctx); return listAgents(ctx); },
-  text: (rows) => (rows.length ? rows.map((a) => `${a.name.padEnd(20)} ${a.status.padEnd(11)} ${a.id}${a.interactions ? `  interactions: ${a.interactions.join(',')}` : ''}${a.universes ? `  universes: ${a.universes.join(',')}` : ''}`).join('\n') : 'No delegated agent: breakrocks agents create <name>'),
+  text: (rows) => (rows.length ? rows.map((a) => `${a.name.padEnd(20)} ${a.status.padEnd(11)} ${a.id}  ${rightsText(a)}${a.universes ? `  universes: ${a.universes.join(',')}` : ''}`).join('\n') : 'No delegated agent: breakrocks agents create <name>'),
 };
 
 export const agentsShow: Command<{ agent: string }, DelegatedAgent> = {
@@ -139,19 +154,20 @@ export const agentsDelete: Command<{ agent: string }, DelegatedAgent> = {
   quiet: (r) => r.id,
 };
 
-export const agentsRestrict: Command<{ agent: string; interactions?: string[]; universes?: string[]; anyInteraction?: boolean; anyUniverse?: boolean }, DelegatedAgent> = {
-  name: 'agents restrict', summary: 'Restrict a delegated agent to kinds of interaction and to universes',
-  description: 'A restriction left out stays as it is; --any-interaction or --any-universe lifts it. Reading is never restricted. Open sessions follow within 5 seconds.',
-  examples: ['breakrocks agents restrict herald --interactions post,reply --universes %paris', 'breakrocks agents restrict herald --any-interaction --any-universe'],
-  input: object({ agent: agentRef, interactions: interactionsSchema, universes: universesSchema, anyInteraction: bool('Lift the restriction of the kinds of interaction'), anyUniverse: bool('Lift the restriction of the universes') }, ['agent']),
+export const agentsRestrict: Command<{ agent: string; interactions?: string[]; everyRight?: boolean; withoutRight?: boolean; universes?: string[]; anyUniverse?: boolean }, DelegatedAgent> = {
+  name: 'agents restrict', summary: 'Set the agent rights of a delegated agent, and the universes it acts in',
+  description: 'The rights given are the whole list, in place of those it holds; --every-right gives the ten, --without-right takes them all back. The rights to write messages (directMessages, groupChats, channels) are also those to read them. What no right covers (the settings, the billing, the governance) needs the ten. Left out, the rights and the universes stay as they are; --any-universe lifts the restriction by universe. Open sessions follow within 5 seconds.',
+  examples: ['breakrocks agents restrict herald --interactions post,reply --universes %paris', 'breakrocks agents restrict herald --every-right --any-universe', 'breakrocks agents restrict herald --without-right'],
+  input: object({ agent: agentRef, interactions: interactionsSchema, everyRight: everyRightSchema, withoutRight: bool('Take every agent right back: it only reads what is public'), universes: universesSchema, anyUniverse: bool('Lift the restriction of the universes') }, ['agent']),
   output: agentSchema, args: { positionals: ['agent'] },
-  run: async (ctx, { agent, interactions, universes, anyInteraction, anyUniverse }) => {
+  run: async (ctx, { agent, interactions, everyRight, withoutRight, universes, anyUniverse }) => {
     requireOperator(ctx);
-    if (interactions && anyInteraction) throw usageError('INVALID_INPUT', '--interactions and --any-interaction are exclusive');
+    const given = rightsAsked(interactions, everyRight);
+    if (given && withoutRight) throw usageError('INVALID_INPUT', `--without-right and ${everyRight ? '--every-right' : '--interactions'} are exclusive`);
+    const rights = withoutRight ? [] : given;
     if (universes && anyUniverse) throw usageError('INVALID_INPUT', '--universes and --any-universe are exclusive');
     const { id } = await agentIdOf(ctx, agent);
-    const clear = [...(anyInteraction ? ['INTERACTIONS'] : []), ...(anyUniverse ? ['UNIVERSES'] : [])];
-    return changeAgent(ctx, id, { ...(interactions ? { interactions } : {}), ...(universes ? { universes } : {}), ...(clear.length ? { clear } : {}) });
+    return changeAgent(ctx, id, { ...(rights ? { interactions: rights } : {}), ...(universes ? { universes } : {}), ...(anyUniverse ? { clear: ['UNIVERSES'] } : {}) });
   },
   quiet: (r) => r.id,
 };
