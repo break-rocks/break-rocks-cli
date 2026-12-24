@@ -2,7 +2,7 @@
 // help (breakrocks help moderation, breakrocks help governance). A delegated agent does not
 // moderate (DELEGATED_AGENT_NOT_ALLOWED): the platform says so.
 import { apiCommand } from '../api/command.js';
-import { outputSchema, selection } from '../api/graphql.js';
+import { outputSchema, selection, SERVED } from '../api/graphql.js';
 import { usageError } from '../errors.js';
 import { discussionIdOf } from './discussions.js';
 import type { Command } from '../registry.js';
@@ -13,6 +13,12 @@ import { doneText } from './shared.js';
 
 const u = { universe: 'The universe (%name)', in: 'The universe (%name)', account: 'The account: @handle or its id' };
 const acc = { accountId: 'account', universe: 'in' };
+/**
+ * No jury decides an appeal (the leadership does, else the platform team): the juries of an appeal and the reviews
+ * written for them, kept by the server for the clients of before, are not requested.
+ */
+const without = (type: string, field: string) => Object.keys(SERVED.fieldsOf(type)).filter((f) => f !== field);
+const APPEALS = SERVED.view({ UniverseAppeal: without('UniverseAppeal', 'juries'), ModerationLogEntry: without('ModerationLogEntry', 'appealReviews') });
 const onPost = { positionals: ['postId'], rename: { postId: 'id' } };
 /** A report target given by one of its fields (the others not offered). */
 const TARGET_FIELDS = ['agentText', 'proposalId', 'postId', 'imageId', 'messageId', 'discussion', 'universe', 'name', 'themePart', 'block', 'accountId', 'word'];
@@ -31,11 +37,13 @@ export const moderationCommands = [
   apiCommand({ name: 'moderation bans', summary: 'The bans of a universe', kind: 'query', op: 'universeBans', positionals: ['universe'], descriptions: u, examples: ['breakrocks moderation bans %paris'] }),
   apiCommand({ name: 'moderation reports', summary: 'The reports of the posts of a universe (reportedContent POSTS)', kind: 'query', op: 'reportedContent', fixed: { queue: 'POSTS' }, hide: ['channel'], require: ['universe'], positionals: ['universe'], descriptions: u, examples: ['breakrocks moderation reports %paris --all'] }),
   apiCommand({ name: 'moderation appearance-reports', summary: 'The reports of the themes and banners of a universe (reportedContent APPEARANCE)', kind: 'query', op: 'reportedContent', fixed: { queue: 'APPEARANCE' }, hide: ['channel'], require: ['universe'], positionals: ['universe'], descriptions: u, examples: ['breakrocks moderation appearance-reports %paris'] }),
-  apiCommand({ name: 'moderation log', summary: 'The moderation log of a universe', kind: 'query', op: 'moderationLog', positionals: ['universe'], descriptions: u, examples: ['breakrocks moderation log %paris'] }),
+  apiCommand({ name: 'moderation log', summary: 'The moderation log of a universe', kind: 'query', op: 'moderationLog', schema: APPEALS, positionals: ['universe'], descriptions: u, examples: ['breakrocks moderation log %paris'] }),
   apiCommand({ name: 'moderation moderators', summary: 'The moderators of a universe', kind: 'query', op: 'universeModerators', positionals: ['universe'], descriptions: u, examples: ['breakrocks moderation moderators %paris'] }),
   apiCommand({ name: 'moderation appoint', summary: 'Appoint a moderator', kind: 'mutation', op: 'appointModerator', positionals: ['accountId'], rename: acc, descriptions: u, examples: ['breakrocks moderation appoint @alice --in %paris'] }),
-  apiCommand({ name: 'moderation appeals', summary: 'The appeals of a universe', kind: 'query', op: 'universeAppeals', positionals: ['universe'], descriptions: u, examples: ['breakrocks moderation appeals %paris'] }),
-  apiCommand({ name: 'moderation decide-appeal', summary: 'Decide an appeal', kind: 'mutation', op: 'decideUniverseAppeal', positionals: ['sanctionId'], rename: { universe: 'in' }, descriptions: { ...u, reasons: 'The statement of reasons' }, confirm: (i) => `Decide the appeal of ${i.sanctionId}: ${i.outcome}?`, examples: ['breakrocks moderation decide-appeal <sanction id> --in %paris --outcome DECLINED --reasons "…" --yes'] }),
+  apiCommand({ name: 'moderation appeals', summary: 'The appeals of a universe', kind: 'query', op: 'universeAppeals', schema: APPEALS, positionals: ['universe'], descriptions: u,
+    description: 'Those waiting, read by the leadership, which decides them (moderation decide-appeal). Those of a universe without leadership go to the platform team.',
+    examples: ['breakrocks moderation appeals %paris'] }),
+  apiCommand({ name: 'moderation decide-appeal', summary: 'Decide an appeal of a universe, by its leadership (decideUniverseAppeal)', kind: 'mutation', op: 'decideUniverseAppeal', positionals: ['sanctionId'], rename: { universe: 'in' }, descriptions: { ...u, reasons: 'The statement of reasons' }, confirm: (i) => `Decide the appeal of ${i.sanctionId}: ${i.outcome}?`, examples: ['breakrocks moderation decide-appeal <sanction id> --in %paris --outcome CONFIRMED --reasons "…" --yes'] }),
 ];
 
 export const governanceCommands = [
@@ -61,9 +69,6 @@ export const governanceCommands = [
   apiCommand({ name: 'governance record', summary: 'The governance history of the governance page: proposals adopted or annulled, platform measures, changes of leadership (governanceRecords)', kind: 'query', op: 'governanceRecords', positionals: ['universe'],
     description: 'The most recent first; the first page holds the last 90 days, --all the older ones. A platform measure names what was removed (TERRITORY, THEME, LAYOUT, BANNER, PAGE, BLOCK), never an account. [] for a private universe.',
     descriptions: u, depth: 3, examples: ['breakrocks governance record %paris', 'breakrocks governance record %paris --all --json'] }),
-  apiCommand({ name: 'governance duties', summary: 'My jury duties (My duties), in every universe or in one (myJuryDuties)', kind: 'query', op: 'myJuryDuties',
-    description: 'Those waiting for an answer or a juror vote are what the live button of My duties counts. Never another account\'s.',
-    descriptions: { universe: 'Only the duties of this universe (%name)' }, examples: ['breakrocks governance duties', 'breakrocks governance duties --universe %paris'] }),
   apiCommand({ name: 'governance layout', summary: 'The layout of the governance page of a universe, as it applies (appliedLayout page GOVERNANCE)', kind: 'query', op: 'appliedLayout', positionals: ['universe'],
     fixed: { page: 'GOVERNANCE' }, hide: ['switcher'], descriptions: { ...u, device: 'The device it applies to (phone, tablet, desktop)' }, examples: ['breakrocks governance layout %paris --json'] }),
 ];

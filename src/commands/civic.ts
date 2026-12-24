@@ -4,7 +4,7 @@
 // event and its attendees, votes (backup delegate, reception of lent votes, holders), the residents, the welcome
 // wall, the news and the pulse, the manifesto versions, the governance of a sub-universe, the pinned posts and
 // announcements, the feed removal reviews, the likes of the questions to the leadership, the text of a platform AI
-// agent removed; the sanctions of the account and their appeal, and the jury of an appeal.
+// agent removed; the sanctions of the account and their appeal.
 import { apiCommand } from '../api/command.js';
 import { usageError } from '../errors.js';
 import { eventFlags, eventPrepare, pageText } from './shared.js';
@@ -158,7 +158,7 @@ export const moderationRemoveAgentText = apiCommand({
   confirm: (i) => `Remove the ${String(i.agentText)} text?`, examples: ['breakrocks moderation remove-agent-text PROPOSAL_SUMMARY --proposal-id <id> --article 4 --yes'],
 });
 
-// ---- Sanctions of the account and the jury of an appeal ----
+// ---- Sanctions of the account and their appeal ----
 
 type Sanction = { id: string; kind?: string; universe?: string; createdAt?: string; endsAt?: string | null; appealableUntil?: string | null; appeal?: { status?: string } | null };
 const sanctionLine = (s: Sanction) => `${s.id}  ${s.universe ?? ''}  ${s.kind ?? ''}  ${s.createdAt ?? ''}${s.endsAt ? ` → ${s.endsAt}` : ''}${s.appeal ? `  appeal ${s.appeal.status ?? ''}` : s.appealableUntil ? `  appealable until ${s.appealableUntil}` : ''}`;
@@ -166,7 +166,8 @@ const sanctionText = (r: unknown) => (r ? sanctionLine(r as Sanction) : '(none)'
 const onSanction = { positionals: ['sanctionId'], rename: { sanctionId: 'id' }, descriptions: { id: 'The sanction' } };
 export const sanctionsList = apiCommand({ name: 'sanctions list', summary: 'The sanctions of the account in universes, the newest first (mySanctions)', kind: 'query', op: 'mySanctions', text: pageText(sanctionLine), examples: ['breakrocks me sanctions'] });
 export const sanctionsAppeal = apiCommand({
-  name: 'sanctions appeal', summary: 'Appeal a sanction before its date, to a jury of residents (appealSanction; --publish-name: your name published with it)', kind: 'mutation', op: 'appealSanction', ...onSanction,
+  name: 'sanctions appeal', summary: 'Appeal a sanction before its date (appealSanction; --publish-name: your name published with it)', kind: 'mutation', op: 'appealSanction', ...onSanction,
+  description: 'The leadership of the universe decides, at every governance level from the village; the platform team decides below the village and when the universe has no leadership.',
   descriptions: { id: 'The sanction', publishName: 'Your name published with the appeal' }, confirm: (i) => `Appeal the sanction ${String(i.id)}?`, text: sanctionText,
   examples: ['breakrocks me sanctions appeal <id> --no-publish-name --yes'],
 });
@@ -174,33 +175,11 @@ export const sanctionsPublishName = apiCommand({
   name: 'sanctions publish-name', summary: 'Whether your name is published with your appeal, until the decision (setAppealPublishName)', kind: 'mutation', op: 'setAppealPublishName', positionals: ['sanctionId', 'publishName'], rename: { sanctionId: 'id' },
   descriptions: { id: 'The sanction', publishName: 'on or off' }, text: sanctionText, examples: ['breakrocks me sanctions publish-name <id> off'],
 });
-type Duty = { sanctionId?: string; universe?: string; kind?: string; status?: string; answerBy?: string | null; myVote?: unknown; reviewStatus?: string | null };
-const dutyText = (r: unknown) => { const d = r as Duty | null; return d ? `${d.sanctionId}  ${d.universe ?? ''}  ${d.kind ?? ''}  ${d.status ?? ''}${d.answerBy ? `  answer by ${d.answerBy}` : ''}${d.reviewStatus ? `  reviews ${d.reviewStatus}` : ''}` : '(none)'; };
-const draw = (accept: boolean) => apiCommand({
-  name: `jury ${accept ? 'accept' : 'decline'}`, summary: `${accept ? 'Accept' : 'Decline'} your draw as a juror for the appeal of a sanction, before its answer date (answerJuryDraw)`, kind: 'mutation', op: 'answerJuryDraw', fixed: { accept }, ...onSanction,
-  text: dutyText, examples: [`breakrocks jury ${accept ? 'accept' : 'decline'} <sanction id>`],
-});
-export const juryAccept = draw(true);
-export const juryDecline = draw(false);
-export const juryReviews = apiCommand({
-  name: 'jury reviews', summary: 'Ask, for the jury, the two platform AI agents to review the sanction against the charter, one for and one against, once per appeal (askSanctionReviews)', kind: 'mutation', op: 'askSanctionReviews', ...onSanction,
-  text: dutyText, examples: ['breakrocks jury reviews <sanction id>'],
-});
-export const juryVote = apiCommand({
-  name: 'jury vote', summary: 'Vote as a juror on an appeal: an outcome with its reasons (--reduced-to-days for a reduction), or --dismiss (voteAsJuror)', kind: 'mutation', op: 'voteAsJuror', ...onSanction,
-  descriptions: { id: 'The sanction', outcome: 'CONFIRMED, REDUCED or CANCELLED', reasons: 'The reasons', reducedToDays: 'The days it is reduced to (REDUCED)', dismiss: 'Dismiss the appeal' },
-  confirm: (i) => `Vote ${i.dismiss ? 'to dismiss' : String(i.outcome)} on the appeal of ${String(i.id)}?`, text: dutyText,
-  examples: ['breakrocks jury vote <sanction id> --outcome REDUCED --reduced-to-days 2 --reasons "A first time" --yes'],
-});
-export const juryWithdraw = apiCommand({
-  name: 'jury withdraw', summary: 'Withdraw from the jury of an appeal before its vote (withdrawFromJury)', kind: 'mutation', op: 'withdrawFromJury', ...onSanction, confirm: (i) => `Withdraw from the jury of ${String(i.id)}?`, text: dutyText,
-  examples: ['breakrocks jury withdraw <sanction id> --yes'],
-});
 
 export const civicCommands = [
   proposalsVotes, proposalsMine, proposalsProjects, proposalsProjectStatus, proposalsProjectDone, proposalsRefusalReview, proposalsChange, pollsSupport,
   eventsSupport, eventsChange, eventsDelete, eventsAttendees,
-  sanctionsList, sanctionsAppeal, sanctionsPublishName, juryAccept, juryDecline, juryReviews, juryVote, juryWithdraw,
+  sanctionsList, sanctionsAppeal, sanctionsPublishName,
 ];
 export const civicGovernanceCommands = [
   governanceResidents, governanceWelcomeWall, governanceWelcome, governanceNews, governancePulse, governanceManifestoVersions, governanceSubGovernance, governanceMovePinned, governanceUnpinAnnouncement,

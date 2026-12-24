@@ -424,13 +424,8 @@ events change | = | Change an event
 events delete | = | Delete an event
 events attendees | = | The attendees of an event
 sanctions list | me sanctions | Your sanctions in universes
-sanctions appeal | me sanctions appeal | Appeal a sanction to a jury
+sanctions appeal | me sanctions appeal | Appeal a sanction
 sanctions publish-name | me sanctions publish-name | Publish your name with your appeal
-jury accept | = | Accept your draw as a juror
-jury decline | = | Decline your draw as a juror
-jury reviews | = | Ask the AI reviews of a sanction
-jury vote | = | Vote as a juror
-jury withdraw | = | Withdraw from a jury
 channels list | discussions channels | The channels of a universe
 channels create | discussions channels create | Open a channel
 channels join | discussions channels join | Join a channel
@@ -639,7 +634,6 @@ governance lend-votes | = | Lend your votes to an account
 governance withdraw-votes | = | Take back the votes you lent
 governance proposals | = | The proposals by status and kind
 governance record | = | The governance record
-governance duties | = | Your jury duties
 governance layout | = | The layout of the governance page
 governance pinned | = | The pinned channels of a private universe
 governance pin | = | Pin the channels of a private universe
@@ -687,7 +681,7 @@ export const DOMAINS: { name: string; groups: string[]; line: string }[] = [
   { name: 'talk', groups: ['messages', 'discussions', 'memes'], line: 'messages (direct, groups), discussions (channels, debates), memes' },
   { name: 'map', groups: ['map', 'my-places', 'routes'], line: 'map (presence, live-share, nearby, locatable, effects), my-places, routes' },
   { name: 'events', groups: ['events', 'experiences'], line: 'events, experiences' },
-  { name: 'governance', groups: ['governance', 'proposals', 'jury', 'moderation'], line: 'governance, proposals, jury, moderation' },
+  { name: 'governance', groups: ['governance', 'proposals', 'moderation'], line: 'governance, proposals, moderation' },
   { name: 'look', groups: ['look'], line: 'look (themes, personal, appearance, layouts, studio)' },
   { name: 'explore', groups: ['explore', 'search', 'accounts', 'connections', 'interests'], line: 'explore, search, accounts, connections, interests' },
   { name: 'money', groups: ['subscription', 'ads', 'gift-codes', 'gems'], line: 'subscription, ads, gift-codes, gems' },
@@ -725,7 +719,7 @@ export const GROUP_SUMMARIES: Record<string, string> = {
   'my-places': 'My places: saved items, tags, sharing', 'my-places tags': 'My places tags',
   routes: 'Routes: saved, GPX, privacy zones, planning', 'routes gpx': 'GPX files', 'routes privacy-zones': 'Privacy zones',
   events: 'Universe events and relays', experiences: 'Experiences: documents, runs, feats, AI prompts', 'experiences prefill': 'Pre-filled links of the creation templates', 'experiences runs': 'Runs: challenges, tournaments, contests', 'experiences feats': 'Place feats', 'events relay': 'Relays of events', 'events relays': 'Relay proposals',
-  governance: 'Governance of a universe', proposals: 'Proposals and votes', jury: 'Juries of sanction appeals', moderation: 'Moderation and reports',
+  governance: 'Governance of a universe', proposals: 'Proposals and votes', moderation: 'Moderation and reports',
   look: 'Themes, appearance, layouts and the studio', 'look themes': 'Themes: catalog, offline tools, publish', 'look personal': 'Your personal theme',
   'look appearance': 'The appearance of a universe: what is applied, the editor', 'look layouts': 'Layouts', 'look studio': 'The drafts of the studio',
   explore: 'Explore (the Map view of Experiences), discovery', search: 'The platform search', accounts: 'Accounts: read, follow, block, mute', connections: 'Connections between accounts', interests: 'Your interest profile',

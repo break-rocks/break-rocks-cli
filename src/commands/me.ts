@@ -157,10 +157,13 @@ export const meDataDownload = apiCommand({
   text: (r) => { const d = r as { url?: string; expiresAt?: string } | null; return d ? `${d.url}\nexpires ${d.expiresAt}` : '(none)'; },
   examples: ['breakrocks me data download <data request id> 1'],
 });
+/** What the erasure of the health measures takes and what it leaves, told before it is confirmed. */
+const HEALTH_ERASURE = 'Your results measured by your steps are hidden at once, with their Feats, cancellable for 24 hours, then erased for good, along with your opinions on these experiences if no other result allows them. What stays: the experiences you created, their anonymous totals, your consent to the use of your health data as long as you do not withdraw it, the steps kept in the health app of your phone, and what a legal obligation keeps.';
 export const meDataErase = apiCommand({
   name: 'me data erase', summary: 'Ask for the bulk erasure of a scope: hidden at once, cancellable 24 hours, then erased for good (requestBulkErasure)', kind: 'mutation', op: 'requestBulkErasure', positionals: ['scope'],
-  descriptions: { scope: 'What to erase (BulkErasureScope)' }, confirm: (i) => `Erase ${String(i.scope)}? Cancellable for 24 hours, then for good.`, text: dataRequestText,
-  examples: ['breakrocks me data erase LIKES_AND_REPOSTS --yes'],
+  descriptions: { scope: 'What to erase (BulkErasureScope)' }, confirm: (i) => `Erase ${String(i.scope)}? ${i.scope === 'HEALTH_MEASURES' ? HEALTH_ERASURE : 'Cancellable for 24 hours, then for good.'}`, text: dataRequestText,
+  description: `HEALTH_MEASURES: ${HEALTH_ERASURE}`,
+  examples: ['breakrocks me data erase LIKES_AND_REPOSTS --yes', 'breakrocks me data erase HEALTH_MEASURES --yes'],
 });
 export const meDataEraseCancel = apiCommand({
   name: 'me data erase-cancel', summary: 'Cancel a bulk erasure within its 24 hours (cancelBulkErasure)', kind: 'mutation', op: 'cancelBulkErasure', positionals: ['dataRequestId'], descriptions: dataRequestId, text: dataRequestText,
