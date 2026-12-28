@@ -57,11 +57,11 @@
     "prepack": "npm run build && npm run gen:completions"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@x402/core": "2.34.0",
     "@x402/evm": "2.34.0",
     "undici": "8.14.1",
-    "viem": "2.58.13"
+    "viem": "2.58.14"
   },
   "overrides": {
     "@x402/core": {
