@@ -147,12 +147,13 @@ export function createServer(io: Io, base: ServerFlags = {}): Server {
     if (account) return { description: account.description, messages: [{ role: 'user' as const, content: { type: 'text' as const, text: await account.text(io, base) } }] };
     if (request.params.name === 'visit-route-prompt') {
       const v = request.params.arguments ?? {};
+      const refuse = (message: string) => { throw new Error(`INVALID_INPUT: ${message}`); };
       const language = (v.language ?? 'en') as VisitPromptLanguage;
-      if (!VISIT_PROMPT_LANGUAGES.includes(language)) throw usageError('INVALID_INPUT', `language: ${VISIT_PROMPT_LANGUAGES.join(' or ')}`);
-      if (!v.request?.trim()) throw usageError('INVALID_INPUT', 'request: what the visit is');
+      if (!VISIT_PROMPT_LANGUAGES.includes(language)) refuse(`language: ${VISIT_PROMPT_LANGUAGES.join(' or ')}`);
+      if (!v.request?.trim()) refuse('request: what the visit is');
       const days = v.days ? Number(v.days) : undefined;
-      if (days !== undefined && !(Number.isInteger(days) && days >= 1 && days <= 30)) throw usageError('INVALID_INPUT', 'days: 1 to 30');
-      return { description: 'A visit route for break.rocks', messages: [{ role: 'user' as const, content: { type: 'text' as const, text: visitRoutePrompt({ request: v.request, area: v.area, bounds: v.bounds, days, language }) } }] };
+      if (days !== undefined && !(Number.isInteger(days) && days >= 1 && days <= 30)) refuse('days: 1 to 30');
+      return { description: 'A visit route for break.rocks', messages: [{ role: 'user' as const, content: { type: 'text' as const, text: visitRoutePrompt({ request: v.request!, area: v.area, bounds: v.bounds, days, language }) } }] };
     }
     if (request.params.name !== 'theme-prompt') throw usageError('UNKNOWN_PROMPT', `No prompt ${request.params.name}`);
     const a = request.params.arguments ?? {};

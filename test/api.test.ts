@@ -79,7 +79,7 @@ describe('every command', () => {
     expect(ran).toBeGreaterThan(150);
     // Those that read a local file first (a document, a GPX file, an image); on the server, the e-mail change (its auth
     // routes).
-    const quiet = new Set(['agents attest', 'wallet balance', 'look themes typefaces', 'look themes publish', 'map boundary', 'playlists add-doc', 'routes gpx import', 'me password', 'experiences check', 'experiences import', 'experiences prefill build', 'experiences prefill open', 'me email change', 'me email confirm', 'memes create', 'share']);
+    const quiet = new Set(['agents attest', 'wallet balance', 'look themes typefaces', 'look themes publish', 'map boundary', 'playlists add-doc', 'routes gpx import', 'me password', 'experiences check', 'experiences import', 'experiences visit build', 'experiences prefill build', 'experiences prefill open', 'me email change', 'me email confirm', 'memes create', 'share']);
     const silent = commands().filter((c) => !skipped.has(c.name) && !quiet.has(c.name) && !notAvailable.has(c.name) && !c.offline && !sent.some((s) => s.command === c.name)).map((c) => c.name);
     expect(silent).toEqual([]);
     expect(sent.length).toBeGreaterThan(150);

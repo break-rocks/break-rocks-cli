@@ -717,7 +717,7 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `experiences check` | Check an experience document | `breakrocks experiences check squats-100.json` |
 | `experiences import` | Import experience documents, private by default | `breakrocks experiences import squats-100.json` |
 | `experiences prompt` | The prompt that asks an AI for an experience (offline) | `breakrocks experiences prompt --engine challenge/1 --theme "a morning workout in a park" --language fr` |
-| `experiences visit prompt` | The prompt that asks your AI for a visit route (offline) | `breakrocks experiences visit prompt --request "Paris in 5 days: monuments, museums" --days 5 --language fr` |
+| `experiences visit prompt` | The prompt that asks your AI for a visit route, offline | `breakrocks experiences visit prompt --request "Paris in 5 days: monuments, museums" --days 5 --language fr` |
 | `experiences visit build` | Turn a visit draft of your AI into a visit experience | `breakrocks experiences visit build paris-5-days.json --yes` |
 | `experiences prefill keys` | The keys of a pre-filled link, per creation template (offline) | `breakrocks experiences prefill keys tournament` |
 | `experiences prefill build` | Build a pre-filled link from key=value pairs | `breakrocks experiences prefill build tournament entrants.max=24 format=POOLS_THEN_ELIMINATION` |

@@ -123,7 +123,7 @@ export const experiencesVisitBuild: Command<BuildInput, BuildResult> = {
 
 type PromptInput = { request: string; area?: string; bounds?: string; days?: number; stages?: number; language?: string; out?: string; force?: boolean };
 export const experiencesVisitPrompt: Command<PromptInput, { prompt: string; language: VisitPromptLanguage; format: string; out?: string; bytes?: number }> = {
-  name: 'experiences visit prompt', summary: 'The prompt that asks your AI for a visit route (offline)',
+  name: 'experiences visit prompt', summary: 'The prompt that asks your AI for a visit route, offline',
   description: `A self-contained prompt, in English or French, for an AI of your choice (yours, at your cost): it answers with a visit draft (${DRAFT_FORMAT}) that experiences visit build turns into a visit experience. Its rules: real points of interest named as a map writes them (a Wikidata item only when sure), the texts in its own words, notes of 200 characters at most, no opening hours, prices or bookings promised, no link, mention or address, honest warnings (physical effort, risky place), a sensible pace. The CLI calls no AI and sends nothing.`,
   examples: [
     'breakrocks experiences visit prompt --request "Paris in 5 days: monuments, museums, a market" --area Paris --days 5 --language fr',
