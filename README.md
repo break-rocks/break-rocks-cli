@@ -17,6 +17,7 @@ delegated-agent plans paid by card; since 0.12.0, the platform's **API v2**, in 
 (§ API v2); since 0.15.0, universe discussions (unread, reactions, threads), the theme gallery
 and the universe visit history (§ Discussions, gallery and history); since 0.36.0, the experience definitions as
 portable JSON documents (export, check, import) and the prompt kit for an external AI (§ Experience definitions);
+visit routes written by your own AI, each stage found on the map (§ Visit routes with your own AI);
 since 0.65.0, every command written against the schema the server serves, its outputs following the served types
 (§ The API contract).
 
@@ -716,6 +717,8 @@ The tables come from the registry (`npx tsx scripts/commands-table.ts`); a test 
 | `experiences check` | Check an experience document | `breakrocks experiences check squats-100.json` |
 | `experiences import` | Import experience documents, private by default | `breakrocks experiences import squats-100.json` |
 | `experiences prompt` | The prompt that asks an AI for an experience (offline) | `breakrocks experiences prompt --engine challenge/1 --theme "a morning workout in a park" --language fr` |
+| `experiences visit prompt` | The prompt that asks your AI for a visit route (offline) | `breakrocks experiences visit prompt --request "Paris in 5 days: monuments, museums" --days 5 --language fr` |
+| `experiences visit build` | Turn a visit draft of your AI into a visit experience | `breakrocks experiences visit build paris-5-days.json --yes` |
 | `experiences prefill keys` | The keys of a pre-filled link, per creation template (offline) | `breakrocks experiences prefill keys tournament` |
 | `experiences prefill build` | Build a pre-filled link from key=value pairs | `breakrocks experiences prefill build tournament entrants.max=24 format=POOLS_THEN_ELIMINATION` |
 | `experiences prefill open` | What a pre-filled link fills; creates nothing | `breakrocks experiences prefill open "https://break.rocks/new/tournament/v/entrants.max=24"` |
@@ -1187,6 +1190,44 @@ The navigation of the apps (`features/apps/app-navigation.feature`, `features/ap
 - **Withdrawn**: `map channels` (a placed channel is drawn on no map; `mapChannels` deprecated).
 - Not in the CLI: the AI action "generate an experience" (`AiActionKind.EXPERIENCE`) has no operation of its own in API v2
   and the CLI has no AI action commands; the prices carrying AI inference (no multiple of cost) are not written in the CLI.
+
+### Visit routes with your own AI
+
+A visit route ("Paris in 5 days: monuments, museums", "a 2-hour walk in Lisbon") written by **your own AI** (Claude,
+ChatGPT or Codex, a local model: its cost is yours), made a visit experience (visit/1) whose every stage is a point
+of interest of the map. The visit generator of the platform is for a human in the apps; this path uses no
+operation of its own: the places search, then the check and the import of `experiences import`. Complete examples:
+[docs/visit-routes.md](docs/visit-routes.md); an agent that runs it: `agents/visit-routes` of break-rocks-agents.
+
+- `experiences visit prompt --request <text> [--area <text>] [--bounds <s,w,n,e>] [--days <n>] [--stages <n>]
+  [--language en|fr] [--out <file>]` (offline): the prompt for your AI, in English or French. It asks for one JSON
+  visit draft (`breakrocks.visit-draft/1`) and gives its rules: real points of interest named as a map writes them, a
+  Wikidata item only when sure, the texts in its own words, notes of 200 characters at most, no opening hours, prices
+  or bookings promised, no link, mention or address, honest warnings (`PHYSICAL_EFFORT`, `RISKY_PLACE`), a sensible
+  pace. Also the MCP prompt `visit-route-prompt`.
+- **The visit draft**: `format` (`breakrocks.visit-draft/1`), `name`?, `owner`?, `language`?, `bounds`?
+  (`south,west,north,east`), `days` (1 to 30), `order`? (`SUGGESTED` by default, `FREE`, `STRICT`), `title`,
+  `instruction` (text maps, `en` required), `warnings`?, `stages` (1 to 30, each `name`, `wikidata`?, `placeId`?,
+  `key`?, `note`?, `optional`?, `radiusMetres`?). Closed: an unknown field (`openingHours`, `price`) is a problem
+  with its JSON pointer (`result: "invalid"`), before any search.
+- `experiences visit build <draft|-|json> [--bounds <s,w,n,e>] [--language <code>] [--owner …] [--name …]
+  [--out <file>] [--request-id …] [--yes]`: each stage searched with the places search (`places`, within the box,
+  10 places at most a name, in the language of the draft, one search at a time, 30 at most). A stage is **found**
+  only when exactly one point of interest of the map of the same name (or local name; accents, case and punctuation
+  aside) lies within the box, or **chosen** when its `placeId` is one the map answers for its name; several places
+  of that name, or only close names, are **ambiguous**, none is **not found**; the boundaries and the places outside
+  the box never count. Anything unresolved is listed with the candidates and their `placeId` for the person to
+  choose or rename (`result: "unresolved"`, exit 1): nothing is guessed, checked nor created. The places search serves
+  no Wikidata id: the item is shown beside the stage, never used to decide. Then the visit experience document
+  (stage names, placeIds and points from the map; notes, optional flags and radii from the draft; keys made from the
+  names) goes through `experiences import`: without `--yes` a dry run (`checkExperience`, `result: "checked"`);
+  with `--yes` (`"yes": true` through MCP) created PRIVATE (`result: "created"`), never published: publishing stays
+  the person's own gesture, after the experience check (`experiences publish`). A document problem (a note beyond
+  200 characters: `TEXT_TOO_LONG` at `/visit/stages/0/note/en`) is `result: "refused"`, nothing created. `--out`
+  writes the document. The draft may be given as JSON text (an MCP client that writes no file). A failed search
+  stops the command, nothing created.
+- **Delegated agents**: an agent builds and creates for its human, private, with the Automated mark (no agent right
+  of the list is needed, as for `experiences import`); it never publishes.
 
 ### Experience definitions (0.36.0, specs v136.3.0)
 
@@ -2284,8 +2325,9 @@ only.
   `config use` (the server acts with the profile it started with and opens no session
   for another account);
 - **resources**: `breakrocks://whoami`, `breakrocks://capabilities`, `breakrocks://profiles`;
-- **prompts**: `theme-prompt` (the theme prompt of `look themes prompt`, the model of specs v99), `whoami`, `agents`,
-  `login`; the codes of the server itself: `UNKNOWN_TOOL`, `UNKNOWN_RESOURCE`, `UNKNOWN_PROMPT`;
+- **prompts**: `theme-prompt` (the theme prompt of `look themes prompt`, the model of specs v99), `visit-route-prompt`
+  (the prompt of `experiences visit prompt`, English or French: arguments `request`, `area`, `bounds`, `days`,
+  `language`), `whoami`, `agents`, `login`; the codes of the server itself: `UNKNOWN_TOOL`, `UNKNOWN_RESOURCE`, `UNKNOWN_PROMPT`;
 - **payments**: a tool that pays (`operator renew`, `agents tier`…) needs `"yes": true`; the extra usage of a
   delegated agent beyond its quota is paid only when its profile allows it (`wallet set --extra-usage`), else the
   tool answers `PAYMENT_REQUIRED`;

@@ -8,6 +8,14 @@ scope was decided on 2026-10-23.
 
 ### Added
 
+- **Visit routes with your own AI**: `experiences visit prompt` (offline, English or French; also the MCP prompt
+  `visit-route-prompt`) asks an AI of your choice for a visit draft (`breakrocks.visit-draft/1`); `experiences visit
+  build` finds each stage on the map with the places search (10 places at most a name, within the box; found only by
+  the same name or local name, a `placeId` chosen among the answers kept; ambiguous or unknown stages listed with
+  their `placeId` for the person, never guessed), then checks (a dry run by default) and, with `--yes`, creates the
+  visit experience (visit/1), private, through `experiences import`. `--json` and the MCP tool
+  `breakrocks_experiences_visit_build` for AIs and agents. No new API operation. docs/visit-routes.md: Paris in 5
+  days, a 2-hour walk in Lisbon.
 - **`interests suggestions` and `interests choose`** (specs v220.0.0): the choice of interests at the start of an account,
   universes, joined, and tags; what is refused is left out and told with its code; `--skip` declines the choice. In place of
   `interests fields` (see Removed).

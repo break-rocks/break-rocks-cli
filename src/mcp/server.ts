@@ -1,6 +1,7 @@
 // The MCP server of the CLI: every command of the registry as a tool (breakrocks_<group>_<action>,
 // the input schema of the registry, the answer = the --json of the command), three resources
-// (breakrocks://whoami, breakrocks://capabilities, breakrocks://profiles) and a prompt (theme-prompt).
+// (breakrocks://whoami, breakrocks://capabilities, breakrocks://profiles) and prompts (the account prompts, theme-prompt,
+// visit-route-prompt).
 // It uses the current profile (or the --profile / --env / --agent / --backend given to `breakrocks mcp`); a tool that asks a
 // confirmation is refused unless its input carries "yes": true; nothing is ever asked on stdin
 // (stdin and stdout are the protocol), progress goes to stderr. An agent never runs a local program through a tool (no
@@ -13,6 +14,7 @@ import { Context, NO_FLAGS, type GlobalFlags, type Io } from '../context.js';
 import { asCliError, usageError } from '../errors.js';
 import { commands, execute, findCommand, toolInputSchema, type AnyCommand } from '../registry.js';
 import { LANGUAGES, themePrompt, type Language } from '../theme/prompt.js';
+import { VISIT_PROMPT_LANGUAGES, visitRoutePrompt, type VisitPromptLanguage } from '../experiences/visit-prompt.js';
 import { VERSION } from '../version.js';
 import { redactText } from '../network.js';
 import { visibleJson } from '../visible.js';
@@ -129,11 +131,29 @@ export function createServer(io: Io, base: ServerFlags = {}): Server {
         { name: 'sky', description: 'The sky of the universe: column (default) or band' },
         { name: 'template', description: 'true: the fields not given left as <…> to fill' },
       ],
+    }, {
+      name: 'visit-route-prompt', title: 'Plan a visit route for break.rocks', description: 'The prompt of breakrocks experiences visit prompt: it asks the AI for a visit draft (breakrocks.visit-draft/1) of real points of interest, in its own words, notes of 200 characters at most, no opening hours, prices or bookings, honest warnings; then the tool breakrocks_experiences_visit_build finds each stage on the map and, with "yes": true, creates the visit experience, private.',
+      arguments: [
+        { name: 'request', description: 'What the visit is, in the person\'s words ("Paris in 5 days: monuments, museums")', required: true },
+        { name: 'area', description: 'Where, in words (a city, a district)' },
+        { name: 'bounds', description: 'The box of the area: south,west,north,east' },
+        { name: 'days', description: 'Over how many days, 1 to 30' },
+        { name: 'language', description: `The language of the prompt and of the texts besides English: ${VISIT_PROMPT_LANGUAGES.join(' or ')} (default en)` },
+      ],
     }],
   }));
   server.setRequestHandler(GetPromptRequestSchema, async (request) => {
     const account = ACCOUNT_PROMPTS.find((p) => p.name === request.params.name);
     if (account) return { description: account.description, messages: [{ role: 'user' as const, content: { type: 'text' as const, text: await account.text(io, base) } }] };
+    if (request.params.name === 'visit-route-prompt') {
+      const v = request.params.arguments ?? {};
+      const language = (v.language ?? 'en') as VisitPromptLanguage;
+      if (!VISIT_PROMPT_LANGUAGES.includes(language)) throw usageError('INVALID_INPUT', `language: ${VISIT_PROMPT_LANGUAGES.join(' or ')}`);
+      if (!v.request?.trim()) throw usageError('INVALID_INPUT', 'request: what the visit is');
+      const days = v.days ? Number(v.days) : undefined;
+      if (days !== undefined && !(Number.isInteger(days) && days >= 1 && days <= 30)) throw usageError('INVALID_INPUT', 'days: 1 to 30');
+      return { description: 'A visit route for break.rocks', messages: [{ role: 'user' as const, content: { type: 'text' as const, text: visitRoutePrompt({ request: v.request, area: v.area, bounds: v.bounds, days, language }) } }] };
+    }
     if (request.params.name !== 'theme-prompt') throw usageError('UNKNOWN_PROMPT', `No prompt ${request.params.name}`);
     const a = request.params.arguments ?? {};
     const language = (a.language ?? 'en') as Language;

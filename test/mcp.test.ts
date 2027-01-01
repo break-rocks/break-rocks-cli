@@ -120,10 +120,26 @@ describe('the MCP server', () => {
   it('gives the theme prompt as an MCP prompt', async () => {
     const client = await connected(harness());
     const { prompts } = await client.listPrompts();
-    expect(prompts.map((p) => p.name)).toEqual(['whoami', 'agents', 'login', 'theme-prompt']);
+    expect(prompts.map((p) => p.name)).toEqual(['whoami', 'agents', 'login', 'theme-prompt', 'visit-route-prompt']);
     const p = await client.getPrompt({ name: 'theme-prompt', arguments: { field: 'culture', mood: 'white museum', name: 'musee', universe: '%paris', fonts: 'Playfair Display' } });
     expect((p.messages[0].content as { text: string }).text).toContain('"title": "Playfair Display"');
     await expect(client.getPrompt({ name: 'theme-prompt', arguments: { field: 'x', mood: 'm', name: 'n1', universe: '%p' } })).rejects.toThrow(/THEME_FIELD_INVALID/);
+  });
+  it('gives the visit route prompt as an MCP prompt, in French or English, and the build as a tool that creates only with "yes"', async () => {
+    const client = await connected(harness());
+    const { prompts } = await client.listPrompts();
+    expect(prompts.map((p) => p.name)).toContain('visit-route-prompt');
+    const fr = await client.getPrompt({ name: 'visit-route-prompt', arguments: { request: 'Paris en 5 jours : monuments et musées', area: 'Paris', days: '5', language: 'fr' } });
+    const text = (fr.messages[0].content as { text: string }).text;
+    expect(text).toContain('Demande : Paris en 5 jours : monuments et musées');
+    expect(text).toContain('"format": "breakrocks.visit-draft/1"');
+    expect(text).toMatch(/Ni horaires, ni prix/);
+    await expect(client.getPrompt({ name: 'visit-route-prompt', arguments: { request: 'x', language: 'de' } })).rejects.toThrow(/INVALID_INPUT/);
+    await expect(client.getPrompt({ name: 'visit-route-prompt', arguments: { request: 'x', days: '31' } })).rejects.toThrow(/INVALID_INPUT/);
+    const { tools } = await client.listTools();
+    const build = tools.find((t) => t.name === 'breakrocks_experiences_visit_build')!;
+    expect(Object.keys(build.inputSchema.properties ?? {})).toEqual(expect.arrayContaining(['draft', 'bounds', 'yes']));
+    expect(tools.some((t) => t.name === 'breakrocks_experiences_visit_prompt')).toBe(true);
   });
 });
 

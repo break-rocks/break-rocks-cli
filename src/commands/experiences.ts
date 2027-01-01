@@ -93,7 +93,7 @@ async function readExperience(ctx: Context, given: string, selection = EXPERIENC
 const EXPERIENCE_ARG = str('The experience: its address (@alice*squats-100, %paris*plank-2-minutes, *five-k-under-30) or its id');
 
 /** The handle of the caller (of its operator for a delegated agent): "@alice". */
-async function myHandle(ctx: Context): Promise<string> {
+export async function myHandle(ctx: Context): Promise<string> {
   const me = (await callApi<{ me: { card: { handle: string } } | null }>(ctx, '{ me { card { handle } } }')).me;
   if (!me) throw cliRefusal('ACCOUNT_NOT_FOUND', 'The account of the profile could not be read');
   return `@${me.card.handle}`;
@@ -140,7 +140,7 @@ export const experiencesShow: Command<{ experience: string; document?: boolean }
 
 // ---- export ----
 
-function writeOut(ctx: Context, out: string, text: string, force?: boolean): { out: string; bytes: number } {
+export function writeOut(ctx: Context, out: string, text: string, force?: boolean): { out: string; bytes: number } {
   const path = localPath(ctx, out);
   if (!force && existsSync(path)) throw usageError('FILE_EXISTS', `${out} exists (--force replaces it)`, { path: out });
   writeFileSync(path, text);
@@ -170,7 +170,7 @@ export const experiencesExport: Command<{ experience: string; out?: string; forc
 
 // ---- check ----
 
-async function readSource(ctx: Context, file: string): Promise<{ name: string; text: string }> {
+export async function readSource(ctx: Context, file: string): Promise<{ name: string; text: string }> {
   if (file === '-') {
     if (!ctx.io.readStdin) throw usageError('INVALID_INPUT', 'No standard input to read here: give a file');
     return { name: '-', text: await ctx.io.readStdin() };
@@ -237,8 +237,8 @@ export const experiencesCheck: Command<{ file: string; offline?: boolean; contra
 
 const VISIBILITIES = ['private', 'unlisted', 'public'] as const;
 type Visibility = (typeof VISIBILITIES)[number];
-type ImportOptions = { owner?: string; name?: string; visibility?: string; update?: boolean; dryRun?: boolean; requestId?: string; contract?: string };
-type ImportOne = {
+export type ImportOptions = { owner?: string; name?: string; visibility?: string; update?: boolean; dryRun?: boolean; requestId?: string; contract?: string };
+export type ImportOne = {
   file: string; result: 'created' | 'updated' | 'checked' | 'failed' | 'not tried'; address?: string; id?: string; version?: string; visibility?: string;
   check?: Experience['check']; automated?: boolean; via?: string | null; would?: 'create' | 'update'; left?: string[]; problems?: DocumentProblem[]; code?: string; message?: string; retryAt?: string;
 };
@@ -263,7 +263,7 @@ function plain(error: unknown, address?: string): unknown {
 const actsAsDelegatedAgentHint = (message: string) => `${message || 'This visibility is not allowed'} (a route experience is never more visible than its route; a delegated agent never makes an experience public)`;
 
 /** One document imported: checked, then created or updated, then published when asked; a refusal is thrown. */
-async function importOne(ctx: Context, contract: Contract, source: { name: string; text: string }, o: ImportOptions, me: () => Promise<string>): Promise<ImportOne> {
+export async function importOne(ctx: Context, contract: Contract, source: { name: string; text: string }, o: ImportOptions, me: () => Promise<string>): Promise<ImportOne> {
   const parsed = parseDocument(source.text);
   if (parsed.problem) throw documentInvalid([parsed.problem], 'cli');
   if (!isObject(parsed.document)) throw documentInvalid([{ code: 'SCHEMA', path: '', message: 'must be object', source: 'cli' }], 'cli');
@@ -312,7 +312,7 @@ type ImportInput = ImportOptions & { file?: string; dir?: string; rate?: number 
 type ImportResult = ImportOne | BatchResult;
 const isBatch = (r: ImportResult): r is BatchResult => 'results' in r;
 
-function oneText(r: ImportOne): string {
+export function oneText(r: ImportOne): string {
   if (r.result === 'checked' || (r.would && r.result === 'failed')) {
     return [`${r.file}: ${r.result === 'checked' ? 'OK' : 'refused'}, would ${r.would} ${r.address} as ${r.visibility} (dry run: nothing written)`, ...problemLines(r.problems ?? [])].join('\n');
   }
