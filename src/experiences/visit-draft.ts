@@ -8,6 +8,8 @@ import type { Json } from './contract.js';
 
 export const DRAFT_FORMAT = 'breakrocks.visit-draft/1';
 export const ORDER_MODES = ['FREE', 'SUGGESTED', 'STRICT'] as const;
+/** A draft beyond this size is refused unread: its visit experience document weighs 16 KB at most. */
+export const MAX_DRAFT_BYTES = 256 * 1024;
 /** The places search answers 10 places at most a name. */
 export const MATCHES_PER_NAME = 10;
 

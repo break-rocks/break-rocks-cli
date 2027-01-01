@@ -168,6 +168,14 @@ describe('experiences visit build', () => {
     expect(calls).toEqual([]);
   });
 
+  it('refuses a draft beyond 256 KB before parsing it or searching anything', async () => {
+    const { h, calls, write } = fake(platform());
+    write('big.json', draft({ instruction: { en: 'x'.repeat(300 * 1024) } }));
+    expect(await h.run('experiences', 'visit', 'build', 'big.json', '--json')).toBe(1);
+    expect(last<Build>(h)).toMatchObject({ result: 'invalid', draftProblems: [{ path: '', message: expect.stringMatching(/262144 bytes at most/) }] });
+    expect(calls).toEqual([]);
+  });
+
   it('takes the draft itself, for an MCP client that writes no file', async () => {
     const { h } = fake(platform());
     expect(await h.run('experiences', 'visit', 'build', JSON.stringify(draft()), '--json')).toBe(0);

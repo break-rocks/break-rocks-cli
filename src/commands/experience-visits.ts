@@ -10,7 +10,7 @@ import type { Context } from '../context.js';
 import { CliError, EXIT, usageError } from '../errors.js';
 import { engineOf, loadContract, templateFormat } from '../experiences/contract.js';
 import { documentText, type DocumentProblem } from '../experiences/document.js';
-import { DRAFT_FORMAT, MATCHES_PER_NAME, experienceName, readDraft, resolveStage, visitDocument, type DraftProblem, type PlaceMatch, type Resolution } from '../experiences/visit-draft.js';
+import { DRAFT_FORMAT, MATCHES_PER_NAME, MAX_DRAFT_BYTES, experienceName, readDraft, resolveStage, visitDocument, type DraftProblem, type PlaceMatch, type Resolution } from '../experiences/visit-draft.js';
 import { VISIT_PROMPT_LANGUAGES, visitRoutePrompt, type VisitPromptLanguage } from '../experiences/visit-prompt.js';
 import { callApi } from '../api/session.js';
 import type { Command } from '../registry.js';
@@ -82,6 +82,8 @@ export const experiencesVisitBuild: Command<BuildInput, BuildResult> = {
     const engine = engineOf(contract, 'visit/1');
     // The draft itself (an MCP client that writes no file), or a file, or - for the standard input.
     const { name: file, text } = i.draft.trim().startsWith('{') ? { name: 'draft', text: i.draft } : await readSource(ctx, i.draft);
+    const bytes = Buffer.byteLength(text, 'utf8');
+    if (bytes > MAX_DRAFT_BYTES) return { result: 'invalid', draft: file, resolved: 0, total: 0, stages: [], draftProblems: [{ code: 'VISIT_DRAFT_INVALID', path: '', message: `the draft weighs ${bytes} bytes, ${MAX_DRAFT_BYTES} bytes at most` }] };
     let value: unknown;
     try { value = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (e) {
       return { result: 'invalid', draft: file, resolved: 0, total: 0, stages: [], draftProblems: [{ code: 'VISIT_DRAFT_INVALID', path: '', message: `not JSON (${(e as Error).message})` }] };
