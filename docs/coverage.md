@@ -18,7 +18,7 @@ Not swept: `mcp` (serves MCP on stdio until closed (test/mcp.test.ts, the stdio 
 
 | Command | Unit tests | Success | Refusal | Bad usage | Dev journey |
 |---|---|---|---|---|---|
-| `help` | cli, colour, completion, coverage-2 +2 | yes | yes | yes | - |
+| `help` | cli, colour, completion, coverage-2 +3 | yes | yes | yes | - |
 | `version` | api-auth | yes | yes | yes | - |
 | `schema` | cli, explore-search, lives, mcp +2 | yes | yes | yes | - |
 | `completion` | completion | yes | yes | yes | - |
