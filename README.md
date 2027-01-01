@@ -1197,7 +1197,7 @@ A visit route ("Paris in 5 days: monuments, museums", "a 2-hour walk in Lisbon")
 ChatGPT or Codex, a local model: its cost is yours), made a visit experience (visit/1) whose every stage is a point
 of interest of the map. The visit generator of the platform is for a human in the apps; this path uses no
 operation of its own: the places search, then the check and the import of `experiences import`. Complete examples:
-[docs/visit-routes.md](docs/visit-routes.md); an agent that runs it: `agents/visit-routes` of break-rocks-agents.
+[docs/visit-routes.md](docs/visit-routes.md); an agent that runs it: `visit-routes/` of break-rocks-agents.
 
 - `experiences visit prompt --request <text> [--area <text>] [--bounds <s,w,n,e>] [--days <n>] [--stages <n>]
   [--language en|fr] [--out <file>]` (offline): the prompt for your AI, in English or French. It asks for one JSON

@@ -29,7 +29,7 @@ function example(language: VisitPromptLanguage): string {
 const EN = (i: VisitPromptInput) => [
   '# Task',
   '',
-  'Plan a visit route for break.rocks, a social network, as one JSON document: a visit draft. The break.rocks command-line client then finds each stage on the map of the platform and makes it a visit experience of the person, private until they publish it.',
+  'Plan a visit route for Break Rocks, a social network, as one JSON document: a visit draft. The Break Rocks command-line client then finds each stage on the map of the platform and makes it a visit experience of the person, private until they publish it.',
   '',
   `Request: ${i.request.trim()}`,
   `Area: ${i.area?.trim() || '(the one the request names)'}${i.bounds ? ` (box south,west,north,east: ${i.bounds.trim()})` : ''}`,
@@ -79,7 +79,7 @@ const EN = (i: VisitPromptInput) => [
 const FR = (i: VisitPromptInput) => [
   '# Tâche',
   '',
-  "Préparez un parcours de visite pour break.rocks, un réseau social, sous la forme d'un seul document JSON : un brouillon de visite. Le client en ligne de commande de break.rocks cherche ensuite chaque étape sur la carte de la plateforme et en fait une expérience de visite de la personne, privée jusqu'à ce qu'elle la publie.",
+  "Préparez un parcours de visite pour Break Rocks, un réseau social, sous la forme d'un seul document JSON : un brouillon de visite. Le client en ligne de commande de Break Rocks cherche ensuite chaque étape sur la carte de la plateforme et en fait une expérience de visite de la personne, privée jusqu'à ce qu'elle la publie.",
   '',
   `Demande : ${i.request.trim()}`,
   `Zone : ${i.area?.trim() || '(celle que nomme la demande)'}${i.bounds ? ` (cadre sud,ouest,nord,est : ${i.bounds.trim()})` : ''}`,

@@ -1,6 +1,6 @@
 # Visit routes with your own AI
 
-Your AI plans the visit; the CLI finds every stage on the map of break.rocks, checks the visit experience, and
+Your AI plans the visit; the CLI finds every stage on the map of Break Rocks, checks the visit experience, and
 creates it, private, when you say `--yes`. You publish it yourself, when you want. The AI is yours, and so is its
 cost: the CLI calls none.
 
@@ -10,7 +10,7 @@ experiences visit prompt  ->  your AI  ->  draft.json  ->  experiences visit bui
 
 The outputs below are examples: the places, their ids and their points are those of the map of your environment.
 The reference of the commands and of the draft: README § Visit routes with your own AI. An agent that runs the
-whole loop for you (Claude, Codex, a local model): `agents/visit-routes` of break-rocks-agents.
+whole loop for you (Claude, Codex, a local model): `visit-routes/` of break-rocks-agents.
 
 ## Example 1: Paris in 5 days
 
@@ -64,7 +64,7 @@ ollama run llama3.1 "$(cat prompt.md)" > paris.json       # a local model
 }
 ```
 
-(Shortened here; the whole 20-stage draft is `agents/visit-routes/examples/paris-5-days/draft.json`.) There is no
+(Shortened here; the whole 20-stage draft is `visit-routes/examples/paris-5-days/draft.json` of break-rocks-agents.) There is no
 field for a day: the notes say "Day 1", and the order of the stages does the rest.
 
 ### 3. The map: a dry run

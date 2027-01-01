@@ -269,6 +269,9 @@ describe('experiences visit prompt', () => {
     expect(en.prompt).toMatch(/No opening hours, no prices, no booking/);
     expect(en.prompt).toMatch(/"note" 200 characters at most/);
     expect(en.prompt).toMatch(/Your own words/);
+    // The product is named Break Rocks in a sentence; break.rocks is an address.
+    expect(en.prompt).toContain('a visit route for Break Rocks');
+    expect(en.prompt).not.toMatch(/break\.rocks/);
     expect(await h.run('experiences', 'visit', 'prompt', '--request', 'Deux heures à Lisbonne', '--bounds', LISBON, '--language', 'fr', '--out', 'prompt.md')).toBe(0);
     const fr = readFileSync(join(h.dir, 'prompt.md'), 'utf8');
     expect(fr).toContain('Demande : Deux heures à Lisbonne');

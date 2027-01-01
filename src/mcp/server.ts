@@ -132,7 +132,7 @@ export function createServer(io: Io, base: ServerFlags = {}): Server {
         { name: 'template', description: 'true: the fields not given left as <…> to fill' },
       ],
     }, {
-      name: 'visit-route-prompt', title: 'Plan a visit route for break.rocks', description: 'The prompt of breakrocks experiences visit prompt: it asks the AI for a visit draft (breakrocks.visit-draft/1) of real points of interest, in its own words, notes of 200 characters at most, no opening hours, prices or bookings, honest warnings; then the tool breakrocks_experiences_visit_build finds each stage on the map and, with "yes": true, creates the visit experience, private.',
+      name: 'visit-route-prompt', title: 'Plan a visit route for Break Rocks', description: 'The prompt of breakrocks experiences visit prompt: it asks the AI for a visit draft (breakrocks.visit-draft/1) of real points of interest, in its own words, notes of 200 characters at most, no opening hours, prices or bookings, honest warnings; then the tool breakrocks_experiences_visit_build finds each stage on the map and, with "yes": true, creates the visit experience, private.',
       arguments: [
         { name: 'request', description: 'What the visit is, in the person\'s words ("Paris in 5 days: monuments, museums")', required: true },
         { name: 'area', description: 'Where, in words (a city, a district)' },
@@ -153,7 +153,7 @@ export function createServer(io: Io, base: ServerFlags = {}): Server {
       if (!v.request?.trim()) refuse('request: what the visit is');
       const days = v.days ? Number(v.days) : undefined;
       if (days !== undefined && !(Number.isInteger(days) && days >= 1 && days <= 30)) refuse('days: 1 to 30');
-      return { description: 'A visit route for break.rocks', messages: [{ role: 'user' as const, content: { type: 'text' as const, text: visitRoutePrompt({ request: v.request!, area: v.area, bounds: v.bounds, days, language }) } }] };
+      return { description: 'A visit route for Break Rocks', messages: [{ role: 'user' as const, content: { type: 'text' as const, text: visitRoutePrompt({ request: v.request!, area: v.area, bounds: v.bounds, days, language }) } }] };
     }
     if (request.params.name !== 'theme-prompt') throw usageError('UNKNOWN_PROMPT', `No prompt ${request.params.name}`);
     const a = request.params.arguments ?? {};
