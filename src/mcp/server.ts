@@ -42,7 +42,7 @@ export function mcpInputSchema(c: AnyCommand) {
 
 /** The tools: one per command of the registry (the server itself apart), then the former tool names a command still answers to, deprecated. */
 export const tools = () => commands().filter((c) => c.mcp !== false).flatMap((c) => {
-  const description = [c.summary, c.description, c.interactive ? 'Irreversible or paid: refused unless "yes": true.' : '', c.offline ? 'Offline.' : ''].filter(Boolean).join(' ');
+  const description = [c.summary, c.description, c.interactive ? (c.dryRunWithoutYes ? 'Without "yes": true, a dry run: nothing written.' : 'Irreversible or paid: refused unless "yes": true.') : '', c.offline ? 'Offline.' : ''].filter(Boolean).join(' ');
   const tool = { name: toolOf(c), title: `breakrocks ${c.name}`, description, inputSchema: mcpInputSchema(c) };
   return [tool, ...(c.formerTools ?? []).map((name) => ({ ...tool, name, description: `Deprecated: use ${tool.name}. ${description}` }))];
 });

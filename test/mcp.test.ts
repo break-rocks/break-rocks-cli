@@ -139,6 +139,11 @@ describe('the MCP server', () => {
     const { tools } = await client.listTools();
     const build = tools.find((t) => t.name === 'breakrocks_experiences_visit_build')!;
     expect(Object.keys(build.inputSchema.properties ?? {})).toEqual(expect.arrayContaining(['draft', 'bounds', 'yes']));
+    // Without "yes" the build is a dry run, not a refusal: the tool says so, and so does its "yes".
+    expect(build.description).not.toMatch(/refused unless/);
+    expect(build.description).toMatch(/Without "yes": true, a dry run/);
+    expect((build.inputSchema.properties as Record<string, { description: string }>).yes.description).not.toMatch(/refused without it/);
+    expect(tools.find((t) => t.name === 'breakrocks_agents_delete')!.description).toMatch(/refused unless "yes": true/);
     expect(tools.some((t) => t.name === 'breakrocks_experiences_visit_prompt')).toBe(true);
   });
 });

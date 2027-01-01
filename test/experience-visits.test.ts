@@ -217,6 +217,16 @@ describe('experiences visit build', () => {
   });
 });
 
+describe('the help of experiences visit build', () => {
+  it('says that without --yes it is a dry run, not a refusal', async () => {
+    const { h } = fake({});
+    expect(await h.run('help', 'experiences', 'visit', 'build')).toBe(0);
+    const text = h.lines.join('\n');
+    expect(text).not.toMatch(/exit 2 without it/);
+    expect(text).toMatch(/Without --yes, a dry run/);
+  });
+});
+
 describe('the resolution of a stage', () => {
   const box = { south: 38.7, west: -9.15, north: 38.73, east: -9.12 };
   it('compares names without accents, case or punctuation, and never takes a lone close name', () => {
