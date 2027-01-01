@@ -127,8 +127,10 @@ export function visitDocument(draft: VisitDraft, resolutions: Resolution[], owne
   const used = new Set<string>();
   const stages = draft.stages.map((s, n) => {
     const place = resolutions[n].place!;
-    let key = s.key ?? (slug(place.name, 30) || `stage-${n + 1}`);
-    for (let i = 2; used.has(key); i++) key = `${(s.key ?? slug(place.name, 26)) || 'stage'}-${i}`.slice(0, 30);
+    const first = s.key ?? (slug(place.name, 30) || `stage-${n + 1}`);
+    let key = first;
+    // The base is cut before the suffix, never the suffix: a key of 29 or 30 characters taken twice stays unique.
+    for (let i = 2; used.has(key); i++) key = `${first.slice(0, 30 - `-${i}`.length).replace(/-+$/, '')}-${i}`;
     used.add(key);
     return {
       key, name: place.name, placeId: place.id, point: place.point,

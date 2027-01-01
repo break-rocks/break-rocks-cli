@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Context, NO_FLAGS } from '../src/context.js';
-import { normalName, readDraft, resolveStage, slug } from '../src/experiences/visit-draft.js';
+import { normalName, readDraft, resolveStage, slug, visitDocument } from '../src/experiences/visit-draft.js';
 import { harness, last, apiSession, apiError } from './helpers.js';
 
 type Call = { field: string; variables: Record<string, unknown>; query: string };
@@ -228,6 +228,15 @@ describe('the resolution of a stage', () => {
   it('makes stage keys of ASCII letters', () => {
     expect(slug('São Jorge Castle', 30)).toBe('sao-jorge-castle');
     expect(slug('東京タワー', 30)).toBe('');
+  });
+  it('makes a key taken twice unique within 30 characters, even when the key given is 29 or 30 characters long', () => {
+    const long = 'b'.repeat(30);
+    const at = (id: string, name: string) => ({ stage: 0, name, status: 'found' as const, place: { id, name, point: { lat: 38.71, lon: -9.13 } } });
+    const { draft } = readDraft({ format: 'breakrocks.visit-draft/1', days: 1, title: { en: 'T' }, instruction: { en: 'I' }, stages: [{ name: 'x' }, { name: 'y', key: long }, { name: 'z', key: `${'c'.repeat(29)}` }, { name: 'w', key: `${'c'.repeat(29)}` }] });
+    const keys = (visitDocument(draft!, [at('p1', long), at('p2', 'y'), at('p3', 'z'), at('p4', 'w')], '@a', 'n', 'breakrocks.experience/4') as { visit: { stages: { key: string }[] } }).visit.stages.map((s) => s.key);
+    expect(new Set(keys).size).toBe(4);
+    for (const key of keys) expect(key).toMatch(/^[a-z][a-z0-9-]{0,29}$/);
+    expect(keys.slice(0, 2)).toEqual([long, `${'b'.repeat(28)}-2`]);
   });
 });
 
