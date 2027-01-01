@@ -1226,8 +1226,9 @@ operation of its own: the places search, then the check and the import of `exper
   200 characters: `TEXT_TOO_LONG` at `/visit/stages/0/note/en`) is `result: "refused"`, nothing created. `--out`
   writes the document. The draft may be given as JSON text (an MCP client that writes no file). A failed search
   stops the command, nothing created.
-- **Delegated agents**: an agent builds and creates for its human, private, with the Automated mark (no agent right
-  of the list is needed, as for `experiences import`); it never publishes.
+- **Delegated agents**: an agent builds and creates for its human, private, with the Automated mark; creating needs its
+  agent right `post`, which covers the experiences (`agents create guide --interactions post`; specs v253.0.0,
+  `contracts/agent-sign-in.md` § Agent rights); it never publishes.
 
 ### Experience definitions (0.36.0, specs v136.3.0)
 
