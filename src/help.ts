@@ -75,7 +75,7 @@ export function commandHelp(c: AnyCommand): string {
     ...(c.description ? ['', c.description] : []),
     ...(c.api ? ['', `API: ${c.api}`] : []),
     ...(rows.length ? ['', 'Options:', ...table(rows)] : []),
-    ...(c.interactive ? ['', 'Asks a confirmation: --yes for scripts and agents (exit 2 without it when nobody can answer).'] : []),
+    ...(c.interactive ? ['', c.dryRunWithoutYes ? 'Without --yes, a dry run: nothing written.' : 'Asks a confirmation: --yes for scripts and agents (exit 2 without it when nobody can answer).'] : []),
     ...(c.offline ? ['', 'Works offline.'] : []),
     '',
     'Examples:',

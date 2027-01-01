@@ -26,6 +26,8 @@ export type Command<I = Record<string, unknown>, O = unknown> = {
   args?: ArgSpec;
   /** It may ask a confirmation (an irreversible action, a payment): --yes, or "yes": true from MCP. */
   interactive?: boolean;
+  /** Without --yes (or "yes": true from MCP) it is a dry run, never a refusal: the help and the MCP tool say so. */
+  dryRunWithoutYes?: boolean;
   /** It never uses the network. */
   offline?: boolean;
   /** Left out of the MCP server (the server itself). */
@@ -127,7 +129,8 @@ export const deprecationNotice = (alias: string, command: AnyCommand) => paintEr
 /** The input schema of a command as an MCP client sees it: its own, with "yes" when it may ask a confirmation. */
 export function toolInputSchema(c: AnyCommand): ObjectSchema {
   if (!c.interactive) return c.input;
-  return { ...c.input, properties: { ...c.input.properties, yes: { type: 'boolean', description: 'Confirms the irreversible action or the payment (as --yes); refused without it' } } };
+  const description = c.dryRunWithoutYes ? 'Does it (as --yes); without it, a dry run: nothing written' : 'Confirms the irreversible action or the payment (as --yes); refused without it';
+  return { ...c.input, properties: { ...c.input.properties, yes: { type: 'boolean', description } } };
 }
 
 /** Runs [command] with [input], checked against its schema first (INVALID_INPUT, exit 2). */
